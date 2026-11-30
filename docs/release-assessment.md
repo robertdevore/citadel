@@ -159,7 +159,7 @@ The native model and research paths share an installation-level worker pool. The
 
 ## Deterministic evaluation gate
 
-Build Citadel before running the eight-case release-stage suite with Kujo Eval 2.0.0. From the Citadel root, supply the Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+Build Citadel before running the nine-case release-stage suite with Kujo Eval 2.0.0. From the Citadel root, supply the Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 ```sh
 eval_entry=/absolute/path/to/eval/main.kujo
