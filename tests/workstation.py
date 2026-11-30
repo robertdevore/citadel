@@ -66,18 +66,17 @@ class WorkstationTests(unittest.TestCase):
             self.server.kill()
             self.server.communicate(timeout=5)
 
-    def get(self, path):
+    def request(self, method, path, body=None, **headers):
         with http_connection(self.port) as connection:
-            connection.request("GET", path)
+            connection.request(method, path, body, headers)
             response = connection.getresponse()
             return response.status, dict(response.getheaders()), response.read()
 
-    def post(self, body, **headers):
-        with http_connection(self.port) as connection:
-            connection.request("POST", "/api/v1/operations", json.dumps(body),
-                               {"Content-Type": "application/json", **headers})
-            response = connection.getresponse()
-            return response.status, dict(response.getheaders()), response.read()
+    def get(self, path, **headers):
+        return self.request("GET", path, **headers)
+
+    def post(self, body, *, path="/api/v1/operations", **headers):
+        return self.request("POST", path, json.dumps(body), **{"Content-Type": "application/json", **headers})
 
     def test_local_api_boundaries(self):
         bearer = {"Authorization": "Bearer " + self.token}
@@ -95,6 +94,103 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(header(headers, "cache-control"), "no-store")
         self.assertIn("frame-ancestors 'none'", header(headers, "content-security-policy"))
         self.assertIsNone(header(headers, "access-control-allow-origin"))
+
+    def test_versioned_api_contract_errors_and_rate_limit(self):
+        path = "/api/v1/capabilities"
+        bearer = {"Authorization": "Bearer " + self.token}
+
+        def error(result, status, code):
+            actual, headers, body = result
+            self.assertEqual(actual, status, body)
+            self.assertEqual(header(headers, "x-citadel-api-version"), "1")
+            self.assertEqual(header(headers, "cache-control"), "no-store")
+            self.assertIsNone(header(headers, "access-control-allow-origin"))
+            self.assertEqual(json.loads(body)["code"], code)
+
+        error(self.get(path), 403, "authorization_required")
+        error(self.get(path, Origin="http://example.invalid", **bearer), 403, "authorization_required")
+        status, headers, body = self.get(path, **bearer)
+        self.assertEqual(status, 200)
+        self.assertEqual(header(headers, "x-citadel-api-version"), "1")
+        caps = json.loads(body)["result"]
+        self.assertEqual(caps["schema"], "citadel-local-api/v1")
+        self.assertEqual(caps, json.loads(self.post({"operation": "api-capabilities"}, **bearer)[2])["result"])
+        self.assertIn("activity-feed", caps["operations"]["activity"])
+        self.assertNotIn("import-file", {operation for group in caps["operations"].values() for operation in group})
+        self.assertEqual(caps["endpoints"]["events"]["method"], "POST")
+        self.assertEqual(caps["limits"]["request_bytes"], 524288)
+        operations = "/api/v1/operations"
+        error(self.request("POST", operations, "{", **{"Content-Type": "application/json", **bearer}),
+              400, "invalid_request")
+        error(self.request("POST", operations, b"x" * 524289, **{"Content-Type": "application/json", **bearer}),
+              413, "request_too_large")
+        error(self.post({"operation": "vault-list"}, **{"Content-Type": "text/plain", **bearer}),
+              415, "unsupported_media_type")
+        error(self.post({"operation": "inspect", "vault": 42}, **bearer), 400, "invalid_request")
+        error(self.post({"operation": "import-file"}, **bearer), 403, "operation_unavailable")
+        with (Path(self.tmp.name) / ".api-request.lock").open("a+b") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            error(self.post({"operation": "vault-list"}, **bearer), 429, "busy")
+        throttled = None
+        for _ in range(caps["limits"]["burst"] * 3):
+            attempt = self.get(path, **bearer)
+            if attempt[0] == 429:
+                throttled = attempt
+                break
+        self.assertIsNotNone(throttled)
+        error(throttled, 429, "rate_limited")
+        self.assertEqual(header(throttled[1], "retry-after"), "1")
+        self.assertEqual(self.post({"operation": "protection-status"}, **bearer)[0], 200)
+        time.sleep(1)
+        self.assertEqual(self.get(path, **bearer)[0], 200)
+
+    def test_local_api_information_and_scoped_event_replay(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic api event passphrase"}
+
+        def call(operation, expected=200, **fields):
+            status, _, response = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, expected, response)
+            return json.loads(response).get("result")
+
+        access["vault"] = call("vault-create", name="Scoped API fixture")["vault"]
+        selected = call("compartment-create", name="Selected history", classification=0)["id"]
+        outside = call("compartment-create", name="Outside history", classification=2)["id"]
+        first = call("record-add", compartment=selected, kind="note", title="First note")["id"]
+        private = call("record-add", compartment=outside, kind="note", title="Outside note")["id"]
+        second = call("record-add", compartment=selected, kind="note", title="Second note")["id"]
+        schema = call("model-schema")
+        self.assertIn("authorization", schema["model_read"])
+        one = call("model-list", compartment=selected, type="note", offset=0, limit=1)
+        two = call("model-list", compartment=selected, type="note", offset=1, limit=1)
+        self.assertEqual({one["items"][0]["id"], two["items"][0]["id"]}, {first, second})
+        self.assertEqual(call("model-read", compartment=selected, type="policy")["access_policy"]["classification_floor"], 0)
+        self.assertEqual(call("automation-list", compartment=selected)["automations"], [])
+        renamed = call("vault-rename", name="Renamed fixture")
+        self.assertEqual(renamed["name"], "Renamed fixture")
+        call("model-read", compartment=selected, type="note", id=private, expected=400)
+
+        body = {**access, "compartment": selected, "limit": 2}
+        status, headers, stream = self.post(body, path="/api/v1/events", **bearer)
+        self.assertEqual(status, 200, stream)
+        self.assertIn("text/event-stream", header(headers, "content-type"))
+        self.assertEqual(header(headers, "cache-control"), "no-store")
+        data = [json.loads(line[6:]) for line in stream.decode().splitlines() if line.startswith("data: ")]
+        self.assertEqual([item["cursor"] for item in data[:-1]], [1, 2])
+        self.assertEqual(data[1]["subject"], first)
+        self.assertEqual(data[-1], {"compartment": selected, "next_cursor": 2, "has_more": True})
+        replay = call("activity-feed", compartment=selected, after=2, limit=2)
+        self.assertEqual([item["subject"] for item in replay["events"]], [second])
+        self.assertEqual(replay["next_cursor"], 3)
+        self.assertFalse(replay["has_more"])
+        self.assertNotIn(private, stream.decode() + json.dumps(replay))
+        tail = call("activity-feed", compartment=selected, tail=True, limit=1)
+        self.assertEqual(tail["events"], replay["events"])
+        call("activity-feed", compartment=selected, after=1, tail=True, expected=400)
+        call("activity-feed", compartment=selected, after=999, expected=400)
+        self.assertEqual(self.post(body, path="/api/v1/events")[0], 403)
+        call("compartment-lock", compartment=selected)
+        self.assertEqual(self.post(body, path="/api/v1/events", **bearer)[0], 400)
 
     def test_offline_status_and_bootstrap_token_revocation(self):
         bearer = {"Authorization": "Bearer " + self.token}
@@ -127,6 +223,8 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(json.loads(body)["result"]["locked"])
         self.assertEqual(self.post({"operation": "vault-list"}, **bearer)[0], 403)
+        self.assertEqual(self.get("/api/v1/capabilities", **bearer)[0], 403)
+        self.assertEqual(self.post(auth, path="/api/v1/events", **bearer)[0], 403)
         self.assertEqual(self.post({"operation": "vault-unlock", "confirmed": True, **auth}, **bearer)[0], 403)
 
     def test_selected_file_is_scoped_and_validated(self):
@@ -660,6 +758,17 @@ class WorkstationTests(unittest.TestCase):
                 expect(nav).to_have_attribute("aria-current", "page")
                 expect(page.locator("#view-title")).to_be_focused()
                 expect(page.locator("#notice")).to_be_hidden()
+            page.locator('nav button[data-view="activity"]').click()
+            pane = page.locator("#results").get_by_role("heading", name="Compartment activity").locator("..")
+            added = pane.get_by_text("record.add", exact=True)
+            expect(added).to_have_count(1)
+            call("record-add", compartment=selected, kind="note", title="New selected activity")
+            call("record-add", compartment=other, kind="note", title="New outside activity")
+            pane.get_by_role("button", name="Check for new activity").click()
+            expect(added).to_have_count(2)
+            pane.get_by_role("button", name="Check for new activity").click()
+            expect(pane.get_by_text("No new activity.", exact=True)).to_be_visible()
+            page.locator('nav button[data-view="settings"]').click()
             page.get_by_label("Interface density").select_option("compact")
             page.get_by_label("Motion", exact=True).select_option("reduced")
             self.assertEqual(page.locator("body").get_attribute("data-density"), "compact")

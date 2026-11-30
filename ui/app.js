@@ -98,7 +98,7 @@ async function api(operation, fields = {}, access = session, signal) {
   });
   const envelope = await response.json();
   if (!response.ok || !envelope.ok) {
-    throw Object.assign(new Error(envelope.error ?? "Operation failed."), { status: response.status });
+    throw Object.assign(new Error(envelope.error ?? "Operation failed."), { status: response.status, code: envelope.code });
   }
   return envelope.result;
 }
@@ -115,7 +115,7 @@ async function run(work) {
   try {
     await work();
   } catch (error) {
-    if (error.status === 403) revokeWorkstation();
+    if (error.status === 403 && (!error.code || error.code === "authorization_required")) revokeWorkstation();
     else if (error.name !== "AbortError") notice(error.message);
   } finally {
     accessPanel.inert = false;
@@ -623,6 +623,35 @@ function populateRows(target, items, empty) {
   target.append(...(items.length ? items : [element("p", empty, "muted")]));
 }
 
+async function showScopedActivity(target, compartment, marker) {
+  const initial = await api("activity-feed", { compartment, tail: true, limit: 30 });
+  if (marker !== generation) return;
+  const panel = section("Compartment activity");
+  const status = element("p", undefined, "muted");
+  status.setAttribute("aria-live", "polite");
+  const rows = element("div");
+  let history = initial.events;
+  let cursor = initial.next_cursor;
+  const refresh = action("Check for new activity", () => run(async () => {
+    const page = await api("activity-feed", { compartment, after: cursor, limit: 30 });
+    if (marker !== generation) return;
+    history = [...history, ...page.events].slice(-64);
+    cursor = page.next_cursor;
+    renderHistory();
+    status.textContent = page.has_more ? "More activity is available." :
+      (page.events.length ? "Activity updated." : "No new activity.");
+  }));
+  function renderHistory() {
+    const list = [...history].reverse().map(entry => row({title: entry.action, kind: "#" + entry.cursor},
+      new Date(entry.timestamp_ms).toLocaleString(), false, false));
+    rows.replaceChildren();
+    populateRows(rows, list, "No activity in this compartment.");
+  }
+  renderHistory();
+  panel.append(refresh, status, rows);
+  target.append(panel);
+}
+
 function navigate(next) {
   return run(async () => {
     view = next;
@@ -823,6 +852,10 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   }
   if (view === "dossiers") {
     await showReports(results, compartment, marker);
+    return;
+  }
+  if (view === "activity" && compartment) {
+    await showScopedActivity(results, compartment, marker);
     return;
   }
 
