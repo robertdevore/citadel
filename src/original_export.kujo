@@ -1,4 +1,4 @@
-from host import directory
+from host import directory, rpc
 from storage import export_object, opaque_id, root_path
 from intelligence import record_for
 
@@ -18,7 +18,7 @@ func validate_destination(path) {
             throw("plaintext exports require a separate private directory")
         }
     }
-    if file_exists(path) || path_is_symlink(path) { throw("export destination already exists") }
+    rpc("destination-absent " + encode_base64(path))
     return parent
 }
 

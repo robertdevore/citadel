@@ -170,6 +170,15 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(out.read_bytes(), expected)
         self.assertEqual(out.stat().st_mode & 0o077, 0)
         self.call("export-original-approve", **fields, success=False)
+        damaged_out = self.location / "damaged.bin"
+        ticket = self.call("export-original-propose", id=original["id"], destination=str(damaged_out))
+        ciphertext = self.home / self.vault / "objects" / original["id"]
+        contents = ciphertext.read_bytes()
+        ciphertext.write_bytes(contents[:-1])
+        self.call("export-original-approve", id=ticket["id"], sha256=ticket["sha256"],
+                  destination=str(damaged_out), success=False)
+        self.assertFalse(damaged_out.exists())
+        self.assertEqual(list(self.location.glob(".citadel-export-*")), [])
 
     def test_recipient_courier_requires_pinned_sender_and_recipient(self):
         original = self.document()

@@ -72,6 +72,17 @@ static int private_directory(const char *encoded, const char *mode, FILE *reply)
     return ok;
 }
 
+static int absent_destination(const char *encoded, FILE *reply) {
+    size_t length = 0;
+    char *path = decode_field(encoded, 4096, &length);
+    if (path == NULL) return 0;
+    struct stat st;
+    int ok = strlen(path) == length && path[0] == '/' && lstat(path, &st) < 0 && errno == ENOENT;
+    if (ok) fputs("OK absent\n", reply);
+    free(path);
+    return ok;
+}
+
 static int rpc(char *line, FILE *reply) {
     char *fields[6];
     size_t count = 0;
@@ -100,6 +111,7 @@ static int rpc(char *line, FILE *reply) {
         fprintf(reply, "OK %s\n", sodium_bin2hex(hex, sizeof hex, salt, sizeof salt));
         return 1;
     }
+    if (count == 2 && strcmp(op, "destination-absent") == 0) return absent_destination(fields[1], reply);
     if (count == 3 && strcmp(op, "directory") == 0) {
         if (strcmp(fields[1], "check") != 0 && strcmp(fields[1], "create") != 0 &&
             strcmp(fields[1], "new") != 0) return 0;
