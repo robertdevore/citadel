@@ -1,0 +1,260 @@
+{
+  "date": "2026-11-30",
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "candidate": "1f270ec",
+  "browser": "Google Chrome 158.0.8127.38",
+  "keyboard": {
+    "viewport_px": [
+      320,
+      660
+    ],
+    "checks": [
+      "Unlock failure and focus after unlock",
+      "Visible focused heading below the sticky toolbar",
+      "Mobile menu dismissal and focus return",
+      "Empty and populated search status",
+      "Keyboard scrolling within a named document region",
+      "Named dialog in Chromium AX tree",
+      "Accessible dialog error and Escape focus return",
+      "Analyst source count",
+      "Protected context removed from the AX tree on lock"
+    ],
+    "result": "passed"
+  },
+  "axe": {
+    "asset_sha256": "fb83a4378d978ecb7d2dae48a3a3778a84c971ac692f3afd45d714fba89c0f0d",
+    "tags": [
+      "wcag2a",
+      "wcag2aa",
+      "wcag21a",
+      "wcag21aa",
+      "wcag22aa"
+    ],
+    "states": [
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 21,
+        "state": "locked",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [
+          {
+            "rule": "color-contrast",
+            "targets": [
+              [
+                "button[data-view=\"overview\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"vaults\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"compartments\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"documents\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"search\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"analyst\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"intelligence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"evidence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"graph\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"board\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"timeline\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"dossiers\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"notebook\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"missions\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"firewall\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"activity\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"automation\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"recovery\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"diagnostics\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"settings\"] > span[aria-hidden=\"true\"]"
+              ]
+            ]
+          }
+        ],
+        "passed_rules": 28,
+        "state": "command-center",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 19,
+        "state": "import-dialog",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [
+          {
+            "rule": "color-contrast",
+            "targets": [
+              [
+                "button[data-view=\"overview\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"vaults\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"compartments\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"documents\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"search\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"analyst\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"intelligence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"evidence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"graph\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"board\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"timeline\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"dossiers\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"notebook\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"missions\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"firewall\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"activity\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"automation\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"recovery\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"diagnostics\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"settings\"] > span[aria-hidden=\"true\"]"
+              ]
+            ]
+          }
+        ],
+        "passed_rules": 28,
+        "state": "document-examination",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 21,
+        "state": "locked",
+        "viewport": "mobile",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 27,
+        "state": "command-center",
+        "viewport": "mobile",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 19,
+        "state": "import-dialog",
+        "viewport": "mobile",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 27,
+        "state": "document-examination",
+        "viewport": "mobile",
+        "violations": []
+      }
+    ],
+    "manual_target_review": {
+      "scope": "Desktop decorative aria-hidden navigation glyphs flagged for color-contrast",
+      "configured_color_pair_contrast_default": 8.32,
+      "configured_color_pair_contrast_selected": 9.43
+    }
+  },
+  "browser_regressions": [
+    "Navigation, display preferences, and lock cleanup",
+    "Document examination and inert preview"
+  ],
+  "release_eval": {
+    "run_id": "eval-58cfcc90-4917-48e0-90c7-e8bd416b84e1",
+    "suite_version": "1.5.0",
+    "active_policy_stage": "release",
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0
+  },
+  "verified_manifest": {
+    "algorithm": "sha256",
+    "path": ".state/citadel-accessibility/eval/artifact-manifest.json",
+    "verified_count": 8
+  },
+  "open": [
+    "VoiceOver",
+    "Other browser engines",
+    "Full accessibility conformance"
+  ]
+}
