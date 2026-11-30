@@ -387,7 +387,8 @@ async function inspect(id, initial) {
     controls.append(verify, action("Import text version", () => openEditor("text", item)),
       action("Import file version", () => openEditor("file", item)));
     article.append(controls, renderDocumentExamination(item, compartment, marker, initial));
-  } else article.append(element("p", item.body || "No text available."));
+  } else if (item.report_review) article.append(renderReport(item, compartment, marker));
+  else article.append(element("p", item.body || "No text available."));
   byId("results").querySelector(".record-view")?.remove();
   byId("results").prepend(article);
   if (initial) heading.focus();
@@ -818,6 +819,10 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   }
   if (view === "board") {
     await showBoard(results, compartment, marker);
+    return;
+  }
+  if (view === "dossiers") {
+    await showReports(results, compartment, marker);
     return;
   }
 

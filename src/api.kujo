@@ -77,7 +77,7 @@ func browser_operation(req, authority, token_digest, key, gate, policy) {
         "record-add", "record-revise", "claim-assess", "graph", "timeline", "analyst-sources", "activity", "evidence-verify",
         "terminal-commands", "terminal-plan", "terminal-run", "workstation-overview", "courier-identity",
         "dashboard-save", "visualization", "boards", "board-read", "board-save", "board-verify-link",
-        "document-preview", "document-annotate"], operation) {
+        "document-preview", "document-annotate", "reports", "report-create", "report-review", "report-schedule"], operation) {
         return secured(json_response(403, {"error": "Operation is unavailable through the local API"}))
     }
     mut handle := 0
@@ -141,6 +141,9 @@ export func serve(port) {
     })
     server = server.route("GET", "/examination.js", func(request) {
         return static_asset(request, authority, install, "examination.js", "text/javascript; charset=utf-8")
+    })
+    server = server.route("GET", "/reports.js", func(request) {
+        return static_asset(request, authority, install, "reports.js", "text/javascript; charset=utf-8")
     })
     server = server.route("POST", "/api/v1/operations", func(request) {
         return browser_operation(request, authority, token_digest, key, gate, policy)
