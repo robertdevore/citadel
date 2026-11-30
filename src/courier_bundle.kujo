@@ -1,0 +1,282 @@
+from host import rpc
+from storage import check_object, label, need_id, opaque_id, seal
+from intelligence import intelligence_record, record_for
+from documents import verify_derivation, process_document
+from policy import effective, level
+
+const OPERATIONS := ["courier-bundle-propose", "courier-bundle-export", "courier-bundle-review", "courier-bundle-import"]
+const KINDS := ["document", "note", "entity", "claim", "relationship", "event", "finding",
+    "hypothesis", "gap", "dossier", "mission", "conversation"]
+
+export func bundle_operation(operation) { return contains(OPERATIONS, operation) }
+
+func scoped_ids(list, limit) {
+    if !is_array(list) || len(list) > limit { throw("invalid Courier references") }
+    mut ids := []
+    for id in list {
+        need_id(id)
+        if contains(ids, id) { throw("duplicate Courier reference") }
+        ids = push(ids, id)
+    }
+    return ids
+}
+
+func shared_details(kind, details) {
+    if !is_dict(details) { throw("invalid Courier structured details") }
+    if kind == "relationship" {
+        return {"from": need_id(details["from"]), "to": need_id(details["to"]), "relation": label(details["relation"])}
+    }
+    if kind == "event" { return {"date": details["date"]} }
+    if kind == "claim" || kind == "hypothesis" {
+        return {"support": scoped_ids(get_default(details, "support", []), 16),
+            "contradiction": scoped_ids(get_default(details, "contradiction", []), 16)}
+    }
+    return {}
+}
+
+func digest_id(value) {
+    if !is_string(value) || !regex_match(value, "^[0-9a-f]{64}$") { throw("invalid Courier digest") }
+    return value
+}
+
+func document_type(record) {
+    let kind := get_default(record["details"], "document_type", "opaque")
+    if regex_match(kind, "^[a-z0-9][a-z0-9_-]{0,31}$") { return kind }
+    return "opaque"
+}
+
+func portable_text(body) {
+    return body != "" && !regex_match(body, "[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]")
+}
+
+func original_attachment(session, scope, record) {
+    let object := record["object"]
+    if object["bytes"] < 1 || object["bytes"] > 49152 { throw("Courier original exceeds its size bound") }
+    let verified := check_object(session, scope, object, true)
+    return {"bytes": verified["bytes"], "sha256": verified["sha256"],
+        "format": document_type(record), "encoded": verified["encoded"]}
+}
+
+func project_record(session, scope, choice) {
+    if !is_dict(choice) { throw("invalid Courier selection") }
+    for key in keys(choice) {
+        if !contains(["id", "title", "body", "include_original"], key) { throw("unknown Courier selection option") }
+    }
+    let record := record_for(scope, choice["id"])
+    let kind := record["kind"]
+    if !contains(KINDS, kind) || level(record["classification"]) > 1 { throw("Courier export denied by policy") }
+    let title := label(get_default(choice, "title", record["title"]))
+    let body := get_default(choice, "body", record["body"])
+    if !is_string(body) || byte_length(body) > 65536 { throw("Courier text exceeds its size bound") }
+    let redacted := has_key(choice, "title") == 1 || has_key(choice, "body") == 1
+    let include := get_default(choice, "include_original", false)
+    if !is_bool(include) || (include && (redacted || kind != "document")) {
+        throw("Courier original conflicts with the selected projection")
+    }
+    mut attachment := null
+    mut provenance := ""
+    if kind == "document" {
+        verify_derivation(record)
+        if include { attachment = original_attachment(session, scope, record) }
+        if !include && !portable_text(body) { throw("select an original or supply reviewed document text") }
+        if !redacted { provenance = digest_id(record["object"]["sha256"]) }
+    }
+    let entry := {"origin": record["id"], "kind": kind, "title": title, "body": body,
+        "classification": record["classification"], "refs": scoped_ids(record["refs"], 32),
+        "details": shared_details(kind, record["details"]), "redacted": redacted,
+        "original": attachment, "source_sha256": provenance}
+    return merge(entry, {"sha256": sha256(to_json(entry))})
+}
+
+func ordered_entries(entries) {
+    mut available := {}
+    mut output := []
+    for _ in entries {
+        for entry in entries {
+            let id := entry["origin"]
+            if has_key(available, id) == 0 {
+                let ready := filter(entry["refs"], func(ref) { return has_key(available, ref) == 1 })
+                if len(ready) == len(entry["refs"]) {
+                    output = push(output, entry)
+                    available[id] = true
+                }
+            }
+        }
+    }
+    if len(entries) != len(output) { throw("Courier selection requires its referenced records") }
+    return output
+}
+
+export func make_bundle(session, scope, selection, destination, package_id, issued_at) {
+    if !is_array(selection) || len(selection) < 1 || len(selection) > 16 { throw("select 1 to 16 Courier records") }
+    mut entries := []
+    mut ids := []
+    mut classification := 0
+    for choice in selection {
+        let entry := project_record(session, scope, choice)
+        if contains(ids, entry["origin"]) { throw("duplicate Courier selection") }
+        ids = push(ids, entry["origin"])
+        entries = push(entries, entry)
+        if entry["classification"] > classification { classification = entry["classification"] }
+    }
+    let bundle := {"version": 2, "package_id": package_id, "created_ms": issued_at,
+        "source_vault": session["vault"], "source_compartment": scope["id"], "destination": destination,
+        "classification": classification, "records": ordered_entries(entries)}
+    if byte_length(to_json(bundle)) > 98304 { throw("Courier bundle exceeds 96 KiB") }
+    return bundle
+}
+
+func check_attachment(entry, original) {
+    if !is_dict(original) || len(keys(original)) != 4 || entry["kind"] != "document" || entry["redacted"] ||
+        !is_int(original["bytes"]) || original["bytes"] < 1 || original["bytes"] > 49152 ||
+        !is_string(original["format"]) || !regex_match(original["format"], "^[a-z0-9][a-z0-9_-]{0,31}$") ||
+        digest_id(original["sha256"]) != entry["source_sha256"] || !is_string(original["encoded"]) ||
+        byte_length(original["encoded"]) > 65536 || !regex_match(original["encoded"], "^[A-Za-z0-9+/]+={0,2}$") {
+        throw("invalid Courier original")
+    }
+    let verified := split(rpc("courier-binary-digest " + original["encoded"]), ":")
+    if parse_int(verified[0]) != original["bytes"] || verified[1] != original["sha256"] {
+        throw("Courier original integrity check failed")
+    }
+}
+
+func check_entry(entry) {
+    if !is_dict(entry) || len(keys(entry)) != 11 || !contains(KINDS, entry["kind"]) ||
+        !is_string(entry["body"]) || byte_length(entry["body"]) > 65536 || !is_bool(entry["redacted"]) ||
+        level(entry["classification"]) > 1 {
+        throw("invalid Courier record")
+    }
+    need_id(entry["origin"])
+    label(entry["title"])
+    scoped_ids(entry["refs"], 32)
+    if shared_details(entry["kind"], entry["details"]) != entry["details"] { throw("invalid Courier details") }
+    let source := entry["source_sha256"]
+    if entry["redacted"] || entry["kind"] != "document" {
+        if source != "" { throw("unexpected Courier source digest") }
+    } else { digest_id(source) }
+    if entry["original"] != null { check_attachment(entry, entry["original"]) }
+    else if entry["kind"] == "document" && !portable_text(entry["body"]) { throw("invalid Courier document text") }
+    mut canonical := {}
+    for key in keys(entry) {
+        if key != "sha256" { canonical[key] = entry[key] }
+    }
+    if digest_id(entry["sha256"]) != sha256(to_json(canonical)) { throw("Courier record digest mismatch") }
+}
+
+export func validate_bundle(opened) {
+    let text := opened["payload"]
+    if !is_string(text) || byte_length(text) > 98304 { throw("Courier bundle exceeds 96 KiB") }
+    let data := parse_json(text)
+    if !is_dict(data) || len(keys(data)) != 8 || data["version"] != 2 ||
+        data["destination"] != opened["destination"] || !is_int(data["created_ms"]) || data["created_ms"] < 1 ||
+        !is_array(data["records"]) || len(data["records"]) < 1 || len(data["records"]) > 16 {
+        throw("invalid Courier bundle")
+    }
+    need_id(data["package_id"])
+    need_id(data["source_vault"])
+    need_id(data["source_compartment"])
+    mut classification := 0
+    mut seen := {}
+    for entry in data["records"] {
+        check_entry(entry)
+        let id := entry["origin"]
+        if has_key(seen, id) == 1 { throw("duplicate Courier record") }
+        for ref in entry["refs"] {
+            if has_key(seen, ref) == 0 || seen[ref] > entry["classification"] {
+                throw("invalid Courier reference or classification")
+            }
+        }
+        seen[id] = entry["classification"]
+        if entry["classification"] > classification { classification = entry["classification"] }
+    }
+    if level(data["classification"]) != classification || to_json(data) != text { throw("invalid Courier manifest") }
+    return data
+}
+
+export func bundle_review(bundle, sender) {
+    mut items := []
+    for entry in bundle["records"] {
+        let original := entry["original"]
+        mut item := entry
+        if original != null {
+            item = merge(entry, {"original": {"bytes": original["bytes"], "sha256": original["sha256"],
+                "format": original["format"]}})
+        }
+        items = push(items, item)
+    }
+    return {"package_id": bundle["package_id"], "created_ms": bundle["created_ms"],
+        "destination": bundle["destination"], "classification": bundle["classification"],
+        "sender_signing_key": sender, "source_vault": bundle["source_vault"],
+        "source_compartment": bundle["source_compartment"], "sha256": sha256(to_json(bundle)),
+        "records": items}
+}
+
+func local_details(entry, mapping) {
+    let details := entry["details"]
+    let kind := entry["kind"]
+    if kind == "claim" || kind == "hypothesis" {
+        return {"support": map(details["support"], func(id) { return need_id(mapping[id]) }),
+            "contradiction": map(details["contradiction"], func(id) { return need_id(mapping[id]) })}
+    }
+    if kind == "relationship" {
+        return merge(details, {"from": need_id(mapping[details["from"]]), "to": need_id(mapping[details["to"]])})
+    }
+    return details
+}
+
+export func prepare_bundle_import(scope, bundle, sender) {
+    mut prepared := scope
+    mut records := scope["records"]
+    mut mapping := {}
+    mut pending := []
+    for entry in bundle["records"] {
+        let refs := map(entry["refs"], func(id) { return need_id(mapping[id]) })
+        let kind := entry["kind"]
+        let provenance := {"package_id": bundle["package_id"], "created_ms": bundle["created_ms"],
+            "source_vault": bundle["source_vault"], "source_compartment": bundle["source_compartment"],
+            "origin": entry["origin"], "entry_sha256": entry["sha256"], "source_sha256": entry["source_sha256"],
+            "redacted": entry["redacted"], "sender_signing_key": sender}
+        mut draft := {}
+        if kind == "document" {
+            draft = {"version": 1, "id": opaque_id(), "kind": kind, "title": entry["title"], "body": entry["body"],
+                "classification": effective(entry["classification"], scope["floor"], []), "refs": [],
+                "scope": scope["id"], "created_ms": current_timestamp(), "status": "preserved", "details": {}}
+            if len(refs) > 0 { throw("Courier document references unsupported") }
+        } else {
+            draft = intelligence_record(prepared, {"kind": kind, "title": entry["title"], "body": entry["body"],
+                "classification": entry["classification"], "refs": refs, "details": local_details(entry, mapping)})
+        }
+        let id := draft["id"]
+        let saved := merge(draft, {"details": merge(draft["details"], {"courier": provenance})})
+        mapping[entry["origin"]] = id
+        records[id] = saved
+        prepared = merge(scope, {"records": records})
+        pending = push(pending, {"record": saved, "original": entry["original"]})
+    }
+    return pending
+}
+
+export func materialize_bundle_record(session, scope, pending) {
+    let draft := pending["record"]
+    if draft["kind"] != "document" { return draft }
+    let original := pending["original"]
+    let id := draft["id"]
+    mut acquired := "courier-derived-text"
+    mut format := "text"
+    mut stored := {}
+    if original == null {
+        stored = seal(session, scope, id, draft["body"], "pasted-text")
+    } else {
+        acquired = "courier-original"
+        format = original["format"]
+        stored = seal(session, scope, id, original["encoded"], "selected-file")
+        if stored["bytes"] != original["bytes"] || stored["sha256"] != original["sha256"] {
+            throw("Courier original changed during import")
+        }
+    }
+    let object := {"id": id, "bytes": stored["bytes"], "sha256": stored["sha256"]}
+    let derived := process_document(session, scope, object, "courier." + format)
+    let details := merge(draft["details"], {"acquisition": acquired, "document_type": format,
+        "extraction": derived["extraction"], "processing": derived["processing"], "tags": []})
+    return merge(draft, {"body": derived["body"], "object": object, "details": details})
+}

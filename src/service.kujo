@@ -4,14 +4,15 @@ from protection import load_protection, protection_status, protection_transition
 from terminal import terminal_operation, terminal_commands, prepare_terminal, consume_terminal, simulate_terminal_policy,
     terminal_receipt, verify_terminal_receipt
 from registry import capabilities
-from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
+from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from recovery import verify_contents, backup, recover
 from analyst import plan, invoke_guarded
-from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open
+from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open, seal_bundle, open_bundle
+from courier_bundle import bundle_operation, make_bundle, validate_bundle, bundle_review, prepare_bundle_import, materialize_bundle_record
 from overwatch import inspect_overwatch
 from original_export import original_ticket, original_plan, publish_original
 from search import index_insert, rebuild_index, drop_index, verify_index, query_records, search_records
@@ -118,6 +119,112 @@ func preview_export(record, operation) {
 
 func current_session_epoch(session) {
     return load_protection(session["root"])["session_epoch"]
+}
+
+func courier_review_context(session, compartment, review, issued) {
+    return to_json(["citadel-courier/import-review/v2", review["sha256"], review["sender_signing_key"],
+        session["root"], session["vault"], session["epoch"], compartment["id"], compartment["policy_version"], issued])
+}
+
+func courier_bundle_operation(session, compartment, request, command) {
+    let scope := compartment["id"]
+    let root := session["root"]
+    let epoch := session["epoch"]
+    let now := current_timestamp()
+    if command == "courier-bundle-review" || command == "courier-bundle-import" {
+        let opened := open_bundle(session, request)
+        let bundle := validate_bundle(opened)
+        let review := bundle_review(bundle, opened["sender"])
+        let pending := prepare_bundle_import(compartment, bundle, opened["sender"])
+        let id := bundle["package_id"]
+        mut received := get_default(compartment, "courier_received", {})
+        let key := key_for(session["key"], "courier/import-review")
+        if command == "courier-bundle-review" {
+            mut targets := []
+            for item in pending { targets = push(targets, item["record"]["classification"]) }
+            return merge(review, {"target_compartment": scope, "target_policy_version": compartment["policy_version"],
+                "target_classification_floor": compartment["floor"], "target_classifications": targets,
+                "already_imported": has_key(received, id) == 1, "reviewed_ms": now,
+                "review_token": hmac_sha256(key, courier_review_context(session, compartment, review, now))})
+        }
+        let issued := request["reviewed_ms"]
+        if request["confirmed"] != true || request["sha256"] != review["sha256"] ||
+            request["target_policy_version"] != compartment["policy_version"] ||
+            request["target_compartment"] != scope || has_key(received, id) == 1 ||
+            !is_int(issued) || issued > now || now - issued >= 300000 ||
+            !is_string(request["review_token"]) || !hmac_sha256_verify(key,
+                courier_review_context(session, compartment, review, issued), request["review_token"]) {
+            throw("Courier import needs a current reviewed manifest and unused package")
+        }
+        mut updated := compartment
+        mut records := compartment["records"]
+        mut imported := []
+        for item in pending {
+            require_vault_open(root, session["vault"], epoch)
+            let record := materialize_bundle_record(session, compartment, item)
+            records[record["id"]] = record
+            updated = merge(updated, {"records": records})
+            if byte_length(to_json(updated)) < 2300000 { updated = index_insert(updated, record) }
+            imported = push(imported, summary(record))
+        }
+        received[id] = review["sha256"]
+        let catalog := with_compartment(session, merge(updated, {"courier_received": received}))
+        with_protection_lock(root, func() {
+            require_vault_open(root, session["vault"], epoch)
+            commit(session, catalog, "courier.bundle.import", scope, id)
+        })
+        return {"package_id": id, "sha256": review["sha256"], "records": imported}
+    }
+    let destination := request["destination"]
+    mut policy_operation := "courier"
+    if destination != "local-stdout" { policy_operation = "courier-recipient" }
+    if !destination_allowed(0, destination, policy_operation) { throw("Courier destination denied") }
+    let approvals := get_default(compartment, "courier_bundles", {})
+    mut active := {}
+    for id in keys(approvals) {
+        if approvals[id]["expires_ms"] > now && approvals[id]["session_epoch"] == epoch {
+            active[id] = approvals[id]
+        }
+    }
+    if command == "courier-bundle-propose" {
+        if len(keys(active)) >= 16 { throw("Courier review capacity reached") }
+        let id := opaque_id()
+        let bundle := make_bundle(session, compartment, request["selection"], destination, id, now)
+        let review := bundle_review(bundle, "")
+        let ticket := {"id": id, "scope": scope, "destination": destination, "classification": bundle["classification"],
+            "sha256": review["sha256"], "created_ms": now, "expires_ms": now + 300000, "policy_version": compartment["policy_version"],
+            "session_epoch": epoch, "state": "pending", "operation": policy_operation}
+        active[id] = ticket
+        let catalog := with_compartment(session, merge(compartment, {"courier_bundles": active}))
+        with_protection_lock(root, func() {
+            require_vault_open(root, session["vault"], epoch)
+            commit(session, catalog, "courier.bundle.propose", scope, id)
+        })
+        return merge(ticket, {"review": review})
+    }
+    let id := need_id(request["id"])
+    if request["confirmed"] != true || has_key(active, id) == 0 { throw("Courier export requires approval") }
+    let ticket := active[id]
+    let bundle := make_bundle(session, compartment, request["selection"], destination, id, ticket["created_ms"])
+    let payload := to_json(bundle)
+    let digest := sha256(payload)
+    if request["sha256"] != digest || ticket["destination"] != destination ||
+        ticket["classification"] != bundle["classification"] ||
+        !authorized(ticket, policy_operation, scope, digest, compartment["policy_version"], current_timestamp()) {
+        throw("Courier export approval does not match")
+    }
+    let package := seal_bundle(session, payload, destination, get_default(request, "package_passphrase", ""))
+    mut remaining := {}
+    for other in keys(active) {
+        if other != id { remaining[other] = active[other] }
+    }
+    let catalog := with_compartment(session, merge(compartment, {"courier_bundles": remaining}))
+    with_protection_lock(root, func() {
+        require_vault_open(root, session["vault"], epoch)
+        if ticket["expires_ms"] <= current_timestamp() { throw("Courier approval expired") }
+        commit(session, catalog, "courier.bundle.export", scope, id)
+    })
+    return {"package": package, "package_id": id, "sha256": digest}
 }
 
 func propose_export(session, compartment, request, operation) {
@@ -294,6 +401,7 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if bundle_operation(command) { return courier_bundle_operation(session, compartment, request, command) }
     if automation_operation(command) { return operate_automation(session, compartment, request, command) }
     if command == "compartment-rotate-key" || command == "compartment-retire-ciphertext" {
         return compartment_rotation(session, compartment, request, command)

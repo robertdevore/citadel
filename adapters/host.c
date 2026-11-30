@@ -203,6 +203,18 @@ static int rpc(char *line, FILE *reply) {
         return verify_checkpoint(fields[1], fields[2], fields[3], reply);
     }
     if (count == 2 && strcmp(op, "courier-public") == 0) return courier_public(fields[1], reply);
+    if (count == 2 && strcmp(op, "courier-binary-digest") == 0) {
+        size_t size = 0;
+        char *bytes = decode_field(fields[1], 49152, &size);
+        if (bytes == NULL || size == 0) { free(bytes); return 0; }
+        unsigned char digest[crypto_hash_sha256_BYTES];
+        char hex[2 * sizeof digest + 1];
+        crypto_hash_sha256(digest, (const unsigned char *)bytes, size);
+        sodium_memzero(bytes, size);
+        free(bytes);
+        fprintf(reply, "OK %zu:%s\n", size, sodium_bin2hex(hex, sizeof hex, digest, sizeof digest));
+        return 1;
+    }
     if (count == 3 && strcmp(op, "courier-encrypt") == 0) return courier_encrypt(fields[1], fields[2], reply);
     if (count == 3 && strcmp(op, "courier-decrypt") == 0) return courier_decrypt(fields[1], fields[2], reply);
     if (count == 2 && strcmp(op, "salt") == 0 && strcmp(fields[1], "argon2id") == 0) {

@@ -7,6 +7,9 @@ func package_key(salt, passphrase) {
     return key_for(derive(salt, passphrase), "courier/text")
 }
 
+const BUNDLE_PASS := "citadel-courier/bundle-passphrase/v2"
+const BUNDLE_RECIPIENT := "citadel-courier/bundle-recipient/v2"
+
 export func courier_payload(record) {
     if level(record["classification"]) > 1 || record["body"] == "" {
         throw("record is unavailable for Courier")
@@ -49,23 +52,31 @@ export func courier_identity(session) {
     return {"destination": "x25519:" + public, "signing_key": signature[0]}
 }
 
-func package_message(destination, ciphertext) {
-    return to_json(["citadel-courier/recipient/v1", destination, sha256(ciphertext)])
+func package_message(format, destination, ciphertext) {
+    return to_json([format, destination, sha256(ciphertext)])
 }
 
 export func recipient_seal(session, payload, destination) {
+    return seal_recipient(session, payload, destination, "citadel-courier/recipient/v1")
+}
+
+func seal_recipient(session, payload, destination, format) {
     if byte_length(payload) > 98304 { throw("Courier recipient payload exceeds 96 KiB") }
     let public := substring(destination, 7, len(destination))
     let ciphertext := rpc("courier-encrypt " + public + " " + encode_base64(payload))
     let signature := split(rpc("sign-checkpoint " + signer_seed(session) + " " +
-        encode_base64(package_message(destination, ciphertext))), ":")
-    return {"format": "citadel-courier/recipient/v1", "ciphertext": ciphertext,
+        encode_base64(package_message(format, destination, ciphertext))), ":")
+    return {"format": format, "ciphertext": ciphertext,
         "destination": destination, "sender": signature[0], "signature": signature[1]}
 }
 
 export func recipient_open(session, package, expected_sender) {
+    return verified_payload(open_recipient(session, package, expected_sender, "citadel-courier/recipient/v1"))
+}
+
+func open_recipient(session, package, expected_sender, format) {
     if !is_dict(package) || byte_length(to_json(package)) > 140000 ||
-        package["format"] != "citadel-courier/recipient/v1" ||
+        package["format"] != format ||
         !regex_match(expected_sender, "^[0-9a-f]{64}$") || package["sender"] != expected_sender ||
         !regex_match(package["signature"], "^[0-9a-f]{128}$") ||
         !regex_match(package["ciphertext"], "^[A-Za-z0-9+/=]+$") {
@@ -73,8 +84,36 @@ export func recipient_open(session, package, expected_sender) {
     }
     let destination := "x25519:" + rpc("courier-public " + exchange_seed(session))
     if package["destination"] != destination { throw("Courier package has another recipient") }
-    let message := package_message(destination, package["ciphertext"])
+    let message := package_message(format, destination, package["ciphertext"])
     rpc("verify-checkpoint " + expected_sender + " " + package["signature"] + " " + encode_base64(message))
     let plaintext := rpc("courier-decrypt " + exchange_seed(session) + " " + package["ciphertext"])
-    return verified_payload(decode_base64_utf8(plaintext))
+    return decode_base64_utf8(plaintext)
+}
+
+func bundle_key(salt, passphrase) {
+    validate_passphrase(passphrase)
+    return key_for(derive(salt, passphrase), BUNDLE_PASS)
+}
+
+export func seal_bundle(session, payload, destination, passphrase) {
+    if byte_length(payload) > 98304 { throw("Courier bundle exceeds 96 KiB") }
+    if destination != "local-stdout" { return seal_recipient(session, payload, destination, BUNDLE_RECIPIENT) }
+    let salt := rpc("salt argon2id")
+    return {"format": BUNDLE_PASS, "salt": salt, "ciphertext": aes_encrypt(payload, bundle_key(salt, passphrase))}
+}
+
+export func open_bundle(session, request) {
+    let package := request["package"]
+    if !is_dict(package) || byte_length(to_json(package)) > 140000 { throw("invalid Courier envelope") }
+    if package["format"] == BUNDLE_RECIPIENT && len(keys(package)) == 5 {
+        return {"payload": open_recipient(session, package, request["trusted_sender"], BUNDLE_RECIPIENT),
+            "sender": request["trusted_sender"], "destination": package["destination"]}
+    }
+    if package["format"] != BUNDLE_PASS || len(keys(package)) != 3 ||
+        !is_string(package["salt"]) || !regex_match(package["salt"], "^[0-9a-f]{32}$") ||
+        !is_string(package["ciphertext"]) {
+        throw("invalid Courier envelope")
+    }
+    return {"payload": aes_decrypt(package["ciphertext"], bundle_key(package["salt"], request["package_passphrase"])),
+        "sender": "", "destination": "local-stdout"}
 }
