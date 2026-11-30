@@ -1,19 +1,15 @@
 #include "office.h"
+#include "job.h"
 #include "crypto.h"
 
 #include <archive.h>
 #include <archive_entry.h>
-#include <errno.h>
-#include <libproc.h>
-#include <poll.h>
 #include <sandbox.h>
 #include <signal.h>
 #include <sodium.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
-#include <sys/wait.h>
-#include <time.h>
 #include <unistd.h>
 
 #define ARCHIVE_LIMIT (16U * 1024U * 1024U)
@@ -158,74 +154,12 @@ int office_worker_main(const char *format) {
     return ok ? 0 : 1;
 }
 
-static void launch_worker(int input_fd, int output_fd, const char *program, const char *format) {
-    int descriptors = getdtablesize();
-    if (dup2(input_fd, STDIN_FILENO) < 0 || dup2(output_fd, STDOUT_FILENO) < 0) _exit(2);
-    close(STDERR_FILENO);
-    for (int i = 3; i < descriptors; ++i) close(i);
-    char *const argv[] = {(char *)program, "--office-worker", (char *)format, NULL};
-    char *const empty_environment[] = {NULL};
-    execve(program, argv, empty_environment);
-    _exit(2);
-}
-
-static long long milliseconds(void) {
-    struct timespec time;
-    if (clock_gettime(CLOCK_MONOTONIC, &time) != 0) return -1;
-    return (long long)time.tv_sec * 1000 + (long long)time.tv_nsec / 1000000;
-}
-
 static int collect_isolated(const char *program, const char *format,
                            const unsigned char *data, size_t length, char *output, size_t *used) {
-    int input[2], result[2];
-    if (pipe(input) != 0) return 0;
-    if (pipe(result) != 0) { close(input[0]); close(input[1]); return 0; }
-    pid_t pid = fork();
-    if (pid == 0) launch_worker(input[0], result[1], program, format);
-    close(input[0]);
-    close(result[1]);
-    if (pid < 0) { close(input[1]); close(result[0]); return 0; }
-
-    long long start = milliseconds();
-    size_t sent = 0;
-    int complete = 0;
-    while (start >= 0 && *used < REPLY_LIMIT) {
-        long long now = milliseconds();
-        if (now < 0 || now >= start + 9000) break;
-        struct rusage_info_v4 usage;
-        if (proc_pid_rusage(pid, RUSAGE_INFO_V4, (rusage_info_t *)&usage) == 0 &&
-            usage.ri_phys_footprint > 256U * 1024U * 1024U) break;
-        struct pollfd descriptors[] = {{result[0], POLLIN, 0}, {input[1], POLLOUT, 0}};
-        int ready = poll(descriptors, 2, 50);
-        if (ready == 0 || (ready < 0 && errno == EINTR)) continue;
-        if (ready < 0) break;
-        if (descriptors[0].revents != 0) {
-            ssize_t count = read(result[0], output + *used, REPLY_LIMIT - *used);
-            if (count < 0 && errno == EINTR) continue;
-            if (count == 0) complete = 1;
-            if (count <= 0) break;
-            *used += (size_t)count;
-        }
-        if (descriptors[1].revents != 0) {
-            size_t chunk = length - sent;
-            if (chunk > 512) chunk = 512;
-            ssize_t count = write(input[1], data + sent, chunk);
-            if (count < 0 && errno == EINTR) continue;
-            if (count <= 0) break;
-            sent += (size_t)count;
-            if (sent == length) { close(input[1]); input[1] = -1; }
-        }
-    }
-    if (input[1] >= 0) close(input[1]);
-    close(result[0]);
-    if (!complete) kill(pid, SIGKILL);
-    int status;
-    pid_t waited;
-    do { waited = waitpid(pid, &status, 0); } while (waited < 0 && errno == EINTR);
-    if (!complete || sent != length || waited != pid || !WIFEXITED(status) ||
-        WEXITSTATUS(status) != 0 || *used == 0) return 0;
-
-    // Treat worker output as untrusted and guarantee a single broker line.
+    char *const argv[] = {(char *)program, "--office-worker", (char *)format, NULL};
+    char *const environment[] = {NULL};
+    const struct job_spec job = {program, argv, environment, 9000, 256U * 1024U * 1024U, NULL, NULL};
+    if (run_job(&job, data, length, (unsigned char *)output, REPLY_LIMIT, used) != JOB_OK) return 0;
     const char *alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=,;";
     for (size_t i = 0; i < *used; ++i) {
         if (output[i] == '\0' || strchr(alphabet, output[i]) == NULL) return 0;
