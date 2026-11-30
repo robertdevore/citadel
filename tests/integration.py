@@ -1250,6 +1250,15 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(self.call("storage-status")["usage"], baseline)
         self.assertEqual({path.name for path in objects.iterdir()}, originals)
 
+        self.call("storage-quota", limits={}, confirmed=True)
+        self.call("vault-rotate-key", new_passphrase=NEW_PASSWORD, confirmed=True)
+        successor_packet = sign({**common, "kind": "evidence", "profile": "linked",
+                                 "generated_at": end + 1, "records": rows["evidence"]})
+        successor = self.call("overwatch-import", **fields(successor_packet), passphrase=NEW_PASSWORD)
+        updated = self.call("overwatch-evidence", id=finding, passphrase=NEW_PASSWORD)
+        self.assertEqual({item["id"] for item in updated["evidence"]},
+                         {checked["evidence"]["id"], successor["id"]})
+
     def test_compartment_rotation_preserves_evidence_and_invalidates_old_tickets(self):
         original = self.document()
         opaque_source = self.location / "multiframe.bin"

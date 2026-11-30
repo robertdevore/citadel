@@ -390,6 +390,9 @@ async function inspect(id, initial) {
   } else if (item.report_review) article.append(renderReport(item, compartment, marker));
   else {
     article.append(element("p", item.body || "No text available."));
+    if (item.information_origin === "overwatch-projection" && item.details?.source_document) {
+      article.append(action("Open Overwatch source packet", () => run(() => inspect(item.details.source_document))));
+    }
     if (item.overwatch_evidence) {
       const evidence = section("Matched Overwatch evidence");
       populateRows(evidence, item.overwatch_evidence.evidence.map(document => row(document)),
