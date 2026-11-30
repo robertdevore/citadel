@@ -25,6 +25,7 @@ func help() {
         "citadel backup rehearse VAULT SOURCE DESTINATION",
         "citadel storage-status VAULT", "citadel storage-validate VAULT", "citadel request < storage-maintenance-json",
         "citadel model-schema", "citadel request < information-model-json",
+        "citadel request < intelligence-report-operation-json",
         "citadel analyst-request < one-line-json", "citadel doctor"]})
 }
 

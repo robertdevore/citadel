@@ -1,6 +1,7 @@
 from documents import verify_derivation
 from intelligence import record_for, mission_brief_record
 from ledger import append_event
+from reports import make_report, report_input
 from protection import require_vault_open, with_protection_lock
 from search import rebuild_index_checked, verify_index_checked, index_insert
 from storage import active_compartment, check_object, label, need_id, opaque_id, save
@@ -11,7 +12,8 @@ const WORKFLOWS := {
     "evidence-verify": ["records.read", "originals.verify"],
     "compartment-verify": ["records.read", "originals.verify"],
     "duplicate-detection": ["records.read"],
-    "mission-brief": ["records.read", "dossiers.create"]
+    "mission-brief": ["records.read", "dossiers.create"],
+    "intelligence-report": ["records.read", "dossiers.create", "ledger.verify", "originals.verify"]
 }
 const OPERATIONS := ["automation-create", "automation-list", "automation-set-enabled",
     "automation-run", "automation-tick"]
@@ -104,6 +106,12 @@ func public_job(session, compartment, job) {
 
 func input_for(compartment, workflow, input) {
     if !is_dict(input) { throw("invalid automation input") }
+    if workflow == "intelligence-report" {
+        for key in keys(input) {
+            if !contains(["type", "title", "days"], key) { throw("unexpected report automation input") }
+        }
+        return report_input(input)
+    }
     if workflow == "evidence-verify" && len(keys(input)) == 1 {
         let record := record_for(compartment, input["id"])
         if record["kind"] != "document" || record["object"]["bytes"] > 16777216 {
@@ -230,8 +238,10 @@ func calculate(session, compartment, job, deadline, check) {
     if workflow == "compartment-verify" {
         return {"scope": compartment, "result": verify_compartment(session, compartment, check)}
     }
-    if workflow != "mission-brief" { throw("automation workflow unavailable") }
-    let draft := mission_brief_record(compartment, input["id"], input["title"])
+    mut draft := null
+    if workflow == "mission-brief" { draft = mission_brief_record(compartment, input["id"], input["title"]) }
+    else if workflow == "intelligence-report" { draft = make_report(session, compartment, input, check) }
+    else { throw("automation workflow unavailable") }
     mut records := compartment["records"]
     records[draft["id"]] = draft
     let updated := index_insert(merge(compartment, {"records": records}), draft)

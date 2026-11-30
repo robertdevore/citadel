@@ -15,6 +15,8 @@ from storage_maintenance import apply_deletion, deletion_review
 from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation
 from examination import document_examination, document_annotation, document_raster_preview
+from reports import make_report, report_listing, report_review, change_report_review, report_export, is_report,
+    require_report_approval
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from recovery import verify_contents, backup, recover
@@ -148,6 +150,15 @@ func courier_review_context(session, compartment, review, issued) {
         session["root"], session["vault"], session["epoch"], compartment["id"], compartment["policy_version"], issued])
 }
 
+func bundle_report_reviews(scope, bundle) {
+    mut reviews := {}
+    for entry in bundle["records"] {
+        let record := record_for(scope, entry["origin"])
+        if is_report(record) { reviews[record["id"]] = require_report_approval(scope, record) }
+    }
+    return reviews
+}
+
 func courier_bundle_operation(session, compartment, request, command) {
     let scope := compartment["id"]
     let root := session["root"]
@@ -226,9 +237,10 @@ func courier_bundle_operation(session, compartment, request, command) {
         let id := opaque_id()
         let bundle := make_bundle(session, compartment, request["selection"], destination, id, now)
         let review := bundle_review(bundle, "")
+        let reviews := bundle_report_reviews(compartment, bundle)
         let ticket := {"id": id, "scope": scope, "destination": destination, "classification": bundle["classification"],
             "sha256": review["sha256"], "created_ms": now, "expires_ms": now + 300000, "policy_version": compartment["policy_version"],
-            "session_epoch": epoch, "state": "pending", "operation": policy_operation}
+            "session_epoch": epoch, "state": "pending", "operation": policy_operation, "report_revisions": reviews}
         active[id] = ticket
         let catalog := with_compartment(session, merge(compartment, {"courier_bundles": active}))
         with_protection_lock(root, func() {
@@ -241,6 +253,9 @@ func courier_bundle_operation(session, compartment, request, command) {
     if request["confirmed"] != true || has_key(active, id) == 0 { throw("Courier export requires approval") }
     let ticket := active[id]
     let bundle := make_bundle(session, compartment, request["selection"], destination, id, ticket["created_ms"])
+    if bundle_report_reviews(compartment, bundle) != get_default(ticket, "report_revisions", {}) {
+        throw("Courier report review no longer matches")
+    }
     let payload := to_json(bundle)
     let digest := sha256(payload)
     if request["sha256"] != digest || ticket["destination"] != destination ||
@@ -266,13 +281,24 @@ func propose_export(session, compartment, request, operation) {
     let record := record_for(compartment, request["id"])
     let destination := request["destination"]
     if !destination_allowed(record["classification"], destination, operation) { throw("export denied by policy") }
-    let payload := preview_export(record, operation)
+    mut review_revision := null
+    if is_report(record) { review_revision = require_report_approval(compartment, record) }
+    mut report_format := ""
+    mut payload := ""
+    if operation == "report-export" {
+        report_format = request["format"]
+        payload = report_export(compartment, record, report_format)
+    } else { payload = preview_export(record, operation) }
     let id := opaque_id()
     let now := current_timestamp()
-    let ticket := {"id": id, "scope": compartment["id"], "record": record["id"], "operation": operation,
+    mut ticket := {"id": id, "scope": compartment["id"], "record": record["id"], "operation": operation,
         "destination": destination, "classification": record["classification"], "state": "pending",
         "sha256": sha256(payload), "created_ms": now, "modified_ms": now, "expires_ms": now + 300000,
         "policy_version": compartment["policy_version"], "session_epoch": current_session_epoch(session)}
+    if operation == "report-export" {
+        ticket = merge(ticket, {"format": report_format})
+    }
+    if review_revision != null { ticket = merge(ticket, {"review_revision": review_revision}) }
     mut approvals := compartment["approvals"]
     approvals[id] = ticket
     commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
@@ -285,7 +311,18 @@ func consume_export(session, compartment, request, operation) {
     if has_key(compartment["approvals"], id) == 0 { throw("authorization unavailable") }
     let ticket := compartment["approvals"][id]
     let record := record_for(compartment, ticket["record"])
-    let payload := preview_export(record, operation)
+    if is_report(record) && get_default(ticket, "review_revision", null) != require_report_approval(compartment, record) {
+        throw("report export review no longer matches")
+    }
+    let format := get_default(ticket, "format", "")
+    mut payload := ""
+    if operation == "report-export" {
+        if ticket["operation"] != operation || request["format"] != format ||
+            !destination_allowed(record["classification"], request["destination"], operation) {
+            throw("report export review no longer matches")
+        }
+        payload = report_export(compartment, record, format)
+    } else { payload = preview_export(record, operation) }
     if get_default(ticket, "session_epoch", "initial") != current_session_epoch(session) ||
         ticket["destination"] != request["destination"] ||
         ticket["sha256"] != request["sha256"] || ticket["classification"] != record["classification"] ||
@@ -297,8 +334,16 @@ func consume_export(session, compartment, request, operation) {
     if operation == "courier-recipient" { package = recipient_seal(session, payload, ticket["destination"]) }
     mut approvals := compartment["approvals"]
     approvals[id] = merge(ticket, {"state": "consumed", "modified_ms": current_timestamp()})
-    commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
-        "export.consume", compartment["id"], id)
+    let catalog := with_compartment(session, merge(compartment, {"approvals": approvals}))
+    if operation == "report-export" {
+        with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            if ticket["expires_ms"] <= current_timestamp() { throw("report export authorization expired") }
+            commit(session, catalog, "export.consume", compartment["id"], id)
+        })
+        return {"destination": ticket["destination"], "sha256": ticket["sha256"], "format": format, "payload": payload}
+    }
+    commit(session, catalog, "export.consume", compartment["id"], id)
     if operation != "export-text" { return {"package": package, "sha256": ticket["sha256"]} }
     return {"destination": ticket["destination"], "sha256": ticket["sha256"], "payload": payload}
 }
@@ -339,13 +384,15 @@ func model_operation(session, compartment, request, command) {
     if !get_default(compartment, "model_enabled", false) { throw("model processing disabled by policy") }
     let proposal := plan(compartment, request["query"], get_default(request, "retrieval_query", request["query"]),
         request["model"])
+    let draft := get_default(request, "report_draft_title", "")
+    if draft != "" { label(draft) }
     mut approvals := compartment["approvals"]
     if command == "analyst-propose" {
         let id := opaque_id()
         let ticket := {"id": id, "operation": "analyst", "state": "pending", "scope": compartment["id"],
             "destination": proposal["destination"], "sha256": proposal["sha256"],
             "expires_ms": current_timestamp() + 300000, "policy_version": compartment["policy_version"],
-            "provider_epoch": state["provider_epoch"]}
+            "provider_epoch": state["provider_epoch"], "report_draft_title": draft}
         approvals[id] = ticket
         commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
             "analyst.propose", compartment["id"], id)
@@ -357,6 +404,7 @@ func model_operation(session, compartment, request, command) {
     if ticket["operation"] != "analyst" || ticket["state"] != "pending" ||
         ticket["scope"] != compartment["id"] || ticket["policy_version"] != compartment["policy_version"] ||
         get_default(ticket, "provider_epoch", "initial") != state["provider_epoch"] ||
+        get_default(ticket, "report_draft_title", "") != draft ||
         current_timestamp() >= ticket["expires_ms"] || request["destination"] != ticket["destination"] ||
         request["sha256"] != ticket["sha256"] || proposal["sha256"] != ticket["sha256"] ||
         request["public_query_confirmed"] != true {
@@ -373,8 +421,25 @@ func model_operation(session, compartment, request, command) {
             commit(session, started, "analyst.canceled", compartment["id"], id)
             return {"status": "canceled", "sources": []}
         }
+        let result := job["result"]
+        if draft != "" && result["status"] == "sources-selected" {
+            let hits := result["sources"]
+            let refs := map(hits, func(hit) { return hit["id"] })
+            let excerpts := map(hits, func(hit) { return hit["title"] + "\n" + hit["excerpt"] })
+            let record := intelligence_record(compartment, {"kind": "note", "title": draft,
+                "classification": 0, "refs": refs, "body": join(excerpts, "\n\n"),
+                "details": {"method": result["method"], "approval_id": id}})
+            return with_protection_lock(session["root"], func() {
+                require_vault_open(session["root"], session["vault"], session["epoch"])
+                if load_protection(session["root"])["digest"] != state["digest"] { throw("model consent changed") }
+                let audit := append_event(session, started, "analyst.complete", compartment["id"], id)
+                let added := add_record(merge(session, {"catalog": audit}), compartment,
+                    merge(record, {"information_origin": "analyst-report-draft"}))
+                return merge(result, {"report_draft": added["id"]})
+            })
+        }
         commit(session, started, "analyst.complete", compartment["id"], id)
-        return job["result"]
+        return result
     } except err {
         commit(session, started, "analyst.failed", compartment["id"], id)
         throw("local model operation failed")
@@ -438,6 +503,32 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if command == "reports" { return report_listing(compartment) }
+    if command == "report-schedule" {
+        return operate_automation(session, compartment, merge(request, {"workflow": "intelligence-report"}), "automation-create")
+    }
+    if command == "report-create" {
+        let deadline := performance_now() + 10000
+        let record := make_report(session, compartment, request, func() {
+            if performance_now() >= deadline { throw("report generation exceeded its budget") }
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+        })
+        return with_protection_lock(session["root"], func() {
+            if performance_now() >= deadline { throw("report generation exceeded its budget") }
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            return add_record(session, compartment, record)
+        })
+    }
+    if command == "report-review" {
+        let changed := change_report_review(compartment, request)
+        with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            commit(session, with_compartment(session, changed["scope"]), "report.review", id, request["id"])
+        })
+        return changed["review"]
+    }
+    if command == "report-export-propose" { return propose_export(session, compartment, request, "report-export") }
+    if command == "report-export-approve" { return consume_export(session, compartment, request, "report-export") }
     if command == "visualization" {
         if request["dataset"] == "authorizations" { verify_ledger(session) }
         return visualization(compartment, session["catalog"], request)
@@ -499,7 +590,10 @@ func scoped(session, request, command) {
         return compartment_rotation(session, compartment, request, command)
     }
     if command == "record-add" { return add_record(session, compartment, intelligence_record(compartment, request)) }
-    if command == "record-revise" { return add_record(session, compartment, revise_record(compartment, request)) }
+    if command == "record-revise" {
+        if is_report(record_for(compartment, request["id"])) { throw("use report creation for report revisions") }
+        return add_record(session, compartment, revise_record(compartment, request))
+    }
     if command == "claim-assess" { return assess_claim(compartment, request["id"]) }
     if command == "import-file" { return import_document(session, compartment, request, "local-file", {}) }
     if command == "import-text" { return import_document(session, compartment, request, "pasted-text", {}) }
@@ -512,7 +606,8 @@ func scoped(session, request, command) {
             bounded_integer(request, "limit", 40, 1, 100))
     }
     if command == "inspect" {
-        let record := record_for(compartment, request["id"])
+        mut record := record_for(compartment, request["id"])
+        if is_report(record) { record = merge(record, {"report_review": report_review(compartment, record["id"])}) }
         if record["kind"] == "document" && get_default(request, "include_examination", false) == true {
             let model := information_scoped(session, compartment, {"type": "document", "id": record["id"]}, "model-read")
             return merge(record, {"model": model, "examination":

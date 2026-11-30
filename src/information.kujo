@@ -87,7 +87,8 @@ func record_class(record) {
     let kind := record["kind"]
     if kind == "document" { return "derived" }
     if contains(["claim", "finding", "hypothesis", "gap"], kind) ||
-        get_default(record, "information_origin", "") == "deterministic-mission-brief" { return "interpretation" }
+        contains(["deterministic-mission-brief", "deterministic-intelligence-report", "analyst-report-draft"],
+            get_default(record, "information_origin", "")) { return "interpretation" }
     if get_default(record, "information_origin", "") == "courier-import" { return "derived" }
     if get_default(record, "information_origin", "") == "" { return "legacy-unspecified" }
     return "operator-assertion"

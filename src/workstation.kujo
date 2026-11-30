@@ -15,6 +15,13 @@ func pending_authorizations(session, scope, state, now) {
         if ticket["operation"] == "analyst" {
             current = !state["offline"] && get_default(ticket, "provider_epoch", "initial") == state["provider_epoch"]
         }
+        let reviews := get_default(scope, "report_reviews", {})
+        mut approved := get_default(ticket, "report_revisions", {})
+        if has_key(ticket, "review_revision") == 1 { approved[ticket["record"]] = ticket["review_revision"] }
+        for id in keys(approved) {
+            let review := get_default(reviews, id, {})
+            if review["state"] != "approved" || review["revision"] != approved[id] { current = false }
+        }
         if ticket["state"] == "pending" && ticket["policy_version"] == version &&
             current && ticket["expires_ms"] > now {
             ready = push(ready, {"id": ticket["id"], "operation": ticket["operation"],
@@ -61,7 +68,8 @@ func dashboard_records(scope, groups, ordered) {
                     panels[kind] = push(entries, row)
                 }
                 if kind == "dossier" && len(briefings) < 4 &&
-                    get_default(record, "information_origin", "") == "deterministic-mission-brief" {
+                    contains(["deterministic-mission-brief", "deterministic-intelligence-report"],
+                        get_default(record, "information_origin", "")) {
                     briefings = push(briefings, summary(record))
                 }
             }
