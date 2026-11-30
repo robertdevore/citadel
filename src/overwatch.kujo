@@ -1,3 +1,6 @@
+from storage import identity_key, key_for
+from intelligence import record_for, summary
+
 const SERIES := ["wifi:signal:dBm", "wifi:noise:dBm", "wifi:channel:channel", "wifi:link_rate:Mbps",
     "bluetooth:advertisements:count", "network:interfaces_up:count", "network:latency:ms", "radio:power:dBFS"]
 
@@ -38,4 +41,290 @@ export func inspect_overwatch(text, expected_digest) {
     }
     return {"acquisition": "overwatch-exchange", "producer": bundle["producer"], "exchange_digest": expected_digest,
         "classification_source": data["source"], "series": len(data["measurements"])}
+}
+
+const SIGNED := "overwatch.citadel-exchange/v1"
+const DOMAIN := "overwatch-citadel/v1/"
+const MODULES := ["wifi", "bluetooth", "network", "radio"]
+const KINDS := ["summary", "findings", "reports", "evidence", "events", "assets", "health"]
+const REPORTS := ["daily", "weekly", "monthly-network", "wireless", "equipment", "radio", "infrastructure",
+    "sensor-health", "significant-events", "baseline", "evidence", "diagnostics"]
+const MEASUREMENT := ["wifi:signal:dBm", "wifi:noise:dBm", "wifi:link_rate:Mbps", "bluetooth:advertisements:count",
+    "network:interfaces_up:count", "network:latency:ms", "network:gateway_latency:ms", "network:gateway_loss:percent",
+    "radio:power:dBFS"]
+const ASSETS := ["computer", "mobile-device", "router", "access-point", "server", "camera", "iot-device",
+    "bluetooth-peripheral", "sensor", "sdr-receiver", "development-board", "other", "peripheral", "receiver"]
+
+func exact(value, fields) {
+    if !is_dict(value) || len(keys(value)) != len(fields) { return false }
+    for field in fields {
+        if has_key(value, field) == 0 { return false }
+    }
+    return true
+}
+
+func hex_digest(value) { return is_string(value) && regex_match(value, "^[0-9a-f]{64}$") }
+func count(value) { return is_int(value) && value >= 0 && value <= 1000000 }
+func measurement(value) { return (is_int(value) || is_float(value)) && value >= -200 && value <= 1000000000 }
+
+func signature(row) {
+    for key in ["module", "metric", "unit"] {
+        if !is_string(get_default(row, key, null)) { throw("invalid Overwatch measurement field") }
+    }
+    let kind := row["module"] + ":" + row["metric"] + ":" + row["unit"]
+    if !contains(MEASUREMENT, kind) { throw("unsupported Overwatch measurement series") }
+    return kind
+}
+
+func at_valid(at, payload, earlier) {
+    if !is_int(at) || at < 0 || at >= payload["until"] { return false }
+    let since := payload["since"]
+    if payload["profile"] == "coarse" {
+        if at % 60 != 0 { return false }
+        return earlier || at >= since - since % 60
+    }
+    return earlier || at >= since
+}
+
+func aggregate_marker(row, kind) {
+    let keys := ["module", "metric", "unit", "samples", "low", "high", "mean"]
+    mut prefix := ""
+    if kind == "reports" {
+        if !exact(row, push(keys, "window")) ||
+            !contains(["measurements", "previous_measurements", "archived_measurements"], row["window"]) {
+            throw("invalid Overwatch report window")
+        }
+        prefix = row["window"] + ":"
+    } else if !exact(row, keys) { throw("invalid Overwatch aggregate row") }
+    if !count(row["samples"]) || row["samples"] == 0 || !measurement(row["low"]) || !measurement(row["mean"]) ||
+        !measurement(row["high"]) || row["low"] > row["mean"] + 0.0000001 || row["mean"] > row["high"] + 0.0000001 {
+        throw("invalid Overwatch aggregate values")
+    }
+    return prefix + signature(row)
+}
+
+func timestamp_row(row, payload) {
+    let kind := payload["kind"]
+    let ref := get_default(row, "ref", null)
+    if !is_string(ref) || (ref != "" && (payload["profile"] != "linked" || !hex_digest(ref))) ||
+        (payload["profile"] == "linked" && kind != "events" && ref == "") {
+        throw("invalid Overwatch reference")
+    }
+    if kind == "assets" {
+        if !exact(row, ["category", "at", "ref"]) || !contains(ASSETS, row["category"]) ||
+            !at_valid(row["at"], payload, true) { throw("invalid Overwatch equipment row") }
+        return
+    }
+    if kind == "findings" {
+        if !exact(row, ["module", "at", "severity", "confidence", "method", "state", "ref"]) ||
+            !contains(MODULES, row["module"]) || !at_valid(row["at"], payload, false) ||
+            row["confidence"] != "limited" ||
+            !contains(["open", "acknowledged", "resolved", "dismissed", "false-positive"], row["state"]) {
+            throw("invalid Overwatch finding")
+        }
+        let method := row["method"]
+        if (method != "rolling-sample-deviation-v1" || row["severity"] != "advisory") &&
+            (!contains(["threshold-rule-v1", "availability-v1"], method) ||
+                !contains(["informational", "advisory", "elevated", "high", "critical"], row["severity"])) {
+            throw("invalid Overwatch finding method or severity")
+        }
+        return
+    }
+    if kind == "events" {
+        if !exact(row, ["module", "at", "event", "ref"]) || (row["module"] != "" && !contains(MODULES, row["module"])) ||
+            !at_valid(row["at"], payload, false) || !contains(["finding", "review", "operational", "baseline", "hypothesis"], row["event"]) {
+            throw("invalid Overwatch event")
+        }
+        return
+    }
+    if !exact(row, ["module", "metric", "unit", "value", "quality", "at", "role", "ref"]) ||
+        !measurement(row["value"]) || !contains(["good", "limited"], row["quality"]) ||
+        !contains(["primary", "baseline"], row["role"]) || !at_valid(row["at"], payload, row["role"] == "baseline") {
+        throw("invalid Overwatch evidence row")
+    }
+}
+
+func validate_rows(payload) {
+    let kind := payload["kind"]
+    let entries := payload["records"]
+    mut seen := {}
+    mut index := 0
+    for row in entries {
+        if !is_dict(row) { throw("invalid Overwatch row") }
+        mut marker := ""
+        if contains(["summary", "reports"], kind) { marker = aggregate_marker(row, kind) }
+        else if kind == "health" {
+            if !exact(row, ["module", "samples", "good", "last_observed"]) || !contains(MODULES, row["module"]) ||
+                !count(row["samples"]) || !count(row["good"]) || row["good"] > row["samples"] ||
+                (row["samples"] == 0 && row["last_observed"] != null) ||
+                (row["samples"] > 0 && !at_valid(row["last_observed"], payload, false)) {
+                throw("invalid Overwatch health row")
+            }
+            marker = row["module"]
+        } else {
+            timestamp_row(row, payload)
+            if kind == "evidence" {
+                let series := signature(row)
+                if index == 0 && row["role"] != "primary" { throw("Overwatch evidence must start with its primary") }
+                if index > 0 {
+                    let first := entries[0]
+                    if row["role"] != "baseline" || row["at"] > first["at"] || row["quality"] != "good" ||
+                        series != signature(first) { throw("invalid Overwatch evidence baseline") }
+                }
+                marker = row["ref"]
+            }
+        }
+        if marker != "" {
+            if has_key(seen, marker) == 1 { throw("duplicate Overwatch series or evidence reference") }
+            seen[marker] = true
+        }
+        index += 1
+    }
+}
+
+func verify_payload(payload, key) {
+    if !exact(payload, ["producer", "version", "key_id", "generated_at", "kind", "source", "profile", "since", "until",
+        "report_kind", "report_findings", "omitted", "truncated", "records"]) ||
+        payload["producer"] != "overwatch" || payload["version"] != "0.1.0" ||
+        payload["key_id"] != hmac_sha256(key, DOMAIN + "key-id") { throw("invalid Overwatch payload identity") }
+    let kind := payload["kind"]
+    let source := payload["source"]
+    let since := payload["since"]
+    let until := payload["until"]
+    let generated := payload["generated_at"]
+    if !contains(KINDS, kind) || !contains(["local", "synthetic", "sensor", "router"], source) ||
+        !contains(["coarse", "linked"], payload["profile"]) || !is_int(since) || !is_int(until) ||
+        since < 0 || until <= since || until - since > 2678400 || (kind == "assets" && source != "local") ||
+        !is_int(generated) || generated + 1 < until || generated > to_int(current_timestamp() / 1000) + 120 ||
+        !count(payload["omitted"]) || !count(payload["report_findings"]) || !is_bool(payload["truncated"]) ||
+        !is_array(payload["records"]) || len(payload["records"]) > 64 { throw("invalid Overwatch packet scope or bounds") }
+    let size := len(payload["records"])
+    if (kind == "reports" && (!contains(REPORTS, payload["report_kind"]) || payload["report_findings"] > 8)) ||
+        (kind != "reports" && (payload["report_kind"] != "" || payload["report_findings"] != 0)) ||
+        (kind == "assets" && size != 1) || (kind == "health" && size != 4) ||
+        (kind == "evidence" && (size < 1 || size + payload["omitted"] > 33)) {
+        throw("invalid Overwatch packet category")
+    }
+    validate_rows(payload)
+}
+
+export func inspect_signed_overwatch(text, bundle, expected_digest, key) {
+    if !hex_digest(key) || !exact(bundle, ["schema", "digest_algorithm", "digest", "mac_algorithm", "mac", "payload_json"]) ||
+        bundle["schema"] != SIGNED || bundle["digest_algorithm"] != "sha256" ||
+        bundle["mac_algorithm"] != "hmac-sha256" || !hex_digest(expected_digest) ||
+        !hex_digest(bundle["mac"]) || bundle["digest"] != expected_digest || !is_string(bundle["payload_json"]) ||
+        to_json(bundle) != trim(text) { throw("invalid signed Overwatch envelope") }
+    let encoded := bundle["payload_json"]
+    if sha256(encoded) != expected_digest || !hmac_sha256_verify(key, DOMAIN + "envelope/" + expected_digest, bundle["mac"]) {
+        throw("Overwatch digest or authentication check failed")
+    }
+    let payload := parse_json(encoded)
+    verify_payload(payload, key)
+    if to_json(payload) != encoded { throw("noncanonical Overwatch payload") }
+    let kind := payload["kind"]
+    mut series := 0
+    if contains(["summary", "reports"], kind) { series = len(payload["records"]) }
+    return {"payload": payload, "provenance": {"acquisition": "overwatch-exchange", "producer": "overwatch/0.1.0",
+        "exchange_schema": SIGNED, "exchange_digest": expected_digest, "exchange_key_id": payload["key_id"],
+        "exchange_kind": kind, "classification_source": payload["source"], "exchange_profile": payload["profile"],
+        "since": payload["since"], "until": payload["until"], "generated_at": payload["generated_at"],
+        "report_kind": payload["report_kind"], "omitted": payload["omitted"], "truncated": payload["truncated"], "series": series}}
+}
+
+func observed_time(value) {
+    return format_date(value, "YYYY-MM-DD HH:mm:ss") + " UTC"
+}
+
+func row_text(kind, row) {
+    if contains(["summary", "reports"], kind) {
+        let label := row["module"] + " " + row["metric"] + " " + row["unit"]
+        let values := to_string(row["samples"]) + " samples, low " + to_string(row["low"]) +
+            ", mean " + to_string(row["mean"]) + ", high " + to_string(row["high"])
+        if kind == "reports" { return row["window"] + " · " + label + " · " + values }
+        return label + " · " + values
+    }
+    if kind == "health" {
+        mut observation := "No recorded observation"
+        if row["last_observed"] != null { observation = "Last observed " + observed_time(row["last_observed"]) }
+        return row["module"] + " · " + to_string(row["good"]) + " of " + to_string(row["samples"]) + " good samples · " + observation
+    }
+    let when := observed_time(row["at"])
+    if kind == "assets" { return "Registered " + row["category"] + " · " + when }
+    if kind == "events" {
+        let module := get_default(row, "module", "")
+        if module == "" { return row["event"] + " · " + when }
+        return module + " " + row["event"] + " · " + when
+    }
+    if kind == "findings" {
+        return row["module"] + " · " + row["severity"] + " · " + row["state"] + " · confidence " + row["confidence"] +
+            " · " + row["method"] + " · " + when
+    }
+    return row["role"] + " · " + row["module"] + " " + row["metric"] + " " + to_string(row["value"]) + " " +
+        row["unit"] + " · quality " + row["quality"] + " · " + when
+}
+
+export func overwatch_projection(payload) {
+    let kind := payload["kind"]
+    mut lines := ["Overwatch " + kind + " · " + payload["source"],
+        "Coverage " + observed_time(payload["since"]) + " to " + observed_time(payload["until"]) + " (exclusive)",
+        "Projection " + payload["profile"] + " · omitted " + to_string(payload["omitted"]) +
+            " · truncated " + to_string(payload["truncated"])]
+    if kind == "reports" {
+        lines = push(lines, "Report " + payload["report_kind"] + " · findings " + to_string(payload["report_findings"]))
+    }
+    for row in payload["records"] { lines = push(lines, row_text(kind, row)) }
+    return join(lines, "\n")
+}
+
+export func overwatch_record_requests(payload, digest, classification, title, text) {
+    let kind := payload["kind"]
+    let context := {"exchange_digest": digest, "exchange_kind": kind}
+    mut requests := [{"kind": "dossier", "title": "Overwatch " + kind + " dossier", "body": title + "\n\n" + text,
+        "classification": classification, "details": context}]
+    if !contains(["findings", "events", "assets"], kind) { return requests }
+    mut index := 0
+    for row in payload["records"] {
+        index += 1
+        let details := merge(context, {"source_row": index, "observed_at": row["at"]})
+        let name := "Overwatch " + kind + " " + to_string(index)
+        let base := {"title": name, "body": row_text(kind, row), "classification": classification}
+        if kind == "findings" {
+            requests = push(requests, merge(base, {"kind": "finding", "details": merge(details,
+                {"module": row["module"], "method": row["method"], "severity": row["severity"],
+                    "overwatch_confidence": row["confidence"], "overwatch_state": row["state"]})}))
+        } else if kind == "events" {
+            requests = push(requests, merge(base, {"kind": "event", "details": merge(details,
+                {"module": row["module"], "event": row["event"], "date": format_date(row["at"], "YYYY-MM-DD")})}))
+        } else {
+            requests = push(requests, merge(base, {"kind": "entity", "details": merge(details, {"category": row["category"]})}))
+        }
+    }
+    return requests
+}
+
+export func overwatch_evidence_link(session, compartment, payload, reference) {
+    if reference == "" || payload["profile"] != "linked" { return "" }
+    let key := key_for(identity_key(session, "activity-ledger"), "overwatch-evidence-link/v1")
+    return hmac_sha256(key, to_json([compartment["id"], payload["key_id"], reference]))
+}
+
+export func matched_overwatch_evidence(compartment, id) {
+    let finding := record_for(compartment, id)
+    if finding["kind"] != "finding" || get_default(finding, "information_origin", "") != "overwatch-projection" {
+        throw("Overwatch finding unavailable")
+    }
+    let link := get_default(finding["details"], "exchange_evidence_link", "")
+    mut evidence := []
+    if link != "" {
+        let records := compartment["records"]
+        for record_id in sort(keys(records)) {
+            let item := records[record_id]
+            if item["kind"] == "document" && get_default(item, "information_origin", "") == "overwatch-import" &&
+                get_default(item["details"], "exchange_kind", "") == "evidence" &&
+                get_default(item["details"], "exchange_evidence_link", "") == link {
+                evidence = push(evidence, summary(item))
+            }
+        }
+    }
+    return {"source_document": finding["details"]["source_document"], "evidence": evidence}
 }
