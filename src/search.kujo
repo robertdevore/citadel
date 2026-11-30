@@ -88,6 +88,20 @@ export func index_insert(compartment, record) {
     return merge(compartment, {"search_index": include(index, record)})
 }
 
+export func index_prune(compartment, removed) {
+    let index := index_state(compartment)
+    let entries := index["entries"]
+    mut retained := {}
+    mut bytes := 0
+    for id in keys(entries) {
+        if has_key(removed, id) == 0 {
+            retained[id] = entries[id]
+            bytes += byte_length(entries[id]["terms"])
+        }
+    }
+    return merge(compartment, {"search_index": merge(index, {"entries": retained, "encoded_bytes": bytes})})
+}
+
 func deadline_check(deadline) {
     if performance_now() >= deadline { throw("search deadline exceeded") }
 }

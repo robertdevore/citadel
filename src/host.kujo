@@ -18,14 +18,14 @@ export func derive(salt, passphrase) {
     return rpc("derive " + salt + " " + encode_base64(passphrase))
 }
 
-export func stream(op, key, context, source, path) {
+export func seal_stream(op, key, context, source, path, limit) {
     mut command := op + " " + key + " " + context + " "
     if op == "seal" || op == "seal-text" {
         command = command + encode_base64(source) + " "
     } else if op == "seal-bytes" {
         command = command + source + " "
     }
-    return stream_receipt(rpc(command + encode_base64(path)))
+    return stream_receipt(rpc(command + encode_base64(path) + " " + to_string(limit)))
 }
 
 export func stream_receipt(text) {

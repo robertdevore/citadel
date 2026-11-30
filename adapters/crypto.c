@@ -98,13 +98,13 @@ static int start_encrypted_stream(FILE *out, crypto_secretstream_xchacha20poly13
 }
 
 static int encrypt_stream(FILE *source, FILE *out, const unsigned char key[32], const char *context,
-                   crypto_hash_sha256_state *digest, unsigned long long *total) {
+                   crypto_hash_sha256_state *digest, unsigned long long *total, unsigned long long limit) {
     crypto_secretstream_xchacha20poly1305_state state;
     unsigned char plain[CHUNK];
     int ok = start_encrypted_stream(out, &state, key);
     while (ok) {
         size_t length = fread(plain, 1, sizeof plain, source);
-        if (ferror(source) || length + *total > MAX_OBJECT) {
+        if (ferror(source) || length + *total > limit) {
             ok = 0;
             break;
         }
@@ -132,7 +132,7 @@ static void report(FILE *reply, crypto_hash_sha256_state *digest, unsigned long 
 }
 
 int seal_object(const char *mode, const char *encoded_key, const char *context,
-                const char *encoded_source, const char *destination, FILE *reply) {
+                const char *encoded_source, const char *destination, unsigned long long limit, FILE *reply) {
     unsigned char key[32];
     size_t size = 0;
     int inline_text = strcmp(mode, "seal-text") == 0 || strcmp(mode, "seal-bytes") == 0;
@@ -146,6 +146,7 @@ int seal_object(const char *mode, const char *encoded_key, const char *context,
     value = decode_field(encoded_source, inline_text ? MAX_PREVIEW : 4096, &size);
     if (value == NULL) goto done;
     if (inline_text) {
+        if (size > limit) goto done;
         source = fmemopen(value, size > 0 ? size : 1, "rb");
         if (source != NULL && size == 0) goto done;
     } else if (strlen(value) == size) {
@@ -160,7 +161,7 @@ int seal_object(const char *mode, const char *encoded_key, const char *context,
         close(fd);
         goto done;
     }
-    ok = encrypt_stream(source, output, key, context, &digest, &total) &&
+    ok = encrypt_stream(source, output, key, context, &digest, &total, limit) &&
          fflush(output) == 0 && fsync(fd) == 0;
     if (fclose(output) != 0) ok = 0;
 done:

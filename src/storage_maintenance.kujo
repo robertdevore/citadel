@@ -1,0 +1,139 @@
+from storage import key_for, need_id, object_filename
+from storage_schema import retention_age
+from intelligence import record_for, summary
+from search import index_prune
+
+const MAX_BATCH := 128
+const REVIEW_MS := 300000
+
+func selection(scope, ids) {
+    if !is_array(ids) || len(ids) < 1 || len(ids) > MAX_BATCH { throw("invalid deletion batch") }
+    mut chosen := {}
+    for id in ids {
+        need_id(id)
+        record_for(scope, id)
+        if has_key(chosen, id) == 1 { throw("duplicate deletion selection") }
+        chosen[id] = true
+    }
+    return chosen
+}
+
+func aged_records(scope, cutoff) {
+    let records := scope["records"]
+    mut chosen := {}
+    for id in sort(keys(records)) {
+        if len(keys(chosen)) == MAX_BATCH { break }
+        if records[id]["created_ms"] <= cutoff { chosen[id] = true }
+    }
+    return chosen
+}
+
+func protected_records(scope, candidates) {
+    let records := scope["records"]
+    mut visited := {}
+    mut queue := []
+    for id in keys(records) {
+        if has_key(candidates, id) == 0 {
+            visited[id] = true
+            queue = push(queue, id)
+        }
+    }
+    mut cursor := 0
+    mut blocked := {}
+    while cursor < len(queue) {
+        let id := queue[cursor]
+        cursor += 1
+        for ref in records[id]["refs"] {
+            if has_key(visited, ref) == 0 {
+                record_for(scope, ref)
+                visited[ref] = true
+                blocked[ref] = true
+                queue = push(queue, ref)
+            }
+        }
+    }
+    return blocked
+}
+
+func review_message(session, scope, mode, ids, expiry) {
+    mut entries := []
+    for id in sort(keys(ids)) {
+        entries = push(entries, [id, sha256(to_json(record_for(scope, id)))])
+    }
+    return to_json(["citadel-deletion/v1", session["root"], session["epoch"], session["vault"],
+        scope["id"], scope["policy_version"], retention_age(scope), mode, expiry, entries])
+}
+
+export func deletion_review(session, scope, request) {
+    let mode := get_default(request, "mode", "selection")
+    let now := current_timestamp()
+    mut candidates := {}
+    if mode == "selection" { candidates = selection(scope, request["ids"]) }
+    else if mode == "retention" {
+        if has_key(request, "ids") == 1 { throw("retention selects expired records automatically") }
+        let age := retention_age(scope)
+        if age == 0 { throw("retention is disabled") }
+        candidates = aged_records(scope, now - age)
+    } else { throw("invalid deletion mode") }
+    let blocked := protected_records(scope, candidates)
+    if mode == "selection" && len(keys(blocked)) > 0 { throw("retained records reference the selection") }
+    mut allowed := {}
+    mut records := []
+    for id in sort(keys(candidates)) {
+        if has_key(blocked, id) == 0 {
+            allowed[id] = true
+            records = push(records, summary(record_for(scope, id)))
+        }
+    }
+    let expiry := now + REVIEW_MS
+    mut digest := ""
+    if len(records) > 0 {
+        digest = hmac_sha256(key_for(session["key"], "storage/record-delete"),
+            review_message(session, scope, mode, allowed, expiry))
+    }
+    return {"mode": mode, "scope": scope["id"], "ids": sort(keys(allowed)), "records": records,
+        "blocked_ids": sort(keys(blocked)), "expires_ms": expiry, "approval": digest}
+}
+
+export func apply_deletion(session, scope, request) {
+    let now := current_timestamp()
+    let mode := get_default(request, "mode", "selection")
+    let expiry := request["expires_ms"]
+    if request["confirmed"] != true || !contains(["selection", "retention"], mode) ||
+        !is_int(expiry) || expiry <= now || expiry - now > REVIEW_MS || !is_string(request["approval"]) {
+        throw("deletion requires a current reviewed selection")
+    }
+    let chosen := selection(scope, request["ids"])
+    if !hmac_sha256_verify(key_for(session["key"], "storage/record-delete"),
+        review_message(session, scope, mode, chosen, expiry), request["approval"]) {
+        throw("deletion differs from its reviewed selection")
+    }
+    if len(keys(protected_records(scope, chosen))) != 0 { throw("retained records now reference the selection") }
+    let age := retention_age(scope)
+    let records := scope["records"]
+    mut retained := {}
+    mut retired := get_default(scope, "retired_objects", [])
+    mut bytes := 0
+    for id in keys(records) {
+        let record := records[id]
+        if has_key(chosen, id) == 1 {
+            if mode == "retention" && (age == 0 || record["created_ms"] > now - age) {
+                throw("selected records are outside the retention threshold")
+            }
+            if record["kind"] == "document" {
+                retired = push(retired, object_filename(record["object"]))
+                bytes += record["object"]["bytes"]
+            }
+        } else {
+            let details := record["details"]
+            if record["kind"] == "document" && has_key(details, "same_digest") == 1 {
+                let duplicates := filter(details["same_digest"], func(ref) { return has_key(chosen, ref) == 0 })
+                retained[id] = merge(record, {"details": merge(details, {"same_digest": duplicates})})
+            } else { retained[id] = record }
+        }
+    }
+    let updated := merge(scope, {"records": retained, "retired_objects": retired,
+        "policy_version": scope["policy_version"] + 1, "approvals": {}})
+    return {"compartment": index_prune(updated, chosen), "ids": sort(keys(chosen)),
+        "original_bytes_removed": bytes, "pending_ciphertext": len(retired)}
+}

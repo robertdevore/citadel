@@ -330,14 +330,21 @@ static int rpc(char *line, FILE *reply) {
         return ok;
     }
     if ((count == 4 && (strcmp(op, "verify") == 0 || strcmp(op, "preview") == 0)) ||
-        (count == 5 && (strcmp(op, "seal") == 0 || strcmp(op, "seal-text") == 0 ||
+        ((count == 5 || count == 6) && (strcmp(op, "seal") == 0 || strcmp(op, "seal-text") == 0 ||
                         strcmp(op, "seal-bytes") == 0))) {
+        unsigned long long limit = MAX_OBJECT;
+        if (count == 6) {
+            if (strlen(fields[5]) == 0 || strlen(fields[5]) > 10 ||
+                strspn(fields[5], "0123456789") != strlen(fields[5])) return 0;
+            limit = strtoull(fields[5], NULL, 10);
+            if (limit > MAX_OBJECT) return 0;
+        }
         size_t length = 0;
-        char *path = decode_field(fields[count - 1], 4096, &length);
+        char *path = decode_field(fields[count == 4 ? 3 : 4], 4096, &length);
         int ok = 0;
         if (path != NULL && strlen(path) == length && path[0] == '/') {
             ok = count == 4 ? read_object(op, fields[1], fields[2], path, reply) :
-                 seal_object(op, fields[1], fields[2], fields[3], path, reply);
+                 seal_object(op, fields[1], fields[2], fields[3], path, limit, reply);
         }
         free(path);
         return ok;

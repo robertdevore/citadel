@@ -5,6 +5,8 @@ from terminal import terminal_operation, terminal_commands, prepare_terminal, co
     terminal_receipt, verify_terminal_receipt
 from registry import capabilities
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
+from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
+from storage_maintenance import apply_deletion, deletion_review
 from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
@@ -156,6 +158,15 @@ func courier_bundle_operation(session, compartment, request, command) {
                 courier_review_context(session, compartment, review, issued), request["review_token"]) {
             throw("Courier import needs a current reviewed manifest and unused package")
         }
+        mut added_bytes := 0
+        for item in pending {
+            let record := item["record"]
+            if record["kind"] == "document" {
+                if item["original"] == null { added_bytes += byte_length(record["body"]) }
+                else { added_bytes += item["original"]["bytes"] }
+            }
+        }
+        check_growth(session["catalog"], len(pending), added_bytes)
         mut updated := compartment
         mut records := compartment["records"]
         mut imported := []
@@ -401,6 +412,27 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if command == "storage-retention" {
+        if request["confirmed"] != true { throw("retention change requires confirmation") }
+        let update := merge(compartment, {"retention_age_ms": request["age_ms"],
+            "policy_version": compartment["policy_version"] + 1})
+        let age := retention_age(update)
+        with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            commit(session, with_compartment(session, update), command, id, id)
+        })
+        return {"compartment": id, "age_ms": age}
+    }
+    if command == "storage-delete-plan" { return deletion_review(session, compartment, request) }
+    if command == "storage-delete" {
+        let deletion := apply_deletion(session, compartment, request)
+        with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            commit(session, with_compartment(session, deletion["compartment"]), command, id, sha256(to_json(deletion["ids"])))
+        })
+        return {"deleted": deletion["ids"], "original_bytes_removed": deletion["original_bytes_removed"],
+            "pending_ciphertext": deletion["pending_ciphertext"]}
+    }
     if bundle_operation(command) { return courier_bundle_operation(session, compartment, request, command) }
     if automation_operation(command) { return operate_automation(session, compartment, request, command) }
     if command == "compartment-rotate-key" || command == "compartment-retire-ciphertext" {
@@ -603,6 +635,33 @@ func terminal_action(session, request, operation, surface, channel) {
 
 func authenticated(session, request, command) {
     if command == "vault-info" { return vault_information(session) }
+    if command == "storage-status" {
+        let catalog := session["catalog"]
+        return {"limits": current_limits(catalog), "usage": live_usage(catalog),
+            "retirement_pending": len(vault_retirement_plan(catalog)["objects"])}
+    }
+    if command == "storage-quota" {
+        if request["confirmed"] != true { throw("storage quota change requires confirmation") }
+        let limits := normalize_limits(request["limits"])
+        let catalog := merge(session["catalog"], {"storage_limits": limits})
+        with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            commit(session, catalog, command, "", session["vault"])
+        })
+        return {"limits": limits, "usage": live_usage(catalog)}
+    }
+    if command == "storage-validate" {
+        let catalog := session["catalog"]
+        let schema := verify_catalog_schema(catalog, session["vault"])
+        let deadline := performance_now() + 10000
+        mut indexes := 0
+        for scope in values(catalog["compartments"]) {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            verify_index(scope, deadline)
+            indexes += 1
+        }
+        return merge(verify_contents(session), {"schema": schema, "indexes_checked": indexes})
+    }
     if command == "verify" {
         let result := verify_contents(session)
         if has_key(request, "checkpoint") == 1 {
@@ -655,6 +714,7 @@ func authenticated(session, request, command) {
         return {"vault": session["vault"], "name": catalog["name"], "archived": catalog["archived"]}
     }
     if session["catalog"]["archived"] { throw("vault archived") }
+    if command == "storage-compact" { return vault_rotation(session, request, "vault-retire-ciphertext") }
     if command == "compartment-create" { return create_compartment(session, request) }
     if command == "vault-rotate-key" || command == "vault-retire-ciphertext" {
         return vault_rotation(session, request, command)

@@ -1,4 +1,5 @@
-from host import rpc, directory, new_directory, derive, stream, stream_receipt
+from host import rpc, directory, new_directory, derive, seal_stream, stream_receipt
+from storage_schema import check_growth, object_allowance
 
 export func opaque_id() { return reveal(secure_random_token(18)) }
 
@@ -81,6 +82,7 @@ func catalog_key(root_key, vault, version) {
 }
 
 export func save(session, catalog, wrap, overwrite) {
+    check_growth(catalog, 0, 0)
     let plaintext := to_json(catalog)
     if byte_length(plaintext) > 2500000 { throw("vault catalog limit reached") }
     let version := catalog["version"]
@@ -207,8 +209,8 @@ export func seal(session, compartment, id, source, acquisition) {
     mut op := "seal"
     if acquisition == "pasted-text" { op = "seal-text" }
     else if acquisition == "selected-file" { op = "seal-bytes" }
-    let receipt := stream(op, object_key(compartment, id), object_context(session, compartment, id),
-        source, temporary)
+    let receipt := seal_stream(op, object_key(compartment, id), object_context(session, compartment, id),
+        source, temporary, object_allowance(session["catalog"]))
     publish_object(temporary, path)
     sync_directory_beneath(objects, ".")
     return receipt
@@ -218,7 +220,8 @@ export func check_object(session, compartment, object, preview) {
     let binding := stream_binding(session, compartment, object)
     mut op := "verify"
     if preview { op = "preview" }
-    let receipt := stream(op, binding["key"], binding["context"], "", binding["path"])
+    let receipt := stream_receipt(rpc(op + " " + binding["key"] + " " + binding["context"] + " " +
+        encode_base64(binding["path"])))
     if receipt["sha256"] != object["sha256"] || receipt["bytes"] != object["bytes"] {
         throw("evidence digest mismatch")
     }

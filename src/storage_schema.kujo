@@ -1,0 +1,166 @@
+from policy import level
+
+const KINDS := ["document", "note", "entity", "claim", "relationship", "event", "finding",
+    "hypothesis", "gap", "dossier", "mission", "conversation"]
+const NO_LIMITS := {"records": null, "original_bytes": null}
+
+func identifier(value) {
+    if !is_string(value) || !regex_match(value, "^[A-Za-z0-9_-]{24}$") { throw("invalid stored identifier") }
+    return value
+}
+
+func integer_between(value, minimum, maximum) {
+    return is_int(value) && value >= minimum && value <= maximum
+}
+
+export func normalize_limits(limits) {
+    if !is_dict(limits) { throw("storage limits must be an object") }
+    for key in keys(limits) {
+        if !contains(["records", "original_bytes"], key) { throw("unknown storage limit") }
+    }
+    let records := get_default(limits, "records", null)
+    let bytes := get_default(limits, "original_bytes", null)
+    if (records != null && !integer_between(records, 0, 100000)) ||
+        (bytes != null && !integer_between(bytes, 0, 68719476736)) {
+        throw("invalid storage limit")
+    }
+    return {"records": records, "original_bytes": bytes}
+}
+
+export func current_limits(catalog) {
+    return normalize_limits(get_default(catalog, "storage_limits", NO_LIMITS))
+}
+
+export func live_usage(catalog) {
+    mut records := 0
+    mut originals := 0
+    mut bytes := 0
+    for scope in values(catalog["compartments"]) {
+        records += len(keys(scope["records"]))
+        for record in values(scope["records"]) {
+            if record["kind"] == "document" {
+                let size := record["object"]["bytes"]
+                if !integer_between(size, 0, 2147483648) { throw("invalid stored object size") }
+                originals += 1
+                bytes += size
+            }
+        }
+    }
+    return {"records": records, "originals": originals, "original_bytes": bytes}
+}
+
+export func check_growth(catalog, extra_records, extra_bytes) {
+    if has_key(catalog, "storage_limits") == 0 { return }
+    let limits := current_limits(catalog)
+    if limits["records"] == null && limits["original_bytes"] == null { return }
+    let usage := live_usage(catalog)
+    if (limits["records"] != null && usage["records"] + extra_records > limits["records"]) ||
+        (limits["original_bytes"] != null && usage["original_bytes"] + extra_bytes > limits["original_bytes"]) {
+        throw("vault storage quota exceeded")
+    }
+}
+
+export func object_allowance(catalog) {
+    check_growth(catalog, 1, 0)
+    let limit := current_limits(catalog)["original_bytes"]
+    if limit == null { return 2147483648 }
+    let remaining := limit - live_usage(catalog)["original_bytes"]
+    if remaining > 2147483648 { return 2147483648 }
+    return remaining
+}
+
+export func retention_age(scope) {
+    let age := get_default(scope, "retention_age_ms", 0)
+    if age != 0 && !integer_between(age, 1000, 315360000000) { throw("invalid retention age") }
+    if !is_int(age) { throw("invalid retention age") }
+    return age
+}
+
+func name(value) {
+    return is_string(value) && byte_length(value) > 0 && byte_length(value) <= 180
+}
+
+func valid_record(record, id, scope, records) {
+    if !is_dict(record) || record["version"] != 1 || record["id"] != id || record["scope"] != scope["id"] ||
+        !contains(KINDS, record["kind"]) || !name(record["title"]) || !is_string(record["body"]) ||
+        !is_int(record["created_ms"]) || record["created_ms"] < 1 ||
+        !is_array(record["refs"]) || len(record["refs"]) > 32 || !is_dict(record["details"]) ||
+        level(record["classification"]) < level(scope["floor"]) {
+        throw("invalid record schema")
+    }
+    identifier(id)
+    for ref in record["refs"] {
+        identifier(ref)
+        if ref == id || has_key(records, ref) == 0 ||
+            level(records[ref]["classification"]) > record["classification"] { throw("invalid stored reference") }
+    }
+    let prior := get_default(record, "previous_revision", "")
+    if prior != "" && (!contains(record["refs"], prior) || records[prior]["kind"] != record["kind"]) {
+        throw("invalid record revision")
+    }
+    let details := record["details"]
+    if record["kind"] == "relationship" {
+        for key in ["from", "to"] {
+            let endpoint := identifier(details[key])
+            if !contains(record["refs"], endpoint) || records[endpoint]["kind"] != "entity" {
+                throw("invalid stored relationship")
+            }
+        }
+    }
+    if contains(["claim", "hypothesis"], record["kind"]) {
+        for key in ["support", "contradiction"] {
+            let refs := get_default(details, key, [])
+            if !is_array(refs) || len(refs) > 16 { throw("invalid stored evidence references") }
+            for ref in refs {
+                if !contains(record["refs"], identifier(ref)) || records[ref]["kind"] != "document" {
+                    throw("invalid stored evidence reference")
+                }
+            }
+        }
+    }
+}
+
+export func verify_catalog_schema(catalog, vault) {
+    if !is_dict(catalog) || !contains([1, 2], catalog["version"]) || catalog["vault"] != identifier(vault) ||
+        !name(catalog["name"]) || !is_bool(catalog["archived"]) || !is_int(catalog["created_ms"]) ||
+        catalog["created_ms"] < 1 || !is_dict(catalog["compartments"]) || !is_array(catalog["ledger"]) {
+        throw("invalid vault schema")
+    }
+    mut physical_ids := {}
+    let scopes := catalog["compartments"]
+    for id in keys(scopes) {
+        let scope := scopes[id]
+        if !is_dict(scope) || scope["id"] != identifier(id) || !name(scope["name"]) ||
+            !is_bool(scope["locked"]) || !integer_between(scope["policy_version"], 1, 2147483647) ||
+            !is_dict(scope["records"]) || !is_dict(scope["approvals"]) ||
+            !is_string(scope["key"]) || !regex_match(scope["key"], "^[A-Za-z0-9_-]{43}$") {
+            throw("invalid compartment schema")
+        }
+        level(scope["floor"])
+        retention_age(scope)
+        let records := scope["records"]
+        for key in keys(records) {
+            let record := records[key]
+            valid_record(record, key, scope, records)
+            if record["kind"] == "document" {
+                let object := record["object"]
+                if !is_dict(object) || object["id"] != key || !integer_between(object["bytes"], 0, 2147483648) ||
+                    !is_string(object["sha256"]) || !regex_match(object["sha256"], "^[0-9a-f]{64}$") {
+                    throw("invalid document integrity metadata")
+                }
+                let physical := identifier(get_default(object, "storage_id", object["id"]))
+                if has_key(physical_ids, physical) == 1 { throw("duplicate physical object") }
+                physical_ids[physical] = true
+            }
+        }
+        let retired := get_default(scope, "retired_objects", [])
+        if !is_array(retired) { throw("invalid retirement inventory") }
+        for file in retired {
+            identifier(file)
+            if has_key(physical_ids, file) == 1 { throw("duplicate physical object") }
+            physical_ids[file] = true
+        }
+    }
+    check_growth(catalog, 0, 0)
+    return {"schema_version": catalog["version"], "compartments": len(keys(scopes)), "usage": live_usage(catalog)}
+}
