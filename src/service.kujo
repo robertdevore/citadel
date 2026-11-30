@@ -5,6 +5,7 @@ from terminal import terminal_operation, terminal_commands, prepare_terminal, co
     terminal_receipt, verify_terminal_receipt
 from registry import capabilities
 from information import information_contract, information_vault, information_scoped, information_package, information_backup
+from workstation import workstation_overview
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
 from storage_maintenance import apply_deletion, deletion_review
@@ -466,7 +467,14 @@ func scoped(session, request, command) {
             bounded_integer(request, "offset", 0, 0, 100000),
             bounded_integer(request, "limit", 40, 1, 100))
     }
-    if command == "inspect" { return record_for(compartment, request["id"]) }
+    if command == "inspect" {
+        let record := record_for(compartment, request["id"])
+        if get_default(request, "include_model", false) == true {
+            let fields := {"type": record["kind"], "id": record["id"]}
+            return merge(record, {"model": information_scoped(session, compartment, fields, "model-read")})
+        }
+        return record
+    }
     if command == "search" {
         let budget := bounded_integer(request, "budget_ms", 4000, 100, 5000)
         return query_records(compartment, request, bounded_integer(request, "limit", 20, 1, 40),
@@ -650,6 +658,7 @@ func terminal_action(session, request, operation, surface, channel) {
 
 func authenticated(session, request, command) {
     if command == "vault-info" { return vault_information(session) }
+    if command == "workstation-overview" { return workstation_overview(session, request) }
     if command == "model-read" && request["type"] == "vault" {
         if get_default(request, "id", session["vault"]) != session["vault"] { throw("information vault mismatch") }
         return information_vault(session)

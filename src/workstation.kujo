@@ -1,0 +1,103 @@
+from automation import operate_automation
+from intelligence import summary
+from protection import load_protection
+from storage import active_compartment
+from storage_schema import current_limits
+
+func pending_authorizations(session, scope, state, now) {
+    let version := scope["policy_version"]
+    let epoch := session["epoch"]
+    let candidates := concat(values(scope["approvals"]), values(get_default(scope, "courier_bundles", {})))
+    mut ready := []
+    for ticket in candidates {
+        mut current := get_default(ticket, "session_epoch", "initial") == epoch
+        if ticket["operation"] == "analyst" {
+            current = !state["offline"] && get_default(ticket, "provider_epoch", "initial") == state["provider_epoch"]
+        }
+        if ticket["state"] == "pending" && ticket["policy_version"] == version &&
+            current && ticket["expires_ms"] > now {
+            ready = push(ready, {"id": ticket["id"], "operation": ticket["operation"],
+                "expires_ms": ticket["expires_ms"], "classification": get_default(ticket, "classification", null)})
+        }
+    }
+    return ready
+}
+
+func scoped_activity(catalog, id) {
+    let entries := catalog["ledger"]
+    mut result := []
+    mut cursor := len(entries) - 1
+    while cursor >= 0 && len(result) < 6 {
+        let entry := entries[cursor]
+        if entry["scope"] == id {
+            result = push(result, {"sequence": entry["sequence"], "action": entry["action"],
+                "timestamp_ms": entry["timestamp_ms"]})
+        }
+        cursor -= 1
+    }
+    return result
+}
+
+func describe_scope(session, scope) {
+    let now := current_timestamp()
+    mut kinds := {}
+    mut bytes := 0
+    mut times := []
+    mut groups := {}
+    let records := scope["records"]
+    for id in sort(keys(records)) {
+        let record := records[id]
+        let kind := record["kind"]
+        kinds[kind] = get_default(kinds, kind, 0) + 1
+        if kind == "document" { bytes += record["object"]["bytes"] }
+        let stamp := to_string(record["created_ms"])
+        if has_key(groups, stamp) == 0 { times = push(times, record["created_ms"]) }
+        groups[stamp] = push(get_default(groups, stamp, []), id)
+    }
+    let sorted := sort(times)
+    mut recent := []
+    mut cursor := len(sorted) - 1
+    while cursor >= 0 && len(recent) < 8 {
+        for id in groups[to_string(sorted[cursor])] {
+            if len(recent) == 8 { break }
+            recent = push(recent, summary(records[id]))
+        }
+        cursor -= 1
+    }
+    let state := load_protection(session["root"])
+    let enabled := get_default(scope, "model_enabled", false)
+    let pending := pending_authorizations(session, scope, state, now)
+    let jobs := operate_automation(session, scope, {}, "automation-list")["automations"]
+    mut workflows := []
+    mut due := 0
+    for job in jobs {
+        if job["enabled"] && job["next_ms"] <= now { due += 1 }
+        let last := job["last_result"]
+        mut status := null
+        if last != null { status = last["status"] }
+        workflows = push(workflows, {"id": job["id"], "name": job["name"], "workflow": job["workflow"],
+            "state": job["state"], "next_ms": job["next_ms"], "last_status": status})
+    }
+    mut analyst := "disabled-by-policy"
+    if state["offline"] { analyst = "offline" }
+    else if enabled { analyst = "local-provider-permitted" }
+    return {"id": scope["id"], "name": scope["name"], "classification": scope["floor"],
+        "policy_version": scope["policy_version"], "analyst": analyst, "model_enabled": enabled, "total": len(keys(records)),
+        "original_bytes": bytes, "counts": kinds, "recent": recent,
+        "pending_count": len(pending), "pending": slice(pending, 0, min(25, len(pending))),
+        "workflows": workflows, "workflows_due": due, "activity": scoped_activity(session["catalog"], scope["id"])}
+}
+
+export func workstation_overview(session, request) {
+    let catalog := session["catalog"]
+    let selected := get_default(request, "compartment", "")
+    let scope := {"id": session["vault"], "name": catalog["name"], "storage_format": catalog["version"],
+        "archived": catalog["archived"], "recovery_enabled": get_default(session["wrap"], "recovery", "") != "",
+        "storage_limits": current_limits(catalog)}
+    mut data := null
+    if selected != "" {
+        if catalog["archived"] { throw("vault archived") }
+        data = describe_scope(session, active_compartment(session, selected))
+    }
+    return {"vault": scope, "compartment": data}
+}
