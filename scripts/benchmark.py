@@ -1,5 +1,6 @@
 """Single-host development benchmark with synthetic data and isolated credentials."""
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -53,8 +54,13 @@ def measure_native_stream(directory, size_mib, repetitions):
     output = directory / "sealed-stream"
     write_fixture(source, size_mib)
     runtime = shutil.which("kujo")
-    if not runtime:
-        raise RuntimeError("Kujo is required")
+    if not runtime or subprocess.check_output([runtime, "--version"], text=True, timeout=5).strip() != "kujo 1.10.0":
+        raise RuntimeError("Kujo 1.10.0 is required")
+    digest = hashlib.sha256()
+    with source.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    expected = digest.hexdigest()
     seal, verify = [], []
     for _ in range(repetitions):
         try:
@@ -62,6 +68,8 @@ def measure_native_stream(directory, size_mib, repetitions):
                        "--untrusted", "--allow-clock", "--allow-random", REPO / "scripts/encryption-benchmark.kujo",
                        "--", source, output, str(size_mib * (1 << 20))]
             result = json.loads(subprocess.check_output(command, text=True, timeout=60, cwd=REPO))
+            if result["sha256"] != expected:
+                raise RuntimeError("native ciphertext verification disagreed with the source digest")
             seal.append(result["seal_ms"] / 1000)
             verify.append(result["verify_ms"] / 1000)
         finally:
