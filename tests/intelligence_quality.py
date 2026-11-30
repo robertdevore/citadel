@@ -6,7 +6,10 @@ import sys
 
 from integration import CitadelTests, MODEL, REPO
 
-DATASET = REPO / "evals/fixtures/intelligence-quality.json"
+DATASETS = {
+    "north-pier": REPO / "evals/fixtures/intelligence-quality.json",
+    "holdout": REPO / "evals/fixtures/analyst-holdout.json",
+}
 MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
 
 
@@ -210,12 +213,13 @@ def evaluate_records(call, originals, scope, other):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=MODELS, help="score selection with an already running local-only Ollama")
+    parser.add_argument("--dataset", choices=DATASETS, default="north-pier")
     args = parser.parse_args()
-    data = json.loads(DATASET.read_text(encoding="utf-8"))
+    data = json.loads(DATASETS[args.dataset].read_text(encoding="utf-8"))
     harness = CitadelTests()
     try:
         harness.setUp()
-        scope = harness.call("compartment-create", name="Fictional north pier sources", classification=0)["id"]
+        scope = harness.call("compartment-create", name="Synthetic evaluation sources", classification=0)["id"]
         originals = load_documents(harness.call, data["documents"], scope, harness.other)
         if args.model:
             harness.call("compartment-policy", compartment=scope, model_enabled=True)
@@ -231,7 +235,7 @@ def main():
                           and row["selection"]["false_positive"] == 0
                           and row["selection"]["false_negative"] == 0
                           and row["expected_abstention"] == row["observed_abstention"] for row in questions)
-        else:
+        elif args.dataset == "north-pier":
             documents, extraction = measure_documents(
                 harness.call, data["documents"], originals, scope, harness.other)
             records = evaluate_records(harness.call, originals, scope, harness.other)
