@@ -13,7 +13,7 @@ from storage import active_compartment, check_object, create, key_for, label, ne
 from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
 from storage_maintenance import apply_deletion, deletion_review
 from policy import authorized, destination_allowed, effective, level
-from documents import process_document, verify_derivation
+from documents import process_document, verify_derivation, exchange_document
 from examination import document_examination, document_annotation, document_raster_preview
 from reports import make_report, report_listing, report_review, change_report_review, report_export, is_report,
     require_report_approval
@@ -24,7 +24,8 @@ from recovery import verify_contents, backup, recover
 from analyst import plan, invoke_guarded, analyst_profile
 from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open, seal_bundle, open_bundle
 from courier_bundle import bundle_operation, make_bundle, validate_bundle, bundle_review, prepare_bundle_import, materialize_bundle_record
-from overwatch import inspect_overwatch
+from overwatch import inspect_overwatch, inspect_signed_overwatch, overwatch_projection, overwatch_record_requests,
+    overwatch_evidence_link, matched_overwatch_evidence
 from original_export import original_ticket, original_plan, publish_original
 from search import index_insert, rebuild_index, drop_index, verify_index, query_records, search_records
 from intelligence import graph, intelligence_record, list_records, record_for, summary, timeline, assess_claim, revise_record, mission_brief_record
@@ -46,16 +47,22 @@ func with_compartment(session, compartment) {
     return merge(session["catalog"], {"compartments": compartments})
 }
 
-func add_record(session, compartment, record) {
+func stage_records(session, compartment, additions) {
     mut records := compartment["records"]
-    records[record["id"]] = record
+    for record in additions { records[record["id"]] = record }
     let stored := merge(compartment, {"records": records})
     mut catalog := with_compartment(session, stored)
     if byte_length(to_json(catalog)) < 2350000 {
-        let indexed := with_compartment(session, index_insert(stored, record))
+        mut indexed_scope := stored
+        for record in additions { indexed_scope = index_insert(indexed_scope, record) }
+        let indexed := with_compartment(session, indexed_scope)
         if byte_length(to_json(indexed)) < 2400000 { catalog = indexed }
     }
-    commit(session, catalog, "record.add", compartment["id"], record["id"])
+    return catalog
+}
+
+func add_record(session, compartment, record) {
+    commit(session, stage_records(session, compartment, [record]), "record.add", compartment["id"], record["id"])
     return summary(record)
 }
 
@@ -72,7 +79,7 @@ func create_compartment(session, request) {
     return {"id": id, "name": name, "classification": floor}
 }
 
-func import_document(session, compartment, request, acquisition, provenance) {
+func prepare_document(session, compartment, request, acquisition, provenance, projection) {
     let title := label(request["title"])
     let source := request["source"]
     if !is_string(source) || byte_length(source) == 0 { throw("document source is required") }
@@ -111,7 +118,9 @@ func import_document(session, compartment, request, acquisition, provenance) {
     let id := opaque_id()
     let receipt := seal(session, compartment, id, source, acquisition)
     let object := {"id": id, "bytes": receipt["bytes"], "sha256": receipt["sha256"]}
-    let derived := process_document(session, compartment, object, filename)
+    mut derived := {}
+    if projection == null { derived = process_document(session, compartment, object, filename) }
+    else { derived = exchange_document(object, projection) }
     let extension := lower(path_extension(filename))
     mut document_type := "opaque"
     if regex_match(extension, "^[a-z0-9][a-z0-9_-]{0,31}$") { document_type = extension }
@@ -133,7 +142,91 @@ func import_document(session, compartment, request, acquisition, provenance) {
         "scope": compartment["id"], "object": object, "status": "preserved",
         "refs": [], "details": details, "information_origin": origin}
     if previous != "" { record = merge(record, {"refs": [previous], "previous_revision": previous}) }
-    return merge(add_record(session, compartment, record), {"object": object, "details": details})
+    return record
+}
+
+func import_document(session, compartment, request, acquisition, provenance) {
+    let record := prepare_document(session, compartment, request, acquisition, provenance, null)
+    return merge(add_record(session, compartment, record), {"object": record["object"], "details": record["details"]})
+}
+
+func prior_overwatch(compartment, digest) {
+    for entry in values(compartment["records"]) {
+        if entry["kind"] == "document" && get_default(entry["details"], "exchange_digest", "") == digest {
+            return entry["id"]
+        }
+    }
+    return ""
+}
+
+func overwatch_selection(compartment, request) {
+    let source := request["source"]
+    if !is_string(source) || byte_length(source) == 0 || byte_length(source) > 131072 { throw("invalid Overwatch input size") }
+    let envelope := parse_json(source)
+    if !is_dict(envelope) { throw("invalid Overwatch envelope") }
+    let digest := request["expected_digest"]
+    let classification := effective(get_default(request, "classification", 2), to_int(max(compartment["floor"], 2)), [])
+    if get_default(envelope, "schema", "") == "overwatch.environment-summary/v1" {
+        let provenance := inspect_overwatch(source, digest)
+        return {"classification": classification, "provenance": provenance, "payload": null}
+    }
+    return merge(inspect_signed_overwatch(source, envelope, digest, get_default(request, "share_key", "")),
+        {"classification": classification})
+}
+
+func review_overwatch(compartment, request) {
+    let selection := overwatch_selection(compartment, request)
+    let digest := selection["provenance"]["exchange_digest"]
+    let payload := selection["payload"]
+    mut preview := "Legacy aggregate summary with a verified digest."
+    if payload != null { preview = overwatch_projection(payload) }
+    return {"classification": selection["classification"], "details": selection["provenance"],
+        "authenticated": payload != null, "already_imported": prior_overwatch(compartment, digest) != "", "preview": preview}
+}
+
+func import_overwatch(session, compartment, request) {
+    if request["authorized"] != true { throw("Overwatch import requires authorization") }
+    let selection := overwatch_selection(compartment, request)
+    let digest := selection["provenance"]["exchange_digest"]
+    let repeated := prior_overwatch(compartment, digest)
+    if repeated != "" { return {"duplicate": true, "id": repeated} }
+    let classification := selection["classification"]
+    let imported := merge(request, {"classification": classification})
+    let payload := selection["payload"]
+    mut provenance := selection["provenance"]
+    if payload == null { return import_document(session, compartment, imported, "pasted-text", provenance) }
+    if payload["kind"] == "evidence" {
+        let link := overwatch_evidence_link(session, compartment, payload, payload["records"][0]["ref"])
+        if link != "" { provenance = merge(provenance, {"exchange_evidence_link": link}) }
+    }
+    let projection := overwatch_projection(payload)
+    let templates := overwatch_record_requests(payload, digest, classification, label(request["title"]), projection)
+    check_growth(session["catalog"], 1 + len(templates), byte_length(request["source"]))
+    require_vault_open(session["root"], session["vault"], session["epoch"])
+    let original := prepare_document(session, compartment, imported, "pasted-text", provenance, projection)
+    let id := original["id"]
+    mut table := compartment["records"]
+    table[id] = original
+    let parent := merge(compartment, {"records": table})
+    mut registered := []
+    for template in templates {
+        mut details := merge(template["details"], {"source_document": id})
+        if template["kind"] == "finding" {
+            let item := payload["records"][details["source_row"] - 1]
+            let link := overwatch_evidence_link(session, compartment, payload, item["ref"])
+            if link != "" { details = merge(details, {"exchange_evidence_link": link}) }
+        }
+        let bound := merge(template, {"refs": [id], "details": details})
+        let row := intelligence_record(parent, bound)
+        registered = push(registered, merge(row, {"information_origin": "overwatch-projection"}))
+    }
+    let catalog := stage_records(session, compartment, concat([original], registered))
+    with_protection_lock(session["root"], func() {
+        require_vault_open(session["root"], session["vault"], session["epoch"])
+        commit(session, catalog, "overwatch.import", compartment["id"], id)
+    })
+    return merge(summary(original), {"duplicate": false, "object": original["object"], "details": original["details"],
+        "registered": map(registered, func(row) { return summary(row) })})
 }
 
 func preview_export(record, operation) {
@@ -619,6 +712,10 @@ func scoped(session, request, command) {
     }
     if command == "inspect" {
         mut record := record_for(compartment, request["id"])
+        if record["kind"] == "finding" && get_default(record, "information_origin", "") == "overwatch-projection" &&
+            get_default(request, "include_examination", false) == true {
+            record = merge(record, {"overwatch_evidence": matched_overwatch_evidence(compartment, record["id"])})
+        }
         if is_report(record) { record = merge(record, {"report_review": report_review(compartment, record["id"])}) }
         if record["kind"] == "document" && get_default(request, "include_examination", false) == true {
             let model := information_scoped(session, compartment, {"type": "document", "id": record["id"]}, "model-read")
@@ -690,17 +787,9 @@ func scoped(session, request, command) {
             merge(provenance, {"acquisition": "courier-package", "origin": received["origin"],
                 "origin_digest": received["sha256"]}))
     }
-    if command == "overwatch-import" {
-        if request["authorized"] != true { throw("Overwatch import requires authorization") }
-        let provenance := inspect_overwatch(request["source"], request["expected_digest"])
-        for record in values(compartment["records"]) {
-            if get_default(record["details"], "exchange_digest", "") == provenance["exchange_digest"] {
-                return {"duplicate": true, "id": record["id"]}
-            }
-        }
-        let imported := merge(request, {"classification": effective(get_default(request, "classification", 2), 2, [])})
-        return import_document(session, compartment, imported, "pasted-text", provenance)
-    }
+    if command == "overwatch-review" { return review_overwatch(compartment, request) }
+    if command == "overwatch-import" { return import_overwatch(session, compartment, request) }
+    if command == "overwatch-evidence" { return matched_overwatch_evidence(compartment, request["id"]) }
     if command == "mission-brief" {
         return add_record(session, compartment, mission_brief_record(compartment, request["id"], request["title"]))
     }

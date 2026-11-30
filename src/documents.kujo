@@ -270,6 +270,10 @@ func stored(object, status) {
         "source_sha256": object["sha256"], "text_sha256": sha256(""), "segments": []}}
 }
 
+export func exchange_document(object, text) {
+    return receipt(object, "overwatch-citadel-exchange/v1", [{"part": "approved-aggregate", "text": text}])
+}
+
 export func process_document(session, compartment, object, filename) {
     let format := lower(path_extension(filename))
     if has_key(FORMATS, format) == 1 {

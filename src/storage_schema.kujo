@@ -3,7 +3,7 @@ from policy import level
 const KINDS := ["document", "note", "entity", "claim", "relationship", "event", "finding",
     "hypothesis", "gap", "dossier", "mission", "conversation"]
 const NO_LIMITS := {"records": null, "original_bytes": null}
-const ORIGINS := ["operator-entry", "operator-import", "courier-import", "overwatch-import",
+const ORIGINS := ["operator-entry", "operator-import", "courier-import", "overwatch-import", "overwatch-projection",
     "deterministic-mission-brief", "operator-document-annotation", "deterministic-intelligence-report", "analyst-report-draft"]
 
 func identifier(value) {
@@ -87,6 +87,7 @@ export func stored_origin(record) {
     let origin := record["information_origin"]
     if !contains(ORIGINS, origin) ||
         (contains(["operator-import", "overwatch-import"], origin) && record["kind"] != "document") ||
+        (origin == "overwatch-projection" && !contains(["dossier", "finding", "event", "entity"], record["kind"])) ||
         (origin == "deterministic-mission-brief" && record["kind"] != "dossier") ||
         (origin == "operator-document-annotation" && record["kind"] != "note") ||
         (origin == "deterministic-intelligence-report" && record["kind"] != "dossier") ||
@@ -112,7 +113,7 @@ func valid_record(record, id, scope, records) {
         throw("invalid record schema")
     }
     identifier(id)
-    stored_origin(record)
+    let origin := stored_origin(record)
     for ref in record["refs"] {
         identifier(ref)
         if ref == id || has_key(records, ref) == 0 ||
@@ -123,6 +124,14 @@ func valid_record(record, id, scope, records) {
         throw("invalid record revision")
     }
     let details := record["details"]
+    if origin == "overwatch-projection" {
+        let source := identifier(details["source_document"])
+        if record["refs"] != [source] || has_key(records, source) == 0 ||
+            get_default(records[source], "information_origin", "") != "overwatch-import" ||
+            records[source]["details"]["exchange_digest"] != details["exchange_digest"] {
+            throw("invalid Overwatch projection reference")
+        }
+    }
     if record["kind"] == "relationship" {
         for key in ["from", "to"] {
             let endpoint := identifier(details[key])

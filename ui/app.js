@@ -388,7 +388,15 @@ async function inspect(id, initial) {
       action("Import file version", () => openEditor("file", item)));
     article.append(controls, renderDocumentExamination(item, compartment, marker, initial));
   } else if (item.report_review) article.append(renderReport(item, compartment, marker));
-  else article.append(element("p", item.body || "No text available."));
+  else {
+    article.append(element("p", item.body || "No text available."));
+    if (item.overwatch_evidence) {
+      const evidence = section("Matched Overwatch evidence");
+      populateRows(evidence, item.overwatch_evidence.evidence.map(document => row(document)),
+        "No signed evidence packets are linked to this finding.");
+      article.append(evidence);
+    }
+  }
   byId("results").querySelector(".record-view")?.remove();
   byId("results").prepend(article);
   if (initial) heading.focus();
