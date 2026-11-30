@@ -582,6 +582,26 @@ class WorkstationTests(unittest.TestCase):
         self.assertTrue(any(edge["from"] == claim and edge["to"] == first for edge in data("lineage")["edges"]))
         self.assertTrue(any(edge["from"] == first and edge["to"] == claim for edge in data("information-flow")["edges"]))
         self.assertEqual([(edge["from"], edge["to"]) for edge in data("versions")["edges"]], [(revision, note)])
+        page = data("lineage", limit=1)
+        self.assertEqual(page["page"]["items"], 1)
+        all_links = []
+        while True:
+            self.assertLessEqual(len(page["nodes"]), 2)
+            self.assertEqual(len(page["edges"]), 1)
+            edge = page["edges"][0]
+            all_links.append((edge["from"], edge["to"], edge["record"]["id"]))
+            offset = page["page"]["next_offset"]
+            if offset is None:
+                break
+            page = data("lineage", limit=1, offset=offset, revision=page["page"]["revision"])
+        scoped_links = [(edge["from"], edge["to"], edge["record"]["id"])
+                        for edge in data("lineage")["edges"]]
+        self.assertEqual(all_links, scoped_links)
+        data("lineage", limit=0, expected=400)
+        data("lineage", limit=61, expected=400)
+        data("lineage", limit=1, offset=1, expected=400)
+        cursor = data("lineage", limit=1)["page"]["revision"]
+        data("lineage", limit=1, offset=1, revision=cursor, record=first, expected=400)
         [reading] = data("corroboration")["rows"]
         self.assertEqual((reading["supporting"], reading["contradicting"], reading["shared"]), (1, 1, 0))
         self.assertEqual(data("contradictions")["rows"][0]["id"], claim)
@@ -609,6 +629,12 @@ class WorkstationTests(unittest.TestCase):
                                       env={**os.environ, "CITADEL_HOME": self.tmp.name})
             self.assertEqual(response.returncode, 0, response.stdout + response.stderr)
             return json.loads(response.stdout)["result"]
+
+        cli("record-add", compartment=other, kind="note", title="Outside mutation")
+        data("lineage", limit=1, offset=1, revision=cursor)
+        extra = cli("record-add", kind="note", title="Graph refresh fixture", refs=[first])
+        data("lineage", limit=1, offset=1, revision=cursor, expected=400)
+        self.assertEqual(data("lineage", limit=1)["edges"][0]["record"]["id"], extra["id"])
 
         ticket = cli("export-propose", id=first, destination="local-stdout")
         cli("export-approve", id=ticket["id"], sha256=ticket["sha256"], destination="local-stdout")
@@ -1263,6 +1289,80 @@ class WorkstationTests(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1" and CHROME.exists(),
+                         "requires local Chrome and CITADEL_BROWSER_TEST=1")
+    def test_browser_graph_progressive_pages(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        access = {"passphrase": "synthetic progressive graph passphrase"}
+        authorization = {"Authorization": "Bearer " + self.token}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **authorization)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Graph benchmark")["vault"]
+        compartment = call("compartment-create", name="Graph fixture", classification=0)["id"]
+        isolated = call("compartment-create", name="Empty graph", classification=0)["id"]
+        identifiers = [
+            call("record-add", compartment=compartment, kind="entity", title=f"Graph fixture {i:02}")["id"]
+            for i in range(28)
+        ]
+        for i in range(4):
+            pair = identifiers[20 + i * 2:22 + i * 2]
+            call("record-add", compartment=compartment, kind="relationship", title=f"Graph link {i}",
+                 refs=pair, details={"from": pair[0], "to": pair[1], "relation": "observed with"})
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.goto(self.url)
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(compartment)
+            page.get_by_role("heading", name="Recent records", exact=True).wait_for()
+
+            def measure(selector, label):
+                return page.evaluate("""({selector, label}) => new Promise((resolve, reject) => {
+                    const target = document.querySelector("#results");
+                    const start = performance.now();
+                    const timeout = setTimeout(() => {
+                        observer.disconnect();
+                        reject(new Error("graph view did not become ready"));
+                    }, 10000);
+                    const observer = new MutationObserver(() => {
+                        const graph = target.querySelector(".network-picture");
+                        const range = target.querySelector(".search-pages span");
+                        if (!graph || range?.textContent !== label) return;
+                        clearTimeout(timeout);
+                        observer.disconnect();
+                        requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - start)));
+                    });
+                    observer.observe(target, {subtree: true, childList: true, characterData: true});
+                    document.querySelector(selector).click();
+                })""", {"selector": selector, "label": label})
+
+            opened = measure('nav button[data-view="graph"]', "Graph entries 1–24")
+            expect(page.get_by_text("Graph link 3", exact=True)).to_be_visible()
+            expect(page.get_by_text("Graph fixture 00", exact=True)).to_have_count(0)
+            lengths = []
+            repeats = 7 if os.environ.get("CITADEL_GRAPH_BENCHMARK") == "1" else 1
+            for _ in range(repeats):
+                lengths.append(measure(".search-pages button:last-child", "Graph entries 25–32"))
+                expect(page.get_by_role("button", name="Next graph page")).to_be_disabled()
+                expect(page.get_by_text("Graph fixture 00", exact=True)).to_be_visible()
+                expect(page.get_by_text("Graph link 3", exact=True)).to_have_count(0)
+                measure(".search-pages button:first-child", "Graph entries 1–24")
+            page.locator("#compartment").select_option(isolated)
+            expect(page.get_by_text("No records for this dataset.")).to_be_visible()
+            expect(page.locator(".network-picture")).to_have_count(0)
+            expect(page.get_by_role("button", name="Next graph page")).to_be_hidden()
+            if os.environ.get("CITADEL_GRAPH_BENCHMARK") == "1":
+                print(json.dumps({"chrome_version": browser.version, "viewport": [1440, 960],
+                                  "graph_items": 32, "page_size": 24, "opened_ms": round(opened, 3),
+                                  "next_page_ms": [round(sample, 3) for sample in lengths]}))
+            browser.close()
+
 
 def header(headers, key):
     return next((value for name, value in headers.items() if name.lower() == key), None)
@@ -1277,6 +1377,7 @@ class http_connection(http.client.HTTPConnection):
 
     def __exit__(self, *_):
         self.close()
+
 
 
 if __name__ == "__main__":

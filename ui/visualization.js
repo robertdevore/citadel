@@ -18,6 +18,9 @@ const visualizationDatasets = {
   authorizations: ["Authorization history", "Scoped proposal and approval actions in the authenticated vault activity ledger."],
 };
 
+const networkDatasets = new Set(["relationships", "lineage", "information-flow", "versions"]);
+const networkPageSize = 24;
+
 function networkPicture(nodes, edges, scale) {
   const width = 850;
   const height = Math.max(330, 140 + nodes.length * 3);
@@ -73,15 +76,21 @@ function networkPicture(nodes, edges, scale) {
     }
   }
   draw();
+  let highlighted;
+  function highlight(match) {
+    if (highlighted === match?.id) return;
+    highlighted = match?.id;
+    canvas.title = match?.title ?? "";
+    draw(highlighted);
+  }
   canvas.addEventListener("pointermove", event => {
     const match = nodes.find(({id}) => {
       const {x, y} = positions.get(id);
       return Math.hypot(x - event.offsetX / scale, y - event.offsetY / scale) < 10;
     });
-    canvas.title = match?.title ?? "";
-    draw(match?.id);
+    highlight(match);
   });
-  canvas.addEventListener("pointerleave", () => { canvas.title = ""; draw(); });
+  canvas.addEventListener("pointerleave", () => highlight());
   return canvas;
 }
 
@@ -252,6 +261,14 @@ async function showVisualization(target, compartment, defaultDataset, marker) {
   const state = element("p", undefined, "muted");
   state.setAttribute("role", "status");
   const output = element("div", undefined, "visualization-output");
+  const pages = element("div", undefined, "search-pages");
+  pages.hidden = true;
+  const previous = action("Previous graph page", () => run(() => load(data.page.offset - networkPageSize)));
+  const next = action("Next graph page", () => run(() => load(data.page.next_offset)));
+  const position = element("span");
+  position.tabIndex = -1;
+  position.setAttribute("aria-live", "polite");
+  pages.append(previous, position, next);
   let data;
   for (const [key, [title]] of Object.entries(visualizationDatasets)) {
     const option = element("option", title);
@@ -266,7 +283,7 @@ async function showVisualization(target, compartment, defaultDataset, marker) {
     field.append(label, input);
     controls.append(field);
   }
-  pane.append(controls, source, state, output);
+  pane.append(controls, source, state, output, pages);
   target.append(pane);
 
   function draw() {
@@ -284,41 +301,73 @@ async function showVisualization(target, compartment, defaultDataset, marker) {
     else if (data.kind === "counts") visible = drawBars(output, data, dataset.value, matches, count);
     else if (data.kind === "evidence" || data.kind === "missions") visible = drawAssessment(output, data, matches, count);
     else visible = drawChronology(output, data, matches, count);
-    state.textContent = visible ? (data.bounded ? "This view shows a bounded portion of the compartment dataset." : "")
+    state.textContent = visible ? (data.bounded && !data.page ? "This view shows a bounded portion of the compartment dataset." : "")
       : (query ? "No loaded data matches the filter." : "No records for this dataset.");
   }
 
-  async function load() {
+  async function load(offset) {
+    const paging = offset !== undefined;
+    const current = data;
+    const selected = dataset.value;
+    const focused = document.activeElement;
     dataset.disabled = true;
     zoom.disabled = true;
-    data = undefined;
-    output.replaceChildren();
-    source.textContent = visualizationDatasets[dataset.value][1];
+    previous.disabled = true;
+    next.disabled = true;
+    if (!paging) {
+      data = undefined;
+      pages.hidden = true;
+      output.replaceChildren();
+    }
+    source.textContent = visualizationDatasets[selected][1];
     state.textContent = "Loading dataset.";
     try {
-      const result = await api("visualization", {compartment, dataset: dataset.value});
+      const fields = {compartment, dataset: selected};
+      if (networkDatasets.has(selected)) {
+        fields.limit = networkPageSize;
+        if (paging && offset > 0) Object.assign(fields, {offset, revision: current.page.revision});
+      }
+      const result = await api("visualization", fields);
       if (marker !== generation) return;
       data = result;
       controls.querySelector('label[for="visualization-zoom"]').textContent =
         data.kind === "network" ? "Zoom" : "Entries shown";
-      const scales = data.kind === "network" ? [[.75, "75%"], [1, "100%"], [1.5, "150%"], [2, "200%"]]
-        : [[15, "15 entries"], [30, "30 entries"], [60, "60 entries"], [120, "120 entries"]];
-      zoom.replaceChildren();
-      for (const [value, label] of scales) {
-        const option = element("option", label);
-        option.value = value;
-        zoom.append(option);
+      if (!paging) {
+        const scales = data.kind === "network" ? [[.75, "75%"], [1, "100%"], [1.5, "150%"], [2, "200%"]]
+          : [[15, "15 entries"], [30, "30 entries"], [60, "60 entries"], [120, "120 entries"]];
+        zoom.replaceChildren();
+        for (const [value, label] of scales) {
+          const option = element("option", label);
+          option.value = value;
+          zoom.append(option);
+        }
+        zoom.selectedIndex = 1;
       }
-      zoom.selectedIndex = 1;
+      pages.hidden = !data.page || (data.page.offset === 0 && data.page.next_offset === null);
+      if (data.page && data.page.items > 0) {
+        position.textContent = "Graph entries " + (data.page.offset + 1) + "–" + (data.page.offset + data.page.items);
+      }
       draw();
     } catch (error) {
       if (error.status === 403 || error.name === "AbortError") throw error;
-      if (marker === generation) state.textContent = "The visualization could not be loaded. Select a dataset to retry.";
+      if (marker === generation) {
+        state.textContent = paging ? "This graph page is unavailable."
+          : "The visualization could not be loaded. Select a dataset to retry.";
+        if (paging) state.append(" ", action("Reload graph", () => run(() => load())));
+      }
     } finally {
-      dataset.disabled = false;
-      zoom.disabled = !data;
+      if (marker === generation) {
+        dataset.disabled = false;
+        zoom.disabled = !data;
+        previous.disabled = !data?.page?.offset;
+        next.disabled = data?.page?.next_offset == null;
+        if (paging && focused?.disabled && !pages.hidden) {
+          requestAnimationFrame(() => { if (marker === generation) position.focus(); });
+        }
+      }
     }
   }
+
   dataset.addEventListener("change", () => run(load));
   filter.addEventListener("input", draw);
   zoom.addEventListener("change", draw);

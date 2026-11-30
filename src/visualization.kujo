@@ -26,19 +26,45 @@ func ordered_records(scope) {
     return ordered
 }
 
-func network(scope, dataset, selected) {
+func network_window(scope, dataset, selected, ordered, request) {
+    if has_key(request, "limit") == 0 {
+        if has_key(request, "offset") == 1 || has_key(request, "revision") == 1 {
+            throw("network pagination requires a limit")
+        }
+        return null
+    }
+    let limit := request["limit"]
+    let offset := get_default(request, "offset", 0)
+    let revision := sha256(to_json([scope["id"], scope["policy_version"], dataset, selected, ordered]))
+    if !is_int(limit) || limit < 1 || limit > 60 || !is_int(offset) || offset < 0 || offset > 100000 ||
+        (get_default(request, "revision", "") != revision && (offset > 0 || has_key(request, "revision") == 1)) {
+        throw("invalid or expired network page")
+    }
+    return {"limit": limit, "offset": offset, "revision": revision}
+}
+
+func network(scope, dataset, selected, request) {
     let records := scope["records"]
     let ordered := ordered_records(scope)
+    let window := network_window(scope, dataset, selected, ordered, request)
     mut nodes := {}
     mut edges := []
     mut omitted := false
+    mut items := 0
+    mut shown := 0
     for id in ordered {
         let item := records[id]
         let kind := item["kind"]
         if dataset == "relationships" {
             if kind == "entity" && (selected == "" || selected == id) {
-                if len(keys(nodes)) < WINDOW { nodes[id] = summary(item) }
-                else if has_key(nodes, id) == 0 { omitted = true }
+                if window == null {
+                    if len(keys(nodes)) < WINDOW { nodes[id] = summary(item) }
+                    else if has_key(nodes, id) == 0 { omitted = true }
+                } else {
+                    if shown == window["limit"] { omitted = true; break }
+                    if items >= window["offset"] { nodes[id] = summary(item); shown += 1 }
+                    items += 1
+                }
             }
             if kind != "relationship" { continue }
         } else if len(item["refs"]) == 0 { continue }
@@ -55,7 +81,12 @@ func network(scope, dataset, selected) {
             let is_revision := get_default(item, "previous_revision", "") == target
             if dataset == "versions" && !is_revision { continue }
             if dataset == "lineage" && !is_revision && records[target]["kind"] != "document" { continue }
-            if len(edges) >= WINDOW || (len(keys(nodes)) >= WINDOW - 1 &&
+            if window != null {
+                if shown == window["limit"] { omitted = true; break }
+                items += 1
+                if items <= window["offset"] { continue }
+                shown += 1
+            } else if len(edges) >= WINDOW || (len(keys(nodes)) >= WINDOW - 1 &&
                 (has_key(nodes, origin) == 0 || has_key(nodes, target) == 0)) {
                 omitted = true
                 continue
@@ -75,9 +106,15 @@ func network(scope, dataset, selected) {
             nodes[target] = summary(records[target])
             edges = push(edges, {"from": source, "to": destination, "label": name, "record": summary(item)})
         }
+        if window != null && omitted { break }
     }
     let rows := map(sort(keys(nodes)), func(id) { return nodes[id] })
-    return {"kind": "network", "nodes": rows, "edges": edges, "bounded": omitted}
+    let result := {"kind": "network", "nodes": rows, "edges": edges, "bounded": omitted}
+    if window == null { return result }
+    if window["offset"] > 0 && shown == 0 { throw("network page unavailable") }
+    mut next := null
+    if omitted { next = window["offset"] + shown }
+    return merge(result, {"page": merge(window, {"items": shown, "next_offset": next})})
 }
 
 func distributions(scope, catalog, dataset) {
@@ -207,7 +244,7 @@ export func visualization(scope, catalog, request) {
     let dataset := request["dataset"]
     let selected := get_default(request, "record", "")
     if selected != "" { record_for(scope, selected) }
-    if contains(["relationships", "lineage", "versions", "information-flow"], dataset) { return network(scope, dataset, selected) }
+    if contains(["relationships", "lineage", "versions", "information-flow"], dataset) { return network(scope, dataset, selected, request) }
     if contains(["classification", "sources", "documents", "confidence", "storage"], dataset) { return distributions(scope, catalog, dataset) }
     if contains(["corroboration", "contradictions"], dataset) { return evidence(scope, dataset, selected) }
     if contains(["workflows", "authorizations"], dataset) { return activity(scope, catalog, dataset) }
