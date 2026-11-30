@@ -794,12 +794,43 @@ async function administration(target, data, marker) {
     const pane = section(view === "recovery" ? "Vault recovery status" : "Local runtime status");
     const rows = [["Storage format", "v" + vault.storage_format],
       ["Recovery credential", vault.recovery_enabled ? "Configured" : "Not configured"]];
-    if (view === "diagnostics") rows.push(["API transport", "Loopback"], ["Connection policy", transportOffline ? "Offline" : "Local"]);
     if (scope) rows.push(["Selected originals", sizeLabel(scope.original_bytes)]);
-    pane.append(facts(rows));
-    if (view === "recovery") pane.append(element("p", "Backup verification and restore are available through the CLI.", "muted"));
-    else if (scope) pane.append(action("Open Terminal", () => navigate("terminal")));
-    target.append(pane);
+    if (view === "recovery") {
+      pane.append(facts(rows), element("p", "Backup verification and restore are available through the CLI.", "muted"));
+    } else {
+      rows.push(["API transport", "Loopback"], ["Connection policy", transportOffline ? "Offline" : "Local"]);
+      pane.append(facts(rows));
+      if (scope) {
+        const details = element("div");
+        function show(info) {
+          const process = info.resources;
+          const latest = [
+            ["Catalog", caption(info.catalog.state)],
+            ["Backup", caption(info.backup.state)],
+            ["Local provider", caption(info.provider.endpoint_status)],
+            ["Due workflows", String(info.workflows.due)],
+            ["Recorded checks", String(info.recorded_checks)],
+          ];
+          if (process.available) latest.push(["Runtime memory footprint", sizeLabel(process.runtime_footprint_bytes)]);
+          for (const [kind, check] of Object.entries(info.checks)) latest.push([caption(kind), caption(check.state)]);
+          details.replaceChildren(facts(latest));
+        }
+        pane.append(details);
+        try {
+          const info = await api("diagnostics-status", {compartment: scope.id});
+          if (marker !== generation) return true;
+          show(info);
+          pane.append(action("Run scoped checks", () => run(async () => {
+            const info = await api("diagnostics-check", {compartment: scope.id, confirmed: true});
+            if (marker === generation) show(info);
+          })));
+        } catch (error) {
+          if (error.code !== "operation_unavailable") throw error;
+        }
+        pane.append(action("Open Terminal", () => navigate("terminal")));
+      }
+    }
+    if (marker === generation) target.append(pane);
     return true;
   }
   return false;

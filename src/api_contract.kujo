@@ -9,6 +9,7 @@ const API := {
     "workflow": ["automation-list", "terminal-commands", "terminal-plan", "terminal-run"],
     "workstation": ["workstation-overview", "courier-identity", "dashboard-save", "visualization",
         "boards", "board-read", "board-save", "board-verify-link"],
+    "diagnostics": ["diagnostics-status", "diagnostics-check", "diagnostics-history", "diagnostics-support"],
     "reporting": ["reports", "report-create", "report-review", "report-schedule"]
 }
 const GLOBAL := ["api-capabilities", "protection-status", "model-schema", "vault-list", "vault-create"]

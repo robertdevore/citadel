@@ -1357,6 +1357,11 @@ class WorkstationTests(unittest.TestCase):
             expect(page.get_by_text("No records for this dataset.")).to_be_visible()
             expect(page.locator(".network-picture")).to_have_count(0)
             expect(page.get_by_role("button", name="Next graph page")).to_be_hidden()
+            page.locator('nav button[data-view="diagnostics"]').click()
+            expect(page.get_by_role("heading", name="Local runtime status")).to_be_visible()
+            expect(page.get_by_text("Runtime memory footprint", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Run scoped checks").click()
+            expect(page.get_by_text("Verified", exact=True)).to_have_count(3)
             if os.environ.get("CITADEL_GRAPH_BENCHMARK") == "1":
                 print(json.dumps({"chrome_version": browser.version, "viewport": [1440, 960],
                                   "graph_items": 32, "page_size": 24, "opened_ms": round(opened, 3),

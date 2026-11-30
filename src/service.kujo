@@ -9,6 +9,7 @@ from research import research_operation, research_plan, reserve_research, fetch_
 from information import information_contract, information_vault, information_scoped, information_package, information_backup
 from workstation import workstation_overview, firewall_pending
 from dashboard import dashboard_state, dashboard_update
+from diagnostics import diagnostics_operation, diagnostics_history, diagnostic_status, diagnostic_support, diagnostic_provider_probe
 from visualization import visualization
 from board import board_index, board_read, board_update, board_original
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
@@ -625,6 +626,36 @@ func operate_research(session, compartment, request, command) {
     })
 }
 
+func operate_diagnostics(session, scope, request, command) {
+    if command == "diagnostics-history" { return {"history": diagnostics_history(scope)} }
+    if command == "diagnostics-support" { return diagnostic_support(scope) }
+    if command == "diagnostics-status" { return diagnostic_status(session, scope, false) }
+    if get_default(request, "confirmed", false) != true { throw("diagnostic check requires confirmation") }
+    if command == "diagnostics-provider-probe" {
+        let root := session["root"]
+        let state := load_protection(root)
+        let result := diagnostic_provider_probe(session, scope, state)
+        let updated := merge(scope, {"diagnostics_provider": {"epoch": state["provider_epoch"],
+            "policy_version": scope["policy_version"], "result": result}})
+        with_protection_lock(root, func() {
+            require_vault_open(root, session["vault"], session["epoch"])
+            if load_protection(root)["digest"] != state["digest"] { throw("local provider diagnostic was interrupted") }
+            commit(session, with_compartment(session, updated), "diagnostic.provider", scope["id"], scope["id"])
+        })
+        return result
+    }
+    let receipt := diagnostic_status(session, scope, true)
+    let history := push(diagnostics_history(scope), {"timestamp_ms": receipt["timestamp_ms"],
+        "checks": receipt["checks"], "recommendations": receipt["recommendations"]})
+    let retained := slice(history, max(0, len(history) - 16), len(history))
+    let updated := merge(scope, {"diagnostics_history": retained})
+    with_protection_lock(session["root"], func() {
+        require_vault_open(session["root"], session["vault"], session["epoch"])
+        commit(session, with_compartment(session, updated), "diagnostic.check", scope["id"], scope["id"])
+    })
+    return merge(receipt, {"recorded_checks": len(retained)})
+}
+
 func scoped(session, request, command) {
     let id := need_id(request["compartment"])
     let compartments := session["catalog"]["compartments"]
@@ -654,6 +685,7 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if diagnostics_operation(command) { return operate_diagnostics(session, compartment, request, command) }
     if command == "firewall-pending" { return firewall_pending(session, compartment) }
     if research_operation(command) { return operate_research(session, compartment, request, command) }
     if command == "policy-simulate" {

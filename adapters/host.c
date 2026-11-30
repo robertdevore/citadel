@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <libproc.h>
 #include <readpassphrase.h>
 #include <signal.h>
 #include <sodium.h>
@@ -275,6 +276,18 @@ static int research_job(const char *protection, const char *expected, const char
     return status != JOB_FAILED;
 }
 
+static int resource_usage(FILE *reply) {
+    struct rusage_info_v4 host, runtime;
+    if (child_process <= 0 ||
+        proc_pid_rusage(getpid(), RUSAGE_INFO_V4, (rusage_info_t *)&host) != 0 ||
+        proc_pid_rusage((pid_t)child_process, RUSAGE_INFO_V4, (rusage_info_t *)&runtime) != 0) return 0;
+    fprintf(reply, "OK %llu:%llu:%llu:%llu\n",
+        (unsigned long long)host.ri_phys_footprint, (unsigned long long)runtime.ri_phys_footprint,
+        (unsigned long long)(host.ri_user_time + host.ri_system_time),
+        (unsigned long long)(runtime.ri_user_time + runtime.ri_system_time));
+    return 1;
+}
+
 static int rpc(char *line, FILE *reply) {
     char *fields[7];
     size_t count = 0;
@@ -285,6 +298,7 @@ static int rpc(char *line, FILE *reply) {
     if (remaining != NULL || count == 0) return 0;
     const char *op = fields[0];
     if (count == 1 && strcmp(op, "request") == 0) return request(reply);
+    if (count == 1 && strcmp(op, "resource-usage") == 0) return resource_usage(reply);
     if (count == 2 && strcmp(op, "prompt") == 0) return prompt(reply, strcmp(fields[1], "confirm") == 0);
     if (count == 3 && strcmp(op, "derive") == 0) return derive_key(fields[1], fields[2], reply);
     if (count == 3 && strcmp(op, "sign-checkpoint") == 0) {

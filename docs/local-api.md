@@ -56,3 +56,7 @@ Failures return JSON with `ok: false`, a stable `code`, and a human-readable `er
 Request the `visualization` operation with dataset `relationships`, `lineage`, `versions`, or `information-flow`. The first page uses a `limit` from 1 through 60. The reply contains a `page` object with the returned item count, `offset`, `limit`, `revision`, and `next_offset`. Request the next page with the same scope, dataset, optional selected record, and limit. Send the previous response's `next_offset` as `offset` and include its `revision` unchanged. A null `next_offset` marks the last page. An edge carries both endpoints on its own page, so endpoints can appear on multiple pages. An entity also counts as a graph entry when the relationships dataset includes it.
 
 A change to the selected compartment's record order or policy invalidates later pages. Reload the first page after an expired revision. Changes in other compartments leave the page revision available. Requests without paging fields still receive a bounded legacy window. The browser loads 24 entries at a time and filters the entries already displayed.
+
+## Local diagnostics
+
+An authenticated workstation can request `diagnostics-status`, `diagnostics-check`, `diagnostics-history`, and `diagnostics-support` with a vault and active compartment. The check requires `confirmed: true` and records bounded verification results. The support response contains only fixed metadata and check states. The explicit Ollama inventory probe is available from the CLI. [Diagnostics contract](diagnostics.md)

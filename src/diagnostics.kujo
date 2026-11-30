@@ -1,0 +1,158 @@
+from analyst import analyst_profile
+from automation import operate_automation
+from documents import verify_derivation
+from host import rpc
+from ledger import verify_ledger
+from protection import load_protection, protection_path, require_vault_open
+from search import verify_index
+from storage import check_object
+from storage_schema import current_limits, live_usage
+
+const OPERATIONS := ["diagnostics-status", "diagnostics-check", "diagnostics-history", "diagnostics-support", "diagnostics-provider-probe"]
+
+export func diagnostics_operation(command) { return contains(OPERATIONS, command) }
+
+func finding(state, code) { return {"state": state, "code": code} }
+
+func resources() {
+    try {
+        let values := split(rpc("resource-usage"), ":")
+        if len(values) == 4 {
+            return {"available": true, "host_footprint_bytes": parse_int(values[0]),
+                "runtime_footprint_bytes": parse_int(values[1]), "host_cpu_ns": parse_int(values[2]),
+                "runtime_cpu_ns": parse_int(values[3])}
+        }
+    } except err {}
+    return {"available": false}
+}
+
+export func diagnostic_provider_probe(session, scope, state) {
+    if state["offline"] || scope["floor"] != 0 || !get_default(scope, "model_enabled", false) {
+        throw("local provider diagnostic is disabled by policy")
+    }
+    let script := env("CITADEL_INSTALL") + "/src/model_probe.kujo"
+    let reply := rpc("model-job " + encode_base64(script) + " " + encode_base64(protection_path(session["root"])) +
+        " " + state["digest"] + " " + encode_base64("probe"))
+    if !starts_with(reply, "result:") { throw("local provider diagnostic was interrupted") }
+    let result := parse_json(decode_base64_utf8(substring(reply, 7, len(reply))))
+    if !is_dict(result) || !contains(["reachable", "unreachable", "response-unverified"],
+        get_default(result, "endpoint_status", "")) || !is_array(get_default(result, "available_models", null)) {
+        throw("invalid local provider diagnostic")
+    }
+    let approved := analyst_profile()["models"]
+    let names := filter(approved, func(name) { return contains(result["available_models"], name) })
+    mut model_status := "unchecked"
+    if result["endpoint_status"] == "reachable" {
+        model_status = "unavailable"
+        if len(names) > 0 { model_status = "available" }
+    } else if len(names) > 0 { throw("unexpected local provider model inventory") }
+    return {"endpoint_status": result["endpoint_status"], "model_status": model_status, "available_models": names,
+        "observed_ms": current_timestamp()}
+}
+
+func check_index(scope, deadline) {
+    try {
+        let checked := verify_index(scope, deadline)
+        return merge(finding("verified", "index_verified"), checked)
+    } except err {
+        if performance_now() >= deadline { return finding("unchecked", "index_interactive_limit") }
+        return finding("attention", "index_check_failed")
+    }
+}
+
+func check_evidence(session, scope, deadline) {
+    mut originals := []
+    mut size := 0
+    for record in values(scope["records"]) {
+        if record["kind"] == "document" {
+            originals = push(originals, record)
+            size += record["object"]["bytes"]
+            if len(originals) > 64 || size > 67108864 { return finding("unchecked", "evidence_interactive_limit") }
+        }
+    }
+    try {
+        for record in originals {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            if performance_now() >= deadline { return finding("unchecked", "evidence_interactive_limit") }
+            verify_derivation(record)
+            check_object(session, scope, record["object"], false)
+            if performance_now() >= deadline { return finding("unchecked", "evidence_interactive_limit") }
+        }
+        return merge(finding("verified", "evidence_verified"), {"objects": len(originals), "bytes": size})
+    } except err {
+        return finding("attention", "evidence_check_failed")
+    }
+}
+
+func check_ledger(session) {
+    try {
+        verify_ledger(session)
+        return finding("verified", "ledger_verified")
+    } except err {
+        return finding("attention", "ledger_check_failed")
+    }
+}
+
+func recommendations(report) {
+    mut options := []
+    if report["checks"]["index"]["state"] == "attention" { options = push(options, "review_index_then_rebuild") }
+    if report["checks"]["evidence"]["state"] == "attention" { options = push(options, "verify_backup_before_recovery") }
+    if report["checks"]["ledger"]["state"] == "attention" { options = push(options, "compare_external_checkpoint") }
+    if report["checks"]["index"]["code"] == "index_interactive_limit" ||
+        report["checks"]["evidence"]["code"] == "evidence_interactive_limit" { options = push(options, "run_vault_verification_cli") }
+    if report["backup"]["state"] == "unrecorded" { options = push(options, "verify_an_encrypted_backup") }
+    return options
+}
+
+export func diagnostics_history(scope) { return get_default(scope, "diagnostics_history", []) }
+
+export func diagnostic_status(session, scope, check) {
+    let catalog := session["catalog"]
+    let history := diagnostics_history(scope)
+    let stored_backup := get_default(catalog, "last_completed_backup", null)
+    let state := load_protection(session["root"])
+    let schedule := operate_automation(session, scope, {}, "automation-list")
+    let now := current_timestamp()
+    mut workflow_counts := {"enabled": 0, "due": 0, "failed": 0}
+    for job in schedule["automations"] {
+        if job["enabled"] {
+            workflow_counts["enabled"] += 1
+            if job["next_ms"] <= now { workflow_counts["due"] += 1 }
+        }
+        let previous := job["last_result"]
+        if previous != null && previous["status"] == "failed" { workflow_counts["failed"] += 1 }
+    }
+    let deadline := performance_now() + 4000
+    mut checks := {"index": finding("unchecked", "index_not_checked"),
+        "evidence": finding("unchecked", "evidence_not_checked"), "ledger": finding("unchecked", "ledger_not_checked")}
+    if check {
+        checks["index"] = check_index(scope, deadline)
+        checks["evidence"] = check_evidence(session, scope, deadline)
+        checks["ledger"] = check_ledger(session)
+    }
+    mut provider := {"policy_enabled": get_default(scope, "model_enabled", false), "offline": state["offline"],
+        "endpoint_status": "unchecked", "model_status": "unchecked"}
+    let observed := get_default(scope, "diagnostics_provider", {})
+    if !state["offline"] && provider["policy_enabled"] && get_default(observed, "epoch", "") == state["provider_epoch"] &&
+        get_default(observed, "policy_version", 0) == scope["policy_version"] {
+        provider = merge(provider, observed["result"])
+    }
+    mut backup := {"state": "unrecorded"}
+    if stored_backup != null { backup = {"state": "recorded", "completed_ms": stored_backup["completed_ms"]} }
+    let report := {"schema": "citadel-diagnostics/v1", "timestamp_ms": now, "catalog": {"state": "authenticated",
+        "format": catalog["version"]}, "api": {"binding": "loopback"}, "provider": provider, "backup": backup,
+        "policy": {"state": "active", "version": scope["policy_version"]},
+        "storage": {"vault_usage": live_usage(catalog), "vault_limits": current_limits(catalog)},
+        "checks": checks, "workflows": workflow_counts, "resources": resources(), "recorded_checks": len(history)}
+    return merge(report, {"recommendations": recommendations(report)})
+}
+
+export func diagnostic_support(scope) {
+    let history := diagnostics_history(scope)
+    mut checks := {}
+    if len(history) > 0 {
+        let recent := history[len(history) - 1]
+        for name in ["index", "evidence", "ledger"] { checks[name] = recent["checks"][name]["state"] }
+    }
+    return {"schema": "citadel-support/v1", "runtime": "Kujo 1.10.0", "transport": "local-loopback", "checks": checks}
+}

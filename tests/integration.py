@@ -877,6 +877,80 @@ class CitadelTests(unittest.TestCase):
                     self.assertNotIn(plaintext.encode(), data, path.name)
                     self.assertNotIn(plaintext, path.name)
 
+    def test_diagnostics_provider_probes_only_local_model_inventory(self):
+        scope = self.call("compartment-create", name="Public model health", classification=0)["id"]
+        arrivals = []
+
+        class Inventory(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                arrivals.append((self.path, int(self.headers.get("Content-Length", 0))))
+                payload = json.dumps({"models": [{"model": MODEL}, {"model": "synthetic-unapproved-model"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+        try:
+            listener = http.server.ThreadingHTTPServer(("127.0.0.1", 11435), Inventory)
+        except OSError:
+            self.skipTest("the local provider fixture port is already in use")
+        worker = threading.Thread(target=listener.serve_forever, daemon=True)
+        worker.start()
+        try:
+            self.call("diagnostics-provider-probe", compartment=scope, confirmed=True, success=False)
+            self.call("compartment-policy", compartment=scope, model_enabled=True)
+            unchecked = self.call("diagnostics-status", compartment=scope)["provider"]
+            self.assertEqual(unchecked["endpoint_status"], "unchecked")
+            self.call("diagnostics-provider-probe", compartment=scope, success=False)
+            self.assertEqual(arrivals, [])
+            observed = self.call("diagnostics-provider-probe", compartment=scope, confirmed=True)
+            self.assertEqual(observed["endpoint_status"], "reachable")
+            self.assertEqual(observed["available_models"], [MODEL])
+            self.assertEqual(observed["model_status"], "available")
+            self.assertEqual(arrivals, [("/api/tags", 0)])
+            self.assertEqual(self.call("diagnostics-status", compartment=scope)["provider"]["available_models"], [MODEL])
+            self.call("offline-set", confirmed=True, offline=True)
+            self.assertEqual(self.call("diagnostics-status", compartment=scope)["provider"]["endpoint_status"], "unchecked")
+            self.call("diagnostics-provider-probe", compartment=scope, confirmed=True, success=False)
+            self.assertEqual(len(arrivals), 1)
+        finally:
+            listener.shutdown()
+            listener.server_close()
+            worker.join(timeout=2)
+
+    def test_diagnostics_checks_are_scoped_and_support_is_redacted(self):
+        title = "Synthetic diagnostic protected title"
+        body = "Synthetic diagnostic protected text"
+        document = self.document(title=title, source=body)
+        self.assertEqual(self.call("diagnostics-history")["history"], [])
+        status = self.call("diagnostics-status")
+        self.assertEqual(status["schema"], "citadel-diagnostics/v1")
+        self.assertEqual(status["checks"]["evidence"]["state"], "unchecked")
+        self.assertTrue(status["resources"]["available"])
+        self.assertGreater(status["resources"]["runtime_footprint_bytes"], 0)
+        self.call("diagnostics-check", success=False)
+        checked = self.call("diagnostics-check", confirmed=True)
+        self.assertEqual(checked["checks"]["evidence"]["objects"], 1)
+        self.assertEqual(checked["checks"]["index"]["state"], "verified")
+        self.assertEqual(checked["checks"]["ledger"]["state"], "verified")
+        self.assertEqual(len(self.call("diagnostics-history")["history"]), 1)
+        self.assertEqual(self.call("diagnostics-history", compartment=self.other)["history"], [])
+        ciphertext = self.home / self.vault / "objects" / document["object"]["id"]
+        with ciphertext.open("ab") as stream:
+            stream.write(b"synthetic trailed bytes")
+        failed = self.call("diagnostics-check", confirmed=True)
+        self.assertEqual(failed["checks"]["evidence"]["code"], "evidence_check_failed")
+        self.assertIn("verify_backup_before_recovery", failed["recommendations"])
+        share = self.call("diagnostics-support")
+        self.assertEqual(set(share), {"schema", "runtime", "transport", "checks"})
+        self.assertEqual(share["checks"], {"index": "verified", "evidence": "attention", "ledger": "verified"})
+        for protected in (title, body, PASSWORD, self.vault, self.scope, str(self.home)):
+            self.assertNotIn(protected, json.dumps(share))
+
     def test_versioned_backup_manifest_limits_and_recovery_rehearsal(self):
         original = self.document()
         token = self.call("recovery-enable", confirmed=True)["recovery_token"]
