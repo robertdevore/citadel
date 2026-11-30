@@ -30,3 +30,18 @@ The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI pr
 - Test Apple Silicon, Linux, and Windows packages before making compatibility claims. The current workstation is delivered in a local browser. Native installer, Code Signing, Gatekeeper verification and offline distribution bundles remain open.
 
 The implementation keeps these capabilities outside the advertised product surface. The full engineering directive remains open.
+
+## Implementation composition
+
+Measured with tracked-file line counts at the development milestone. Counts include blank lines and comments.
+
+| Surface | Files | Lines |
+|---|---:|---:|
+| Kujo production core, CLI, API, and synthetic demo | 15 | 1,463 |
+| C adapter and header | 3 | 599 |
+| Workstation HTML, CSS, and JavaScript | 3 | 507 |
+| POSIX launch, build and verification wrappers | 3 | 50 |
+| Kujo policy and analyst verification fixture | 1 | 25 |
+| Python application/browser tests and benchmark | 3 | 538 |
+
+Kujo owns data models, policy, authorization, storage publication, ledger logic, search, intelligence, backup, CLI and HTTP routing. Native code provides POSIX terminal input and pipe transport, Argon2id, secretstream, signing, sealed boxes, and authenticated export publication. Kujo supplies CSPRNG, HMAC, SHA-256, AES integration, confined filesystem operations, advisory locking and HTTP primitives. The repository adds no reusable upstream packages. Candidate upstream work includes secret-carrying anonymous child stdin, caller-bound stream context, and verification without plaintext publication.

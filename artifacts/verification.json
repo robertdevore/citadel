@@ -1,0 +1,25 @@
+{
+  "schema": "citadel-development-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "51a9835b368abd06cd5b04a6b6a856af98030d67",
+  "runtime": "Kujo 1.10.0 VM",
+  "platform": "Intel macOS 26.6.2",
+  "native_build": "passed",
+  "kujo_vm_fixtures_passed": 1,
+  "cli_integration_checks_passed": 14,
+  "local_api_checks_passed": 1,
+  "chrome_workstation_checks_passed": 1,
+  "local_ollama_smoke_checks_passed": 1,
+  "synthetic_demo": "passed",
+  "kujo_spec_strict_validation": "passed",
+  "kujo_eval": {
+    "run_id": "eval-23747c55-912a-413a-bc95-73e0f784007e",
+    "passed": 5,
+    "failed": 0,
+    "verified_artifact_digests": 8
+  },
+  "runledger_id": "2026-11-30-codex-citadel-development-milestone-verification-001",
+  "maturity": "development",
+  "production_release_ready": false,
+  "independent_security_review": "open"
+}
