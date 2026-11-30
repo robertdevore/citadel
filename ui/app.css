@@ -17,6 +17,7 @@
   font-family: system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--top) + .5rem); }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--base); color: var(--ink); font-size: .9rem; line-height: 1.5; }
 body[data-density="compact"] { --gap: .65rem; --cell-pad: .48rem; }
@@ -303,6 +304,8 @@ mark { background: var(--accent); color: #122620; border-radius: .12em; }
 }
 dialog { color: var(--ink); width: min(38rem, calc(100vw - 2rem)); }
 dialog::backdrop { background: #000b; }
+.dialog-notice { margin: 0; color: var(--danger); }
+.dialog-notice:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #layout-editor { width: min(44rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); }
 .layout-choices { margin: .2rem 0; padding: .35rem; list-style: none; max-height: 45dvh; overflow: auto; }
 .layout-choice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) auto auto; align-items: center; gap: .35rem; padding: .35rem 0; border-bottom: 1px solid var(--border); }
@@ -330,6 +333,7 @@ body[data-motion="reduced"] nav button { transition: none; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 500px) {
+  html { scroll-padding-top: 6.25rem; }
   .topbar { gap: .4rem; flex-wrap: wrap; }
   .top-actions { justify-content: flex-end; width: 100%; }
   .context-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }

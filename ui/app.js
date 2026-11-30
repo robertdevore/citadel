@@ -35,8 +35,12 @@ let sessionRequests = new AbortController();
 let activeSearch;
 
 function notice(message) {
-  byId("notice").textContent = message;
-  byId("notice").hidden = !message;
+  const dialogNotice = document.querySelector("dialog[open] [data-dialog-notice]");
+  const outsideMessage = dialogNotice ? "" : message;
+  if (dialogNotice) dialogNotice.textContent = message;
+  byId("announcement").textContent = outsideMessage;
+  byId("notice").textContent = outsideMessage;
+  byId("notice").hidden = !outsideMessage;
 }
 
 function element(tag, text, className) {
@@ -70,6 +74,15 @@ function expandNavigation(expanded) {
 
 byId("nav-toggle").addEventListener("click", event => {
   expandNavigation(event.currentTarget.getAttribute("aria-expanded") !== "true");
+});
+
+byId("workstation-nav").addEventListener("keydown", event => {
+  const toggle = byId("nav-toggle");
+  if (event.key !== "Escape" || toggle.getAttribute("aria-expanded") !== "true" ||
+      !toggle.getClientRects().length) return;
+  event.preventDefault();
+  expandNavigation(false);
+  toggle.focus();
 });
 
 for (const key of Object.keys(preferences)) {
@@ -142,6 +155,7 @@ function lock() {
   byId("layout-editor").replaceChildren();
   for (const form of document.querySelectorAll("form")) form.reset();
   byId("results").replaceChildren();
+  byId("search-summary").textContent = "";
   byId("compartment").replaceChildren();
   for (const id of scopedFields) {
     byId(id).textContent = "";
@@ -269,7 +283,7 @@ byId("unlock").addEventListener("submit", event => {
   const password = byId("passphrase");
   const passphrase = password.value;
   password.value = "";
-  run(() => openVault(byId("vault").value, passphrase));
+  run(() => openVault(byId("vault").value, passphrase)).then(focusUnlockedWorkspace);
 });
 
 byId("create-vault").addEventListener("submit", event => {
@@ -283,8 +297,12 @@ byId("create-vault").addEventListener("submit", event => {
     await vaults();
     byId("vault").value = result.vault;
     await openVault(result.vault, passphrase);
-  });
+  }).then(focusUnlockedWorkspace);
 });
+
+function focusUnlockedWorkspace() {
+  if (session) byId("view-title").focus();
+}
 
 async function compartments(preferred) {
   const marker = generation;
@@ -411,6 +429,9 @@ async function retrieveSearch(query, compartment, mode, offset) {
   byId("cancel-search").hidden = false;
   try {
     return await api("search", { compartment, query, mode, offset }, session, controller.signal);
+  } catch (error) {
+    if (error.name === "AbortError" && session) byId("search-summary").textContent = "Search canceled.";
+    throw error;
   } finally {
     activeSearch = undefined;
     byId("cancel-search").hidden = true;
@@ -751,6 +772,9 @@ function showAnalyst(target, scope, marker) {
       if (marker !== generation) return;
       output.replaceChildren();
       populateRows(output, lookup.sources.map(hit => row(hit, hit.excerpt)), "No matching source excerpts.");
+      const count = lookup.sources.length;
+      byId("search-summary").textContent = count === 1 ? "One source excerpt found." :
+        (count ? `${count} source excerpts found.` : "No matching source excerpts.");
     });
   });
   pane.append(form, output);
@@ -853,6 +877,8 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
     else button.removeAttribute("aria-current");
   }
   const results = byId("results");
+  const searchSummary = byId("search-summary");
+  searchSummary.textContent = "";
   results.replaceChildren();
   const data = await api("workstation-overview", { compartment, include_dashboard: view === "overview" });
   if (marker !== generation) return;
@@ -945,7 +971,14 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
     filter.append(label, select);
     results.prepend(filter);
   }
-  if (query && result.total > result.limit) results.append(searchPaging(result, query, mode));
+  if (query) {
+    if (result.total > result.limit) results.append(searchPaging(result, query, mode));
+    if (!result.total) searchSummary.textContent = "No records matched your search.";
+    else {
+      const range = `${result.offset + 1} to ${Math.min(result.offset + result.limit, result.total)}`;
+      searchSummary.textContent = `Showing records ${range} of ${result.total}.`;
+    }
+  }
 }
 
 byId("compartment").addEventListener("change", () => run(() => render()));
@@ -974,7 +1007,9 @@ function openEditor(mode, previous) {
   byId("editor-text").hidden = mode === "file";
   byId("editor-file").hidden = mode !== "file";
   byId("document-file").required = mode === "file";
+  byId("editor").querySelector("[data-dialog-notice]").textContent = "";
   byId("editor").showModal();
+  byId("title").focus();
 }
 
 function labelSelectedFile() {
@@ -997,7 +1032,10 @@ byId("add-document").addEventListener("click", () => openEditor("text"));
 byId("add-file").addEventListener("click", () => openEditor("file"));
 byId("add-record").addEventListener("click", () => openEditor("record"));
 byId("close-editor").addEventListener("click", () => byId("editor").close());
-byId("editor").addEventListener("close", () => { editorPrevious = ""; });
+byId("editor").addEventListener("close", () => {
+  editorPrevious = "";
+  byId("editor").querySelector("[data-dialog-notice]").textContent = "";
+});
 byId("editor-form").addEventListener("submit", event => {
   event.preventDefault();
   run(async () => {
@@ -1024,6 +1062,8 @@ byId("editor-form").addEventListener("submit", event => {
     byId("editor").close();
     if (editorMode !== "record") view = "documents";
     await render();
+  }).then(() => {
+    if (session && !byId("editor").open) focusUnlockedWorkspace();
   });
 });
 

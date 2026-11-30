@@ -58,13 +58,21 @@ async function drawDocumentRaster(output, compartment, id, marker) {
   }
 }
 
+function documentTextRegion(text) {
+  const pre = element("pre", text || "No extracted text available.", "document-text");
+  pre.tabIndex = 0;
+  pre.setAttribute("role", "region");
+  pre.setAttribute("aria-label", "Extracted document text");
+  return pre;
+}
+
 function documentPreview(item, compartment, marker) {
   const panel = element("div");
   const processing = item.details?.processing;
   const parts = processing?.segments ?? [];
   const sections = element("details");
   const list = element("ul");
-  const pre = element("pre", item.body || "No extracted text available.", "document-text");
+  const pre = documentTextRegion(item.body);
   const heading = element("h3", "Extracted text");
   sections.append(element("summary", "Source parts"), list);
   const all = element("li");
@@ -146,7 +154,7 @@ function annotateDocument(item, compartment, marker) {
   const panel = element("div");
   const {annotations = []} = item.examination.groups;
   populateRows(panel, annotations.map(item => row(item, item.location.quote ?? "Whole document")), "No annotations.");
-  const pre = element("pre", item.body || "No extracted text available.", "document-text");
+  const pre = documentTextRegion(item.body);
   const form = element("form", undefined, "annotation-form");
   const title = element("input");
   title.maxLength = 80;

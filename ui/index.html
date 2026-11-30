@@ -137,11 +137,11 @@
           </select>
           <button type="submit">Search</button>
         </form>
-        <div id="results" aria-live="polite"></div>
+        <div id="results"></div>
       </div>
     </section>
 
-    <dialog id="editor">
+    <dialog id="editor" aria-labelledby="editor-title">
       <form id="editor-form">
         <h2 id="editor-title"></h2>
         <div id="record-kind">
@@ -167,6 +167,7 @@
           <label for="document-file">Choose or drop one document (up to 256 KiB)</label>
           <input id="document-file" type="file">
         </div>
+        <p class="dialog-notice" data-dialog-notice role="status"></p>
         <div class="actions">
           <button id="close-editor" type="button" class="quiet">Cancel</button>
           <button type="submit">Save</button>
@@ -174,7 +175,9 @@
       </form>
     </dialog>
     <dialog id="layout-editor" aria-label="Edit dashboard layout"></dialog>
-    <p id="notice" class="notice" role="status" hidden></p>
+    <p id="notice" class="notice" aria-hidden="true" hidden></p>
+    <p id="search-summary" class="visually-hidden" role="status"></p>
+    <div id="announcement" class="visually-hidden" role="status"></div>
   </main>
 </body>
 </html>

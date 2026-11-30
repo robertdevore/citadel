@@ -747,6 +747,210 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(json.loads(body)["result"]["status"], "completed")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_keyboard_task_flow_and_accessibility_tree(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        credentials = {"passphrase": "synthetic accessibility fixture passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **credentials, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        credentials["vault"] = call("vault-create", name="Keyboard fixture vault")["vault"]
+        scope = call("compartment-create", name="Keyboard fixture compartment", classification=1)["id"]
+        call("import-text", compartment=scope, title="Calibration record",
+             source="Unique reference reading\n" + "Synthetic observation with independent provenance.\n" * 45)
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 320, "height": 660}, reduced_motion="reduce")
+            page.goto(self.url)
+
+            def tab_to(target, count=36):
+                for _ in range(count):
+                    if target.evaluate("node => document.activeElement === node"):
+                        return
+                    page.keyboard.press("Tab")
+                expect(target).to_be_focused()
+
+            tab_to(page.locator("#passphrase"))
+            page.keyboard.type("incorrect synthetic passphrase")
+            page.keyboard.press("Enter")
+            expect(page.locator("#announcement")).not_to_be_empty()
+            self.assertIn("status", page.locator("#announcement").aria_snapshot())
+            expect(page.locator("#passphrase")).to_be_focused()
+            page.keyboard.type(credentials["passphrase"])
+            page.keyboard.press("Enter")
+            heading = page.locator("#view-title")
+            expect(heading).to_be_focused()
+            expect(heading).to_have_text("Command Center")
+            self.assertTrue(page.evaluate("""() => {
+              const focused = document.activeElement.getBoundingClientRect();
+              const toolbar = document.querySelector(".topbar").getBoundingClientRect();
+              return focused.bottom > toolbar.bottom && focused.top < innerHeight &&
+                document.documentElement.scrollWidth <= innerWidth;
+            }"""))
+
+            toggle = page.get_by_role("button", name="Modules", exact=True)
+            tab_to(toggle)
+            page.keyboard.press("Space")
+            expect(toggle).to_have_attribute("aria-expanded", "true")
+            page.keyboard.press("Tab")
+            expect(page.get_by_role("button", name="Command Center", exact=True)).to_be_focused()
+            page.keyboard.press("Escape")
+            expect(toggle).to_be_focused()
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+
+            search = page.get_by_role("searchbox", name="Search this compartment")
+            tab_to(search)
+            page.keyboard.type("Missing observation")
+            page.keyboard.press("Enter")
+            summary = page.locator("#search-summary")
+            expect(summary).to_have_text("No records matched your search.")
+            self.assertIn("status: No records matched your search.", summary.aria_snapshot())
+            expect(search).to_be_focused()
+            page.keyboard.press("ControlOrMeta+a")
+            page.keyboard.type("Unique reference reading")
+            page.keyboard.press("Enter")
+            expect(summary).to_have_text("Showing records 1 to 1 of 1.")
+            expect(search).to_be_focused()
+            record = page.get_by_role("button", name="Calibration record", exact=True)
+            tab_to(record)
+            page.keyboard.press("Enter")
+            expect(page.get_by_role("heading", name="Calibration record", exact=True)).to_be_focused()
+            text_region = page.get_by_role("region", name="Extracted document text")
+            tab_to(text_region)
+            page.keyboard.press("PageDown")
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline and text_region.evaluate("node => node.scrollTop") == 0:
+                time.sleep(0.05)
+            self.assertGreater(text_region.evaluate("node => node.scrollTop"), 0)
+
+            import_text = page.get_by_role("button", name="Import text", exact=True)
+            tab_to(import_text)
+            page.keyboard.press("Space")
+            dialog = page.get_by_role("dialog", name="Import text", exact=True)
+            expect(dialog).to_be_visible()
+            expect(dialog.get_by_label("Title", exact=True)).to_be_focused()
+            protocol = page.context.new_cdp_session(page)
+            nodes = protocol.send("Accessibility.getFullAXTree")["nodes"]
+            modal = next(node for node in nodes if not node["ignored"]
+                         and node.get("role", {}).get("value") == "dialog"
+                         and node.get("name", {}).get("value") == "Import text")
+            self.assertTrue(any(field["name"] == "modal" and field["value"]["value"]
+                                for field in modal["properties"]))
+            protocol.detach()
+            page.keyboard.type("Synthetic rejected document")
+
+            def reject_import(route):
+                if route.request.post_data_json.get("operation") != "import-text":
+                    route.continue_()
+                    return
+                route.fulfill(status=400, json={"ok": False, "code": "invalid_request",
+                                              "error": "Synthetic edit could not be saved."})
+
+            page.route("**/api/v1/operations", reject_import)
+            tab_to(dialog.get_by_role("button", name="Save", exact=True))
+            page.keyboard.press("Enter")
+            feedback = dialog.get_by_role("status")
+            expect(feedback).to_have_text("Synthetic edit could not be saved.")
+            self.assertIn("status: Synthetic edit could not be saved.", feedback.aria_snapshot())
+            page.unroute("**/api/v1/operations", reject_import)
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
+            expect(import_text).to_be_focused()
+
+            tab_to(toggle)
+            page.keyboard.press("Enter")
+            tab_to(page.get_by_role("button", name="Analyst", exact=True))
+            page.keyboard.press("Enter")
+            expect(heading).to_have_text("Analyst")
+            expect(heading).to_be_focused()
+            lookup = page.get_by_role("searchbox", name="Source query")
+            tab_to(lookup)
+            page.keyboard.type("Unique reference reading")
+            page.keyboard.press("Enter")
+            expect(summary).to_have_text("One source excerpt found.")
+            expect(lookup).to_be_focused()
+
+            tab_to(page.get_by_role("button", name="Lock", exact=True))
+            page.keyboard.press("Space")
+            expect(page.locator("#passphrase")).to_be_focused()
+            expect(summary).to_be_empty()
+            tree = page.locator("body").aria_snapshot()
+            self.assertNotIn("Calibration record", tree)
+            self.assertNotIn("Keyboard fixture compartment", tree)
+            browser.close()
+        print("Keyboard task flow and Chrome accessibility tree verified")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1" and os.environ.get("CITADEL_AXE_SOURCE"),
+                         "set CITADEL_BROWSER_TEST=1 and point CITADEL_AXE_SOURCE to axe.min.js")
+    def test_browser_axe_task_states(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        password = "synthetic axe fixture passphrase"
+        bearer = {"Authorization": "Bearer " + self.token}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, "passphrase": password, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        vault = call("vault-create", name="Accessibility scan fixture")["vault"]
+        compartment = call("compartment-create", vault=vault, name="Synthetic task scope", classification=1)["id"]
+        call("import-text", vault=vault, compartment=compartment, title="Synthetic evidence",
+             source="Fictional reading from a test instrument")
+        source = Path(os.environ["CITADEL_AXE_SOURCE"]).read_text(encoding="utf-8")
+        results = []
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=str(CHROME), headless=True)
+            for label, size in (("desktop", {"width": 1280, "height": 820}),
+                                ("mobile", {"width": 320, "height": 660})):
+                page = browser.new_page(viewport=size, reduced_motion="reduce")
+                page.goto(self.url)
+                page.evaluate(source)
+
+                def scan(state):
+                    result = page.evaluate("""async () => {
+                      const {testEngine, passes, incomplete, violations} = await axe.run({
+                        runOnly: {type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]}
+                      });
+                      return {
+                        engine: testEngine.version,
+                        passed_rules: passes.length,
+                        manual_review_rules: incomplete.map(item => ({
+                          rule: item.id, targets: item.nodes.map(node => node.target)
+                        })),
+                        violations: violations.map(item => ({rule: item.id, targets: item.nodes.map(node => node.target)}))
+                      };
+                    }""")
+                    results.append({"viewport": label, "state": state, **result})
+
+                unlock = page.get_by_role("button", name="Unlock vault")
+                expect(unlock).to_be_enabled()
+                scan("locked")
+                page.locator("#passphrase").fill(password)
+                unlock.click()
+                expect(page.locator("#view-title")).to_be_focused()
+                scan("command-center")
+                page.get_by_role("button", name="Import text", exact=True).click()
+                expect(page.get_by_role("dialog", name="Import text", exact=True)).to_be_visible()
+                scan("import-dialog")
+                page.keyboard.press("Escape")
+                if label == "mobile":
+                    page.get_by_role("button", name="Modules", exact=True).click()
+                page.locator('nav button[data-view="documents"]').click()
+                page.get_by_role("button", name="Synthetic evidence", exact=True).click()
+                expect(page.get_by_role("heading", name="Synthetic evidence", exact=True)).to_be_focused()
+                scan("document-examination")
+                page.close()
+            browser.close()
+        print(json.dumps({"axe_task_states": results}, sort_keys=True))
+        self.assertTrue(all(row["passed_rules"] > 0 and not row["violations"] for row in results), results)
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_command_center_navigation_preferences_and_scope_cleanup(self):
         from playwright.sync_api import expect, sync_playwright
 
