@@ -1,0 +1,33 @@
+{
+  "name": "citadel-macos-desktop",
+  "version": "1.0.0",
+  "description": "Verify a prebuilt unsigned macOS package with a disposable synthetic vault.",
+  "policy_profile": "release-gate",
+  "require_command_policy": true,
+  "allowed_commands": ["python3"],
+  "allowed_command_patterns": ["python3 tests/desktop_package.py .build/Citadel.app"],
+  "command_pattern_match_mode": "token",
+  "allowed_paths": ["./tests", "./.build", "./.state"],
+  "path_policy_mode": "allowlist-required",
+  "artifact_checksums": true,
+  "policy_stage_overlays": {
+    "release": {
+      "allowed_commands": ["python3"],
+      "allowed_command_patterns": ["python3 tests/desktop_package.py .build/Citadel.app"],
+      "command_pattern_match_mode": "token",
+      "allowed_paths": ["./tests", "./.build", "./.state"],
+      "path_policy_mode": "allowlist-required"
+    }
+  },
+  "tests": [
+    {
+      "name": "Packaged CLI, Office worker, WebKit workstation and listener shutdown",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/desktop_package.py .build/Citadel.app",
+        "expected": "\"listener_port_closed\": true"
+      },
+      "timeout_seconds": 100
+    }
+  ]
+}

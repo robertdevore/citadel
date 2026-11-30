@@ -1,5 +1,5 @@
 name: Citadel development gate
-version: 1.2.0
+version: 1.3.0
 goal: Verify the implemented macOS Intel development milestone with synthetic evidence.
 acceptance_criteria:
   - Vault ciphertext, scope binding and evidence digests verify after successful ingestion.
@@ -10,6 +10,7 @@ acceptance_criteria:
   - Release evidence identifies independent review and unverified feature gates.
   - Process interruption at tested publication calls leaves evidence verifiable or a resumable staged backup or restore.
   - A keyboard-only workstation workflow reaches search, document text, dialog feedback, and lock with visible focus and an accessible status.
+  - An Intel macOS development package verifies its manifest, imported Office evidence, local WebKit startup, and listener shutdown.
 risks:
   - risk: A program running as the same OS account is within the trusted environment.
   - risk: The development vault format and its key lifecycle require independent review.
