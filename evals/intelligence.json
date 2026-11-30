@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -19,7 +19,8 @@
     "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
     "python3 tests/intelligence_quality.py",
     "python3 tests/intelligence_quality.py --dataset holdout",
-    "python3 scripts/verify-crash-boundaries.py"
+    "python3 scripts/verify-crash-boundaries.py",
+    "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree"
   ],
   "artifact_checksums": true,
   "tests": [
@@ -105,6 +106,15 @@
         "expected": "\"cases_passed\": 10"
       },
       "timeout_seconds": 120
+    },
+    {
+      "name": "Keyboard task flow and browser accessibility tree",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree",
+        "expected": "Keyboard task flow and Chrome accessibility tree verified"
+      },
+      "timeout_seconds": 120
     }
   ],
   "command_pattern_match_mode": "token",
@@ -134,7 +144,8 @@
         "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
         "python3 tests/intelligence_quality.py",
         "python3 tests/intelligence_quality.py --dataset holdout",
-        "python3 scripts/verify-crash-boundaries.py"
+        "python3 scripts/verify-crash-boundaries.py",
+        "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [
@@ -163,7 +174,8 @@
         "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
         "python3 tests/intelligence_quality.py",
         "python3 tests/intelligence_quality.py --dataset holdout",
-        "python3 scripts/verify-crash-boundaries.py"
+        "python3 scripts/verify-crash-boundaries.py",
+        "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [

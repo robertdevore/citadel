@@ -165,15 +165,15 @@ The earlier link-based export could leave two names for the same plaintext after
 
 ## Deterministic evaluation gate
 
-Build Citadel before running the ten-case release-stage suite with Kujo Eval 2.0.0. From the Citadel root, supply the Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+Build Citadel and install Python Playwright and Chrome before running the eleven-case release-stage suite with Kujo Eval 2.0.0. From the Citadel root, supply the Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 ```sh
 eval_entry=/absolute/path/to/eval/main.kujo
-kujo run --isolated-imports "$eval_entry" run evals/intelligence.json --policy-stage release --output-dir .state/citadel-eval --json
+CITADEL_BROWSER_TEST=1 kujo run --isolated-imports "$eval_entry" run evals/intelligence.json --policy-stage release --output-dir .state/citadel-eval --json
 kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/citadel-eval --json
 ```
 
-The release overlay admits only the checked-in fixture commands and named project paths. The worker assertion requires an observed completion marker from its synthetic loopback fixture, so a skipped fixture fails the case. The suite runs without a live model. The annotated fixture measures text and candidate extraction, scoped retrieval, citations, and report grounding. Live Ollama scores are recorded separately. [Eval suite](../evals/intelligence.json), [intelligence evaluation](intelligence-evaluation.md)
+The release overlay admits only the checked-in fixture commands and named project paths. The worker and keyboard cases require observed completion markers, so skipped fixtures fail their cases. The suite runs without a live model. The annotated fixture measures text and candidate extraction, scoped retrieval, citations, and report grounding. Live Ollama scores are recorded separately. [Eval suite](../evals/intelligence.json), [intelligence evaluation](intelligence-evaluation.md)
 
 ## Unmet production gates
 
