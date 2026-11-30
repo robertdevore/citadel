@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Controlled workstation terminal with typed commands, single-use approvals, and signed execution receipts.
 - Credentialed foreground scheduling for fixed compartment workflows with encrypted receipts, cancellation, and policy-bound reauthorization.
 - Persistent vault lockdown and offline policy, listener and approval revocation, configurable workstation inactivity lock, and cancellation of active analyst requests.
 

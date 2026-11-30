@@ -29,6 +29,7 @@ Browser operations cover vault creation and access, compartment creation and loc
 | `courier-identity`, `courier-recipient-propose`, `courier-recipient-create`, `courier-recipient-import` | Pin the recipient’s `x25519:…` destination independently. The importer pins `trusted_sender` to the sender’s Ed25519 signing key. The signed sealed-box payload is capped at 96 KiB. |
 | `analyst-sources`, `analyst-propose`, `analyst-approve` | Query, optional exact `retrieval_query`, and configured model. Approval requires the matching ticket, digest, destination, and `public_query_confirmed: true`. Use `analyst-request` for approval. |
 | `automation-workflows`, `automation-list`, `automation-create`, `automation-set-enabled`, `automation-run`, `automation-tick`, `automation-cancel` | CLI only. Workflows lists the fixed permissions. Create specifies the workflow and schedule. Set-enabled, run, and cancel take an automation `id`. State-changing operations require `confirmed: true`. |
+| `terminal-commands`, `terminal-plan`, `terminal-run`, `terminal-receipt-verify` | The first three use the selected compartment. Plan and run accept `action`, `arguments`, and optional `origin`. Run also takes `plan_id`, `plan_sha256`, and `confirmed: true`. Receipt verification is CLI only and takes `receipt`, `trusted_public_key`, and optional `result`. |
 | `overwatch-import` | `authorized: true`, `title`, untouched bundle JSON as `source`, and separately reviewed `expected_digest`. |
 
 ## Session protection and offline operation
@@ -63,6 +64,16 @@ Run `./citadel automation-tick VAULT COMPARTMENT` to execute at most one due aut
 Run `./citadel automation-list VAULT COMPARTMENT` for the effective enabled state, next execution, and up to 12 recent receipts per automation. Workflows use a fixed permission set, a single compartment, and no network. A committed run stores its receipt and any catalog changes in the same encrypted publication. The response `status` distinguishes completed runs, processing failures, expired budgets, and cancellation. Configuration and committed runs appear in the authenticated ledger.
 
 Use `./citadel automation-cancel VAULT COMPARTMENT ID` to disable the definition and stop a pending result from publishing. Its owner-only cancellation marker persists independently of the ordinary vault request lock. Re-enable through a confirmed `automation-set-enabled` request with `enabled: true`. A compartment policy change or restoration into a new vault root requires explicit reauthorization. A root’s scheduling authorization is kept outside the vault backup. Pausing with `automation-set-enabled` and `enabled: false` applies after any current vault operation releases the lock.
+
+## Controlled terminal
+
+Open **Terminal** in the workstation with an unlocked compartment selected. Choose an application command or an approved local workflow. Mark copied agent suggestions as **Agent proposal** so their origin appears in the review. **Review command** shows the command, working scope, required permissions, accessible files, expected output, exact arguments, and network policy. **Run approved command** consumes the reviewed proposal and returns an exit result, output, and signed evidence receipt.
+
+The terminal supports vault and record inspection, scoped search, pasted text and selected-file processing, document and index verification, mission listings and dossier generation, approved automations, runtime diagnostics, and classification simulation. Use the CLI terminal protocol for whole-vault encrypted backups. Those proposals require operator origin and a private absolute destination. Review reflects the selected compartment or the full vault for a backup. Local shell commands belong in the system terminal.
+
+Use `./citadel terminal-commands VAULT COMPARTMENT` to list the CLI commands with a secure terminal prompt. Send other terminal operations and credentials through `./citadel request` on protected stdin. A plan expires after two minutes and binds its arguments, exact permissions, compartment policy, root session, and request channel. Send the same command, arguments, and origin with the returned plan ID and digest in the confirmed run request. The terminal’s selected-file command accepts a leaf `filename` and base64 `source` for up to 256 KiB of file bytes. Document proposals show the submitted representation’s digest and byte length. The vault records admitted operation IDs in its authenticated ledger.
+
+To verify a run receipt, submit `terminal-receipt-verify` with the parsed receipt and an independently pinned vault signing public key. The optional parsed `result` binds the verification to the exact returned content. The receipt identifies the proposed and resulting data by digest. Save required receipts under the same access controls as the associated vault.
 
 ## Document processing
 

@@ -2,7 +2,8 @@
 
 const byId = id => document.getElementById(id);
 const classifications = ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED", "CITADEL"];
-const viewTitles = { records: "Records", graph: "Relationships", timeline: "Timeline", activity: "Activity" };
+const viewTitles = { records: "Records", graph: "Relationships", timeline: "Timeline", activity: "Activity",
+  terminal: "Terminal" };
 let token = location.hash.slice(1);
 history.replaceState(null, "", "/");
 
@@ -353,6 +354,154 @@ function searchPaging(result, query, mode) {
   return pages;
 }
 
+function terminalField(spec) {
+  let input;
+  if (spec.type === "classification") {
+    input = element("select");
+    for (const [index, caption] of classifications.entries()) {
+      const option = element("option", caption);
+      option.value = index;
+      input.append(option);
+    }
+    input.value = "1";
+  } else if (spec.type === "text") {
+    input = element("textarea");
+    input.rows = 7;
+    input.maxLength = 8192;
+  } else {
+    input = element("input");
+    const limits = { id: 24, "optional-id": 24, query: 300, title: 180 };
+    if (spec.type === "file-bytes") input.type = "file";
+    else input.maxLength = limits[spec.type];
+    if (spec.type.endsWith("id")) input.pattern = "[A-Za-z0-9_\\-]{24}";
+  }
+  input.id = "terminal-input-" + spec.name;
+  input.name = spec.name;
+  input.required = spec.type !== "optional-id";
+  input.autocomplete = "off";
+  const caption = element("label", spec.label);
+  caption.htmlFor = input.id;
+  return [caption, input];
+}
+
+async function encodeSelectedFile(file) {
+  if (!file || file.size === 0 || file.size > 262144) {
+    throw new Error("Select a non-empty document up to 256 KiB.");
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let encoded = "";
+  for (let start = 0; start < bytes.length; start += 16384) {
+    encoded += String.fromCharCode(...bytes.subarray(start, start + 16384));
+  }
+  return btoa(encoded);
+}
+
+function terminalReview(plan) {
+  const panel = element("section", undefined, "panel terminal-review");
+  const facts = element("dl");
+  const entries = [
+    ["Command", plan.command],
+    ["Category", plan.category === "approved-workflow" ? "Approved workflow" : "Application command"],
+    ["Origin", plan.origin === "agent-proposal" ? "Agent proposal · operator approval required" : "Operator"],
+    ["Working scope", plan.working_directory],
+    ["Permissions", plan.permissions.join(", ")],
+    ["Accessible files", plan.accessible_files.join(", ") || "None"],
+    ["Expected output", plan.expected_output],
+    ["Network", "Disabled"],
+    ["Approval expires", new Date(plan.expires_ms).toLocaleTimeString()],
+  ];
+  for (const [label, value] of entries) facts.append(element("dt", label), element("dd", value));
+  const input = element("details");
+  input.append(element("summary", "Reviewed arguments"),
+    element("pre", JSON.stringify(plan.arguments, null, 2)), element("p", plan.sha256, "mono"));
+  const approve = element("button", "Run approved command");
+  approve.type = "button";
+  panel.append(element("h2", "Review command"), facts, approve, input);
+  return [panel, approve];
+}
+
+async function showTerminal(compartment, marker, target) {
+  const { commands } = await api("terminal-commands", { compartment });
+  if (marker !== generation) return;
+  const panel = element("div", undefined, "terminal");
+  const form = element("form", undefined, "panel");
+  const select = element("select");
+  const commandLabel = element("label", "Command");
+  select.id = "terminal-command";
+  commandLabel.htmlFor = select.id;
+  for (const item of commands) {
+    const option = element("option", item.label);
+    option.value = item.id;
+    select.append(option);
+  }
+  const origin = element("select");
+  const originLabel = element("label", "Proposal source");
+  origin.id = "terminal-origin";
+  originLabel.htmlFor = origin.id;
+  for (const [value, label] of [["operator", "Operator"], ["agent-proposal", "Agent proposal"]]) {
+    const option = element("option", label);
+    option.value = value;
+    origin.append(option);
+  }
+  const fields = element("div", undefined, "terminal-fields");
+  const stage = element("div");
+  const review = element("button", "Review command");
+  review.type = "submit";
+  function populate() {
+    const command = commands.find(item => item.id === select.value);
+    fields.replaceChildren(...command.fields.filter(field => field.type !== "filename").flatMap(terminalField));
+    stage.replaceChildren();
+  }
+  select.addEventListener("change", populate);
+  form.addEventListener("input", () => stage.replaceChildren());
+  populate();
+  form.append(commandLabel, select, originLabel, origin, fields, review);
+  panel.append(form, stage, element("p", "Use your system terminal for local shell commands.", "terminal-note"));
+  target.append(panel);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      stage.replaceChildren();
+      const args = Object.fromEntries(new FormData(form));
+      if ("classification" in args) args.classification = Number(args.classification);
+      if (args.source instanceof File) {
+        const file = args.source;
+        args.filename = file.name;
+        args.source = await encodeSelectedFile(file);
+        if (marker !== generation) return;
+      }
+      const input = { compartment, action: select.value, origin: origin.value, arguments: args };
+      const plan = await api("terminal-plan", input);
+      if (marker !== generation) return;
+      const [card, approve] = terminalReview(plan);
+      stage.replaceChildren(card);
+      approve.focus();
+      approve.addEventListener("click", () => run(async () => {
+        approve.disabled = true;
+        const status = element("p", "Running…", "mono");
+        card.append(status);
+        let result;
+        try {
+          result = await api("terminal-run", { ...input,
+            plan_id: plan.id, plan_sha256: plan.sha256, confirmed: true });
+        } catch (error) {
+          status.textContent = "Execution result unavailable. Review again to submit a new request.";
+          throw error;
+        }
+        if (marker !== generation) return;
+        const finish = element("section", undefined, "panel terminal-result");
+        const evidence = element("details");
+        evidence.append(element("summary", "Signed evidence receipt"),
+          element("pre", JSON.stringify(result.receipt, null, 2)));
+        finish.append(element("h2", "Execution result"),
+          element("p", `${result.status} · Exit result ${result.receipt.exit_code}`),
+          element("pre", JSON.stringify(result.output, null, 2)), evidence);
+        stage.replaceChildren(finish);
+      }));
+    });
+  });
+}
+
 async function render(query, offset = 0, mode = byId("search-mode").value) {
   if (!session) return;
   const marker = ++generation;
@@ -372,6 +521,10 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   results.replaceChildren();
   if (!compartment && view !== "activity") {
     results.append(element("p", "Create or unlock a compartment to begin."));
+    return;
+  }
+  if (view === "terminal") {
+    await showTerminal(compartment, marker, results);
     return;
   }
 
@@ -461,16 +614,9 @@ byId("editor-form").addEventListener("submit", event => {
     const body = byId("body").value;
     if (editorMode === "file") {
       const file = byId("document-file").files[0];
-      if (!file || file.size === 0 || file.size > 262144) {
-        throw new Error("Select a non-empty document up to 256 KiB.");
-      }
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const source = await encodeSelectedFile(file);
       if (marker !== generation) return;
-      let encoded = "";
-      for (let start = 0; start < bytes.length; start += 16384) {
-        encoded += String.fromCharCode(...bytes.subarray(start, start + 16384));
-      }
-      await api("import-selected-file", { ...fields, filename: file.name, source: btoa(encoded) });
+      await api("import-selected-file", { ...fields, filename: file.name, source });
     } else if (editorMode === "text") {
       await api("import-text", { ...fields, source: body });
     } else {

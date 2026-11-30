@@ -79,6 +79,14 @@ mark { background: var(--accent); color: #151814; border-radius: .12em; }
 .row p { grid-column: 1 / -1; color: var(--muted); white-space: pre-wrap; margin: 0; overflow-wrap: anywhere; }
 .record-view { padding: 1rem; border: 1px solid var(--border); background: var(--panel); margin-bottom: 1rem; }
 .record-view p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal { max-width: 58rem; display: grid; gap: 1.1rem; }
+.terminal-fields { display: grid; gap: .65rem; }
+.terminal-review dl { display: grid; grid-template-columns: minmax(8rem, auto) minmax(0, 1fr); gap: .55rem 1rem; }
+.terminal-review dt, .terminal-note { color: var(--muted); }
+.terminal-review dd { margin: 0; overflow-wrap: anywhere; }
+.terminal pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal-result { display: grid; gap: .65rem; }
+.terminal-result p { margin: 0; }
 .notice {
   position: fixed; right: 1rem; bottom: 1rem; max-width: min(29rem, calc(100vw - 2rem));
   margin: 0; background: var(--panel); border: 1px solid var(--border); padding: .8rem 1rem;
@@ -92,4 +100,5 @@ dialog::backdrop { background: #000b; }
   .access { padding: 2rem 1rem; min-height: auto; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); }
   nav { display: flex; flex-wrap: wrap; }
+  .terminal-review dl { grid-template-columns: 1fr; }
 }

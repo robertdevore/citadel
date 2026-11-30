@@ -145,6 +145,63 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["result"]["body"], "Verified upload")
 
+    def test_terminal_rejects_shell_backup_and_cross_surface_approval(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        auth = {"passphrase": "synthetic terminal access passphrase"}
+
+        def result(operation, **fields):
+            status, _, body = self.post({"operation": operation, **auth, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        auth["vault"] = result("vault-create", name="Fixture")["vault"]
+        auth["compartment"] = result("compartment-create", name="Scope")["id"]
+        commands = {item["id"] for item in result("terminal-commands")["commands"]}
+        self.assertIn("diagnostics", commands)
+        self.assertNotIn("backup-create", commands)
+        for action in ("shell", "backup-create", "import-file"):
+            self.assertEqual(self.post({"operation": "terminal-plan", "action": action,
+                                       "surface": "cli", **auth}, **bearer)[0], 400)
+        plan = result("terminal-plan", action="diagnostics")
+        run = {"operation": "terminal-run", "action": "diagnostics", "confirmed": True,
+               "plan_id": plan["id"], "plan_sha256": plan["sha256"], **auth}
+        cli = subprocess.run([REPO / "citadel", "request"], text=True, capture_output=True,
+                             input=json.dumps(run) + "\n", env={**os.environ, "CITADEL_HOME": self.tmp.name})
+        self.assertEqual(cli.returncode, 1)
+        self.assertFalse(json.loads(cli.stdout)["ok"])
+
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        other = subprocess.Popen([REPO / "citadel", "serve", str(port)], stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, env={**os.environ, "CITADEL_HOME": self.tmp.name})
+        try:
+            self.assertTrue(select.select([other.stdout], [], [], 15)[0])
+            other_token = other.stdout.readline().decode().strip().split("#")[1]
+            for attempt in range(20):
+                try:
+                    with http_connection(port) as connection:
+                        connection.request("POST", "/api/v1/operations", json.dumps(run),
+                                           {"Content-Type": "application/json", "Authorization": "Bearer " + other_token})
+                        denied = connection.getresponse()
+                        self.assertEqual(denied.status, 400, denied.read())
+                    break
+                except ConnectionRefusedError:
+                    if attempt == 19:
+                        raise
+                    time.sleep(0.05)
+        finally:
+            other.terminate()
+            try:
+                other.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                other.kill()
+                other.communicate(timeout=5)
+
+        status, _, body = self.post(run, **bearer)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(json.loads(body)["result"]["status"], "completed")
+
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_create_import_search_and_lock(self):
         from playwright.sync_api import expect, sync_playwright
@@ -215,6 +272,30 @@ class WorkstationTests(unittest.TestCase):
                 page.get_by_role("button", name="Search", exact=True).click()
             self.assertEqual(search.value.status, 200, search.value.text())
             expect(page.locator("mark").first).to_have_text("upload marker")
+            page.get_by_role("button", name="Terminal", exact=True).click()
+            page.get_by_label("Command", exact=True).select_option("search")
+            page.get_by_label("Proposal source").select_option("agent-proposal")
+            page.get_by_label("Search query").fill("upload marker")
+            page.get_by_role("button", name="Review command", exact=True).click()
+            expect(page.get_by_text("Agent proposal · operator approval required", exact=True)).to_be_visible()
+            expect(page.get_by_text("records.read", exact=True)).to_be_visible()
+            expect(page.get_by_text("Disabled", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Run approved command").click()
+            expect(page.get_by_text("completed · Exit result 0", exact=True)).to_be_visible()
+            expect(page.locator(".terminal-result > pre")).to_contain_text("Extracted upload marker")
+            page.get_by_text("Signed evidence receipt", exact=True).click()
+            expect(page.locator(".terminal-result details pre")).to_contain_text('"signature"')
+            page.get_by_label("Command", exact=True).select_option("import-selected-file")
+            page.get_by_label("Proposal source").select_option("operator")
+            page.locator(".terminal").get_by_label("Title", exact=True).fill("Terminal selected document")
+            page.get_by_label("Document file", exact=True).set_input_files({"name": "Terminal.docx",
+                "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "buffer": office})
+            page.get_by_role("button", name="Review command", exact=True).click()
+            page.get_by_text("Reviewed arguments", exact=True).click()
+            expect(page.locator(".terminal-review details pre")).to_contain_text("Terminal.docx")
+            page.get_by_role("button", name="Run approved command").click()
+            expect(page.locator(".terminal-result > pre")).to_contain_text("ooxml-docx/v1")
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#lock-state")).to_have_text("LOCKED")
             expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_have_count(0)
