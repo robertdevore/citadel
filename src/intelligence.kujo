@@ -7,6 +7,20 @@ export func record_for(compartment, identifier) {
     return compartment["records"][identifier]
 }
 
+func valid_date(date) {
+    if !is_string(date) || !regex_match(date, "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$") {
+        return false
+    }
+    let pieces := split(date, "-")
+    let year := parse_int(pieces[0])
+    let month := parse_int(pieces[1])
+    let day := parse_int(pieces[2])
+    if year == 0 { return false }
+    let month_days := [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if month == 2 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { return day <= 29 }
+    return day <= month_days[month - 1]
+}
+
 export func intelligence_record(compartment, request) {
     let kind := request["kind"]
     if !contains(["note", "entity", "claim", "relationship", "event", "finding",
@@ -16,13 +30,24 @@ export func intelligence_record(compartment, request) {
     let title := label(request["title"])
     let body := get_default(request, "body", "")
     if !is_string(body) || byte_length(body) > 65536 { throw("record body exceeds limit") }
-    let source_ids := get_default(request, "refs", [])
+    mut source_ids := get_default(request, "refs", [])
     if !is_array(source_ids) || len(source_ids) > 32 { throw("invalid evidence references") }
+    let details := get_default(request, "details", {})
+    if !is_dict(details) || byte_length(to_json(details)) > 8192 { throw("invalid record details") }
+    if kind == "claim" || kind == "hypothesis" {
+        for field in ["support", "contradiction"] {
+            let documents := get_default(details, field, [])
+            if !is_array(documents) || len(documents) > 16 { throw("invalid claim evidence set") }
+            for id in documents {
+                if record_for(compartment, id)["kind"] != "document" { throw("claim evidence requires originals") }
+                if !contains(source_ids, id) { source_ids = push(source_ids, id) }
+            }
+        }
+    }
+    if len(source_ids) > 32 { throw("too many evidence references") }
     mut sources := []
     for id in source_ids { sources = push(sources, record_for(compartment, id)) }
     let classification := effective(get_default(request, "classification", 1), compartment["floor"], sources)
-    let details := get_default(request, "details", {})
-    if !is_dict(details) || byte_length(to_json(details)) > 8192 { throw("invalid record details") }
     if kind == "relationship" {
         let left := record_for(compartment, details["from"])
         let right := record_for(compartment, details["to"])
@@ -34,7 +59,7 @@ export func intelligence_record(compartment, request) {
     }
     if kind == "event" {
         let date := details["date"]
-        if !is_string(date) || !regex_match(date, "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$") {
+        if !valid_date(date) {
             throw("event date must be YYYY-MM-DD")
         }
     }
@@ -109,4 +134,46 @@ export func timeline(compartment) {
     mut result := []
     for date in sort(keys(dates)) { result = concat(result, dates[date]) }
     return result
+}
+
+func evidence_groups(compartment, identifiers) {
+    mut groups := {}
+    for identifier in identifiers {
+        let entry := record_for(compartment, identifier)
+        let digest := entry["object"]["sha256"]
+        let peers := get_default(groups, digest, [])
+        if !contains(peers, identifier) { groups[digest] = push(peers, identifier) }
+    }
+    return groups
+}
+
+export func assess_claim(compartment, identifier) {
+    let record := record_for(compartment, identifier)
+    if !contains(["claim", "hypothesis"], record["kind"]) { throw("claim or hypothesis required") }
+    let support := evidence_groups(compartment, get_default(record["details"], "support", []))
+    let disagreement := evidence_groups(compartment, get_default(record["details"], "contradiction", []))
+    mut shared := []
+    for digest in sort(keys(support)) {
+        if has_key(disagreement, digest) == 1 { shared = push(shared, digest) }
+    }
+    mut status := "insufficient-evidence"
+    if len(support) > 0 && len(disagreement) > 0 { status = "conflicting-evidence" }
+    else if len(support) > 0 { status = "support-reported" }
+    else if len(disagreement) > 0 { status = "contradiction-reported" }
+    return {"id": identifier, "classification": record["classification"], "status": status,
+        "support_groups": support, "contradiction_groups": disagreement,
+        "shared_digests": shared, "method": "operator-labeled-originals-grouped-by-sha256",
+        "independence": "unverified"}
+}
+
+export func revise_record(compartment, request) {
+    let previous := record_for(compartment, request["id"])
+    if previous["kind"] == "document" { throw("original documents are immutable") }
+    let refs := get_default(request, "refs", previous["refs"])
+    if !is_array(refs) || len(refs) > 31 { throw("invalid revision references") }
+    let fields := {"kind": previous["kind"], "title": get_default(request, "title", previous["title"]),
+        "body": get_default(request, "body", previous["body"]), "refs": push(refs, previous["id"]),
+        "classification": get_default(request, "classification", previous["classification"]),
+        "details": get_default(request, "details", previous["details"])}
+    return merge(intelligence_record(compartment, fields), {"previous_revision": previous["id"]})
 }

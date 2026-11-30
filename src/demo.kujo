@@ -1,0 +1,46 @@
+from service import execute
+
+const PASSWORD := "fictional Citadel Meridian demo"
+const RAW := "Fictional field note. On 2026-11-13 the Meridian instrument measured 42 units."
+
+export func demo() {
+    if !is_string(env("CITADEL_HOME")) || env("CITADEL_HOME") == "" {
+        throw("set CITADEL_HOME to a dedicated empty synthetic directory")
+    }
+    if len(execute({"operation": "vault-list"})["vaults"]) > 0 {
+        throw("synthetic directory already contains vaults")
+    }
+    let primary := execute({"operation": "vault-create", "name": "Meridian calibration · synthetic", "passphrase": PASSWORD})
+    let secondary := execute({"operation": "vault-create", "name": "Transport archive · synthetic", "passphrase": PASSWORD})
+    let access := {"vault": primary["vault"], "passphrase": PASSWORD}
+    let research := execute(merge(access, {"operation": "compartment-create", "name": "Meridian lab", "classification": 1}))
+    let restricted := execute(merge(access, {"operation": "compartment-create", "name": "Review", "classification": 3}))
+    let scope := merge(access, {"compartment": research["id"]})
+    let original := execute(merge(scope, {"operation": "import-text", "title": "Calibration log · synthetic", "source": RAW}))
+    let conflict := execute(merge(scope, {"operation": "import-text", "title": "Dispatch sheet · synthetic",
+        "source": "Fictional dispatch sheet recorded 51 units for the same calibration."}))
+    let lab := execute(merge(scope, {"operation": "record-add", "kind": "entity", "title": "Meridian Lab", "refs": [original["id"]]}))
+    let project := execute(merge(scope, {"operation": "record-add", "kind": "entity", "title": "Calibration project", "refs": [original["id"]]}))
+    execute(merge(scope, {"operation": "record-add", "kind": "relationship", "title": "Lab manages the calibration project",
+        "refs": [lab["id"], project["id"], original["id"]], "details": {"from": lab["id"], "to": project["id"], "relation": "manages"}}))
+    execute(merge(scope, {"operation": "record-add", "kind": "event", "title": "Instrument calibrated",
+        "refs": [original["id"]], "details": {"date": "2026-11-13"}}))
+    let claim := execute(merge(scope, {"operation": "record-add", "kind": "claim", "title": "Calibration measured 42 units",
+        "details": {"support": [original["id"]], "contradiction": [conflict["id"]]}}))
+    let mission := execute(merge(scope, {"operation": "record-add", "kind": "mission", "title": "Reconcile conflicting readings",
+        "body": "Compare source material and record gaps.", "refs": [original["id"], conflict["id"], claim["id"]]}))
+    execute(merge(scope, {"operation": "mission-brief", "id": mission["id"], "title": "Calibration evidence review"}))
+    execute(merge(scope, {"operation": "record-add", "kind": "note", "title": "Research note",
+        "body": "Request the original instrument printout.", "refs": [claim["id"]]}))
+    let measurements := to_json({"source": "synthetic", "measurements": [
+        {"module": "network", "metric": "latency", "unit": "ms", "samples": 5, "low": 39, "mean": 42, "high": 51}]})
+    let digest := sha256(measurements)
+    let bundle := to_json({"schema": "overwatch.environment-summary/v1", "producer": "overwatch/0.1.0",
+        "digest_algorithm": "sha256", "digest": digest, "payload_json": measurements})
+    execute(merge(access, {"compartment": restricted["id"], "operation": "overwatch-import", "authorized": true,
+        "title": "Fictional Overwatch infrastructure summary", "source": bundle, "expected_digest": digest}))
+    let authorization := execute(merge(scope, {"operation": "export-propose", "id": original["id"], "destination": "local-stdout"}))
+    return {"mode": "synthetic", "vaults": [primary["vault"], secondary["vault"]],
+        "demo_passphrase": PASSWORD, "review_authorization": authorization["id"],
+        "verification": execute(merge(access, {"operation": "verify"}))}
+}

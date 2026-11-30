@@ -13,4 +13,15 @@ int read_object(const char *mode, const char *key, const char *context,
 char *decode_field(const char *encoded, size_t limit, size_t *size);
 void print_encoded(FILE *reply, const unsigned char *data, size_t size);
 
+int sign_checkpoint(const char *seed_hex, const char *encoded_message, FILE *reply);
+int verify_checkpoint(const char *public_hex, const char *signature_hex,
+                      const char *encoded_message, FILE *reply);
+
+int courier_public(const char *seed_hex, FILE *reply);
+int courier_encrypt(const char *public_hex, const char *encoded_plaintext, FILE *reply);
+int courier_decrypt(const char *seed_hex, const char *encoded_ciphertext, FILE *reply);
+
+int extract_object(const char *key, const char *context, const char *source,
+                   const char *destination, const char *expected_digest, FILE *reply);
+
 #endif

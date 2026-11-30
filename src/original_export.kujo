@@ -1,0 +1,52 @@
+from host import directory
+from storage import export_object, opaque_id, root_path
+from intelligence import record_for
+
+func validate_destination(path) {
+    if !is_string(path) || byte_length(path) > 4096 || !starts_with(path, "/") ||
+        regex_match(path, "[\\x00-\\x1F]") { throw("invalid original export destination") }
+    let parts := split(path, "/")
+    let filename := parts[len(parts) - 1]
+    if filename == "" || filename == "." || filename == ".." { throw("invalid export filename") }
+    let parent := substring(path, 0, len(path) - len(filename) - 1)
+    directory(parent, false)
+    let canonical := path_absolute(parent)
+    let vaults := path_absolute(root_path())
+    let install := path_absolute(env("CITADEL_INSTALL"))
+    for protected in [vaults, install] {
+        if canonical == protected || starts_with(canonical, protected + "/") {
+            throw("plaintext exports require a separate private directory")
+        }
+    }
+    if file_exists(path) || path_is_symlink(path) { throw("export destination already exists") }
+    return parent
+}
+
+export func original_ticket(compartment, request) {
+    let record := record_for(compartment, request["id"])
+    if record["kind"] != "document" || record["classification"] > 1 { throw("original export denied by policy") }
+    let destination := request["destination"]
+    validate_destination(destination)
+    return {"id": opaque_id(), "scope": compartment["id"], "record": record["id"],
+        "operation": "export-original", "destination": destination, "classification": record["classification"],
+        "state": "pending", "sha256": record["object"]["sha256"], "expires_ms": current_timestamp() + 300000,
+        "policy_version": compartment["policy_version"]}
+}
+
+export func original_plan(compartment, request, ticket) {
+    let record := record_for(compartment, ticket["record"])
+    if ticket["operation"] != "export-original" || ticket["state"] != "pending" ||
+        ticket["scope"] != compartment["id"] || ticket["destination"] != request["destination"] ||
+        ticket["policy_version"] != compartment["policy_version"] || ticket["expires_ms"] <= current_timestamp() ||
+        record["classification"] > 1 || record["classification"] != ticket["classification"] ||
+        request["sha256"] != ticket["sha256"] || record["object"]["sha256"] != ticket["sha256"] {
+        throw("original export authorization denied")
+    }
+    return {"parent": validate_destination(ticket["destination"]), "object": record["object"]}
+}
+
+export func publish_original(session, compartment, ticket, plan) {
+    let result := export_object(session, compartment, plan["object"], ticket["destination"])
+    sync_directory_beneath(plan["parent"], ".")
+    return merge(result, {"destination": ticket["destination"]})
+}

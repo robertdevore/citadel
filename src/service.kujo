@@ -1,12 +1,13 @@
 from host import directory
-from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock
+from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap
 from policy import authorized, destination_allowed, effective, level
-from ledger import append_event, verify_ledger
+from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from recovery import verify_contents, backup, recover
 from analyst import plan, invoke
-from courier import courier_payload, courier_seal, courier_open
+from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open
 from overwatch import inspect_overwatch
-from intelligence import graph, intelligence_record, list_records, record_for, search_records, summary, timeline
+from original_export import original_ticket, original_plan, publish_original
+from intelligence import graph, intelligence_record, list_records, record_for, search_records, summary, timeline, assess_claim, revise_record
 
 func bounded_integer(request, key, fallback, minimum, maximum) {
     let value := get_default(request, key, fallback)
@@ -38,7 +39,7 @@ func create_compartment(session, request) {
     let id := opaque_id()
     let floor := level(get_default(request, "classification", 1))
     let compartment := {"id": id, "name": name, "floor": floor, "key": reveal(secure_random_token(32)),
-        "locked": false, "policy_version": 1, "records": {}, "approvals": {}}
+        "locked": false, "policy_version": 1, "model_enabled": false, "records": {}, "approvals": {}}
     let catalog := with_compartment(session, compartment)
     commit(session, catalog, "compartment.create", id, id)
     return {"id": id, "name": name, "classification": floor}
@@ -92,7 +93,7 @@ func import_document(session, compartment, request, inline_text, provenance) {
 }
 
 func preview_export(record, operation) {
-    if operation == "courier" { return courier_payload(record) }
+    if operation == "courier" || operation == "courier-recipient" { return courier_payload(record) }
     if record["body"] == "" { throw("record has no exportable text") }
     return record["body"]
 }
@@ -100,7 +101,7 @@ func preview_export(record, operation) {
 func propose_export(session, compartment, request, operation) {
     let record := record_for(compartment, request["id"])
     let destination := request["destination"]
-    if !destination_allowed(record["classification"], destination) { throw("export denied by policy") }
+    if !destination_allowed(record["classification"], destination, operation) { throw("export denied by policy") }
     let payload := preview_export(record, operation)
     let id := opaque_id()
     let ticket := {"id": id, "scope": compartment["id"], "record": record["id"], "operation": operation,
@@ -127,16 +128,46 @@ func consume_export(session, compartment, request, operation) {
     }
     mut package := null
     if operation == "courier" { package = courier_seal(payload, request["package_passphrase"]) }
+    if operation == "courier-recipient" { package = recipient_seal(session, payload, ticket["destination"]) }
     mut approvals := compartment["approvals"]
     approvals[id] = merge(ticket, {"state": "consumed"})
     commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
         "export.consume", compartment["id"], id)
-    if operation == "courier" { return {"package": package, "sha256": ticket["sha256"]} }
+    if operation != "export-text" { return {"package": package, "sha256": ticket["sha256"]} }
     return {"destination": ticket["destination"], "sha256": ticket["sha256"], "payload": payload}
 }
 
+func original_operation(session, compartment, request, command) {
+    mut approvals := compartment["approvals"]
+    if command == "export-original-propose" {
+        let ticket := original_ticket(compartment, request)
+        approvals[ticket["id"]] = ticket
+        commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
+            "original.propose", compartment["id"], ticket["id"])
+        return ticket
+    }
+    let id := need_id(request["id"])
+    if has_key(approvals, id) == 0 { throw("authorization unavailable") }
+    let ticket := approvals[id]
+    let plan := original_plan(compartment, request, ticket)
+    approvals[id] = merge(ticket, {"state": "consumed"})
+    let catalog := with_compartment(session, merge(compartment, {"approvals": approvals}))
+    let consumed := append_event(session, catalog, "original.consume", compartment["id"], id)
+    save(session, consumed, session["wrap"], true)
+    try {
+        let receipt := publish_original(session, compartment, ticket, plan)
+        commit(session, consumed, "original.complete", compartment["id"], id)
+        return receipt
+    } except err {
+        commit(session, consumed, "original.unconfirmed", compartment["id"], id)
+        throw("original export did not confirm completion")
+    }
+}
+
 func model_operation(session, compartment, request, command) {
-    let proposal := plan(compartment, request["query"], request["model"])
+    if !get_default(compartment, "model_enabled", false) { throw("model processing disabled by policy") }
+    let proposal := plan(compartment, request["query"], get_default(request, "retrieval_query", request["query"]),
+        request["model"])
     mut approvals := compartment["approvals"]
     if command == "analyst-propose" {
         let id := opaque_id()
@@ -175,6 +206,22 @@ func model_operation(session, compartment, request, command) {
 func scoped(session, request, command) {
     let id := need_id(request["compartment"])
     let compartments := session["catalog"]["compartments"]
+    if command == "compartment-policy" {
+        let current := active_compartment(session, id)
+        let floor := level(get_default(request, "classification", current["floor"]))
+        let model := get_default(request, "model_enabled", get_default(current, "model_enabled", false))
+        if floor < current["floor"] || !is_bool(model) || (model && floor != 0) {
+            throw("compartment policy change denied")
+        }
+        mut records := {}
+        for record in values(current["records"]) {
+            records[record["id"]] = merge(record, {"classification": effective(record["classification"], floor, [])})
+        }
+        let changed := merge(current, {"floor": floor, "policy_version": current["policy_version"] + 1,
+            "model_enabled": model, "records": records})
+        commit(session, with_compartment(session, changed), command, id, id)
+        return {"id": id, "classification": floor, "model_enabled": model, "policy_version": changed["policy_version"]}
+    }
     if command == "compartment-lock" || command == "compartment-unlock" {
         if has_key(compartments, id) == 0 { throw("compartment unavailable") }
         let value := command == "compartment-lock"
@@ -185,6 +232,8 @@ func scoped(session, request, command) {
     }
     let compartment := active_compartment(session, id)
     if command == "record-add" { return add_record(session, compartment, intelligence_record(compartment, request)) }
+    if command == "record-revise" { return add_record(session, compartment, revise_record(compartment, request)) }
+    if command == "claim-assess" { return assess_claim(compartment, request["id"]) }
     if command == "import-file" || command == "import-text" {
         return import_document(session, compartment, request, command == "import-text", {})
     }
@@ -203,16 +252,33 @@ func scoped(session, request, command) {
     }
     if command == "graph" { return graph(compartment) }
     if command == "timeline" { return {"events": timeline(compartment)} }
+    if command == "export-original-propose" || command == "export-original-approve" {
+        return original_operation(session, compartment, request, command)
+    }
     if command == "export-propose" { return propose_export(session, compartment, request, "export-text") }
     if command == "export-approve" { return consume_export(session, compartment, request, "export-text") }
     if command == "courier-propose" { return propose_export(session, compartment, request, "courier") }
     if command == "courier-create" { return consume_export(session, compartment, request, "courier") }
-    if command == "courier-import" {
-        let received := courier_open(request["package"], request["package_passphrase"])
+    if command == "courier-recipient-propose" {
+        return propose_export(session, compartment, request, "courier-recipient")
+    }
+    if command == "courier-recipient-create" {
+        return consume_export(session, compartment, request, "courier-recipient")
+    }
+    if command == "courier-import" || command == "courier-recipient-import" {
+        mut received := {}
+        mut provenance := {}
+        if command == "courier-import" {
+            received = courier_open(request["package"], request["package_passphrase"])
+        } else {
+            received = recipient_open(session, request["package"], request["trusted_sender"])
+            provenance = {"sender_signing_key": request["trusted_sender"]}
+        }
         let imported := {"title": received["title"], "source": received["text"],
             "classification": received["classification"]}
         return import_document(session, compartment, imported, true,
-            {"acquisition": "courier-package", "origin": received["origin"], "origin_digest": received["sha256"]})
+            merge(provenance, {"acquisition": "courier-package", "origin": received["origin"],
+                "origin_digest": received["sha256"]}))
     }
     if command == "overwatch-import" {
         if request["authorized"] != true { throw("Overwatch import requires authorization") }
@@ -257,7 +323,15 @@ func authenticated(session, request, command) {
         return {"vault": session["vault"], "name": catalog["name"], "archived": catalog["archived"],
             "created_ms": catalog["created_ms"], "compartments": len(catalog["compartments"])}
     }
-    if command == "verify" { return verify_contents(session) }
+    if command == "verify" {
+        let result := verify_contents(session)
+        if has_key(request, "checkpoint") == 1 {
+            return merge(result, {"anchor": verify_anchor(session, request["checkpoint"], request["trusted_public_key"])})
+        }
+        return result
+    }
+    if command == "ledger-checkpoint" { return checkpoint(session) }
+    if command == "courier-identity" { return courier_identity(session) }
     if command == "backup-create" { return backup(session, request) }
     if command == "activity" {
         let receipt := verify_ledger(session)
@@ -265,8 +339,18 @@ func authenticated(session, request, command) {
         let limit := bounded_integer(request, "limit", 30, 1, 100)
         return {"ledger": receipt, "entries": slice(entries, max(0, len(entries) - limit), len(entries))}
     }
+    if command == "recovery-enable" || command == "recovery-disable" {
+        if request["confirmed"] != true { throw("recovery configuration requires explicit confirmation") }
+        mut token := ""
+        if command == "recovery-enable" { token = reveal(secure_random_token(32)) }
+        let wrap := recovery_wrap(session, token)
+        let catalog := append_event(session, session["catalog"], command, "", session["vault"])
+        save(session, catalog, wrap, true)
+        return {"enabled": token != "", "recovery_token": token}
+    }
     if command == "rewrap" {
-        let wrap := rewrap(session, request["new_passphrase"])
+        let wrap := merge(rewrap(session, request["new_passphrase"]),
+            {"recovery": get_default(session["wrap"], "recovery", "")})
         let catalog := append_event(session, session["catalog"], "vault.rewrap", "", session["vault"])
         save(session, catalog, wrap, true)
         return {"vault": session["vault"], "rewrapped": true}
@@ -276,7 +360,8 @@ func authenticated(session, request, command) {
         for id in sort(keys(session["catalog"]["compartments"])) {
             let item := session["catalog"]["compartments"][id]
             output = push(output, {"id": id, "name": item["name"], "classification": item["floor"],
-                "locked": item["locked"], "policy_version": item["policy_version"]})
+                "locked": item["locked"], "policy_version": item["policy_version"],
+                "model_enabled": get_default(item, "model_enabled", false)})
         }
         return {"compartments": output}
     }
@@ -295,6 +380,9 @@ func authenticated(session, request, command) {
 export func execute(request) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
+    if command == "ledger-checkpoint-verify" {
+        return check_checkpoint(request["checkpoint"], request["trusted_public_key"])
+    }
     let root := root_path()
     if command == "vault-list" {
         let page := list_dir_page(root, "", 1000, "")
@@ -317,6 +405,15 @@ export func execute(request) {
     directory(path + "/objects", false)
     let handle := file_lock(path + "/.lock", 10000)
     try {
+        if command == "recovery-reset" {
+            if request["confirmed"] != true { throw("recovery reset requires explicit confirmation") }
+            let session := unlock_recovery(path, vault, request["recovery_token"])
+            let wrap := rewrap(session, request["new_passphrase"])
+            let catalog := append_event(session, session["catalog"], command, "", vault)
+            save(session, catalog, wrap, true)
+            file_unlock(handle)
+            return {"vault": vault, "rewrapped": true, "recovery_enabled": false}
+        }
         let session := unlock(path, vault, request["passphrase"])
         let result := authenticated(session, request, command)
         file_unlock(handle)

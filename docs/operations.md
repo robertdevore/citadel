@@ -1,0 +1,49 @@
+# Operator reference
+
+## CLI and workstation
+
+`./citadel help` lists direct commands. Remote clients are outside this interface. For the full CLI use `./citadel request` with a single JSON object on stdin, then close stdin. For protected commands supply `operation`, `vault` and `passphrase`, plus `compartment` for scoped operations. API and CLI return JSON operation results. Keep requests containing secrets away from shell history, arguments, environment variables, and saved logs. Direct CLI commands carry vault IDs, labels, paths, and search arguments in the OS process list. Use a protected stdin producer when those values are sensitive.
+
+The optional listener is `127.0.0.1:8787` by default. `POST /api/v1/operations` accepts bounded JSON with exact `Content-Type: application/json` and `Authorization: Bearer TOKEN`. Requests with an Origin must use the workstation origin. The Host must match the selected loopback authority. The token is generated for that listener and expires after eight hours. Protected operations also require the vault passphrase. The listener serves no CORS permission, marks responses `no-store`, and permits one active state operation per server. Malicious local processes and browser extensions with equivalent OS access remain outside the boundary.
+
+Browser operations cover vault creation and access, compartment creation and lock state, record creation and inspection, search, text import, graph and timeline lists, retrieval, activity, and evidence verification. Backup, restoration, Courier, original file import and export, signed checkpoints, and provider transport use explicit CLI operations.
+
+| Operations | Arguments beyond the common fields |
+|---|---|
+| `vault-create`, `vault-list`, `vault-info`, `vault-rename`, `vault-archive`, `vault-unarchive` | `name` on create or rename. List returns opaque IDs. |
+| `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases and `model_enabled` for Public scopes. |
+| `import-file`, `import-text`, `evidence-verify` | `title`, `source` (absolute path or text), optional `classification`. Verification accepts `id`. |
+| `records`, `search`, `inspect`, `record-add`, `record-revise` | Optional `kind`, `offset`, `limit` on listings. Search takes `query`. Add uses `kind`, `title`, `body`, `refs`, `details`, and classification. Revise takes `id` and changed fields. |
+| `graph`, `timeline`, `claim-assess`, `mission-brief` | Claims and hypotheses accept document IDs in `details.support` and `details.contradiction`. Assessment takes `id`. Mission briefing takes mission `id` and a dossier `title`. |
+| `verify`, `activity`, `ledger-checkpoint`, `ledger-checkpoint-verify` | Signed verification supplies `checkpoint` and `trusted_public_key`. The standalone checkpoint verifier requires those fields and uses no vault credential. |
+| `backup-create`, `backup-verify`, `backup-restore` | Set `destination` or `source` to a private absolute directory, excluding the opaque vault ID. Restore selects a different `CITADEL_HOME`. |
+| `rewrap`, `recovery-enable`, `recovery-disable`, `recovery-reset` | Use `new_passphrase` for rewrap and reset. Recovery operations require `confirmed: true`. Reset uses `recovery_token` instead of the vault passphrase. |
+| `export-propose`, `export-approve`, `export-original-propose`, `export-original-approve` | Propose by record `id` and destination. Approve with returned ticket `id`, exact `sha256`, and destination. Text uses `local-stdout`. Original bytes require an absent file in a separate private absolute directory. |
+| `courier-propose`, `courier-create`, `courier-import` | Passphrase packages use destination `local-stdout`. Create and import use `package_passphrase`. Import receives the returned `package` object. |
+| `courier-identity`, `courier-recipient-propose`, `courier-recipient-create`, `courier-recipient-import` | Pin the recipient’s `x25519:…` destination independently. The importer pins `trusted_sender` to the sender’s Ed25519 signing key. The signed sealed-box payload is capped at 96 KiB. |
+| `analyst-sources`, `analyst-propose`, `analyst-approve` | Query, optional exact `retrieval_query`, and configured model. Approval requires the matching ticket, digest, destination, and `public_query_confirmed: true`. Use `analyst-request` for approval. |
+| `overwatch-import` | `authorized: true`, `title`, untouched bundle JSON as `source`, and separately reviewed `expected_digest`. |
+
+## Classification, intelligence and exchange
+
+Levels 0–4 are Public, Internal, Confidential, Restricted, and Citadel. A new record inherits the maximum of its requested level, compartment floor, and referenced records. A floor can be raised in place and invalidates outstanding approvals. Section text and exact search excerpts remain in the encrypted catalog. Each scope is checked before data is returned. No background operations run when Citadel is stopped.
+
+Local text and original-file exports and Courier packages are allowed only for levels 0–1. Approval is bound to the operation, scope, destination, digest, policy version, and expiry. A successful approval consumes the ticket. Original publication and local inference consume the ticket before the external effect. Arbitrary network destinations, APIs, tools, commands or shell programs are outside the available workflow. Local filesystem backup is a full encrypted vault copy. Rehearse restoration in a separate private root.
+
+Import stores arbitrary original files up to the stream limit. Plain UTF-8 up to 256 KiB is searchable after authentication. Citadel renders it as text, including Markdown, HTML, JSON, CSV, and XML source. Other formats and invalid UTF-8 are stored as opaque blobs. There is no archive extraction, OCR, PDF parser, browser-loaded document preview, or remote import in this build.
+
+Notebook entries, entities, claims, events, findings, hypotheses, dossiers, missions, and other supported record kinds keep stable IDs and immutable revisions. Relationships link two existing entities. Timeline requires an explicit calendar date. Claim assessments group exact duplicates by source SHA-256 and surface operator-labeled support and disagreement. Source independence and factual truth require review. Deterministic mission briefing joins bounded verbatim excerpts with original record IDs.
+
+## Local analyst
+
+Use the already installed model service in local-only mode and designate a Public compartment for inference.
+
+```sh
+OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11435 OLLAMA_NUM_PARALLEL=1 ollama serve
+```
+
+Verify the Ollama startup message confirms that cloud features are disabled. Approved model tags are `qwen2.5-coder:1.5b-instruct` and `qwen2.5-coder:3b-instruct-q4_K_M`. Citadel traffic is fixed to this loopback authority and rejects redirects. Only Public excerpts enter the payload. The operator confirms that the query is also Public. The model chooses source ordinals from a short list. Kujo reconstructs citations and excerpts from originals and rejects invented ordinals. A model can still abstain or choose an irrelevant real source. No model receives tools, keys, or filesystem paths. Independent Ollama configuration and OS isolation remain the operator’s responsibility. [Ollama local-only configuration](https://docs.ollama.com/faq)
+
+## Overwatch
+
+The recognized envelope is `overwatch.environment-summary/v1` from `overwatch/0.1.0`. The importer validates aggregate series, ranges, digest equality, and duplicate payloads within the compartment. Imports have a Confidential floor. The resulting evidence can be referenced by timeline, mission, and dossier records. SHA-256 verifies the unchanged aggregate payload. The independently reviewed digest does not prove who produced it. Raw sensor evidence, third-party identifiers, and live or scheduled collection are outside this contract.

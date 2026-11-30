@@ -19,6 +19,7 @@ case "${1:-}" in
         network_flag="--allow-net-client"
         unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
         export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
+        export KUJO_ALLOW_PRIVATE_NETWORK_DESTINATIONS=1
         ;;
 esac
 # network_flag is empty or one fixed Kujo capability flag.

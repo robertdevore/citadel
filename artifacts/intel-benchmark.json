@@ -1,0 +1,15 @@
+{
+  "host": "x86_64",
+  "platform": "26.6.2",
+  "binary_fixture_mib": 8,
+  "samples": {
+    "startup_ms": 142.609,
+    "vault_create_seconds": 0.583,
+    "unlock_ms": 367.119,
+    "binary_import_mib_per_second": 11.172,
+    "search_ms": 356.146,
+    "verify_seconds": 0.429,
+    "backup_seconds": 1.047,
+    "restore_seconds": 1.164
+  }
+}

@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0-dev
+
+- Kujo CLI and loopback workstation on the Intel macOS development host.
+- Authenticated encrypted vaults, compartment-scoped records, original evidence, exact retrieval, intelligence records, and signed activity checkpoints.
+- Backup verification and restoration, passphrase rewrap, optional recovery token, scoped exports, and two Courier exchange modes.
+- Constrained Ollama source selection and opt-in Overwatch aggregate ingestion.
+- Synthetic demonstration, VM and application tests, release specification, and development benchmarks.

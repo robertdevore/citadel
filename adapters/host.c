@@ -42,13 +42,14 @@ static int prompt(FILE *reply, int confirm) {
 static int request(FILE *reply) {
     char *line = calloc(MAX_LINE, 1);
     if (line == NULL) return 0;
-    int ok = fgets(line, MAX_LINE, stdin) != NULL;
-    if (ok) {
-        size_t size = strlen(line);
-        if (size > 0 && line[size - 1] == '\n') line[--size] = '\0';
-        ok = size > 0 && size < MAX_LINE - 1 && fgetc(stdin) == EOF;
-        if (ok) fprintf(reply, "OK %s\n", line);
+    size_t size = 0;
+    int byte;
+    while (size < MAX_LINE - 5 && (byte = fgetc(stdin)) != EOF && byte != 0 && byte != '\n') {
+        line[size++] = (char)byte;
     }
+    int ok = size > 0 && size < MAX_LINE - 5 &&
+        (byte == EOF || (byte == '\n' && fgetc(stdin) == EOF)) && !ferror(stdin);
+    if (ok) fprintf(reply, "OK %s\n", line);
     sodium_memzero(line, MAX_LINE);
     free(line);
     return ok;
@@ -83,6 +84,15 @@ static int rpc(char *line, FILE *reply) {
     if (count == 1 && strcmp(op, "request") == 0) return request(reply);
     if (count == 2 && strcmp(op, "prompt") == 0) return prompt(reply, strcmp(fields[1], "confirm") == 0);
     if (count == 3 && strcmp(op, "derive") == 0) return derive_key(fields[1], fields[2], reply);
+    if (count == 3 && strcmp(op, "sign-checkpoint") == 0) {
+        return sign_checkpoint(fields[1], fields[2], reply);
+    }
+    if (count == 4 && strcmp(op, "verify-checkpoint") == 0) {
+        return verify_checkpoint(fields[1], fields[2], fields[3], reply);
+    }
+    if (count == 2 && strcmp(op, "courier-public") == 0) return courier_public(fields[1], reply);
+    if (count == 3 && strcmp(op, "courier-encrypt") == 0) return courier_encrypt(fields[1], fields[2], reply);
+    if (count == 3 && strcmp(op, "courier-decrypt") == 0) return courier_decrypt(fields[1], fields[2], reply);
     if (count == 2 && strcmp(op, "salt") == 0 && strcmp(fields[1], "argon2id") == 0) {
         unsigned char salt[crypto_pwhash_SALTBYTES];
         char hex[2 * crypto_pwhash_SALTBYTES + 1];
@@ -94,6 +104,17 @@ static int rpc(char *line, FILE *reply) {
         if (strcmp(fields[1], "check") != 0 && strcmp(fields[1], "create") != 0 &&
             strcmp(fields[1], "new") != 0) return 0;
         return private_directory(fields[2], fields[1], reply);
+    }
+    if (count == 6 && strcmp(op, "extract") == 0) {
+        size_t src_size = 0, dest_size = 0;
+        char *source = decode_field(fields[3], 4096, &src_size);
+        char *destination = decode_field(fields[4], 4096, &dest_size);
+        int ok = source != NULL && destination != NULL && strlen(source) == src_size &&
+            strlen(destination) == dest_size && source[0] == '/' && destination[0] == '/' &&
+            extract_object(fields[1], fields[2], source, destination, fields[5], reply);
+        free(source);
+        free(destination);
+        return ok;
     }
     if ((count == 4 && (strcmp(op, "verify") == 0 || strcmp(op, "preview") == 0)) ||
         (count == 5 && (strcmp(op, "seal") == 0 || strcmp(op, "seal-text") == 0))) {
@@ -114,14 +135,16 @@ static void relay(FILE *child, FILE *reply) {
     char *line = calloc(MAX_LINE, 1);
     if (line == NULL) return;
     const size_t prefix = sizeof RPC - 1;
+    int continuation = 0;
     while (fgets(line, MAX_LINE, child) != NULL) {
-        if (strncmp(line, RPC, prefix) == 0) {
+        if (!continuation && strncmp(line, RPC, prefix) == 0) {
             char *newline = strchr(line + prefix, '\n');
             if (newline == NULL) break;
             *newline = '\0';
             if (!rpc(line + prefix, reply)) fputs("ERR operation-failed\n", reply);
             if (fflush(reply) != 0) break;
         } else {
+            continuation = strchr(line, '\n') == NULL;
             fputs(line, stdout);
             fflush(stdout);
         }

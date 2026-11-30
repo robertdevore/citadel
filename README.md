@@ -1,0 +1,37 @@
+# CITADEL
+
+**Intelligence without exposure.** A Kujo-powered, local-first research workstation whose vaults, records, evidence, and analysis remain under the operator’s control.
+
+This is a **development milestone for synthetic data**. See the [release assessment](docs/release-assessment.md) for verified behavior and remaining gates.
+
+## Run on the verified Intel Mac
+
+Install Kujo **1.10.0**, a C compiler and `pkg-config`, and make libsodium **1.0.20** discoverable through `pkg-config`. The build uses the installed runtime and library and performs no downloads.
+
+```sh
+./scripts/build
+./citadel doctor
+./citadel vault-create 'Research'
+./citadel serve
+```
+
+Open the exact loopback URL printed by the last command. Its fragment is an API credential. Keep it local. The native terminal prompt disables echo. The workstation locks after five minutes without local interaction. Stop its listener with Ctrl+C. The default vault directory is `~/.citadel`. Set `CITADEL_HOME` to use a different private absolute directory.
+
+To explore a fictional two-vault environment, use a dedicated directory and keep the printed synthetic access details local.
+
+```sh
+demo_directory=$(mktemp -d)
+CITADEL_HOME="$demo_directory" ./citadel demo
+CITADEL_HOME="$demo_directory" ./citadel serve
+```
+
+## Reference
+
+- [CLI, local API, policy and operator workflows](docs/operations.md)
+- [Vault format and key architecture](docs/vault-format.md)
+- [Threat model](docs/threat-model.md)
+- [Kujo capability audit](docs/capability-audit.md)
+- [Verification, performance and release assessment](docs/release-assessment.md)
+- [Security reporting and recovery guidance](SECURITY.md)
+
+There are no package-manager dependencies for the Kujo core. To upgrade from a development build, verify a backup first. Format v1 is the only supported schema. Uninstall by stopping Citadel and removing the checkout after saving required backups. Vault data remains in its separately selected directory.

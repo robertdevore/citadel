@@ -1,0 +1,136 @@
+"""Local API tests and an optional interactive Chrome workstation smoke test."""
+import http.client
+import json
+import os
+from pathlib import Path
+import select
+import socket
+import subprocess
+import tempfile
+import time
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+
+
+class WorkstationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="citadel-web-")
+        self.addCleanup(self.tmp.cleanup)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            self.port = probe.getsockname()[1]
+        self.authority = f"127.0.0.1:{self.port}"
+        self.server = subprocess.Popen(
+            [REPO / "citadel", "serve", str(self.port)], stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, env={**os.environ, "CITADEL_HOME": self.tmp.name},
+        )
+        self.addCleanup(self.stop)
+        ready, _, _ = select.select([self.server.stdout], [], [], 15)
+        self.assertTrue(ready, "local listener did not announce its URL")
+        self.url = self.server.stdout.readline().decode().strip()
+        self.assertTrue(self.url.startswith(f"http://{self.authority}/#"))
+        self.token = self.url.split("#")[1]
+        for _ in range(30):
+            try:
+                self.assertEqual(self.get("/")[0], 200)
+                return
+            except OSError:
+                time.sleep(0.1)
+        self.fail("local listener did not bind")
+
+    def stop(self):
+        self.server.terminate()
+        try:
+            self.server.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.server.kill()
+            self.server.communicate(timeout=5)
+
+    def get(self, path):
+        with http_connection(self.port) as connection:
+            connection.request("GET", path)
+            response = connection.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+
+    def post(self, body, **headers):
+        with http_connection(self.port) as connection:
+            connection.request("POST", "/api/v1/operations", json.dumps(body),
+                               {"Content-Type": "application/json", **headers})
+            response = connection.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+
+    def test_local_api_boundaries(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        self.assertEqual(self.get("/app.js")[0], 200)
+        self.assertIn("text/css", header(self.get("/app.css")[1], "content-type"))
+        self.assertEqual(self.post({"operation": "vault-list"})[0], 403)
+        self.assertEqual(self.post({"operation": "vault-list"}, Host="example.invalid", **bearer)[0], 403)
+        self.assertEqual(self.post({"operation": "vault-list"}, Origin="http://example.invalid", **bearer)[0], 403)
+        self.assertEqual(self.post({"operation": "backup-create"}, **bearer)[0], 403)
+        self.assertEqual(self.post({"operation": "import-file"}, **bearer)[0], 403)
+        status, headers, content = self.post({"operation": "vault-list"}, **bearer)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(content)["result"], {"vaults": []})
+        self.assertEqual(header(headers, "cache-control"), "no-store")
+        self.assertIn("frame-ancestors 'none'", header(headers, "content-security-policy"))
+        self.assertIsNone(header(headers, "access-control-allow-origin"))
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_create_import_search_and_lock(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 820})
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(self.url)
+            page.locator("summary").filter(has_text="Create vault").click()
+            page.get_by_label("Vault name").fill("Synthetic Meridian Vault")
+            page.locator("#new-passphrase").fill("browser fixture passphrase")
+            page.get_by_label("Confirm passphrase").fill("browser fixture passphrase")
+            page.get_by_role("button", name="Create vault").click()
+            expect(page.locator("#lock-state")).to_have_text("UNLOCKED")
+            page.get_by_text("Create compartment", exact=True).click()
+            page.get_by_label("Name", exact=True).fill("Research")
+            page.get_by_role("button", name="Add compartment").click()
+            expect(page.locator("#compartment option")).to_have_text("Research")
+            page.get_by_role("button", name="Import text").click()
+            page.get_by_label("Title", exact=True).fill("Meridian calibration")
+            page.get_by_label("Text", exact=True).fill("The synthetic instrument measured 42 units.")
+            page.get_by_role("button", name="Save", exact=True).click()
+            expect(page.get_by_role("button", name="Meridian calibration")).to_be_visible()
+            page.get_by_role("searchbox").fill("42 units")
+            page.get_by_role("button", name="Search", exact=True).click()
+            expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_be_visible()
+            page.get_by_role("button", name="Meridian calibration").click()
+            expect(page.get_by_role("button", name="Verify original")).to_be_visible()
+            page.get_by_role("button", name="Verify original").click()
+            expect(page.get_by_role("status")).to_have_text("Original verified.")
+            page.get_by_role("button", name="Lock", exact=True).click()
+            expect(page.locator("#lock-state")).to_have_text("LOCKED")
+            expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_have_count(0)
+            self.assertNotIn("#", page.url)
+            self.assertEqual(errors, [])
+            browser.close()
+
+
+def header(headers, key):
+    return next((value for name, value in headers.items() if name.lower() == key), None)
+
+
+class http_connection(http.client.HTTPConnection):
+    def __init__(self, port):
+        super().__init__("127.0.0.1", port, timeout=8)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

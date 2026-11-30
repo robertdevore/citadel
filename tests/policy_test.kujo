@@ -1,0 +1,25 @@
+from src.policy import effective, authorized
+from src.analyst import validate_selection
+
+assert(effective(0, 1, [{"classification": 4}, {"classification": 2}]) == 4)
+assert(effective(2, 1, []) == 2)
+let authorization := {"state": "pending", "scope": "scope", "operation": "export-text",
+    "destination": "local-stdout", "classification": 1, "sha256": "digest",
+    "expires_ms": 2000, "policy_version": 2}
+assert(authorized(authorization, "export-text", "scope", "digest", 2, 1000))
+assert(!authorized(authorization, "export-text", "scope", "digest", 2, 2000))
+assert(!authorized(authorization, "export-text", "scope", "digest", 3, 1000))
+assert(!authorized(authorization, "export-text", "other", "digest", 2, 1000))
+assert(!authorized(authorization, "courier", "scope", "digest", 2, 1000))
+
+let fixture := [{"id":"source", "excerpt":"An evidence excerpt."}]
+assert(validate_selection({"choices":[1]}, fixture)["sources"] == fixture)
+assert(validate_selection({"choices":[]}, fixture)["status"] == "insufficient-evidence")
+mut rejected := false
+try {
+    validate_selection({"choices":[2]}, fixture)
+} except err {
+    rejected = true
+}
+assert(rejected)
+print("policy and source-grounding assertions passed")

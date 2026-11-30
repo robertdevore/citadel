@@ -74,24 +74,52 @@ export func create(root, name, passphrase) {
     return vault
 }
 
-export func unlock(path, vault, passphrase) {
-    validate_passphrase(passphrase)
+func envelope_at(path) {
     let envelope := parse_json(read_file_beneath(path, "vault.json", 4000000))
     let wrap := envelope["credential"]
-    if envelope["version"] != 1 || wrap["version"] != 1 || len(wrap["salt"]) != 32 {
-        throw("unsupported vault format")
-    }
-    let wrap_key := wrapping_key(vault, wrap["salt"], passphrase)
+    if envelope["version"] != 1 || wrap["version"] != 1 ||
+        !regex_match(wrap["salt"], "^[0-9a-f]{32}$") { throw("unsupported vault format") }
+    return envelope
+}
+
+func open_catalog(path, vault, envelope, wrapped, wrap_key) {
     mut root_key := ""
     try {
-        root_key = aes_decrypt(wrap["wrapped"], wrap_key)
+        root_key = aes_decrypt(wrapped, wrap_key)
     } except err {
         throw("credentials or vault integrity check failed")
     }
     if !is_string(root_key) || len(root_key) != 43 { throw("invalid vault key") }
     let catalog := parse_json(aes_decrypt(envelope["catalog"], key_for(root_key, "catalog/" + vault)))
     if catalog["version"] != 1 || catalog["vault"] != vault { throw("catalog context mismatch") }
-    return {"vault": vault, "path": path, "key": root_key, "catalog": catalog, "wrap": wrap}
+    return {"vault": vault, "path": path, "key": root_key, "catalog": catalog, "wrap": envelope["credential"]}
+}
+
+export func unlock(path, vault, passphrase) {
+    validate_passphrase(passphrase)
+    let envelope := envelope_at(path)
+    let wrap := envelope["credential"]
+    return open_catalog(path, vault, envelope, wrap["wrapped"], wrapping_key(vault, wrap["salt"], passphrase))
+}
+
+func recovery_key(vault, token) {
+    if !is_string(token) || !regex_match(token, "^[A-Za-z0-9_-]{43}$") {
+        throw("invalid recovery credential")
+    }
+    return key_for(token, "recovery/" + vault)
+}
+
+export func recovery_wrap(session, token) {
+    if token == "" { return merge(session["wrap"], {"recovery": ""}) }
+    let ciphertext := aes_encrypt(session["key"], recovery_key(session["vault"], token))
+    return merge(session["wrap"], {"recovery": ciphertext})
+}
+
+export func unlock_recovery(path, vault, token) {
+    let envelope := envelope_at(path)
+    let wrapped := get_default(envelope["credential"], "recovery", "")
+    if wrapped == "" { throw("recovery credential unavailable") }
+    return open_catalog(path, vault, envelope, wrapped, recovery_key(vault, token))
 }
 
 export func active_compartment(session, identifier) {
@@ -138,4 +166,13 @@ export func check_object(session, compartment, object, preview) {
         throw("evidence digest mismatch")
     }
     return receipt
+}
+
+export func export_object(session, compartment, object, destination) {
+    let id := need_id(object["id"])
+    let context := object_context(session, compartment, id)
+    let source := session["path"] + "/objects/" + id
+    let result := split(rpc("extract " + object_key(compartment, id) + " " + context + " " +
+        encode_base64(source) + " " + encode_base64(destination) + " " + object["sha256"]), ":")
+    return {"bytes": parse_int(result[0]), "sha256": result[1]}
 }

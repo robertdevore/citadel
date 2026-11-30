@@ -13,14 +13,16 @@ export func effective(requested, floor, references) {
     return result
 }
 
-export func destination_allowed(classification, destination) {
-    return level(classification) <= 1 && destination == "local-stdout"
+export func destination_allowed(classification, destination, operation) {
+    if !is_string(destination) || level(classification) > 1 { return false }
+    if operation == "courier-recipient" { return regex_match(destination, "^x25519:[0-9a-f]{64}$") }
+    return destination == "local-stdout"
 }
 
 export func authorized(authorization, operation, scope, digest, policy_version, timestamp) {
     return authorization["state"] == "pending" &&
         authorization["scope"] == scope && authorization["operation"] == operation &&
-        destination_allowed(authorization["classification"], authorization["destination"]) &&
+        destination_allowed(authorization["classification"], authorization["destination"], operation) &&
         authorization["sha256"] == digest && authorization["policy_version"] == policy_version &&
         authorization["expires_ms"] > timestamp
 }

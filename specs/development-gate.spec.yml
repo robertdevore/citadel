@@ -1,0 +1,16 @@
+name: Citadel development gate
+version: 1.0.0
+goal: Verify the implemented macOS Intel development milestone with synthetic evidence.
+acceptance_criteria:
+  - Vault ciphertext, scope binding and evidence digests verify after successful ingestion.
+  - Wrong credentials, tampering, scope changes and reused authorization are rejected.
+  - Backups restore into a fresh private directory without replacing live vaults.
+  - The workstation opens only through a token-authenticated loopback API.
+  - Intelligence results preserve source identifiers and classification.
+  - Release evidence identifies independent review and unverified feature gates.
+risks:
+  - risk: A program running as the same OS account is within the trusted environment.
+  - risk: The development vault format and its key lifecycle require independent review.
+review_expectations:
+  - Exercise the default Kujo VM, the POSIX adapter, and a real Chromium workstation.
+  - Record model-dependent checks independently from deterministic Eval.

@@ -1,0 +1,58 @@
+{
+  "name": "citadel-intelligence-deterministic",
+  "version": "1.0.0",
+  "description": "Synthetic deterministic checks for scope, evidence lineage and source grounding.",
+  "policy_profile": "release-gate",
+  "require_command_policy": true,
+  "allowed_commands": [
+    "python3",
+    "kujo"
+  ],
+  "allowed_command_patterns": [
+    "python3 tests/integration.py",
+    "kujo run tests/policy_test.kujo"
+  ],
+  "artifact_checksums": true,
+  "tests": [
+    {
+      "name": "Classification inheritance, expired authorizations and fabricated citations",
+      "check": "command_succeeds",
+      "params": {
+        "command": "kujo run tests/policy_test.kujo"
+      },
+      "timeout_seconds": 15
+    },
+    {
+      "name": "Grounded dossiers, historical ordering and insufficient evidence",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission"
+      },
+      "timeout_seconds": 30
+    },
+    {
+      "name": "Duplicate-source handling and compartment isolation",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification"
+      },
+      "timeout_seconds": 30
+    },
+    {
+      "name": "Private context is excluded from model requests",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards"
+      },
+      "timeout_seconds": 30
+    },
+    {
+      "name": "Claim disagreements, repeat sources and revision lineage",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history"
+      },
+      "timeout_seconds": 30
+    }
+  ]
+}

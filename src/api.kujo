@@ -46,7 +46,7 @@ func browser_operation(req, authority, token_digest, key, gate, expires) {
     let operation := request["operation"]
     if !contains(["vault-list", "vault-create", "vault-info", "compartments", "compartment-create",
         "compartment-lock", "compartment-unlock", "records", "inspect", "search", "import-text",
-        "record-add", "graph", "timeline", "analyst-sources", "activity", "evidence-verify"], operation) {
+        "record-add", "record-revise", "claim-assess", "graph", "timeline", "analyst-sources", "activity", "evidence-verify"], operation) {
         return secured(json_response(403, {"error": "Operation is unavailable through the local API"}))
     }
     mut handle := 0

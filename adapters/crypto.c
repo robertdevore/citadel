@@ -172,7 +172,7 @@ done:
 
 static int decrypt(FILE *source, const unsigned char key[32], const char *context,
                    crypto_hash_sha256_state *digest, unsigned long long *total,
-                   unsigned char *preview) {
+                   unsigned char *preview, FILE *output) {
     crypto_secretstream_xchacha20poly1305_state state;
     unsigned char actual[sizeof magic - 1], header[crypto_secretstream_xchacha20poly1305_HEADERBYTES];
     unsigned char plain[CHUNK], ciphertext[CHUNK + OVERHEAD];
@@ -198,6 +198,7 @@ static int decrypt(FILE *source, const unsigned char key[32], const char *contex
         if (tag != MESSAGE || length == 0 || length + *total > MAX_OBJECT) break;
         if (preview != NULL && length + *total > MAX_PREVIEW) break;
         if (preview != NULL) memcpy(preview + *total, plain, (size_t)length);
+        if (output != NULL && fwrite(plain, 1, (size_t)length, output) != length) break;
         crypto_hash_sha256_update(digest, plain, length);
         *total += length;
     }
@@ -216,13 +217,146 @@ int read_object(const char *mode, const char *encoded_key, const char *context,
     unsigned char *preview = wants_preview ? calloc(MAX_PREVIEW, 1) : NULL;
     FILE *source = open_regular(path);
     int ok = source != NULL && (!wants_preview || preview != NULL) &&
-        stream_key(key, encoded_key) && decrypt(source, key, context, &digest, &total, preview);
+        stream_key(key, encoded_key) && decrypt(source, key, context, &digest, &total, preview, NULL);
     if (ok) report(reply, &digest, total, preview, wants_preview ? (size_t)total : 0);
     if (source != NULL) fclose(source);
     if (preview != NULL) {
         sodium_memzero(preview, MAX_PREVIEW);
         free(preview);
     }
+    sodium_memzero(key, sizeof key);
+    sodium_memzero(&digest, sizeof digest);
+    return ok;
+}
+
+int sign_checkpoint(const char *seed_hex, const char *encoded_message, FILE *reply) {
+    unsigned char seed[crypto_sign_SEEDBYTES], secret[crypto_sign_SECRETKEYBYTES];
+    unsigned char public[crypto_sign_PUBLICKEYBYTES], signature[crypto_sign_BYTES];
+    char public_hex[2 * crypto_sign_PUBLICKEYBYTES + 1], signature_hex[2 * crypto_sign_BYTES + 1];
+    size_t size = 0;
+    char *message = decode_field(encoded_message, 4096, &size);
+    int ok = message != NULL && stream_key(seed, seed_hex) &&
+        crypto_sign_seed_keypair(public, secret, seed) == 0 &&
+        crypto_sign_detached(signature, NULL, (unsigned char *)message, size, secret) == 0;
+    if (ok) fprintf(reply, "OK %s:%s\n",
+        sodium_bin2hex(public_hex, sizeof public_hex, public, sizeof public),
+        sodium_bin2hex(signature_hex, sizeof signature_hex, signature, sizeof signature));
+    sodium_memzero(seed, sizeof seed);
+    sodium_memzero(secret, sizeof secret);
+    free(message);
+    return ok;
+}
+
+int verify_checkpoint(const char *public_hex, const char *signature_hex,
+                      const char *encoded_message, FILE *reply) {
+    unsigned char public[crypto_sign_PUBLICKEYBYTES], signature[crypto_sign_BYTES];
+    size_t size = 0;
+    char *message = decode_field(encoded_message, 4096, &size);
+    int ok = message != NULL && stream_key(public, public_hex) &&
+        strlen(signature_hex) == 2 * sizeof signature &&
+        sodium_hex2bin(signature, sizeof signature, signature_hex, strlen(signature_hex),
+                       NULL, NULL, NULL) == 0 &&
+        crypto_sign_verify_detached(signature, (unsigned char *)message, size, public) == 0;
+    if (ok) fputs("OK verified\n", reply);
+    free(message);
+    return ok;
+}
+
+#define MAX_COURIER (96U * 1024U)
+
+static int box_keypair(const char *seed_hex, unsigned char public[32], unsigned char secret[32]) {
+    unsigned char seed[crypto_box_SEEDBYTES];
+    int ok = stream_key(seed, seed_hex) && crypto_box_seed_keypair(public, secret, seed) == 0;
+    sodium_memzero(seed, sizeof seed);
+    return ok;
+}
+
+int courier_public(const char *seed_hex, FILE *reply) {
+    unsigned char public[crypto_box_PUBLICKEYBYTES], secret[crypto_box_SECRETKEYBYTES];
+    char hex[2 * crypto_box_PUBLICKEYBYTES + 1];
+    int ok = box_keypair(seed_hex, public, secret);
+    if (ok) fprintf(reply, "OK %s\n", sodium_bin2hex(hex, sizeof hex, public, sizeof public));
+    sodium_memzero(secret, sizeof secret);
+    return ok;
+}
+
+int courier_encrypt(const char *public_hex, const char *encoded_plaintext, FILE *reply) {
+    unsigned char public[crypto_box_PUBLICKEYBYTES];
+    size_t size = 0;
+    char *plain = decode_field(encoded_plaintext, MAX_COURIER, &size);
+    unsigned char *cipher = plain == NULL ? NULL : malloc(size + crypto_box_SEALBYTES);
+    int ok = cipher != NULL && stream_key(public, public_hex) &&
+        crypto_box_seal(cipher, (unsigned char *)plain, size, public) == 0;
+    if (ok) {
+        fputs("OK ", reply);
+        print_encoded(reply, cipher, size + crypto_box_SEALBYTES);
+        fputc('\n', reply);
+    }
+    if (plain != NULL) {
+        sodium_memzero(plain, size);
+        free(plain);
+    }
+    free(cipher);
+    return ok;
+}
+
+int courier_decrypt(const char *seed_hex, const char *encoded_ciphertext, FILE *reply) {
+    unsigned char public[crypto_box_PUBLICKEYBYTES], secret[crypto_box_SECRETKEYBYTES];
+    size_t size = 0;
+    char *cipher = decode_field(encoded_ciphertext, MAX_COURIER + crypto_box_SEALBYTES, &size);
+    unsigned char *plain = cipher == NULL || size <= crypto_box_SEALBYTES ?
+        NULL : malloc(size - crypto_box_SEALBYTES);
+    int ok = plain != NULL && box_keypair(seed_hex, public, secret) &&
+        crypto_box_seal_open(plain, (unsigned char *)cipher, size, public, secret) == 0;
+    if (ok) {
+        fputs("OK ", reply);
+        print_encoded(reply, plain, size - crypto_box_SEALBYTES);
+        fputc('\n', reply);
+    }
+    if (plain != NULL) {
+        sodium_memzero(plain, size - crypto_box_SEALBYTES);
+        free(plain);
+    }
+    free(cipher);
+    sodium_memzero(secret, sizeof secret);
+    return ok;
+}
+
+int extract_object(const char *encoded_key, const char *context, const char *source_path,
+                   const char *destination, const char *expected_digest, FILE *reply) {
+    unsigned char key[32], hash[crypto_hash_sha256_BYTES];
+    char hex[65];
+    FILE *source = open_regular(source_path), *output = NULL;
+    unsigned long long total = 0;
+    crypto_hash_sha256_state digest;
+    crypto_hash_sha256_init(&digest);
+    int ok = 0, created = 0;
+    char *stage = NULL;
+    if (source == NULL || !stream_key(key, encoded_key) || strlen(expected_digest) != 64) goto done;
+    const char *slash = strrchr(destination, '/');
+    if (slash == NULL || slash[1] == '\0') goto done;
+    if (asprintf(&stage, "%.*s/.citadel-export-XXXXXX", (int)(slash - destination), destination) < 0) {
+        stage = NULL;
+        goto done;
+    }
+    int fd = mkstemp(stage);
+    if (fd < 0) goto done;
+    created = 1;
+    output = fdopen(fd, "wb");
+    if (output == NULL) {
+        close(fd);
+        goto done;
+    }
+    int complete = decrypt(source, key, context, &digest, &total, NULL, output);
+    crypto_hash_sha256_final(&digest, hash);
+    sodium_bin2hex(hex, sizeof hex, hash, sizeof hash);
+    int synced = complete && strcmp(hex, expected_digest) == 0 && fflush(output) == 0 && fsync(fd) == 0;
+    if (fclose(output) == 0 && synced && link(stage, destination) == 0) ok = 1;
+done:
+    if (created) unlink(stage);
+    free(stage);
+    if (source != NULL) fclose(source);
+    if (ok) fprintf(reply, "OK %llu:%s:\n", total, hex);
     sodium_memzero(key, sizeof key);
     sodium_memzero(&digest, sizeof digest);
     return ok;

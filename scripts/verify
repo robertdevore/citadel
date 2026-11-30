@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+./scripts/build
+for source in src/*.kujo; do kujo check --quiet "$source"; done
+kujo test --runtime vm
+python3 tests/integration.py
+python3 tests/workstation.py
+node --check ui/app.js
