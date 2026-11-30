@@ -1,6 +1,6 @@
 # Release assessment
 
-Current maturity is a development milestone on Intel macOS. Production release gates remain open. [Release acceptance gates](release-gates.md) No outside security review, code signing, notarization, or platform certification has taken place.
+Current maturity is a development milestone on Intel macOS. Production release gates remain open. [Release acceptance gates](release-gates.md) No outside security review, code signing, notarization, or platform certification has taken place. [Remaining work](roadmap.md)
 
 ## Verified scope
 
