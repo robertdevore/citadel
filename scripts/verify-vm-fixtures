@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+# An isolated Eval parent can pass its import mode on to fixture processes.
+KUJO_MODULE_PATH=$(pwd -P)
+export KUJO_MODULE_PATH
+exec kujo test --runtime vm

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 ./scripts/verify-research-transport
 ./scripts/verify-research-snapshot
 for source in src/*.kujo; do kujo check --quiet "$source"; done
-kujo test --runtime vm
+./scripts/verify-vm-fixtures
 python3 tests/integration.py
 python3 tests/workstation.py
 node --check ui/app.js

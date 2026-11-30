@@ -974,6 +974,7 @@ class CitadelTests(unittest.TestCase):
             provider.shutdown()
             provider.server_close()
             worker.join(timeout=2)
+        print("network worker admission fixture passed")
 
     def test_diagnostics_provider_probes_only_local_model_inventory(self):
         scope = self.call("compartment-create", name="Public model health", classification=0)["id"]

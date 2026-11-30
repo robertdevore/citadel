@@ -14,7 +14,7 @@ Current maturity is a development milestone on Intel macOS. Production release g
 | Intelligence | Synthetic cases exercise duplicate-source grouping, explicit contradiction, immutable revision history, dated event ordering, scoped retrieval, Overwatch, deterministic dossier generation, and rejection of fabricated citation numbers. |
 | Model | The optional live Ollama check covers the local-only endpoint, Public-only payload, selection and abstention forms, and ticket consumption. This is a smoke test with a synthetic fixture, not a model-quality benchmark. |
 
-Run `./scripts/verify` for the deterministic checks. The browser test requires Python Playwright and the installed macOS Chrome binary, and runs with `CITADEL_BROWSER_TEST=1 python3 tests/workstation.py`. The live-model test uses an installed local-only service and runs with `CITADEL_OLLAMA_TEST=1 python3 tests/integration.py CitadelTests.test_model_live_extracts_verified_references_only`. The [Spec](../specs/development-gate.spec.yml) and [Eval suite](../evals/intelligence.json) identify the deterministic development gates.
+Run `./scripts/verify` for the deterministic checks. The browser test requires Python Playwright and the installed macOS Chrome binary, and runs with `CITADEL_BROWSER_TEST=1 python3 tests/workstation.py`. The live-model test uses an installed local-only service and runs with `CITADEL_OLLAMA_TEST=1 python3 tests/integration.py CitadelTests.test_model_live_extracts_verified_references_only`. The [Spec](../specs/development-gate.spec.yml) and All seven release-stage cases passed in the observed run and Eval verified eight outputs against its manifest. [Eval suite](../evals/intelligence.json), [verified run](../artifacts/eval-rig-verification.json) identify the deterministic development gates.
 
 ## Storage-key rotation
 
@@ -156,6 +156,18 @@ The native model and research paths share an installation-level worker pool. The
 | Document ingestion | Synthetic fixtures exercise supported text, raster and Office paths, size and archive bounds, malformed and inert content, and guarded external references. [Office and file tests](../artifacts/document-verification.json), [examination evidence](../artifacts/document-examination-verification.json) | Parser crash and interrupted-processing coverage across every supported reader, OCR, and practical PDF extraction remain incomplete. |
 | Durability and resources | Recovery fixtures exercise interrupted staging, verified restart paths, concurrent operations and failure preservation. The 16 MiB disposable disk test rejects an import when less storage is available than the input, then verifies prior data and successfully retries. The listener benchmark checks a ten-minute operating window. [Recovery evidence](../artifacts/recovery-verification.json), [resource evidence](../artifacts/graph-stream-listener-performance.json), [disk-pressure check](../scripts/verify-disk-pressure.py) | Systematic process interruption, sustained high memory pressure, and production soak coverage remain incomplete. |
 | Interfaces and accessibility | Real Chromium covers scoped navigation, lock cleanup, import and search, dossiers, graph and timeline, preview, preferences, approvals and diagnostics. Lens adds automated desktop and mobile checks. [Workstation fixtures](../tests/workstation.py), [observability verification](../scripts/verify-observability.py) | Broader accessibility and assistive technology testing and full UI coverage of mission and Analyst workflows remain open. |
+
+## Deterministic evaluation gate
+
+Build Citadel before running the seven-case release-stage suite with Kujo Eval 2.0.0. From the Citadel root, supply the Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+
+```sh
+eval_entry=/absolute/path/to/eval/main.kujo
+kujo run --isolated-imports "$eval_entry" run evals/intelligence.json --policy-stage release --output-dir .state/citadel-eval --json
+kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/citadel-eval --json
+```
+
+The release overlay admits only the checked-in fixture commands and named project paths. The worker assertion requires an observed completion marker from its synthetic loopback fixture, so a skipped fixture fails the case. The deterministic suite does not call a live model. The optional live Ollama check has separate evidence and broader extraction, grounding, and relevance evaluation remains required. All seven release-stage cases passed in the observed run and Eval verified eight outputs against its manifest. [Eval suite](../evals/intelligence.json), [verified run](../artifacts/eval-rig-verification.json)
 
 ## Unmet production gates
 

@@ -1,26 +1,32 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.0.0",
-  "description": "Synthetic deterministic checks for scope, evidence lineage and source grounding.",
+  "version": "1.1.0",
+  "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
   "allowed_commands": [
     "python3",
-    "kujo"
+    "kujo",
+    "sh"
   ],
   "allowed_command_patterns": [
-    "python3 tests/integration.py",
-    "kujo run tests/policy_test.kujo"
+    "sh scripts/verify-vm-fixtures",
+    "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
+    "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
+    "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
+    "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
+    "sh scripts/verify-native-crypto",
+    "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline"
   ],
   "artifact_checksums": true,
   "tests": [
     {
-      "name": "Classification inheritance, expired authorizations and fabricated citations",
+      "name": "VM fixtures verify policy, schema, search, research and adversarial source handling",
       "check": "command_succeeds",
       "params": {
-        "command": "kujo run tests/policy_test.kujo"
+        "command": "sh scripts/verify-vm-fixtures"
       },
-      "timeout_seconds": 15
+      "timeout_seconds": 30
     },
     {
       "name": "Grounded dossiers, historical ordering and insufficient evidence",
@@ -53,6 +59,85 @@
         "command": "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history"
       },
       "timeout_seconds": 30
+    },
+    {
+      "name": "Native Ed25519 known answer and authenticated stream binding",
+      "check": "output_contains",
+      "params": {
+        "command": "sh scripts/verify-native-crypto",
+        "expected": "native RFC 8032 vector and authenticated stream checks passed"
+      },
+      "timeout_seconds": 30
+    },
+    {
+      "name": "Worker capacity, queue refusal, timeout and offline cancellation",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
+        "expected": "network worker admission fixture passed"
+      },
+      "timeout_seconds": 90
     }
-  ]
+  ],
+  "command_pattern_match_mode": "token",
+  "allowed_paths": [
+    "./tests",
+    "./scripts",
+    "./src",
+    "./artifacts",
+    "./.state"
+  ],
+  "path_policy_mode": "allowlist-required",
+  "policy_stage_overlays": {
+    "ci": {
+      "allowed_commands": [
+        "python3",
+        "kujo",
+        "sh"
+      ],
+      "allowed_command_patterns": [
+        "sh scripts/verify-vm-fixtures",
+        "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
+        "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
+        "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
+        "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
+        "sh scripts/verify-native-crypto",
+        "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline"
+      ],
+      "command_pattern_match_mode": "token",
+      "allowed_paths": [
+        "./tests",
+        "./scripts",
+        "./src",
+        "./artifacts",
+        "./.state"
+      ],
+      "path_policy_mode": "allowlist-required"
+    },
+    "release": {
+      "allowed_commands": [
+        "python3",
+        "kujo",
+        "sh"
+      ],
+      "allowed_command_patterns": [
+        "sh scripts/verify-vm-fixtures",
+        "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
+        "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
+        "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
+        "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
+        "sh scripts/verify-native-crypto",
+        "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline"
+      ],
+      "command_pattern_match_mode": "token",
+      "allowed_paths": [
+        "./tests",
+        "./scripts",
+        "./src",
+        "./artifacts",
+        "./.state"
+      ],
+      "path_policy_mode": "allowlist-required"
+    }
+  }
 }
