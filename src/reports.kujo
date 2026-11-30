@@ -257,8 +257,12 @@ func report_body(title, details) {
         if proof["size_limited"] { lines = push(lines, "Some sampled originals exceeded the verification byte budget.") }
     }
     if details["draft"] != null {
-        lines = concat(lines, ["", "## AI-selected drafting evidence",
-            safe_markdown(details["draft"]["title"]) + " [" + details["draft"]["id"] + "]"])
+        let draft := details["draft"]
+        lines = concat(lines, ["", "## AI-selected candidate excerpts",
+            safe_markdown(draft["title"]) + " [" + draft["id"] + "]",
+            "Review the relevance of each excerpt against the question and its original source."])
+        let question := get_default(draft, "question", "")
+        if question != "" { lines = push(lines, "Reviewed question: " + safe_markdown(question)) }
     }
     return join(concat(lines, ["", "## Recommendation", details["recommendation"], "", "## Generation",
         "citadel-report/v1 · deterministic · " + to_string(details["generated_ms"])]), "\n")
@@ -285,6 +289,8 @@ export func make_report(session, scope, request, check) {
         let item := record_for(scope, draft)
         if get_default(item, "information_origin", "") != "analyst-report-draft" { throw("record is not an approved analyst draft") }
         draft_source = {"id": draft, "title": item["title"]}
+        let question := get_default(item["details"], "question", "")
+        if question != "" { draft_source = merge(draft_source, {"question": question}) }
     }
     let assess := evidence_summary(scope, items)
     mut ledger := null

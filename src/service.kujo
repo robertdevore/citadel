@@ -511,7 +511,8 @@ func model_operation(session, compartment, request, command) {
     }
     let result := with_network_worker(session["root"], state, func() {
         if current_timestamp() >= ticket["expires_ms"] { throw("local model consent expired while waiting") }
-        return run_approved_model(session, compartment, proposal, draft, id, ticket, state)
+        let draft_context := {"title": draft, "question": request["query"], "model": request["model"]}
+        return run_approved_model(session, compartment, proposal, draft_context, id, ticket, state)
     })
     if result["status"] == "canceled" && has_key(result, "sources") == 0 {
         return merge(result, {"sources": []})
@@ -533,13 +534,14 @@ func run_approved_model(session, compartment, proposal, draft, id, ticket, state
             return {"status": "canceled", "sources": []}
         }
         let result := job["result"]
-        if draft != "" && result["status"] == "sources-selected" {
+        if draft["title"] != "" && result["status"] == "sources-selected" {
             let hits := result["sources"]
             let refs := map(hits, func(hit) { return hit["id"] })
             let excerpts := map(hits, func(hit) { return hit["title"] + "\n" + hit["excerpt"] })
-            let record := intelligence_record(compartment, {"kind": "note", "title": draft,
+            let record := intelligence_record(compartment, {"kind": "note", "title": draft["title"],
                 "classification": 0, "refs": refs, "body": join(excerpts, "\n\n"),
-                "details": {"method": result["method"], "approval_id": id}})
+                "details": {"method": result["method"], "approval_id": id, "question": draft["question"],
+                    "model": draft["model"], "approved_payload_sha256": proposal["sha256"]}})
             return with_protection_lock(session["root"], func() {
                 require_vault_open(session["root"], session["vault"], session["epoch"])
                 if load_protection(session["root"])["digest"] != state["digest"] { throw("model consent changed") }

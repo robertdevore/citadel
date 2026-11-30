@@ -198,6 +198,8 @@ OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11435 OLLAMA_NUM_PARALLEL=1 ollama serve
 
 Verify the Ollama startup message confirms that cloud features are disabled. Approved model tags are `qwen2.5-coder:1.5b-instruct` and `qwen2.5-coder:3b-instruct-q4_K_M`. Citadel traffic is fixed to this loopback authority and rejects redirects. Only Public excerpts enter the payload. The operator confirms that the query is also Public. The model chooses source ordinals from a short list. Kujo reconstructs citations and excerpts from originals and rejects invented ordinals. A model can still abstain or choose an irrelevant real source. No model receives tools, keys, or filesystem paths. Independent Ollama configuration and OS isolation remain the operator’s responsibility. [Ollama local-only configuration](https://docs.ollama.com/faq)
 
+When attaching model-selected excerpts to a report, inspect the draft's Public question, model tag, approved payload digest, and linked originals. Compare each selected passage with the question before treating it as evidence. Existing drafts created before the question was recorded still open with their original references.
+
 ## Overwatch
 
 The [Overwatch exchange reference](overwatch.md) covers authenticated local transfer, protected review, evidence registration, and the legacy aggregate format.

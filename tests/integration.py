@@ -1912,10 +1912,16 @@ class CitadelTests(unittest.TestCase):
             output, error = drafted.communicate(timeout=10)
             self.assertEqual(drafted.returncode, 0, (output, error))
             draft = json.loads(output)["result"]["report_draft"]
+            draft_record = self.call("inspect", compartment=scope, id=draft)
+            self.assertEqual(draft_record["details"]["question"], request["query"])
+            self.assertEqual(draft_record["details"]["model"], request["model"])
+            self.assertEqual(draft_record["details"]["approved_payload_sha256"], proposal["sha256"])
             record = self.call("report-create", compartment=scope, type="daily", draft=draft)
             proof = self.call("inspect", compartment=scope, id=record["id"])
             self.assertEqual(proof["details"]["report"]["draft"]["id"], draft)
             self.assertIn(draft, proof["refs"])
+            self.assertEqual(proof["details"]["report"]["draft"]["question"], request["query"])
+            self.assertIn("AI-selected candidate excerpts", proof["body"])
 
             listener.selection = {"choices": [1], "action": {"op": "export", "destination": "external"}}
             before = self.call("records", compartment=scope)["records"]
