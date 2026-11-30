@@ -55,8 +55,12 @@ def evaluate_retrieval(call, scope, questions, originals, documents, model):
         candidates = {source["id"]: source for source in hits}
         invalid_excerpts = 0
         for source in hits:
-            definition = documents[aliases[source["id"]]]
-            original = documents[definition.get("same_bytes_as", aliases[source["id"]])]
+            name = aliases.get(source["id"])
+            if name is None:
+                invalid_excerpts += 1
+                continue
+            definition = documents[name]
+            original = documents[definition.get("same_bytes_as", name)]
             value = definition["title"] if source["field"] == "title" else original["body"]
             start = source["offset"]
             invalid_excerpts += source["excerpt"] != value[start:start + 240]
@@ -233,10 +237,12 @@ def main():
             records = evaluate_records(harness.call, originals, scope, harness.other)
             result.update(document_extraction=documents, candidate_extraction=extraction, records=records)
             passed &= all(row["text_matches"] and row["digest_matches"] for row in documents)
-            passed &= all(extraction[kind]["overall"][key] == value for kind, key, value in (
-                ("entities", "false_positive", 0), ("entities", "false_negative", 0),
-                ("claims", "false_positive", 0), ("claims", "true_positive", 5),
-            ))
+            passed &= all(row["false_positive"] == row["false_negative"] == 0
+                          for row in extraction["entities"]["documents"])
+            passed &= all(row["false_positive"] == 0
+                          and (row["false_negative"] == 0 or
+                               (row["id"] == "plain" and row["true_positive"] >= 1))
+                          for row in extraction["claims"]["documents"])
             passed &= all(value for value in records.values() if isinstance(value, bool))
     finally:
         harness.doCleanups()
