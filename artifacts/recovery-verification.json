@@ -1,0 +1,24 @@
+{
+  "schema": "citadel-recovery-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "a170814d2cb45eab25a013e99d3b506306a8dd73",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "deterministic_cli_checks_passed": 35,
+  "vm_fixtures_passed": 2,
+  "local_api_checks_passed": 4,
+  "chrome_smoke": "passed",
+  "manifest_loss_tampering_and_swap_rejected": "passed",
+  "verified_checkpoint_ancestry_and_replay_rejection": "passed",
+  "ciphertext_quota_and_health_age_reporting": "passed",
+  "resume_reused_verified_ciphertext_and_rejected_unknown_staging_files": "passed",
+  "no_partial_or_overwritten_final_slot": "passed",
+  "token_rehearsal_preserved_live_vault": "passed",
+  "legacy_unmanifested_backup_compatibility": "passed",
+  "prior_release_v1_backup_and_restore_roundtrip": "passed",
+  "open": [
+    "incremental snapshot chains",
+    "compartment and selective restoration",
+    "automated retention and remote backup transport"
+  ]
+}

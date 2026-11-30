@@ -50,6 +50,12 @@ The passphrase fixture exports a redacted document with dependent claim and doss
 
 The bundle path is available through the CLI. Workstation selection and review, larger streaming packages, and independent cryptographic review remain open. [Courier verification](../artifacts/courier-verification.json)
 
+## Backup and recovery
+
+The recovery fixtures verify the encrypted manifest, ciphertext byte budget, snapshot age reporting, and checkpoint ancestry. They reject missing, truncated, and exchanged manifests, as well as a checkpoint newer than the backup. A failed transfer stays outside the final vault namespace. Resume retains verified files, removes a simulated interrupted-write temporary, and rejects unrelated staging contents without removing them. The recovery-token rehearsal reopens the separate restored copy with its replacement passphrase and preserves the live vault.
+
+The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. Incremental snapshot chains, compartment-only restore, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.
