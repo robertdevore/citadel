@@ -162,7 +162,7 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
     return api_response(json_response(200, {"ok": true, "result": result}))
 }
 
-export func serve(port) {
+export func serve(port, json) {
     if !is_int(port) || port < 1024 || port > 65535 { throw("invalid local API port") }
     let root := root_path()
     let gate := root + "/.api-request.lock"
@@ -215,6 +215,8 @@ export func serve(port) {
     server = server.route("POST", "/api/v1/events", func(request) {
         return browser_operation(request, authority, token_digest, key, gate, policy, take, true)
     })
-    print("http://" + authority + "/#" + token)
+    let url := "http://" + authority + "/#" + token
+    if json { print(to_json({"ok": true, "result": {"url": url}})) }
+    else { print(url) }
     server.listen()
 }

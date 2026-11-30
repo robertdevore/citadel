@@ -5,11 +5,15 @@ from registry import capabilities
 from demo import demo
 from protection import load_protection
 from storage import root_path
+from cli import cli_catalog, cli_entry, cli_group, cli_input_fields, cli_protected_request, cli_prompt
+
+const VERSION := "0.1.0-dev"
+const RUNTIME := "Kujo 1.10.0"
 
 func output(value) { print(to_json(value)) }
 
-func help() {
-    output({"name": "Citadel", "version": "0.1.0-dev", "usage": [
+func legacy_help() {
+    return {"name": "Citadel", "version": VERSION, "usage": [
         "citadel request < one-line-json", "citadel vault-list",
         "citadel vault-create LABEL", "citadel vault-info VAULT", "citadel verify VAULT",
         "citadel compartments VAULT", "citadel compartment-create VAULT LABEL LEVEL",
@@ -26,7 +30,78 @@ func help() {
         "citadel storage-status VAULT", "citadel storage-validate VAULT", "citadel request < storage-maintenance-json",
         "citadel model-schema", "citadel request < information-model-json",
         "citadel request < intelligence-report-operation-json",
-        "citadel analyst-request < one-line-json", "citadel doctor"]})
+        "citadel analyst-request < one-line-json", "citadel doctor"],
+        "commands": cli_catalog()}
+}
+
+func help(group) {
+    print("Citadel " + VERSION + " · " + RUNTIME)
+    if group == "" {
+        print("Usage: citadel [--human|--json] GROUP COMMAND [ARGUMENTS]")
+        print("Read command details with citadel help GROUP. Use --stdin for one protected JSON request.")
+        print("Lifecycle: init, start [PORT], status, doctor, version")
+        print("Compatibility: legacy flat commands and citadel request retain JSON output.")
+    }
+    for entry in cli_catalog() {
+        if group != "" && !starts_with(entry["path"], group + " ") { continue }
+        let tail := join(map(entry["arguments"], func(item) { return upper(split(item, ":")[0]) }), " ")
+        mut usage := entry["path"]
+        if entry["stdin_only"] { usage = usage + " --stdin" }
+        else if tail != "" { usage = usage + " " + tail }
+        if entry["confirmation_required"] && !entry["stdin_only"] { usage = usage + " --confirm" }
+        if entry["json_required"] { usage = "--json " + usage }
+        print("  " + usage + "  " + entry["description"])
+    }
+}
+
+func failure(status, code, message, json) {
+    if json { output({"ok": false, "code": code, "error": message}) }
+    else { print("Citadel: " + message) }
+    exit(status)
+}
+
+func success(result, json, message) {
+    if json { output({"ok": true, "result": result}) }
+    else { print(message) }
+}
+
+func named_message(path, result) {
+    if path == "policy simulate" {
+        if result["permitted_by_destination_policy"] {
+            return "Destination policy permits the proposal. A separate authorization is required."
+        }
+        return "Destination policy denies the proposal."
+    }
+    if path == "activity verify" { return "The authenticated activity chain is valid." }
+    if path == "analyst providers" { return "Local Ollama is the approved provider. Model execution requires a reviewed request." }
+    if path == "analyst models" { return "Approved local models are " + join(result["models"], ", ") + "." }
+    return "Operation completed. Use --json for its result."
+}
+
+func run_named(entry, argv, json) {
+    mut plan := {}
+    try {
+        plan = cli_input_fields(entry, argv, json)
+    } except err {
+        if contains(entry["options"], "json") && !json {
+            failure(2, "usage", "This command requires --json before the command name.", json)
+        }
+        failure(2, "usage", "Check the command arguments with citadel help " + argv[0] + ".", json)
+    }
+    mut request := plan["fields"]
+    try {
+        if plan["stdin"] { request = cli_protected_request(entry) }
+        else if plan["prompt"] != "" { request = merge(request, {"passphrase": cli_prompt(plan["prompt"])}) }
+    } except err {
+        failure(3, "secure_input", "Provide a valid protected input request or use an interactive terminal for the passphrase.", json)
+    }
+    try {
+        let result := execute(request)
+        if json { success(result, true, "") }
+        else { print(named_message(entry["path"], result)) }
+    } except err {
+        failure(1, "operation_failed", "Citadel rejected the request or could not verify the operation", json)
+    }
 }
 
 func request_for(argv) {
@@ -55,16 +130,6 @@ func request_for(argv) {
     if command == "vault-create" && len(argv) == 2 {
         return {"operation": command, "name": argv[1], "passphrase": decode_base64_utf8(rpc("prompt confirm"))}
     }
-    if command == "backup" && (len(argv) == 4 || len(argv) == 5) {
-        let action := argv[1]
-        mut fields := {}
-        if action == "create" && len(argv) == 4 { fields = {"destination": argv[3]} }
-        else if contains(["verify", "health", "restore"], action) && len(argv) == 4 { fields = {"source": argv[3]} }
-        else if action == "rehearse" && len(argv) == 5 { fields = {"source": argv[3], "destination": argv[4]} }
-        else { throw("invalid backup command arguments") }
-        return merge(fields, {"operation": "backup-" + action, "vault": argv[2],
-            "passphrase": decode_base64_utf8(rpc("prompt read"))})
-    }
     if contains(["vault-info", "verify", "compartments", "courier-identity", "storage-status", "storage-validate"],
         command) && len(argv) == 2 {
         return {"operation": command, "vault": argv[1], "passphrase": decode_base64_utf8(rpc("prompt read"))}
@@ -91,7 +156,7 @@ func request_for(argv) {
     throw("invalid command arguments")
 }
 
-func watch_automations(argv) {
+func watch_automations(argv, json) {
     if len(argv) != 4 { throw("invalid automation watcher arguments") }
     let seconds := parse_int(argv[3])
     if seconds < 1 || seconds > 3600 { throw("watch duration must be 1 to 3600 seconds") }
@@ -102,7 +167,7 @@ func watch_automations(argv) {
     let deadline := performance_now() + seconds * 1000
     while performance_now() < deadline {
         let result := execute(request)
-        if result["status"] != "idle" { output({"ok": true, "result": result}) }
+        if result["status"] != "idle" { success(result, json, "Workflow run finished.") }
         mut delay := 1000
         if result["status"] == "idle" {
             delay = 5000
@@ -113,29 +178,112 @@ func watch_automations(argv) {
     }
 }
 
-let argv := args()
-if len(argv) == 0 || argv[0] == "help" { help(); exit(0) }
-if argv[0] == "serve" {
-    mut port := 8787
-    if len(argv) == 2 { port = parse_int(argv[1]) }
+let original := args()
+mut argv := original
+mut format := ""
+if len(original) > 0 && contains(["--json", "--human"], original[0]) {
+    format = original[0]
+    argv = slice(original, 1, len(original))
+}
+let named_json := format == "--json"
+let legacy_json := format != "--human"
+if len(argv) == 0 {
+    if legacy_json { output(legacy_help()) }
+    else { help("") }
+    exit(0)
+}
+let command := argv[0]
+if command == "help" || command == "--help" {
+    if len(argv) > 2 || (len(argv) == 2 && !cli_group(argv[1])) {
+        failure(2, "usage", "Choose a command group from citadel --help.", named_json)
+    }
+    if named_json && len(argv) == 2 {
+        let group := argv[1]
+        let entries := filter(cli_catalog(), func(item) { return starts_with(item["path"], group + " ") })
+        output({"name": "Citadel", "version": VERSION, "commands": entries})
+    } else if named_json || (command == "help" && len(argv) == 1 && legacy_json) { output(legacy_help()) }
+    else if len(argv) == 2 { help(argv[1]) }
+    else { help("") }
+    exit(0)
+}
+if command == "version" && len(argv) == 1 {
+    success({"application_version": VERSION, "runtime": RUNTIME}, named_json, "Citadel " + VERSION + " · " + RUNTIME)
+    exit(0)
+}
+if command == "init" && len(argv) == 1 {
     try {
-        serve(port)
+        root_path()
+        success({"initialized": true}, named_json, "The private Citadel data directory is ready.")
     } except err {
-        output({"ok": false, "error": "Local API could not start or stopped unexpectedly"})
-        exit(1)
+        failure(1, "operation_failed", "Citadel could not initialize its private data directory.", named_json)
     }
     exit(0)
 }
-if argv[0] == "doctor" {
-    output(merge(capabilities(), {"application_version": "0.1.0-dev", "runtime": "Kujo 1.10.0", "format": 2, "readable_formats": [1, 2],
-        "storage": "encrypted-catalog+secretstream", "network_client_default": false, "release_ready": false}))
+if command == "status" && len(argv) == 1 {
+    try {
+        let result := execute({"operation": "protection-status"})
+        mut message := "Model transport permits policy-approved local requests."
+        if result["offline"] { message = "Model transport is offline." }
+        if result["all_vaults_default_locked"] { message = message + " Vaults are locked by default." }
+        success(result, named_json, message)
+    } except err {
+        failure(1, "operation_failed", "Citadel could not verify its protection state.", named_json)
+    }
+    exit(0)
+}
+if command == "serve" || command == "start" {
+    let json := named_json || (command == "serve" && legacy_json)
+    if len(argv) > 2 || (len(argv) == 2 && !regex_match(argv[1], "^[0-9]{1,5}$")) {
+        failure(2, "usage", "Supply one optional loopback port.", json)
+    }
+    mut port := 8787
+    if len(argv) == 2 { port = parse_int(argv[1]) }
+    if port < 1024 || port > 65535 { failure(2, "usage", "Choose a port from 1024 to 65535.", json) }
+    try {
+        serve(port, named_json)
+    } except err {
+        failure(1, "operation_failed", "Local API could not start or stopped unexpectedly", json)
+    }
+    exit(0)
+}
+if command == "doctor" && len(argv) == 1 {
+    let result := merge(capabilities(), {"application_version": VERSION, "runtime": RUNTIME, "format": 2, "readable_formats": [1, 2],
+        "storage": "encrypted-catalog+secretstream", "network_client_default": false, "release_ready": false})
+    if legacy_json { output(result) }
+    else { print("Citadel " + VERSION + " · " + RUNTIME + " · development build") }
+    exit(0)
+}
+let entry := cli_entry(argv)
+if entry != null {
+    let json := named_json || (format == "" && contains(entry["options"], "legacy-json"))
+    run_named(entry, argv, json)
+    exit(0)
+}
+if cli_group(command) && !(command == "search" && len(argv) == 4) {
+    failure(2, "usage", "Choose a command from citadel help " + command + ".", named_json)
+}
+if contains(["init", "status", "version", "doctor"], command) {
+    failure(2, "usage", "This command takes no arguments.", named_json)
+}
+if !contains(["demo", "automation-watch", "vault-list", "vault-create", "vault-info", "verify", "compartments",
+    "compartment-create", "import-file", "search", "lockdown", "vault-unlock", "offline", "protection-status",
+    "automation-workflows", "automation-list", "automation-tick", "automation-cancel", "terminal-commands",
+    "courier-identity", "storage-status", "storage-validate", "model-schema", "request", "analyst-request"], command) {
+    failure(2, "usage", "Unknown command. See citadel --help.", named_json)
+}
+if contains(["request", "analyst-request"], command) {
+    if len(argv) != 1 { failure(2, "usage", "Supply the request on protected standard input.", legacy_json) }
+    mut payload := {}
+    try { payload = request_for(argv) }
+    except err { failure(3, "secure_input", "Provide one valid protected request for this command.", legacy_json) }
+    try { success(execute(payload), legacy_json, "Operation completed. Use --json for its result.") }
+    except err { failure(1, "operation_failed", "Citadel rejected the request or could not verify the operation", legacy_json) }
     exit(0)
 }
 try {
-    if argv[0] == "demo" && len(argv) == 1 { output({"ok": true, "result": demo()}) }
-    else if argv[0] == "automation-watch" { watch_automations(argv) }
-    else { output({"ok": true, "result": execute(request_for(argv))}) }
+    if command == "demo" && len(argv) == 1 { success(demo(), legacy_json, "The synthetic demonstration is ready.") }
+    else if command == "automation-watch" { watch_automations(argv, legacy_json) }
+    else { success(execute(request_for(argv)), legacy_json, "Operation completed. Use --json for its result.") }
 } except err {
-    output({"ok": false, "error": "Citadel rejected the request or could not verify the operation"})
-    exit(1)
+    failure(1, "operation_failed", "Citadel rejected the request or could not verify the operation", legacy_json)
 }

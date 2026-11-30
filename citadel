@@ -13,8 +13,10 @@ if [ ! -x "$root/.build/citadel-host" ]; then
 fi
 export CITADEL_INSTALL="$root"
 network_flag=""
-case "${1:-}" in
-    serve) network_flag="--allow-net-server" ;;
+command="${1:-}"
+case "$command" in --json|--human) command="${2:-}" ;; esac
+case "$command" in
+    serve|start) network_flag="--allow-net-server" ;;
 esac
 # network_flag is empty or one fixed Kujo capability flag.
 exec "$root/.build/citadel-host" "$runtime" run --isolated-imports --untrusted \
