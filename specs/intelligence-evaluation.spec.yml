@@ -1,0 +1,16 @@
+name: Citadel intelligence evaluation
+version: 1.0.0
+goal: Measure scoped extraction, retrieval, and evidence grounding using independently annotated synthetic sources.
+acceptance_criteria:
+  - Compare original digests and extracted text with checked-in synthetic source bytes.
+  - Score entity and claim candidates against explicit line and text annotations.
+  - Check that same-name curated entities, source groups, relationships, dates, gaps, and dossier citations remain distinct and traceable.
+  - Retain expected misses in the denominator for extraction and report unsupported findings with their denominator.
+  - Exercise an out-of-range citation and an embedded instruction with deterministic fixtures.
+  - Score optional live extractive selection, exact citations, and abstention separately from the release-stage deterministic evidence.
+risks:
+  - risk: Synthetic labels and exact matching cover a narrow corpus and cannot establish general intelligence quality.
+  - risk: A valid citation can be irrelevant to the question, even when its excerpt matches the original.
+review_expectations:
+  - Record where an operator supplied labels or entity identities.
+  - Preserve live failures and refusals without attributing them to deterministic retrieval.

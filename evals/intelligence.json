@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -16,7 +16,8 @@
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
     "sh scripts/verify-native-crypto",
-    "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline"
+    "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
+    "python3 tests/intelligence_quality.py"
   ],
   "artifact_checksums": true,
   "tests": [
@@ -77,6 +78,14 @@
         "expected": "network worker admission fixture passed"
       },
       "timeout_seconds": 90
+    },
+    {
+      "name": "Annotated intelligence quality and scope",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/intelligence_quality.py"
+      },
+      "timeout_seconds": 90
     }
   ],
   "command_pattern_match_mode": "token",
@@ -85,7 +94,8 @@
     "./scripts",
     "./src",
     "./artifacts",
-    "./.state"
+    "./.state",
+    "./evals/fixtures"
   ],
   "path_policy_mode": "allowlist-required",
   "policy_stage_overlays": {
@@ -102,7 +112,8 @@
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
         "sh scripts/verify-native-crypto",
-        "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline"
+        "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
+        "python3 tests/intelligence_quality.py"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [
@@ -110,7 +121,8 @@
         "./scripts",
         "./src",
         "./artifacts",
-        "./.state"
+        "./.state",
+        "./evals/fixtures"
       ],
       "path_policy_mode": "allowlist-required"
     },
@@ -127,7 +139,8 @@
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
         "sh scripts/verify-native-crypto",
-        "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline"
+        "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
+        "python3 tests/intelligence_quality.py"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [
@@ -135,7 +148,8 @@
         "./scripts",
         "./src",
         "./artifacts",
-        "./.state"
+        "./.state",
+        "./evals/fixtures"
       ],
       "path_policy_mode": "allowlist-required"
     }

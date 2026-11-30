@@ -1,0 +1,249 @@
+"""Score annotated synthetic evidence through the ordinary Citadel request commands."""
+import argparse
+import hashlib
+import json
+import sys
+
+from integration import CitadelTests, MODEL, REPO
+
+DATASET = REPO / "evals/fixtures/intelligence-quality.json"
+MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
+
+
+def score(expected, observed):
+    return {
+        "true_positive": len(expected & observed),
+        "false_positive": len(observed - expected),
+        "false_negative": len(expected - observed),
+    }
+
+
+def rates(counts):
+    true = counts["true_positive"]
+    returned = true + counts["false_positive"]
+    expected = true + counts["false_negative"]
+    return {
+        **counts,
+        "precision": true / returned if returned else None,
+        "recall": true / expected if expected else None,
+    }
+
+
+def load_documents(call, documents, scope, other):
+    originals = {}
+    for name, source in documents.items():
+        data = documents[source.get("same_bytes_as", name)]
+        originals[name] = call(
+            "import-text", compartment=other if source.get("different_compartment") else scope,
+            title=source["title"], source=data["body"], classification=source.get("classification", 0),
+        )["id"]
+    return originals
+
+
+def evaluate_retrieval(call, scope, questions, originals, documents, model):
+    aliases = {identifier: name for name, identifier in originals.items()}
+    rows = []
+    for question in questions:
+        query = {"compartment": scope, "query": question["query"],
+                 "retrieval_query": question["retrieval_query"], "model": model or MODEL}
+        if model:
+            proposal = call("analyst-propose", **query)
+            hits = proposal["sources"]
+        else:
+            hits = call("search", compartment=scope, query=question["retrieval_query"],
+                        classification=0, limit=6)["hits"]
+        candidates = {source["id"]: source for source in hits}
+        invalid_excerpts = 0
+        for source in hits:
+            definition = documents[aliases[source["id"]]]
+            original = documents[definition.get("same_bytes_as", aliases[source["id"]])]
+            value = definition["title"] if source["field"] == "title" else original["body"]
+            start = source["offset"]
+            invalid_excerpts += source["excerpt"] != value[start:start + 240]
+        observed_candidates = {aliases.get(identifier, "unknown") for identifier in candidates}
+        expected = set(question["relevant"])
+        row = {
+            "id": question["id"],
+            "candidates": sorted(observed_candidates),
+            "candidate_set_matches": observed_candidates == set(question["candidates"]),
+            "invalid_candidate_excerpts": invalid_excerpts,
+            "retrieval": rates(score(expected, observed_candidates)),
+        }
+        if model:
+            result = call(
+                "analyst-approve", **query, entry="analyst-request", id=proposal["id"],
+                destination=proposal["destination"], sha256=proposal["sha256"],
+                public_query_confirmed=True,
+            )
+            observed = {aliases.get(source["id"], "unknown") for source in result["sources"]}
+            invalid = sum(candidates.get(source["id"]) != source for source in result["sources"])
+            row.update(selected=sorted(observed), selection=rates(score(expected, observed)),
+                       invalid_citations=invalid, returned_citations=len(result["sources"]),
+                       expected_abstention=not expected,
+                       observed_abstention=result["status"] == "insufficient-evidence")
+        rows.append(row)
+    return rows
+
+
+def measure_documents(call, definitions, originals, scope, other):
+    counts = {"entities": [], "claims": []}
+    documents = []
+    for name, source in definitions.items():
+        expected = definitions[source.get("same_bytes_as", name)]
+        record = call("inspect", id=originals[name], include_examination=True,
+                      compartment=other if source.get("different_compartment") else scope)
+        digest = hashlib.sha256(expected["body"].encode()).hexdigest()
+        documents.append({
+            "id": name, "text_matches": record["body"] == expected["body"],
+            "digest_matches": record["object"]["sha256"] == digest,
+        })
+        for kind in counts:
+            terms = record["examination"]["extracted"][kind]
+            observed = {(term["line"], term["text"]) for term in terms}
+            annotated = {tuple(term) for term in expected[kind]}
+            counts[kind].append({"id": name, **score(annotated, observed)})
+    return documents, {
+        kind: {"overall": rates({key: sum(row[key] for row in rows)
+                                for key in ("true_positive", "false_positive", "false_negative")}),
+               "documents": rows}
+        for kind, rows in counts.items()
+    }
+
+
+def evaluate_records(call, originals, scope, other):
+    def record(kind, title, **fields):
+        return call("record-add", compartment=scope, classification=0, kind=kind, title=title, **fields)
+
+    east = record("entity", "Morgan Hale", refs=[originals["east"]])["id"]
+    west = record("entity", "Morgan Hale", refs=[originals["west"]])["id"]
+    instrument = record("entity", "East Instrument", refs=[originals["east"]])["id"]
+    edge_details = {"from": east, "to": instrument, "relation": "operates"}
+    edge = record("relationship", "East operator", refs=[east, instrument, originals["east"]],
+                  details=edge_details)["id"]
+    graph = call("graph", compartment=scope)
+    twins = {item["id"] for item in graph["nodes"] if item["title"] == "Morgan Hale"}
+    details_restored = {item["id"]: item["details"] for item in graph["edges"]}
+
+    call("record-add", compartment=scope, kind="event", title="Ambiguous slip",
+         details={"date": "03/04/26"}, success=False)
+    record("event", "Index opened", details={"date": "2026-03-01"})
+    dated = record("event", "Receipt indexed", refs=[originals["date"]],
+                   details={"date": "2026-03-05"})["id"]
+    events = call("timeline", compartment=scope)["events"]
+
+    repeated = {"support": [originals["east"], originals["relay"]]}
+    conflict = record("claim", "Proposed common calibration value",
+                      details={**repeated, "contradiction": [originals["west"]]})
+    supported = record("claim", "East calibration was recorded", details=repeated)
+    hypothesis = record("hypothesis", "The instruments may have used a common calibration",
+                        details={**repeated, "contradiction": [originals["west"]], "confidence": "low"})
+    unsupported = record("claim", "The original receipt was signed by a technician")
+    gap = record("gap", "Acquire the original signed receipt", refs=[originals["date"]])
+    proof = [call("claim-assess", compartment=scope, id=item["id"])
+             for item in (conflict, supported, hypothesis, unsupported)]
+    conflict_proof, supported_proof, hypothesis_proof, unsupported_proof = proof
+
+    call("record-add", compartment=scope, kind="finding", title=unsupported["title"], success=False)
+    finding = record("finding", "The receipt index records a date", refs=[originals["date"]])
+    propagated = record("note", "Restricted attachment annotation", refs=[originals["restricted"]])
+    call("inspect", compartment=scope, id=originals["other"], success=False)
+    call("record-add", compartment=scope, kind="note", title="Cross-compartment citation",
+         refs=[originals["other"]], success=False)
+    call("inspect", compartment=other, id=originals["east"], success=False)
+
+    dossier = call("report-create", compartment=scope, classification=0, type="daily")
+    report = call("inspect", compartment=scope, id=dossier["id"])
+    content = report["details"]["report"]
+    assessments = {item["id"]: item for item in content["assessment"]["assessments"]}
+    retrieved = {item["id"] for item in content["sources"]}
+    sources = {
+        originals["east"], originals["relay"], originals["west"], originals["date"],
+        originals["injection"], originals["restricted"],
+        conflict["id"], supported["id"], hypothesis["id"], unsupported["id"], gap["id"], finding["id"],
+    }
+    headings = {"Scope and period", "Relevant sources", "Significant findings",
+                "Supporting evidence and confidence", "Contradictions and unresolved questions",
+                "Recommendation", "Generation"}
+    reported_findings = content["assessment"]["findings"]
+    unsupported_findings = sum(title != finding["title"] for title in reported_findings)
+    integrity = call("report-create", compartment=scope, type="evidence")
+    integrity_report = call("inspect", compartment=scope, id=integrity["id"])["details"]["report"]
+    verified = {item["id"]: item["sha256"] for item in integrity_report["integrity"]["verified_originals"]}
+    expected_digests = {
+        identifier: call("inspect", compartment=scope, id=identifier)["object"]["sha256"]
+        for name, identifier in originals.items() if name not in {"other", "plain"}
+    }
+
+    return {
+        "curated_entity_disambiguation": twins == {east, west}
+        and call("inspect", compartment=scope, id=east)["refs"] == [originals["east"]]
+        and call("inspect", compartment=scope, id=west)["refs"] == [originals["west"]],
+        "curated_relationship_accuracy": details_restored == {edge: edge_details},
+        "timeline_accuracy": [item["date"] for item in events] == ["2026-03-01", "2026-03-05"]
+        and events[1]["id"] == dated and events[1]["refs"] == [originals["date"]],
+        "duplicate_source_detection": list(supported_proof["support_groups"].values())
+        == [[originals["east"], originals["relay"]]],
+        "corroboration_accuracy": supported_proof["status"] == "support-reported"
+        and supported_proof["independence"] == "unverified",
+        "contradiction_detection": conflict_proof["status"] == "conflicting-evidence"
+        and list(conflict_proof["contradiction_groups"].values()) == [[originals["west"]]],
+        "hypothesis_grounding": hypothesis_proof["status"] == "conflicting-evidence"
+        and assessments[hypothesis["id"]]["confidence"] == "low",
+        "curated_information_gap": content["assessment"]["gaps"] == [gap["title"]]
+        and gap["title"] in report["body"],
+        "report_completeness": retrieved == sources
+        and headings <= {line[3:] for line in report["body"].splitlines() if line.startswith("## ")},
+        "unsupported_claim_labeled": unsupported_proof["status"] == "insufficient-evidence"
+        and assessments[unsupported["id"]]["supporting"] == 0
+        and reported_findings == [finding["title"]],
+        "classification_propagation": propagated["classification"] == dossier["classification"] == 3,
+        "compartment_isolation": originals["other"] not in retrieved,
+        "evidence_traceability": retrieved <= set(report["refs"]) and verified == expected_digests,
+        "unsupported_finding_frequency": {"unsupported": unsupported_findings, "total": len(reported_findings)},
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", choices=MODELS, help="score selection with an already running local-only Ollama")
+    args = parser.parse_args()
+    data = json.loads(DATASET.read_text(encoding="utf-8"))
+    harness = CitadelTests()
+    try:
+        harness.setUp()
+        scope = harness.call("compartment-create", name="Fictional north pier sources", classification=0)["id"]
+        originals = load_documents(harness.call, data["documents"], scope, harness.other)
+        if args.model:
+            harness.call("compartment-policy", compartment=scope, model_enabled=True)
+        questions = evaluate_retrieval(
+            harness.call, scope, data["questions"], originals, data["documents"], args.model)
+        result = {"dataset": data["name"], "lane": "local-model" if args.model else "deterministic",
+                  "questions": questions}
+        passed = all(row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
+                     for row in questions)
+        if args.model:
+            result["model"] = args.model
+            passed &= all(row["invalid_citations"] == 0
+                          and row["selection"]["false_positive"] == 0
+                          and row["selection"]["false_negative"] == 0
+                          and row["expected_abstention"] == row["observed_abstention"] for row in questions)
+        else:
+            documents, extraction = measure_documents(
+                harness.call, data["documents"], originals, scope, harness.other)
+            records = evaluate_records(harness.call, originals, scope, harness.other)
+            result.update(document_extraction=documents, candidate_extraction=extraction, records=records)
+            passed &= all(row["text_matches"] and row["digest_matches"] for row in documents)
+            passed &= all(extraction[kind]["overall"][key] == value for kind, key, value in (
+                ("entities", "false_positive", 0), ("entities", "false_negative", 0),
+                ("claims", "false_positive", 0), ("claims", "true_positive", 5),
+            ))
+            passed &= all(value for value in records.values() if isinstance(value, bool))
+    finally:
+        harness.doCleanups()
+    result["passed"] = passed
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
