@@ -42,6 +42,7 @@ CITADEL_HOME="$demo_directory" ./citadel serve
 - [Synthetic demo walkthrough](docs/demo.md)
 - [Installation and packaging](docs/installation.md)
 - [Verification, performance and release assessment](docs/release-assessment.md)
+- [Compatibility](docs/compatibility.md), [Kujo implementation report](docs/implementation-report.md), and [security assurance](docs/security-assurance.md)
 - [Security reporting and recovery guidance](SECURITY.md)
 
 There are no package-manager dependencies for the Kujo core. To upgrade from a development build, verify a backup first. New vaults use format v2. Existing v1 vaults remain readable and move to v2 on their first storage-key rotation. Uninstall by stopping Citadel and removing the checkout after saving required backups. Vault data remains in its separately selected directory.
