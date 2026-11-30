@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scoped intelligence visualizations, editable boards with evidence citation checks, and comparisons of immutable document versions.
 - Eight built-in dashboard workspaces with encrypted compartment layouts, adjustable panels, and document preview comparison.
 - Desktop-oriented command center with scoped status, 21 module views, and accessible display preferences.
 - Versioned information views for record lineage, source provenance, policy, workflows, exchange, and backup receipts.

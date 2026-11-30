@@ -20,18 +20,28 @@ Each compartment starts with the Operations workspace. The layout picker also of
 
 The Analyst and Research workspaces compare extracted previews from up to six recent documents in the selected compartment. Evidence receipts link to records where you can verify the original bytes. Vault Management shows the last recorded completed backup. Use `backup-health` with the backup location to check the current media.
 
+### Visualizations and intelligence boards
+
+Open Graph or Timeline and choose a dataset. Each panel names the source of its data and shows how it is measured. Filter the loaded data by text. Use Zoom to enlarge a relationship drawing or Entries shown to change the size of a chart or timeline window. The list beneath a drawing offers keyboard access to the same records and links. Distribution bars offer sample records. The views send up to 120 entries per dataset. Coverage counts and confidence labels come from stored records. Corroboration groups originals by digest, and source independence remains unverified.
+
+Use **Import text version** or **Import file version** from a document in the inspector. Each import preserves a new original and references the old version in the same compartment. It inherits the higher of the predecessor's classification and the classification for the new import. Open **Version comparison** under Graph to view the earlier and later text and metadata side by side. Each preview shows up to 2,400 characters.
+
+Open **Intelligence Board** to create and save a board in the selected compartment. Choose a card type and a source record. Enter a record ID directly for sources missing from the picker. Drag card labels to reposition them, or focus a label and use the arrow keys. Hold Shift to move in larger increments. Draw a manual connection by choosing two cards and a label. The board draws evidence citations from stored record references and can verify the cited original bytes on request. Verification applies to the original's integrity. Source titles and records remain accessible through the regular inspector.
+
 | Operations | Arguments beyond the common fields |
 |---|---|
 | `vault-create`, `vault-list`, `vault-info`, `vault-rename`, `vault-archive`, `vault-unarchive` | `name` on create or rename. List returns opaque IDs. |
 | `vault-lockdown`, `vault-unlock`, `protection-status` | Lockdown requires `confirmed: true` and the selected vault credential in the API. Unlock requires the vault credential. Status needs only the listener bearer in the API. |
 | `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases and `model_enabled` for Public scopes. |
 | `workstation-overview`, `dashboard-save` | Request `include_dashboard: true` to load layouts and panel data. Mutations take `expected_revision` and `action` of `activate`, `save`, or `delete`. Save accepts `name`, ordered `panels` with `id` and `width`, and optional saved-layout `id`. Activate and delete take `id`. |
-| `import-file`, `import-text`, `evidence-verify` | `title`, `source` (absolute path or text), optional `classification` and `tags`. Verification accepts `id`. |
-| `import-selected-file` | `title`, `filename` (basename), `source` (standard base64 of up to 256 KiB), optional `classification` and `tags`. The listener receives file bytes from the workstation picker or drop target. |
+| `import-file`, `import-text`, `evidence-verify` | `title`, `source` (absolute path or text), optional `classification`, `tags`, and `previous_revision` for importing a new document version. Verification accepts `id`. |
+| `import-selected-file` | `title`, `filename` (basename), `source` (standard base64 of up to 256 KiB), optional `classification`, `tags`, and `previous_revision`. The listener receives file bytes from the workstation picker or drop target. |
 | `records`, `inspect`, `record-add`, `record-revise` | Optional `kind`, `offset`, `limit` on listings. Add uses `kind`, `title`, `body`, `refs`, `details`, and classification. Revise takes `id` and changed fields. |
 | `search` | `mode`, `query` or Boolean term arrays, optional filters, and `offset` / `limit`. |
 | `index-verify`, `index-rebuild`, `index-drop` | Check or maintain the encrypted lexical index in the selected compartment. Rebuild and drop require `confirmed: true` and use the CLI. |
 | `graph`, `timeline`, `claim-assess`, `mission-brief` | Claims and hypotheses accept document IDs in `details.support` and `details.contradiction`. Assessment takes `id`. Mission briefing takes mission `id` and a dossier `title`. |
+| `visualization` | Requires a `dataset`. Network and claim evidence datasets accept an optional `record` ID from the same compartment. |
+| `boards`, `board-read`, `board-save`, `board-verify-link` | Board reads take `id`. Save accepts `action` of `save` or `delete` and `expected_revision`. Saving also takes `name`, positioned `cards`, and manual `links`. Evidence-link verification takes board `id` and the `from` and `to` card IDs. |
 | `verify`, `activity`, `ledger-checkpoint`, `ledger-checkpoint-verify` | Signed verification supplies `checkpoint` and `trusted_public_key`. The standalone checkpoint verifier requires those fields and uses no vault credential. |
 | `backup-create`, `backup-verify`, `backup-health`, `backup-restore`, `backup-rehearse` | Use private absolute source or destination parent directories. Restore publishes into `CITADEL_HOME`. Rehearsal takes a separate `destination`. JSON requests can specify `resume`, `max_bytes`, health thresholds, and recovery credentials. |
 | `storage-status`, `storage-validate`, `storage-quota`, `storage-compact` | Vault-level CLI operations. Quota configuration takes `limits`. Quota changes and compaction require `confirmed: true`. |

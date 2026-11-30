@@ -1,0 +1,25 @@
+{
+  "schema": "citadel-visualization-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "293e29da784a1c104ff76cddb6215e65ab13f95c",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "command": "CITADEL_BROWSER_TEST=1 ./scripts/verify",
+  "deterministic_cli_checks_passed": 40,
+  "vm_fixtures_passed": 3,
+  "local_api_checks_passed": 7,
+  "chrome_flows_passed": 4,
+  "optional_local_ollama_checks_skipped": 1,
+  "scoped_datasets_exercised": 15,
+  "network_zoom_filter_and_accessible_source_records": "passed",
+  "board_edit_reopen_revision_and_compartment_isolation": "passed",
+  "manual_pair_and_independent_cited_original_verification": "passed",
+  "immutable_document_versions_and_classification_inheritance": "passed",
+  "version_comparison_browser_flow": "passed",
+  "inspected_render_widths_px": [1440, 390],
+  "open": [
+    "inline board thumbnails and embedded subgraphs",
+    "detailed document comparison and structured diffs",
+    "large-corpus performance measurements"
+  ]
+}

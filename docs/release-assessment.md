@@ -76,6 +76,12 @@ Eight built-in workspaces support scoped panel selection, ordering, half or full
 
 Provider process telemetry, workstation Courier exchange and backup workflows, live backup-media health, and assignment and completion tracking for mission tasks remain open.
 
+## Intelligence visualizations and boards
+
+Graph and Timeline offer 15 datasets drawn from authenticated records, workflow receipts, and the activity ledger. The workstation supports source inspection, filtering, zoom for network drawings, and keyboard-accessible records and connections. Sources are scoped to the active compartment. The board editor persists user-defined positions and manual links in the encrypted compartment catalog. Evidence citations come from stored references, with on-demand verification of cited originals. Document version imports preserve the original record and inherit the predecessor's classification. The graph view compares recorded versions side by side. [Visualization verification](../artifacts/visualization-verification.json)
+
+Image and graph-fragment cards link to their source records. Inline image thumbnails, embedded subgraphs, detailed document diffs, and larger-corpus visualization performance measurements remain open.
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.
@@ -86,7 +92,7 @@ The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI pr
 - Add platform credential stores, hardware-backed keys, independently governed checkpoint and Courier identity rollover, encrypted device synchronization, and migration tooling for future schemas.
 - Verify larger corpora and workload isolation. Add bounded workers, background task cancellation and quota management, corpus-specific semantic retrieval, and scheduled workflows with explicit credential custody.
 - Extend sandboxed parsing beyond Office, add OCR and redaction, and build a policy-mediated network gateway before enabling any authorized remote transport.
-- Expand historical/event uncertainty, source independence, workflow lifecycle, intelligence evaluation quality, editable visual workspaces and accessible browser tests. The current graph has an accessible relationship list and the timeline has chronological rows.
+- Expand historical/event uncertainty, source independence, workflow lifecycle, intelligence evaluation quality, and visualization performance and accessibility measurements.
 - Test Apple Silicon, Linux, and Windows packages before making compatibility claims. The current workstation is delivered in a local browser. Native installer, Code Signing, Gatekeeper verification and offline distribution bundles remain open.
 
 The implementation keeps these capabilities outside the advertised product surface. The full engineering directive remains open.
