@@ -1,0 +1,30 @@
+from src.search import index_insert, verify_index, query_records
+
+let record := {"id": "fixture", "title": "Synthetic title", "body": "Alpha alpha beta.",
+    "kind": "note", "details": {}, "status": "asserted", "created_ms": 100, "classification": 1}
+let legacy := {"records": {"fixture": record}}
+let indexed := index_insert(legacy, record)
+let deadline := performance_now() + 3000
+assert(verify_index(legacy, deadline)["scan_only"] == 1)
+assert(verify_index(indexed, deadline)["indexed"] == 1)
+assert(query_records(legacy, {"mode": "full-text", "query": "beta alpha"}, 10, 0, deadline) ==
+    query_records(indexed, {"mode": "full-text", "query": "beta alpha"}, 10, 0, deadline))
+
+let changed := merge(indexed, {"records": {"fixture": merge(record, {"body": "Changed data"})}})
+mut wrong_source_rejected := false
+try { verify_index(changed, deadline) } except err { wrong_source_rejected = true }
+assert(wrong_source_rejected)
+mut state := indexed["search_index"]
+mut entries := state["entries"]
+entries["fixture"] = merge(entries["fixture"], {"data_sha256": "invalid"})
+state["entries"] = entries
+let corrupt := merge(indexed, {"search_index": state})
+mut corrupt_rejected := false
+try { query_records(corrupt, {"mode": "full-text", "query": "alpha"}, 10, 0, deadline) }
+except err { corrupt_rejected = true }
+assert(corrupt_rejected)
+mut expired_rejected := false
+try { query_records(legacy, {"query": "alpha"}, 10, 0, performance_now() - 1) }
+except err { expired_rejected = true }
+assert(expired_rejected)
+print("search integrity, legacy parity, and deadline assertions passed")

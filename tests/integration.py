@@ -583,6 +583,75 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(evidence["details"]["processing"]["status"], "office-rejected")
         self.assertEqual(self.call("search", query="rejected content")["hits"], [])
 
+    def test_ranked_and_boolean_search_preserves_scope_filters_and_source_spans(self):
+        original_text = "☀️ Calibration alpha, alpha alpha beta. Literal [detail]."
+        first = self.document(title="Instrument log", source=original_text, tags=["Readings"])
+        ranked = self.document(title="Calibration Alpha", source="Alpha beta recorded in the first laboratory.",
+                               tags=["readings"])
+        duplicate = self.document(title="Archived copy", source=original_text, tags=["Readings"])
+        self.document(title="Excluded", source="Calibration alpha beta draft", tags=["Readings"])
+        self.document(title="Other compartment", source="Calibration alpha beta", compartment=self.other)
+        self.call("record-add", kind="entity", title="Calibration Lab", body="Research organization",
+                  details={"tags": ["Readings"]})
+        request = {"mode": "boolean", "all": ["calibration"], "any": ["alpha", "gamma"],
+                   "exclude": ["draft"], "tag": "READINGS", "document_type": "text",
+                   "classification": 1, "collapse_duplicates": True, "limit": 1}
+        page = self.call("search", **request)
+        self.assertEqual(page["total"], 2)
+        self.assertEqual(page["duplicates_skipped"], 1)
+        self.assertEqual(page["hits"][0]["id"], ranked["id"])
+        second = self.call("search", offset=1, **request)
+        self.assertIn(second["hits"][0]["id"], [first["id"], duplicate["id"]])
+        self.assertEqual(self.call("search", offset=2, **request)["hits"], [])
+        phrase = self.call("search", mode="phrase", query="alpha alpha beta", collapse_duplicates=True)
+        self.assertEqual(phrase["total"], 1)
+        hit = phrase["hits"][0]
+        self.assertEqual(hit["source"]["original_sha256"], first["object"]["sha256"])
+        mark = hit["highlights"][0]
+        self.assertEqual(hit["excerpt"][mark["start"]:mark["end"]], "alpha alpha beta")
+        location = hit["source"]
+        self.assertEqual(location["part"], "original")
+        self.assertEqual(original_text[location["part_start"]:location["part_end"]], "alpha alpha beta")
+        literal = self.call("search", query="[detail]", collapse_duplicates=True)
+        highlight = literal["hits"][0]["highlights"][0]
+        self.assertEqual(literal["hits"][0]["excerpt"][highlight["start"]:highlight["end"]], "[detail]")
+        self.assertEqual(self.call("search", query=".*")["total"], 0)
+        self.assertEqual(self.call("search", mode="full-text", query="alpha calibration",
+                                   kind="entity")["total"], 0)
+        self.assertEqual(self.call("search", mode="full-text", query="calibration",
+                                   kind="entity")["total"], 1)
+        future = 2000000000000
+        self.assertEqual(self.call("search", query="calibration", from_ms=future)["total"], 0)
+        self.call("search", mode="boolean", exclude=["draft"], success=False)
+        self.call("search", query="calibration", budget_ms=99, success=False)
+
+    def test_encrypted_index_inserts_rebuilds_and_drops_without_erasing_originals(self):
+        note = self.call("record-add", kind="note", title="Field note", body="Chromatograph delta")
+        entry = self.document(title="Evidence", source="Chromatograph gamma")
+        revised = self.call("record-revise", id=note["id"], title="Updated field note",
+                            body="Chromatograph gamma")
+        self.assertEqual(self.call("index-verify")["indexed"], 3)
+        expected = self.call("search", mode="full-text", query="chromatograph gamma")
+        self.assertEqual({hit["id"] for hit in expected["hits"]}, {entry["id"], revised["id"]})
+        self.call("index-drop", success=False)
+        cleared = self.call("index-drop", confirmed=True)
+        self.assertEqual((cleared["enabled"], cleared["indexed"], cleared["scan_only"]), (False, 0, 3))
+        self.assertEqual(self.call("search", mode="full-text", query="chromatograph gamma"), expected)
+        self.document(title="New import while disabled", source="Chromatograph third record")
+        self.assertEqual(self.call("index-verify")["indexed"], 0)
+        rebuilt = self.call("index-rebuild", confirmed=True)
+        self.assertEqual((rebuilt["enabled"], rebuilt["indexed"], rebuilt["scan_only"]), (True, 4, 0))
+        self.assertEqual(self.call("search", mode="full-text", query="chromatograph gamma"), expected)
+        parent = self.home / self.vault
+        for artifact in parent.rglob("*"):
+            if artifact.is_file():
+                self.assertNotIn(b"Chromatograph", artifact.read_bytes())
+        self.call("compartment-lock")
+        self.call("index-verify", success=False)
+        self.call("index-rebuild", confirmed=True, success=False)
+        self.call("search", query="Chromatograph", success=False)
+        self.assertEqual(self.call("index-verify", compartment=self.other)["indexed"], 0)
+
     def test_model_approval_and_source_guards(self):
         scope = self.call("compartment-create", name="Public sources", classification=0)["id"]
         public = self.document(compartment=scope, classification=0)

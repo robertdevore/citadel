@@ -1,4 +1,4 @@
-from intelligence import search_records
+from search import search_records
 
 const DESTINATION := "http://127.0.0.1:11435/api/chat"
 

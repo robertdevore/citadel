@@ -9,7 +9,8 @@ from analyst import plan, invoke
 from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open
 from overwatch import inspect_overwatch
 from original_export import original_ticket, original_plan, publish_original
-from intelligence import graph, intelligence_record, list_records, record_for, search_records, summary, timeline, assess_claim, revise_record
+from search import index_insert, rebuild_index, drop_index, verify_index, query_records, search_records
+from intelligence import graph, intelligence_record, list_records, record_for, summary, timeline, assess_claim, revise_record
 
 func bounded_integer(request, key, fallback, minimum, maximum) {
     let value := get_default(request, key, fallback)
@@ -31,7 +32,12 @@ func with_compartment(session, compartment) {
 func add_record(session, compartment, record) {
     mut records := compartment["records"]
     records[record["id"]] = record
-    let catalog := with_compartment(session, merge(compartment, {"records": records}))
+    let stored := merge(compartment, {"records": records})
+    mut catalog := with_compartment(session, stored)
+    if byte_length(to_json(catalog)) < 2350000 {
+        let indexed := with_compartment(session, index_insert(stored, record))
+        if byte_length(to_json(indexed)) < 2400000 { catalog = indexed }
+    }
     commit(session, catalog, "record.add", compartment["id"], record["id"])
     return summary(record)
 }
@@ -69,18 +75,28 @@ func import_document(session, compartment, request, acquisition, provenance) {
         }
         filename = source
     }
+    let tags := get_default(request, "tags", [])
+    if !is_array(tags) || len(tags) > 32 { throw("invalid document tags") }
+    for tag in tags {
+        if !is_string(tag) || byte_length(tag) > 80 || trim(tag) == "" { throw("invalid document tag") }
+    }
     let classification := effective(get_default(request, "classification", 1), compartment["floor"], [])
     let id := opaque_id()
     let receipt := seal(session, compartment, id, source, acquisition)
     let object := {"id": id, "bytes": receipt["bytes"], "sha256": receipt["sha256"]}
     let derived := process_document(session, compartment, object, filename)
+    let extension := lower(path_extension(filename))
+    mut document_type := "opaque"
+    if regex_match(extension, "^[a-z0-9][a-z0-9_-]{0,31}$") { document_type = extension }
+    else if derived["extraction"] == "utf8" { document_type = "text" }
     mut duplicates := []
     for record in values(compartment["records"]) {
         if record["kind"] == "document" && record["object"]["sha256"] == object["sha256"] {
             duplicates = push(duplicates, record["id"])
         }
     }
-    let details := merge({"extraction": derived["extraction"], "processing": derived["processing"], "same_digest": duplicates,
+    let details := merge({"extraction": derived["extraction"], "processing": derived["processing"],
+        "document_type": document_type, "tags": tags, "same_digest": duplicates,
         "acquisition": acquisition, "source_label": title}, provenance)
     let record := {"version": 1, "id": id, "kind": "document", "title": title,
         "classification": classification, "body": derived["body"], "created_ms": current_timestamp(),
@@ -273,12 +289,26 @@ func scoped(session, request, command) {
             bounded_integer(request, "limit", 40, 1, 100))
     }
     if command == "inspect" { return record_for(compartment, request["id"]) }
-    if command == "search" || command == "analyst-sources" {
+    if command == "search" {
+        let budget := bounded_integer(request, "budget_ms", 4000, 100, 5000)
+        return query_records(compartment, request, bounded_integer(request, "limit", 20, 1, 40),
+            bounded_integer(request, "offset", 0, 0, 10000), performance_now() + budget)
+    }
+    if command == "analyst-sources" {
         let hits := search_records(compartment, request["query"], bounded_integer(request, "limit", 20, 1, 40))
-        if command == "search" { return {"hits": hits} }
         mut status := "sources-available"
         if len(hits) == 0 { status = "insufficient-evidence" }
         return {"status": status, "method": "local-exact-retrieval", "sources": hits}
+    }
+    if command == "index-verify" { return verify_index(compartment, performance_now() + 10000) }
+    if command == "index-rebuild" || command == "index-drop" {
+        if request["confirmed"] != true { throw("index maintenance requires confirmation") }
+        let deadline := performance_now() + 10000
+        mut updated := drop_index(compartment)
+        if command == "index-rebuild" { updated = rebuild_index(compartment, deadline) }
+        let result := verify_index(updated, deadline)
+        commit(session, with_compartment(session, updated), command, id, id)
+        return result
     }
     if command == "graph" { return graph(compartment) }
     if command == "timeline" { return {"events": timeline(compartment)} }

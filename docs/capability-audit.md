@@ -19,3 +19,7 @@ Baseline runtime 1.10.0, source checkout `9cd7128e5f46aef7361c993e93be6ac18df01e
 The executable VM smoke passed CSPRNG, AES roundtrip, SHA-256 known-answer and HMAC verification. The upstream `examples/stdlib_crypto.kujo` executed its hashing and bcrypt path then failed because its `write_file` example supplies a dictionary where 1.10.0 requires a boolean. The release audit separates source inspection from exercised integration.
 
 Primary cryptographic references are [libsodium Argon2id key derivation](https://doc.libsodium.org/password_hashing/default_phf) and [libsodium authenticated streams](https://doc.libsodium.org/secret-key_cryptography/secretstream).
+
+## Search and retrieval integration
+
+The audited Kujo RAG checkout at `befd4cb` documents optional at-rest encryption, separate per-namespace JSON indexes, deterministic incremental ingestion by content hash, and dense/lexical hybrid scoring. See its README and `src/rag_engine.kujo`. Citadel uses Kujo’s bounded text and compression primitives inside the existing vault transaction. This keeps index changes subject to compartment authentication and avoids a separately configurable store or provider for lexical queries. The RAG default hash embedding is an offline baseline and is not used as a claim of semantic search in Citadel.

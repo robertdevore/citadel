@@ -1,0 +1,414 @@
+from intelligence import summary
+
+const TOKEN := "[\\p{L}\\p{N}\\p{M}_]+"
+const RUN := "[\\p{L}\\p{N}\\p{M}_]+|[^\\p{L}\\p{N}\\p{M}_]+"
+const WHOLE_TOKEN := "^[\\p{L}\\p{N}\\p{M}_]+$"
+const MAX_VOCABULARY := 2048
+const MAX_ENTRY := 8192
+const MAX_INDEX_BYTES := 131072
+
+func words(text) {
+    return regex_find_all(lower(text), TOKEN)
+}
+
+func digest(record) {
+    return sha256(to_json([record["title"], record["body"]]))
+}
+
+func blank_index(enabled) {
+    return {"version": 1, "enabled": enabled, "entries": {}, "encoded_bytes": 0}
+}
+
+func index_state(compartment) {
+    let index := get_default(compartment, "search_index", blank_index(true))
+    if index["version"] != 1 || !is_bool(index["enabled"]) || !is_dict(index["entries"]) ||
+        !is_int(index["encoded_bytes"]) || index["encoded_bytes"] < 0 ||
+        index["encoded_bytes"] > MAX_INDEX_BYTES {
+        throw("invalid search index")
+    }
+    return index
+}
+
+func word_counts(text) {
+    mut counts := {}
+    mut vocabulary := 0
+    for token in words(text) {
+        if byte_length(token) > 300 { continue }
+        if has_key(counts, token) == 0 {
+            if vocabulary == MAX_VOCABULARY { return null }
+            vocabulary += 1
+        }
+        counts[token] = get_default(counts, token, 0) + 1
+    }
+    return counts
+}
+
+func vocabulary(record) {
+    let title := word_counts(record["title"])
+    let body := word_counts(record["body"])
+    if is_null(title) || is_null(body) { return null }
+    return {"title": title, "body": body}
+}
+
+func make_entry(record, available) {
+    if available < 128 { return null }
+    let counts := vocabulary(record)
+    if is_null(counts) { return null }
+    let serialized := to_json(counts)
+    if byte_length(serialized) > 65536 { return null }
+    let encoded := encode_base64(gzip_compress(utf8_encode(serialized)))
+    if byte_length(encoded) > MAX_ENTRY || byte_length(encoded) > available { return null }
+    return {"source_sha256": digest(record), "data_sha256": sha256(encoded), "terms": encoded}
+}
+
+func decode_entry(entry) {
+    let encoded := entry["terms"]
+    if !is_string(encoded) || byte_length(encoded) > MAX_ENTRY || entry["data_sha256"] != sha256(encoded) {
+        throw("invalid search index entry")
+    }
+    let counts := parse_json(utf8_decode(gzip_decompress(decode_base64(encoded), 65536)))
+    if !is_dict(counts) || !is_dict(counts["title"]) || !is_dict(counts["body"]) {
+        throw("invalid search vocabulary")
+    }
+    return counts
+}
+
+func include(index, record) {
+    let entry := make_entry(record, MAX_INDEX_BYTES - index["encoded_bytes"])
+    if is_null(entry) { return index }
+    mut entries := index["entries"]
+    entries[record["id"]] = entry
+    return merge(index, {"entries": entries,
+        "encoded_bytes": index["encoded_bytes"] + byte_length(entry["terms"])})
+}
+
+export func index_insert(compartment, record) {
+    let index := index_state(compartment)
+    if !index["enabled"] { return compartment }
+    return merge(compartment, {"search_index": include(index, record)})
+}
+
+func deadline_check(deadline) {
+    if performance_now() >= deadline { throw("search deadline exceeded") }
+}
+
+export func rebuild_index(compartment, deadline) {
+    let records := compartment["records"]
+    mut index := blank_index(true)
+    for id in sort(keys(records)) {
+        deadline_check(deadline)
+        index = include(index, records[id])
+    }
+    deadline_check(deadline)
+    return merge(compartment, {"search_index": index})
+}
+
+export func drop_index(compartment) {
+    return merge(compartment, {"search_index": blank_index(false)})
+}
+
+export func verify_index(compartment, deadline) {
+    let index := index_state(compartment)
+    let records := compartment["records"]
+    let entries := index["entries"]
+    let total := len(keys(records))
+    let indexed := len(keys(entries))
+    mut bytes := 0
+    if !index["enabled"] && indexed != 0 { throw("disabled search index contains entries") }
+    for id in keys(entries) {
+        deadline_check(deadline)
+        if has_key(records, id) == 0 { throw("search index references an unavailable record") }
+        let record := records[id]
+        let entry := entries[id]
+        if entry["source_sha256"] != digest(record) ||
+            decode_entry(entry) != vocabulary(record) { throw("search index does not match its source") }
+        bytes += byte_length(entry["terms"])
+    }
+    deadline_check(deadline)
+    if bytes != index["encoded_bytes"] { throw("search index byte count mismatch") }
+    return {"verified": true, "enabled": index["enabled"], "indexed": indexed, "scan_only": total - indexed}
+}
+
+func escape_literal(text) {
+    mut pieces := []
+    for ch in regex_find_all(text, "(?s).") {
+        if contains(["\\", ".", "^", "$", "*", "+", "?", "(", ")", "[", "]", "{", "}", "|"], ch) {
+            pieces = push(pieces, "\\" + ch)
+        } else { pieces = push(pieces, ch) }
+    }
+    return join(pieces, "")
+}
+
+func exact_span(text, expression) {
+    let prefix := regex_find_all(text, "(?is)^.*?" + expression)
+    if len(prefix) == 0 { return null }
+    let whole := prefix[0]
+    let matched_text := regex_find_all(whole, "(?is)" + expression + "\\z")[0]
+    return {"start": len(whole) - len(matched_text), "end": len(whole)}
+}
+
+func contains_all(counts, terms) {
+    for term in terms {
+        if get_default(counts["title"], term, 0) + get_default(counts["body"], term, 0) == 0 { return false }
+    }
+    return true
+}
+
+func contains_any(counts, terms) {
+    for term in terms {
+        if get_default(counts["title"], term, 0) + get_default(counts["body"], term, 0) > 0 { return true }
+    }
+    return false
+}
+
+func retained_counts(text, requested) {
+    mut counts := {}
+    for term in words(text) {
+        if has_key(requested, term) == 1 { counts[term] = get_default(counts, term, 0) + 1 }
+    }
+    return counts
+}
+
+func record_counts(index, record, requested) {
+    let entries := index["entries"]
+    if index["enabled"] && has_key(entries, record["id"]) == 1 {
+        let entry := entries[record["id"]]
+        if entry["source_sha256"] != digest(record) { throw("search index source changed, rebuild required") }
+        return decode_entry(entry)
+    }
+    return {"title": retained_counts(record["title"], requested), "body": retained_counts(record["body"], requested)}
+}
+
+func positive_terms(values) {
+    if !is_array(values) || len(values) > 24 { throw("invalid Boolean term list") }
+    mut result := []
+    for value in values {
+        if !is_string(value) || byte_length(value) > 80 || !regex_match(value, WHOLE_TOKEN) {
+            throw("Boolean entries must each be one word")
+        }
+        result = push(result, lower(value))
+    }
+    return unique(result)
+}
+
+func make_query(request) {
+    let mode := get_default(request, "mode", "exact")
+    if mode == "boolean" {
+        let all := positive_terms(get_default(request, "all", []))
+        let any := positive_terms(get_default(request, "any", []))
+        let exclude := positive_terms(get_default(request, "exclude", []))
+        let terms := unique(concat(all, any))
+        if len(terms) == 0 { throw("Boolean search requires a positive term") }
+        return {"mode": mode, "all": all, "any": any, "exclude": exclude, "terms": terms}
+    }
+    if !contains(["exact", "phrase", "full-text"], mode) { throw("unsupported search mode") }
+    let query := request["query"]
+    if !is_string(query) || byte_length(query) > 300 || trim(query) == "" { throw("invalid search query") }
+    if mode == "exact" { return {"mode": mode, "expression": escape_literal(query)} }
+    let sequence := words(query)
+    if len(sequence) == 0 || len(sequence) > 24 { throw("search token limit exceeded") }
+    let terms := unique(sequence)
+    return {"mode": mode, "all": terms, "any": [], "exclude": [], "terms": terms, "sequence": sequence}
+}
+
+func word_span(text, sequence, term_set) {
+    # Runs retain separators so offsets refer to the original Unicode scalars.
+    let phrase := len(sequence) > 0
+    mut matched := 0
+    mut starts := []
+    mut end := 0
+    for run in regex_find_all(text, RUN) {
+        let start := end
+        end += len(run)
+        if !regex_match(run, WHOLE_TOKEN) { continue }
+        let token := lower(run)
+        if !phrase {
+            if has_key(term_set, token) == 1 { return {"start": start, "end": end} }
+            continue
+        }
+        starts = push(starts, start)
+        if len(starts) > len(sequence) { starts = slice(starts, 1, len(starts)) }
+        # Maintain the maximal suffix that is a prefix of the phrase.
+        while matched > 0 && sequence[matched] != token { matched = phrase_suffix(sequence, matched) }
+        if sequence[matched] == token { matched += 1 }
+        if matched == len(sequence) { return {"start": starts[0], "end": end} }
+    }
+    return null
+}
+
+func phrase_suffix(sequence, matched) {
+    mut size := matched - 1
+    while size > 0 {
+        if slice(sequence, 0, size) == slice(sequence, matched - size, matched) { return size }
+        size -= 1
+    }
+    return 0
+}
+
+func score_record(record, index, query, requested) {
+    if query["mode"] == "exact" {
+        let expression := "(?is)" + query["expression"]
+        if regex_match(record["title"], expression) { return 10 }
+        if regex_match(record["body"], expression) { return 1 }
+        return 0
+    }
+    let counts := record_counts(index, record, requested)
+    if !contains_all(counts, query["all"]) ||
+        (len(query["any"]) > 0 && !contains_any(counts, query["any"])) ||
+        contains_any(counts, query["exclude"]) { return 0 }
+    if query["mode"] == "phrase" {
+        if !is_null(word_span(record["title"], query["sequence"], requested)) { return 10 }
+        if !is_null(word_span(record["body"], query["sequence"], requested)) { return 1 }
+        return 0
+    }
+    mut score := 0
+    for term in query["terms"] {
+        let title := get_default(counts["title"], term, 0)
+        let body := get_default(counts["body"], term, 0)
+        score += to_int(5 * min(8, title) + min(8, body))
+    }
+    return score
+}
+
+func filter_text(request, key) {
+    let value := get_default(request, key, "")
+    if !is_string(value) || byte_length(value) > 80 { throw("invalid search filter") }
+    return value
+}
+
+func filters(request) {
+    let classification := get_default(request, "classification", -1)
+    let from_ms := get_default(request, "from_ms", 0)
+    let until_ms := get_default(request, "until_ms", 32503680000000)
+    let collapse := get_default(request, "collapse_duplicates", false)
+    if !is_int(classification) || classification < -1 || classification > 4 ||
+        !is_int(from_ms) || !is_int(until_ms) || from_ms < 0 || until_ms < from_ms || !is_bool(collapse) {
+        throw("invalid search filter")
+    }
+    return {"kind": filter_text(request, "kind"), "tag": lower(filter_text(request, "tag")),
+        "document_type": lower(filter_text(request, "document_type")), "classification": classification,
+        "from_ms": from_ms, "until_ms": until_ms, "collapse": collapse}
+}
+
+func document_type(record) {
+    let details := record["details"]
+    let extension := get_default(details, "document_type", "")
+    if extension != "" { return extension }
+    let extraction := get_default(details, "extraction", "")
+    if starts_with(extraction, "ooxml-") {
+        return split(split(extraction, "/")[0], "-")[1]
+    }
+    if extraction == "utf8" { return "text" }
+    return "opaque"
+}
+
+func matches_filters(record, options) {
+    let type := options["document_type"]
+    let level := options["classification"]
+    let kind := options["kind"]
+    if (kind != "" && record["kind"] != kind) ||
+        (type != "" && (record["kind"] != "document" || document_type(record) != type)) ||
+        (level >= 0 && record["classification"] != level) ||
+        record["created_ms"] < options["from_ms"] || record["created_ms"] > options["until_ms"] { return false }
+    if options["tag"] == "" { return true }
+    let tags := get_default(record["details"], "tags", [])
+    if !is_array(tags) { return false }
+    for tag in tags {
+        if is_string(tag) && lower(tag) == options["tag"] { return true }
+    }
+    return false
+}
+
+func match_span(text, query, requested) {
+    if query["mode"] == "exact" { return exact_span(text, query["expression"]) }
+    return word_span(text, get_default(query, "sequence", []), requested)
+}
+
+func source_reference(record, position) {
+    let result := {"record": record["id"]}
+    if record["kind"] != "document" { return result }
+    let original := merge(result, {"original_sha256": record["object"]["sha256"]})
+    if is_null(position) { return original }
+    let processing := get_default(record["details"], "processing", {})
+    for part in get_default(processing, "segments", []) {
+        if part["start"] <= position["start"] && part["end"] >= position["end"] {
+            return merge(original, {"part": part["part"], "part_sha256": part["sha256"],
+                "part_start": position["start"] - part["start"], "part_end": position["end"] - part["start"]})
+        }
+    }
+    return original
+}
+
+func hit(record, query, requested, score) {
+    let text := record["body"]
+    let body := match_span(text, query, requested)
+    mut field := "body"
+    mut position := body
+    mut excerpt := text
+    mut offset := 0
+    if is_null(body) {
+        position = match_span(record["title"], query, requested)
+        if !is_null(position) { field = "title"; excerpt = record["title"] }
+    }
+    mut highlights := []
+    if !is_null(position) {
+        offset = to_int(max(0, position["start"] - 50))
+        if position["end"] - offset <= 240 {
+            highlights = [{"start": position["start"] - offset, "end": position["end"] - offset}]
+        }
+    }
+    return merge(summary(record), {"score": score, "excerpt": substring(excerpt, offset, min(len(excerpt), offset + 240)),
+        "offset": offset, "field": field, "highlights": highlights,
+        "source": source_reference(record, body)})
+}
+
+export func query_records(compartment, request, limit, offset, deadline) {
+    let query := make_query(request)
+    let options := filters(request)
+    let index := index_state(compartment)
+    let records := compartment["records"]
+    let identifiers := sort(keys(records))
+    if len(identifiers) > 4000 { throw("search record budget exceeded") }
+    mut requested := {}
+    for term in concat(get_default(query, "terms", []), get_default(query, "exclude", [])) {
+        requested[term] = true
+    }
+    mut ranks := {}
+    mut scores := []
+    for id in identifiers {
+        deadline_check(deadline)
+        let record := records[id]
+        if !matches_filters(record, options) { continue }
+        let score := score_record(record, index, query, requested)
+        if score == 0 { continue }
+        let key := to_string(score)
+        if has_key(ranks, key) == 0 { scores = push(scores, score) }
+        ranks[key] = push(get_default(ranks, key, []), id)
+    }
+    mut results := []
+    mut total := 0
+    mut skipped := 0
+    mut seen := {}
+    for score in reverse(sort(scores)) {
+        for id in ranks[to_string(score)] {
+            deadline_check(deadline)
+            let record := records[id]
+            if options["collapse"] && record["kind"] == "document" {
+                let digest := record["object"]["sha256"]
+                if has_key(seen, digest) == 1 { skipped += 1; continue }
+                seen[digest] = true
+            }
+            if total >= offset && len(results) < limit {
+                results = push(results, hit(record, query, requested, score))
+            }
+            total += 1
+        }
+    }
+    deadline_check(deadline)
+    return {"hits": results, "total": total, "offset": offset, "limit": limit,
+        "mode": query["mode"], "duplicates_skipped": skipped}
+}
+
+export func search_records(compartment, query, limit) {
+    return query_records(compartment, {"query": query}, limit, 0, performance_now() + 4000)["hits"]
+}

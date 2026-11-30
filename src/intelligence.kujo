@@ -88,26 +88,6 @@ export func list_records(compartment, kind, offset, limit) {
     return {"records": result, "total": skipped}
 }
 
-export func search_records(compartment, query, limit) {
-    if !is_string(query) || byte_length(query) < 1 || byte_length(query) > 300 {
-        throw("invalid search query")
-    }
-    let needle := lower(query)
-    mut hits := []
-    for id in sort(keys(compartment["records"])) {
-        let record := compartment["records"][id]
-        let text := record["body"]
-        if len(hits) < limit && (contains(lower(record["title"]), needle) || contains(lower(text), needle)) {
-            let index := index_of(lower(text), needle)
-            let start := max(0, index - 60)
-            let end := min(len(text), start + 220)
-            let hit := merge(summary(record), {"excerpt": substring(text, start, end), "offset": start})
-            hits = push(hits, hit)
-        }
-    }
-    return hits
-}
-
 export func graph(compartment) {
     mut nodes := []
     mut edges := []
