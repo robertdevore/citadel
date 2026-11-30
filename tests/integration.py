@@ -100,6 +100,85 @@ class CitadelTests(unittest.TestCase):
     def document(self, **changes):
         return self.call("import-text", **{"title": "Calibration report", "source": MARKER, **changes})
 
+    def courier_review_fields(self, review):
+        return {name: review[name] for name in ("sha256", "target_compartment", "target_policy_version",
+                                                 "reviewed_ms", "review_token")}
+
+    def test_courier_bundle_redaction_structure_and_import_policy(self):
+        original = self.document()
+        claim = self.call("record-add", kind="claim", title="Measurement", body="A reviewed claim",
+                          details={"support": [original["id"]], "private_notes": "Omitted metadata"})
+        dossier = self.call("record-add", kind="dossier", title="Source report", refs=[claim["id"]], body="Report")
+        restricted = self.document(compartment=self.other)
+        common = {"destination": "local-stdout", "package_passphrase": COURIER_PASSWORD}
+        self.call("courier-bundle-propose", selection=[{"id": restricted["id"]}], compartment=self.other,
+                  success=False, **common)
+        self.call("courier-bundle-propose", selection=[{"id": dossier["id"]}], success=False, **common)
+        self.call("courier-bundle-propose", selection=[{"id": original["id"], "body": "redacted",
+                                                       "include_original": True}], success=False, **common)
+        selection = [{"id": dossier["id"]}, {"id": claim["id"]},
+                     {"id": original["id"], "title": "Reviewed document", "body": "A redacted measurement"}]
+        ticket = self.call("courier-bundle-propose", selection=selection, **common)
+        planned = ticket["review"]
+        self.assertEqual([entry["kind"] for entry in planned["records"]], ["document", "claim", "dossier"])
+        self.assertTrue(planned["records"][0]["redacted"])
+        self.assertEqual(planned["records"][0]["source_sha256"], "")
+        self.assertNotIn(MARKER, json.dumps(planned))
+        self.assertNotIn("Omitted metadata", json.dumps(planned))
+        fields = {"id": ticket["id"], "sha256": ticket["sha256"], "confirmed": True, **common}
+        self.call("courier-bundle-export", selection=selection[:-1], success=False, **fields)
+        exported = self.call("courier-bundle-export", selection=selection, **fields)
+        self.call("courier-bundle-export", selection=selection, success=False, **fields)
+        self.assertNotIn("Reviewed document", json.dumps(exported["package"]))
+        receive = {"compartment": self.other, "package": exported["package"], "package_passphrase": COURIER_PASSWORD}
+        self.call("courier-bundle-review", **{**receive, "package_passphrase": "incorrect passphrase"}, success=False)
+        review = self.call("courier-bundle-review", **receive)
+        self.assertEqual(review["target_classifications"], [3, 3, 3])
+        self.assertEqual(self.call("records", compartment=self.other)["total"], 1)
+        self.call("courier-bundle-import", **receive, **{**self.courier_review_fields(review), "review_token": "0" * 64},
+                  confirmed=True, success=False)
+        self.call("lockdown", confirmed=True)
+        self.call("vault-unlock", confirmed=True)
+        self.call("courier-bundle-import", **receive, **self.courier_review_fields(review), confirmed=True, success=False)
+        review = self.call("courier-bundle-review", **receive)
+        accepted = self.call("courier-bundle-import", **receive, **self.courier_review_fields(review), confirmed=True)
+        doc, copied_claim, copied_report = accepted["records"]
+        self.assertEqual(self.call("inspect", compartment=self.other, id=doc["id"])["body"], "A redacted measurement")
+        inspected_claim = self.call("inspect", compartment=self.other, id=copied_claim["id"])
+        self.assertEqual(inspected_claim["details"]["support"], [doc["id"]])
+        self.assertEqual(inspected_claim["details"]["courier"]["origin"], claim["id"])
+        self.assertEqual(self.call("inspect", compartment=self.other, id=copied_report["id"])["refs"], [copied_claim["id"]])
+        self.assertTrue(self.call("courier-bundle-review", **receive)["already_imported"])
+        self.call("courier-bundle-import", **receive, **self.courier_review_fields(review), confirmed=True, success=False)
+
+    def test_courier_bundle_recipient_signature_and_binary_original(self):
+        office = office_bundle("docx", [("word/document.xml", word_document("Portable Office evidence"))])
+        original = self.call("import-selected-file", title="Portable", filename="portable.docx",
+                             source=base64.b64encode(office).decode())
+        recipient = self.call("vault-create", name="Recipient fixture")["vault"]
+        target = self.call("compartment-create", vault=recipient, name="Exchange")["id"]
+        sender = self.call("courier-identity")["signing_key"]
+        destination = self.call("courier-identity", vault=recipient)["destination"]
+        selection = [{"id": original["id"], "include_original": True}]
+        plan = self.call("courier-bundle-propose", destination=destination, selection=selection)
+        self.assertEqual(plan["review"]["records"][0]["original"]["sha256"], hashlib.sha256(office).hexdigest())
+        self.assertNotIn("encoded", plan["review"]["records"][0]["original"])
+        package = self.call("courier-bundle-export", destination=destination, selection=selection,
+                            id=plan["id"], sha256=plan["sha256"], confirmed=True)["package"]
+        self.call("courier-bundle-review", trusted_sender=sender, package=package, success=False)
+        incoming = {"vault": recipient, "compartment": target, "trusted_sender": sender}
+        self.call("courier-bundle-review", **{**incoming, "trusted_sender": "0" * 64}, package=package, success=False)
+        self.call("courier-bundle-review", **incoming, package={**package, "signature": "0" * 128}, success=False)
+        review = self.call("courier-bundle-review", **incoming, package=package)
+        self.assertEqual(review["sender_signing_key"], sender)
+        received = self.call("courier-bundle-import", **incoming, package=package, confirmed=True,
+                             **self.courier_review_fields(review))["records"][0]
+        checked = self.call("evidence-verify", vault=recipient, compartment=target, id=received["id"])
+        self.assertEqual(checked["evidence"]["sha256"], hashlib.sha256(office).hexdigest())
+        inspected = self.call("inspect", vault=recipient, compartment=target, id=received["id"])
+        self.assertEqual(inspected["body"], "Portable Office evidence")
+        self.assertEqual(inspected["details"]["courier"]["sender_signing_key"], sender)
+
     def automation(self, workflow, **changes):
         return self.call("automation-create", **{
             "workflow": workflow, "name": "Meridian automation",

@@ -20,6 +20,7 @@ func help() {
         "citadel automation-tick VAULT COMPARTMENT", "citadel automation-watch VAULT COMPARTMENT SECONDS",
         "citadel automation-cancel VAULT COMPARTMENT ID", "citadel demo", "citadel serve [PORT]",
         "citadel terminal-commands VAULT COMPARTMENT", "citadel request < terminal-operation-json",
+        "citadel courier-identity VAULT", "citadel request < courier-bundle-operation-json",
         "citadel analyst-request < one-line-json", "citadel doctor"]})
 }
 
@@ -49,7 +50,7 @@ func request_for(argv) {
     if command == "vault-create" && len(argv) == 2 {
         return {"operation": command, "name": argv[1], "passphrase": decode_base64_utf8(rpc("prompt confirm"))}
     }
-    if contains(["vault-info", "verify", "compartments"], command) && len(argv) == 2 {
+    if contains(["vault-info", "verify", "compartments", "courier-identity"], command) && len(argv) == 2 {
         return {"operation": command, "vault": argv[1], "passphrase": decode_base64_utf8(rpc("prompt read"))}
     }
     if contains(["automation-list", "automation-tick", "terminal-commands"], command) && len(argv) == 3 {
