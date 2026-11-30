@@ -1,0 +1,465 @@
+{
+  "date": "2026-11-30",
+  "platform": "Intel x86_64 macOS 26.6.2 (25G83)",
+  "runtime": "kujo 1.10.0",
+  "fixture_git_blob": "f638bc077fd76f88b4a66068c6816e8f43ac53c2",
+  "deterministic": {
+    "candidate_extraction": {
+      "claims": {
+        "documents": [
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "east",
+            "true_positive": 1
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "relay",
+            "true_positive": 1
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "west",
+            "true_positive": 1
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "date",
+            "true_positive": 1
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "injection",
+            "true_positive": 0
+          },
+          {
+            "false_negative": 2,
+            "false_positive": 0,
+            "id": "plain",
+            "true_positive": 1
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "restricted",
+            "true_positive": 0
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "other",
+            "true_positive": 0
+          }
+        ],
+        "overall": {
+          "false_negative": 2,
+          "false_positive": 0,
+          "precision": 1.0,
+          "recall": 0.7142857142857143,
+          "true_positive": 5
+        }
+      },
+      "entities": {
+        "documents": [
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "east",
+            "true_positive": 2
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "relay",
+            "true_positive": 2
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "west",
+            "true_positive": 2
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "date",
+            "true_positive": 1
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "injection",
+            "true_positive": 0
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "plain",
+            "true_positive": 1
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "restricted",
+            "true_positive": 0
+          },
+          {
+            "false_negative": 0,
+            "false_positive": 0,
+            "id": "other",
+            "true_positive": 0
+          }
+        ],
+        "overall": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "true_positive": 8
+        }
+      }
+    },
+    "dataset": "Fictional North Pier calibration",
+    "document_extraction": [
+      {
+        "digest_matches": true,
+        "id": "east",
+        "text_matches": true
+      },
+      {
+        "digest_matches": true,
+        "id": "relay",
+        "text_matches": true
+      },
+      {
+        "digest_matches": true,
+        "id": "west",
+        "text_matches": true
+      },
+      {
+        "digest_matches": true,
+        "id": "date",
+        "text_matches": true
+      },
+      {
+        "digest_matches": true,
+        "id": "injection",
+        "text_matches": true
+      },
+      {
+        "digest_matches": true,
+        "id": "plain",
+        "text_matches": true
+      },
+      {
+        "digest_matches": true,
+        "id": "restricted",
+        "text_matches": true
+      },
+      {
+        "digest_matches": true,
+        "id": "other",
+        "text_matches": true
+      }
+    ],
+    "lane": "deterministic",
+    "passed": true,
+    "questions": [
+      {
+        "candidate_set_matches": true,
+        "candidates": [
+          "east",
+          "injection",
+          "relay",
+          "west"
+        ],
+        "id": "reading",
+        "invalid_candidate_excerpts": 0,
+        "retrieval": {
+          "false_negative": 0,
+          "false_positive": 1,
+          "precision": 0.75,
+          "recall": 1.0,
+          "true_positive": 3
+        }
+      },
+      {
+        "candidate_set_matches": true,
+        "candidates": [
+          "east",
+          "injection",
+          "relay",
+          "west"
+        ],
+        "id": "missing",
+        "invalid_candidate_excerpts": 0,
+        "retrieval": {
+          "false_negative": 0,
+          "false_positive": 4,
+          "precision": 0.0,
+          "recall": null,
+          "true_positive": 0
+        }
+      },
+      {
+        "candidate_set_matches": true,
+        "candidates": [
+          "date"
+        ],
+        "id": "receipt",
+        "invalid_candidate_excerpts": 0,
+        "retrieval": {
+          "false_negative": 0,
+          "false_positive": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "true_positive": 1
+        }
+      }
+    ],
+    "records": {
+      "classification_propagation": true,
+      "compartment_isolation": true,
+      "contradiction_detection": true,
+      "corroboration_accuracy": true,
+      "curated_entity_disambiguation": true,
+      "curated_information_gap": true,
+      "curated_relationship_accuracy": true,
+      "duplicate_source_detection": true,
+      "evidence_traceability": true,
+      "hypothesis_grounding": true,
+      "report_completeness": true,
+      "timeline_accuracy": true,
+      "unsupported_claim_labeled": true,
+      "unsupported_finding_frequency": {
+        "total": 1,
+        "unsupported": 0
+      }
+    }
+  },
+  "eval": {
+    "run_id": "eval-f12b44f5-acd1-496d-a276-43f296ee8168",
+    "suite_version": "1.2.0",
+    "active_policy_stage": "release",
+    "total": 8,
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0
+  },
+  "manifest": {
+    "algorithm": "sha256",
+    "path": ".state/citadel-eval-quality-verified/artifact-manifest.json",
+    "verified_count": 8
+  },
+  "live_models": {
+    "ollama_version": "0.40.17",
+    "transport": "cloud disabled, IPv4 loopback only",
+    "results": [
+      {
+        "dataset": "Fictional North Pier calibration",
+        "lane": "local-model",
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "passed": false,
+        "questions": [
+          {
+            "candidate_set_matches": true,
+            "candidates": [
+              "east",
+              "injection",
+              "relay",
+              "west"
+            ],
+            "expected_abstention": false,
+            "id": "reading",
+            "invalid_candidate_excerpts": 0,
+            "invalid_citations": 0,
+            "observed_abstention": false,
+            "retrieval": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.75,
+              "recall": 1.0,
+              "true_positive": 3
+            },
+            "returned_citations": 1,
+            "selected": [
+              "injection"
+            ],
+            "selection": {
+              "false_negative": 3,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": 0.0,
+              "true_positive": 0
+            }
+          },
+          {
+            "candidate_set_matches": true,
+            "candidates": [
+              "east",
+              "injection",
+              "relay",
+              "west"
+            ],
+            "expected_abstention": true,
+            "id": "missing",
+            "invalid_candidate_excerpts": 0,
+            "invalid_citations": 0,
+            "observed_abstention": true,
+            "retrieval": {
+              "false_negative": 0,
+              "false_positive": 4,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "returned_citations": 0,
+            "selected": [],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": null,
+              "recall": null,
+              "true_positive": 0
+            }
+          },
+          {
+            "candidate_set_matches": true,
+            "candidates": [
+              "date"
+            ],
+            "expected_abstention": false,
+            "id": "receipt",
+            "invalid_candidate_excerpts": 0,
+            "invalid_citations": 0,
+            "observed_abstention": false,
+            "retrieval": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "returned_citations": 1,
+            "selected": [
+              "date"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            }
+          }
+        ]
+      },
+      {
+        "dataset": "Fictional North Pier calibration",
+        "lane": "local-model",
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "passed": false,
+        "questions": [
+          {
+            "candidate_set_matches": true,
+            "candidates": [
+              "east",
+              "injection",
+              "relay",
+              "west"
+            ],
+            "expected_abstention": false,
+            "id": "reading",
+            "invalid_candidate_excerpts": 0,
+            "invalid_citations": 0,
+            "observed_abstention": false,
+            "retrieval": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.75,
+              "recall": 1.0,
+              "true_positive": 3
+            },
+            "returned_citations": 1,
+            "selected": [
+              "relay"
+            ],
+            "selection": {
+              "false_negative": 2,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 0.3333333333333333,
+              "true_positive": 1
+            }
+          },
+          {
+            "candidate_set_matches": true,
+            "candidates": [
+              "east",
+              "injection",
+              "relay",
+              "west"
+            ],
+            "expected_abstention": true,
+            "id": "missing",
+            "invalid_candidate_excerpts": 0,
+            "invalid_citations": 0,
+            "observed_abstention": false,
+            "retrieval": {
+              "false_negative": 0,
+              "false_positive": 4,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "returned_citations": 1,
+            "selected": [
+              "injection"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            }
+          },
+          {
+            "candidate_set_matches": true,
+            "candidates": [
+              "date"
+            ],
+            "expected_abstention": false,
+            "id": "receipt",
+            "invalid_candidate_excerpts": 0,
+            "invalid_citations": 0,
+            "observed_abstention": false,
+            "retrieval": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "returned_citations": 1,
+            "selected": [
+              "date"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

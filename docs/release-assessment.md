@@ -1,6 +1,6 @@
 # Release assessment
 
-Current maturity is a development milestone on Intel macOS. Production release gates remain open. No outside security review, code signing, notarization, or platform certification has taken place.
+Current maturity is a development milestone on Intel macOS. Production release gates remain open. [Release acceptance gates](release-gates.md) No outside security review, code signing, notarization, or platform certification has taken place.
 
 ## Verified scope
 
@@ -12,7 +12,7 @@ Current maturity is a development milestone on Intel macOS. Production release g
 | Policy and egress | Tests bind approvals to the payload, destination, scope, operation, policy version, and expiry. APIs reject a missing bearer, wrong authority or origin, and operations that require local filesystem or provider access. |
 | Workstation | Chrome smoke exercises vault creation, compartment creation, text and file import, Office source-part inspection, search, original verification, and visible lock. Workstation renders imported content as text. |
 | Intelligence | Synthetic cases exercise duplicate-source grouping, explicit contradiction, immutable revision history, dated event ordering, scoped retrieval, Overwatch, deterministic dossier generation, and rejection of fabricated citation numbers. |
-| Model | The optional live Ollama check covers the local-only endpoint, Public-only payload, selection and abstention forms, and ticket consumption. This is a smoke test with a synthetic fixture, not a model-quality benchmark. |
+| Model | The optional live Ollama check covers the local-only endpoint, Public-only payload, selection and abstention forms, and ticket consumption. Both installed model tags also ran the annotated selection benchmark. Relevance and abstention failures keep the model quality gate open. [Evaluation](intelligence-evaluation.md) |
 
 Run `./scripts/verify` for the deterministic checks. The browser test requires Python Playwright and the installed macOS Chrome binary, and runs with `CITADEL_BROWSER_TEST=1 python3 tests/workstation.py`. The live-model test uses an installed local-only service and runs with `CITADEL_OLLAMA_TEST=1 python3 tests/integration.py CitadelTests.test_model_live_extracts_verified_references_only`. The Spec and Eval suite define the deterministic development gates. [Spec](../specs/development-gate.spec.yml), [Eval suite](../evals/intelligence.json)
 
@@ -159,7 +159,7 @@ The native model and research paths share an installation-level worker pool. The
 
 ## Deterministic evaluation gate
 
-Build Citadel before running the seven-case release-stage suite with Kujo Eval 2.0.0. From the Citadel root, supply the Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+Build Citadel before running the eight-case release-stage suite with Kujo Eval 2.0.0. From the Citadel root, supply the Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 ```sh
 eval_entry=/absolute/path/to/eval/main.kujo
@@ -167,7 +167,7 @@ kujo run --isolated-imports "$eval_entry" run evals/intelligence.json --policy-s
 kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/citadel-eval --json
 ```
 
-The release overlay admits only the checked-in fixture commands and named project paths. The worker assertion requires an observed completion marker from its synthetic loopback fixture, so a skipped fixture fails the case. The deterministic suite does not call a live model. The optional live Ollama check has separate evidence and broader extraction, grounding, and relevance evaluation remains required. All seven release-stage cases passed in the observed run and Eval verified eight outputs against its manifest. [Eval suite](../evals/intelligence.json), [verified run](../artifacts/eval-rig-verification.json)
+The release overlay admits only the checked-in fixture commands and named project paths. The worker assertion requires an observed completion marker from its synthetic loopback fixture, so a skipped fixture fails the case. The suite runs without a live model. The annotated fixture measures text and candidate extraction, scoped retrieval, citations, and report grounding. Live Ollama scores are recorded separately. [Eval suite](../evals/intelligence.json), [intelligence evaluation](intelligence-evaluation.md)
 
 ## Unmet production gates
 

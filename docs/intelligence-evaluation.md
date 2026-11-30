@@ -1,0 +1,22 @@
+# Intelligence evaluation
+
+The North Pier dataset contains eight fictional text documents and three questions. Each question identifies the expected lexical candidates and the records that answer it. Line annotations identify expected entity and claim candidates. The original and its relay have identical source bytes, so retrieval scores document IDs while corroboration groups original digests. [Fixture](../evals/fixtures/intelligence-quality.json), [acceptance spec](../specs/intelligence-evaluation.spec.yml)
+
+## Deterministic checks
+
+Run `python3 tests/intelligence_quality.py` from the checkout after building Citadel. The runner creates a disposable vault through the CLI. It checks extracted text and original digests, exact candidate spans, and provenance from typed claims to verified originals. It checks curated same-name entities and graph endpoints, chronological ordering, rejection of an ambiguous date, support and contradiction groups, hypothesis confidence, one recorded information gap, dossier completeness, classification propagation, and scope denial. An unsupported claim must stay visible as insufficient evidence. The runner scores the frequency of unsupported findings against the one annotated finding expected in the generated report.
+
+The annotated case is part of the [deterministic Kujo Eval suite](../evals/intelligence.json). Its VM case also verifies that the processor rejects fabricated citation ordinals, changed excerpts, and responses containing an extra action field.
+
+## Local model checks
+
+Start a local-only Ollama as documented in [operator instructions](operations.md). Run the two tags separately after installing the approved models.
+
+```sh
+python3 tests/intelligence_quality.py --model qwen2.5-coder:1.5b-instruct
+python3 tests/intelligence_quality.py --model qwen2.5-coder:3b-instruct-q4_K_M
+```
+
+Each question goes through the ordinary preview and exact authorization path. The runner compares the selected records with the expected answers, verifies that returned citations match the approved excerpts, and checks that the missing-receipt case abstains. A false positive, missed answer, incorrect abstention, or mismatched citation fails the run. The JSON includes per-question counts and reports precision or recall as null when its denominator is zero. [Recorded results](../artifacts/intelligence-quality-verification.json)
+
+The corpus tests one lexical retrieval policy on short, primarily labeled English text. Candidate recall includes two unlabeled claims the current rules miss. Office extraction has independent fixtures. The corpus gives no quality estimate for OCR, PDF, multilingual text, larger collections, automatic entity resolution, semantic relationship discovery, or automatic gap identification. Corroboration and contradictions use operator-assigned evidence links, and matching digests establish byte identity only. Report measurements cover a single template and one expected finding. Live results describe one run per tag on the recorded hardware.
