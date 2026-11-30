@@ -509,5 +509,23 @@
       ]
     }
   ],
-  "decision": "Keep the baseline prompt. Both candidate models newly missed the answerable cooler question."
+  "decision": "Keep the baseline prompt. Both candidate models newly missed the answerable cooler question.",
+  "deterministic": {
+    "eval": {
+      "run_id": "eval-6a508053-08c9-4a20-b86f-d5b828a6dfd0",
+      "suite_version": "1.3.0",
+      "active_policy_stage": "release",
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "manifest": {
+      "algorithm": "sha256",
+      "path": ".state/analyst-holdout-eval/artifact-manifest.json",
+      "verified_count": 8
+    },
+    "report_draft_context": "passed",
+    "report_api_and_chromium": "2 passed"
+  }
 }
