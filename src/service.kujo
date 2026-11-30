@@ -7,6 +7,8 @@ from registry import capabilities
 from information import information_contract, information_vault, information_scoped, information_package, information_backup
 from workstation import workstation_overview
 from dashboard import dashboard_state, dashboard_update
+from visualization import visualization
+from board import board_index, board_read, board_update, board_original
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
 from storage_maintenance import apply_deletion, deletion_review
@@ -93,7 +95,15 @@ func import_document(session, compartment, request, acquisition, provenance) {
     for tag in tags {
         if !is_string(tag) || byte_length(tag) > 80 || trim(tag) == "" { throw("invalid document tag") }
     }
-    let classification := effective(get_default(request, "classification", 1), compartment["floor"], [])
+    let previous := get_default(request, "previous_revision", "")
+    mut predecessors := []
+    if previous != "" {
+        if len(keys(provenance)) != 0 { throw("document version requires direct import") }
+        let parent := record_for(compartment, previous)
+        if parent["kind"] != "document" { throw("previous version must be a document") }
+        predecessors = [parent]
+    }
+    let classification := effective(get_default(request, "classification", 1), compartment["floor"], predecessors)
     let id := opaque_id()
     let receipt := seal(session, compartment, id, source, acquisition)
     let object := {"id": id, "bytes": receipt["bytes"], "sha256": receipt["sha256"]}
@@ -114,10 +124,11 @@ func import_document(session, compartment, request, acquisition, provenance) {
     mut origin := "operator-import"
     if has_key(provenance, "exchange_digest") == 1 { origin = "overwatch-import" }
     else if get_default(provenance, "acquisition", "") == "courier-package" { origin = "courier-import" }
-    let record := {"version": 1, "id": id, "kind": "document", "title": title,
+    mut record := {"version": 1, "id": id, "kind": "document", "title": title,
         "classification": classification, "body": derived["body"], "created_ms": current_timestamp(),
         "scope": compartment["id"], "object": object, "status": "preserved",
         "refs": [], "details": details, "information_origin": origin}
+    if previous != "" { record = merge(record, {"refs": [previous], "previous_revision": previous}) }
     return merge(add_record(session, compartment, record), {"object": object, "details": details})
 }
 
@@ -426,6 +437,29 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if command == "visualization" {
+        if request["dataset"] == "authorizations" { verify_ledger(session) }
+        return visualization(compartment, session["catalog"], request)
+    }
+    if command == "boards" { return board_index(compartment) }
+    if command == "board-read" { return board_read(compartment, request["id"]) }
+    if command == "board-verify-link" {
+        let original := board_original(compartment, request["id"], request["from"], request["to"])
+        verify_derivation(original)
+        check_object(session, compartment, original["object"], false)
+        return {"original_verified": true}
+    }
+    if command == "board-save" {
+        let result := board_update(compartment, request)
+        let updated := result["scope"]
+        let board := result["id"]
+        with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            commit(session, with_compartment(session, updated), "board." + request["action"], id, board)
+        })
+        if request["action"] == "delete" { return board_index(updated) }
+        return board_read(updated, board)
+    }
     if command == "dashboard-save" {
         let changed := dashboard_update(compartment, request)
         with_protection_lock(session["root"], func() {

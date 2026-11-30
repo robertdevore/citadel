@@ -1,0 +1,217 @@
+from intelligence import assess_claim, record_for, summary, timeline
+from storage_schema import current_limits
+
+const WINDOW := 120
+const AUTHORIZATION_ACTIONS := ["export.propose", "export.consume", "original.propose", "original.consume",
+    "analyst.propose", "analyst.approve", "courier.bundle.propose", "courier.bundle.export",
+    "courier.bundle.import", "terminal.admitted"]
+
+func ordered_records(scope) {
+    let records := scope["records"]
+    mut groups := {}
+    mut timestamps := []
+    for id in sort(keys(records)) {
+        let stamp := records[id]["created_ms"]
+        let key := to_string(stamp)
+        if has_key(groups, key) == 0 { timestamps = push(timestamps, stamp) }
+        groups[key] = push(get_default(groups, key, []), id)
+    }
+    mut ordered := []
+    let ordered_times := sort(timestamps)
+    mut cursor := len(ordered_times) - 1
+    while cursor >= 0 {
+        for id in groups[to_string(ordered_times[cursor])] { ordered = push(ordered, id) }
+        cursor -= 1
+    }
+    return ordered
+}
+
+func network(scope, dataset, selected) {
+    let records := scope["records"]
+    let ordered := ordered_records(scope)
+    mut nodes := {}
+    mut edges := []
+    mut omitted := false
+    for id in ordered {
+        let item := records[id]
+        let kind := item["kind"]
+        if dataset == "relationships" {
+            if kind == "entity" && (selected == "" || selected == id) {
+                if len(keys(nodes)) < WINDOW { nodes[id] = summary(item) }
+                else if has_key(nodes, id) == 0 { omitted = true }
+            }
+            if kind != "relationship" { continue }
+        } else if len(item["refs"]) == 0 { continue }
+        if selected != "" && id != selected && !contains(item["refs"], selected) { continue }
+        mut targets := item["refs"]
+        mut origin := id
+        mut relation := "Record reference"
+        if dataset == "relationships" {
+            origin = item["details"]["from"]
+            targets = [item["details"]["to"]]
+            relation = item["details"]["relation"]
+        }
+        for target in targets {
+            let is_revision := get_default(item, "previous_revision", "") == target
+            if dataset == "versions" && !is_revision { continue }
+            if dataset == "lineage" && !is_revision && records[target]["kind"] != "document" { continue }
+            if len(edges) >= WINDOW || (len(keys(nodes)) >= WINDOW - 1 &&
+                (has_key(nodes, origin) == 0 || has_key(nodes, target) == 0)) {
+                omitted = true
+                continue
+            }
+            mut name := relation
+            if is_revision { name = "Previous revision" }
+            else if dataset == "lineage" { name = "Cited original" }
+            else if dataset == "information-flow" { name = "Referenced by" }
+            mut source := origin
+            mut destination := target
+            if dataset == "information-flow" {
+                source = target
+                destination = origin
+                if is_revision { name = "Revised as" }
+            }
+            nodes[origin] = summary(records[origin])
+            nodes[target] = summary(records[target])
+            edges = push(edges, {"from": source, "to": destination, "label": name, "record": summary(item)})
+        }
+    }
+    let rows := map(sort(keys(nodes)), func(id) { return nodes[id] })
+    return {"kind": "network", "nodes": rows, "edges": edges, "bounded": omitted}
+}
+
+func distributions(scope, catalog, dataset) {
+    mut counts := {}
+    mut sources := {}
+    let records := scope["records"]
+    for id in sort(keys(records)) {
+        let item := records[id]
+        let kind := item["kind"]
+        let details := item["details"]
+        mut key := ""
+        mut amount := 1
+        if dataset == "classification" { key = to_string(item["classification"]) }
+        if kind == "document" {
+            if dataset == "sources" { key = get_default(details, "acquisition", "unknown") }
+            if dataset == "storage" {
+                key = "selected-original-bytes"
+                amount = item["object"]["bytes"]
+            }
+            if dataset == "documents" {
+                let stamp := item["created_ms"]
+                key = to_string(stamp - stamp % 86400000)
+            }
+        }
+        if dataset == "confidence" && contains(["claim", "finding", "hypothesis"], kind) {
+            let confidence := get_default(details, "confidence", "")
+            key = "unrecorded"
+            if contains(["low", "medium", "high"], confidence) { key = confidence }
+        }
+        if key != "" {
+            counts[key] = get_default(counts, key, 0) + amount
+            let sample := get_default(sources, key, [])
+            if len(sample) < 4 { sources[key] = push(sample, summary(item)) }
+        }
+    }
+    if dataset == "storage" {
+        let quota := current_limits(catalog)["original_bytes"]
+        if quota != null { counts["vault-original-byte-quota"] = quota }
+    }
+    let ordered := sort(keys(counts))
+    let visible := slice(ordered, max(0, len(ordered) - WINDOW), len(ordered))
+    return {"kind": "counts", "rows": map(visible, func(key) {
+        return {"label": key, "value": counts[key], "sources": get_default(sources, key, [])}
+    }),
+        "bounded": len(visible) < len(ordered)}
+}
+
+func evidence(scope, dataset, selected) {
+    mut rows := []
+    let ordered := ordered_records(scope)
+    let records := scope["records"]
+    for id in ordered {
+        let item := records[id]
+        if (selected == "" || id == selected) && contains(["claim", "hypothesis"], item["kind"]) {
+            let assessment := assess_claim(scope, id)
+            let supporting := len(keys(assessment["support_groups"]))
+            let contradicting := len(keys(assessment["contradiction_groups"]))
+            if dataset == "contradictions" && contradicting == 0 { continue }
+            if len(rows) >= WINDOW { return {"kind": "evidence", "rows": rows, "bounded": true} }
+            rows = push(rows, merge(summary(item), {"supporting": supporting, "contradicting": contradicting,
+                "shared": len(assessment["shared_digests"])}))
+        }
+    }
+    return {"kind": "evidence", "rows": rows, "bounded": false}
+}
+
+func activity(scope, catalog, dataset) {
+    mut rows := []
+    mut bounded := false
+    if dataset == "workflows" {
+        let jobs := get_default(scope, "automations", {})
+        for id in sort(keys(jobs)) {
+            let job := jobs[id]
+            for receipt in job["history"] {
+                if len(rows) < WINDOW {
+                    rows = push(rows, {"label": job["name"], "detail": receipt["status"],
+                        "at_ms": receipt["finished_ms"], "value": max(0, receipt["finished_ms"] - receipt["started_ms"]),
+                        "receipt": receipt["id"]})
+                } else { bounded = true }
+            }
+        }
+    } else {
+        let events := catalog["ledger"]
+        mut cursor := len(events) - 1
+        while cursor >= 0 {
+            let event := events[cursor]
+            let name := event["action"]
+            if event["scope"] == scope["id"] && contains(AUTHORIZATION_ACTIONS, name) {
+                if len(rows) >= WINDOW { bounded = true; break }
+                rows = push(rows, {"label": name, "at_ms": event["timestamp_ms"], "detail": "Ledger sequence " + to_string(event["sequence"])})
+            }
+            cursor -= 1
+        }
+    }
+    return {"kind": dataset, "rows": rows, "bounded": bounded}
+}
+
+func chronology(scope) {
+    let events := timeline(scope)
+    let visible := slice(events, max(0, len(events) - WINDOW), len(events))
+    return {"kind": "timeline", "rows": map(visible, func(item) {
+        return merge(summary(item), {"date": item["date"], "source_count": len(item["refs"])})
+    }), "bounded": len(visible) != len(events)}
+}
+
+func mission_progress(scope) {
+    let records := scope["records"]
+    let ordered := ordered_records(scope)
+    mut briefings := {}
+    for item in values(records) {
+        if get_default(item, "information_origin", "") != "deterministic-mission-brief" { continue }
+        for ref in item["refs"] {
+            if records[ref]["kind"] == "mission" { briefings[ref] = get_default(briefings, ref, 0) + 1 }
+        }
+    }
+    mut rows := []
+    for id in ordered {
+        let item := records[id]
+        if item["kind"] != "mission" { continue }
+        if len(rows) >= WINDOW { return {"kind": "missions", "rows": rows, "bounded": true} }
+        rows = push(rows, merge(summary(item), {"sources": len(item["refs"]), "briefings": get_default(briefings, id, 0)}))
+    }
+    return {"kind": "missions", "rows": rows, "bounded": false}
+}
+
+export func visualization(scope, catalog, request) {
+    let dataset := request["dataset"]
+    let selected := get_default(request, "record", "")
+    if selected != "" { record_for(scope, selected) }
+    if contains(["relationships", "lineage", "versions", "information-flow"], dataset) { return network(scope, dataset, selected) }
+    if contains(["classification", "sources", "documents", "confidence", "storage"], dataset) { return distributions(scope, catalog, dataset) }
+    if contains(["corroboration", "contradictions"], dataset) { return evidence(scope, dataset, selected) }
+    if contains(["workflows", "authorizations"], dataset) { return activity(scope, catalog, dataset) }
+    if dataset == "timeline" { return chronology(scope) }
+    if dataset == "missions" { return mission_progress(scope) }
+    throw("unknown visualization dataset")
+}

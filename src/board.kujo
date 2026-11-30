@@ -1,0 +1,156 @@
+from storage import need_id, opaque_id, label
+from intelligence import record_for, summary
+
+const CARD_KINDS := {
+    "document": ["document"], "note": ["note"], "evidence": ["document"],
+    "claim": ["claim", "hypothesis"], "finding": ["finding"], "entity": ["entity"],
+    "graph-fragment": ["entity", "relationship", ""], "timeline": ["event", ""],
+    "research-question": ["note", "gap", ""], "image": ["document"], "dossier-section": ["dossier"]
+}
+
+func coordinate(value) {
+    if !is_int(value) || value < 0 || value > 80 { throw("invalid board position") }
+    return value
+}
+
+func text_label(value) {
+    label(value)
+    if trim(value) == "" || regex_match(value, "[\\x00-\\x1f\\x7f]") { throw("invalid board label") }
+    return trim(value)
+}
+
+func board_cards(scope, cards, previous) {
+    if !is_array(cards) || len(cards) > 24 { throw("invalid board card list") }
+    mut normal := {}
+    let records := scope["records"]
+    for card in cards {
+        let id := need_id(card["id"])
+        let kind := card["kind"]
+        let record := card["record"]
+        if has_key(normal, id) == 1 || !is_string(kind) || has_key(CARD_KINDS, kind) == 0 {
+            throw("invalid or duplicate card")
+        }
+        mut record_kind := ""
+        if record != "" {
+            need_id(record)
+            if has_key(records, record) == 1 { record_kind = records[record]["kind"] }
+            else if !contains(previous, [kind, record]) { throw("board source unavailable") }
+            else { record_kind = CARD_KINDS[kind][0] }
+        }
+        if !contains(CARD_KINDS[kind], record_kind) { throw("incompatible card source") }
+        if kind == "image" && has_key(records, record) == 1 &&
+            !contains(["jpg", "jpeg", "png", "webp", "gif", "avif", "tiff", "heic"],
+                records[record]["details"]["document_type"]) { throw("image card requires an imported image") }
+        normal[id] = {"id": id, "kind": kind, "record": record, "label": text_label(card["label"]),
+            "x": coordinate(card["x"]), "y": coordinate(card["y"])}
+    }
+    return normal
+}
+
+func manual_links(links, cards) {
+    if !is_array(links) || len(links) > 36 { throw("invalid board links") }
+    mut normalized := []
+    mut seen := {}
+    for link in links {
+        let start := need_id(link["from"])
+        let end := need_id(link["to"])
+        let name := text_label(link["label"])
+        let key := start + end
+        if start == end || has_key(cards, start) == 0 || has_key(cards, end) == 0 || has_key(seen, key) == 1 {
+            throw("invalid or duplicate board connection")
+        }
+        seen[key] = true
+        normalized = push(normalized, {"from": start, "to": end, "label": name})
+    }
+    return normalized
+}
+
+func board_store(scope) {
+    return get_default(scope, "intelligence_boards", {"version": 1, "revision": 0, "boards": {}})
+}
+
+export func board_index(scope) {
+    let state := board_store(scope)
+    let boards := state["boards"]
+    return {"revision": state["revision"], "boards": map(sort(keys(boards)), func(id) {
+        let board := boards[id]
+        return {"id": id, "name": board["name"], "cards": len(board["cards"])}
+    })}
+}
+
+export func board_read(scope, id) {
+    let state := board_store(scope)
+    let boards := state["boards"]
+    need_id(id)
+    if has_key(boards, id) == 0 { throw("board unavailable") }
+    let board := boards[id]
+    let records := scope["records"]
+    mut cards := []
+    mut available := {}
+    for card in board["cards"] {
+        let source := card["record"]
+        mut reference := null
+        if source != "" && has_key(records, source) == 1 {
+            reference = summary(records[source])
+            available[card["id"]] = records[source]
+        }
+        cards = push(cards, merge(card, {"source": reference}))
+    }
+    mut evidence_links := []
+    for start in sort(keys(available)) {
+        for end in sort(keys(available)) {
+            let original := available[end]
+            if start != end && original["kind"] == "document" &&
+                contains(available[start]["refs"], original["id"]) {
+                evidence_links = push(evidence_links, {"from": start, "to": end, "label": "Cites original"})
+            }
+        }
+    }
+    return merge(board, {"cards": cards, "evidence_links": evidence_links, "revision": state["revision"]})
+}
+
+export func board_update(scope, request) {
+    let state := board_store(scope)
+    let revision := state["revision"]
+    if !is_int(request["expected_revision"]) || request["expected_revision"] != revision || revision >= 2147483646 {
+        throw("board revision changed")
+    }
+    let old := state["boards"]
+    mut boards := old
+    mut id := get_default(request, "id", "")
+    let action := request["action"]
+    if id != "" {
+        need_id(id)
+        if has_key(old, id) == 0 { throw("board unavailable") }
+    }
+    if action == "save" {
+        mut previous := []
+        if id == "" {
+            if len(keys(old)) >= 8 { throw("board limit reached") }
+            id = opaque_id()
+        } else {
+            for card in old[id]["cards"] { previous = push(previous, [card["kind"], card["record"]]) }
+        }
+        let cards := board_cards(scope, request["cards"], previous)
+        let links := manual_links(request["links"], cards)
+        boards[id] = {"id": id, "name": text_label(request["name"]), "cards": values(cards), "links": links}
+    } else if action == "delete" && id != "" {
+        boards = {}
+        for key in keys(old) {
+            if key != id { boards[key] = old[key] }
+        }
+    } else { throw("invalid board action") }
+    return {"scope": merge(scope, {"intelligence_boards": merge(state, {"revision": revision + 1, "boards": boards})}), "id": id}
+}
+
+export func board_original(scope, identifier, origin, target) {
+    let board := board_read(scope, identifier)
+    for edge in board["evidence_links"] {
+        if edge["from"] == origin && edge["to"] == target {
+            for card in board["cards"] {
+                if card["id"] == target { return record_for(scope, card["record"]) }
+            }
+        }
+    }
+    throw("evidence relationship unavailable")
+}
