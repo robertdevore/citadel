@@ -183,11 +183,25 @@ export func serve(port, json) {
     if !contains(["0", "1"], hidden) { throw("invalid workstation visibility policy") }
     let policy := {"root": root, "session_epoch": load_protection(root)["session_epoch"],
         "expires": current_timestamp() + 28800000, "idle_seconds": idle, "lock_on_hidden": hidden == "1"}
+    let desktop_proof := env_or("CITADEL_DESKTOP_PROOF", "")
+    if desktop_proof != "" && !regex_match(desktop_proof, "^[0-9a-f]{64}$") {
+        throw("invalid desktop listener proof")
+    }
     let take := api_take_token(func() { return performance_now() })
     mut server := http_listen(host, port)
     server = server.route("GET", "/", func(request) {
-        return static_asset(request, authority, install, "index.html", "text/html; charset=utf-8")
+        let response := static_asset(request, authority, install, "index.html", "text/html; charset=utf-8")
+        if desktop_proof != "" && local_host(request, authority) {
+            return set_header(response, "X-Citadel-Desktop-Proof", desktop_proof)
+        }
+        return response
     })
+    if desktop_proof != "" {
+        server = server.route("HEAD", "/", func(request) {
+            if !local_host(request, authority) { return problem(403, "invalid_authority", "Loopback authority required") }
+            return secured(set_header(http_response(200, ""), "X-Citadel-Desktop-Proof", desktop_proof))
+        })
+    }
     server = server.route("GET", "/app.css", func(request) {
         return static_asset(request, authority, install, "app.css", "text/css; charset=utf-8")
     })
