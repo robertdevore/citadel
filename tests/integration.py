@@ -985,6 +985,11 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(result["classification"], 2)
         self.assertEqual(result["details"]["exchange_digest"], digest)
         self.assertTrue(self.call("overwatch-import", **fields, authorized=True)["duplicate"])
+        brief = self.call("report-create", type="overwatch", classification=0)
+        self.assertEqual(brief["classification"], 2)
+        report = self.call("inspect", id=brief["id"])["details"]["report"]
+        self.assertEqual([item["id"] for item in report["sources"]], [result["id"]])
+        self.assertEqual(report["metrics"]["Aggregate measurement series from imported bundles"], 1)
 
     def test_compartment_rotation_preserves_evidence_and_invalidates_old_tickets(self):
         original = self.document()
@@ -1362,10 +1367,10 @@ class CitadelTests(unittest.TestCase):
         connection = threading.Thread(target=listener.serve_forever, daemon=True)
         connection.start()
 
-        def approve(ticket):
+        def approve(ticket, **extra):
             body = {"operation": "analyst-approve", "vault": self.vault, "passphrase": PASSWORD,
                     **request, "id": ticket["id"], "destination": ticket["destination"],
-                    "sha256": ticket["sha256"], "public_query_confirmed": True}
+                    "sha256": ticket["sha256"], "public_query_confirmed": True, **extra}
             process = subprocess.Popen([REPO / "citadel", "analyst-request"], stdin=subprocess.PIPE,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                        env={**os.environ, "CITADEL_HOME": str(self.home)})
@@ -1382,6 +1387,19 @@ class CitadelTests(unittest.TestCase):
             output, error = normal.communicate(timeout=10)
             self.assertEqual(normal.returncode, 0, (output, error))
             self.assertEqual(json.loads(output)["result"]["status"], "sources-selected")
+
+            title = {"report_draft_title": "Selected excerpts for the report"}
+            proposal = self.call("analyst-propose", **request, **title)
+            rejected = approve(proposal)
+            self.assertFalse(json.loads(rejected.communicate(timeout=10)[0])["ok"])
+            drafted = approve(proposal, **title)
+            output, error = drafted.communicate(timeout=10)
+            self.assertEqual(drafted.returncode, 0, (output, error))
+            draft = json.loads(output)["result"]["report_draft"]
+            record = self.call("report-create", compartment=scope, type="daily", draft=draft)
+            proof = self.call("inspect", compartment=scope, id=record["id"])
+            self.assertEqual(proof["details"]["report"]["draft"]["id"], draft)
+            self.assertIn(draft, proof["refs"])
 
             listener.release.clear()
             listener.arrived.clear()

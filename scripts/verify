@@ -11,3 +11,4 @@ node --check ui/dashboard.js
 node --check ui/visualization.js
 node --check ui/board.js
 node --check ui/examination.js
+node --check ui/reports.js

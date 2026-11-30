@@ -271,6 +271,107 @@ class WorkstationTests(unittest.TestCase):
         call("compartment-lock", compartment=selected)
         self.assertEqual(self.post({**protected, "expected_revision": 1}, **bearer)[0], 400)
 
+    def test_reporting_templates_review_export_and_schedule(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic reporting fixture passphrase"}
+
+        def call(operation, expected=200, **fields):
+            status, _, response = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, expected, response)
+            return json.loads(response).get("result")
+
+        def cli(operation, compartment, success=True, **fields):
+            request = {"operation": operation, **access, "compartment": compartment, **fields}
+            result = subprocess.run([REPO / "citadel", "request"], text=True, capture_output=True,
+                                    input=json.dumps(request) + "\n",
+                                    env={**os.environ, "CITADEL_HOME": self.tmp.name})
+            self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+            return json.loads(result.stdout).get("result")
+
+        access["vault"] = call("vault-create", name="Reporting fixture")["vault"]
+        scope = call("compartment-create", name="Report scope", classification=0)["id"]
+        other = call("compartment-create", name="Other scope", classification=0)["id"]
+        doc = call("import-text", compartment=scope, title="<img src=https://example.invalid/test>",
+                   source="The reference measured 42.", classification=0)
+        alternative = call("import-text", compartment=scope, title="Second evidence", source="Measurement 43.", classification=0)
+        call("import-text", compartment=other, title="Hidden outside source", source="Outside text", classification=3)
+        claim = call("record-add", compartment=scope, kind="claim", title="Evidence differs", classification=0,
+                     details={"support": [doc["id"]], "contradiction": [alternative["id"]]})
+        call("record-add", compartment=scope, kind="gap", title="Pending observation", classification=0)
+        index = call("reports", compartment=scope)
+        self.assertEqual({item["type"] for item in index["templates"]}, {
+            "daily", "weekly", "mission", "evidence", "gaps", "collection", "corroboration",
+            "contradictions", "security", "activity", "integrity", "overwatch",
+        })
+        reports = {}
+        for item in index["templates"]:
+            kind = item["type"]
+            created = call("report-create", compartment=scope, type=kind,
+                           title="=SUM(1,2)" if kind == "daily" else item["title"])
+            stored = call("inspect", compartment=scope, id=created["id"], include_model=True)
+            self.assertEqual(stored["report_review"]["state"], "draft")
+            self.assertEqual(stored["model"]["provenance"]["origin"], "deterministic-intelligence-report")
+            self.assertNotIn("Hidden outside source", json.dumps(stored))
+            reports[kind] = stored
+        self.assertEqual(reports["contradictions"]["details"]["report"]["assessment"]["assessments"][0]["id"], claim["id"])
+        self.assertGreater(reports["evidence"]["details"]["report"]["integrity"]["verified_originals"][0]["bytes"], 0)
+        self.assertTrue(reports["activity"]["details"]["report"]["ledger"]["verified"])
+        self.assertEqual(reports["overwatch"]["details"]["report"]["eligible"], 0)
+        report = reports["daily"]["id"]
+        call("inspect", compartment=other, id=report, expected=400)
+        call("report-review", compartment=scope, id=report, state="approved", expected_revision=0, confirmed=True, expected=400)
+        cli("report-export-propose", scope, id=report, format="json", destination="local-stdout", success=False)
+        cli("export-propose", scope, id=report, destination="local-stdout", success=False)
+        selection = [{"id": report}, *({"id": item} for item in reports["daily"]["refs"])]
+        cli("courier-bundle-propose", scope, selection=selection, destination="local-stdout", success=False)
+        self.assertEqual(call("report-review", compartment=scope, id=report, state="in-review", expected_revision=0,
+                              confirmed=True)["revision"], 1)
+        call("report-review", compartment=scope, id=report, state="approved", expected_revision=0, confirmed=True, expected=400)
+        call("report-review", compartment=scope, id=report, state="approved", expected_revision=1, confirmed=True)
+
+        for format in ["markdown", "json", "csv", "html"]:
+            ticket = cli("report-export-propose", scope, id=report, format=format, destination="local-stdout")
+            approval = {"id": ticket["id"], "sha256": ticket["sha256"], "format": format, "destination": "local-stdout"}
+            proof = cli("report-export-approve", scope, **{**approval, "format": "other"}, success=False)
+            self.assertIsNone(proof)
+            exported = cli("report-export-approve", scope, **approval)
+            self.assertEqual(exported["payload"], ticket["preview"])
+            cli("report-export-approve", scope, **approval, success=False)
+            if format == "html":
+                self.assertNotIn("<img src=", exported["payload"])
+            if format == "csv":
+                self.assertIn("""title,"'=SUM(1,2)" """.strip(), exported["payload"])
+            if format == "json":
+                self.assertEqual(json.loads(exported["payload"])["id"], report)
+            if format == "markdown":
+                self.assertIn("## Executive summary", exported["payload"])
+        ticket = cli("report-export-propose", scope, id=report, format="json", destination="local-stdout")
+        bundle_ticket = cli("courier-bundle-propose", scope, selection=selection, destination="local-stdout")
+        bundle = cli("courier-bundle-export", scope, id=bundle_ticket["id"], sha256=bundle_ticket["sha256"],
+                     selection=selection, destination="local-stdout", confirmed=True,
+                     package_passphrase="synthetic report courier package")
+        self.assertIn("package", bundle)
+        for state, revision in [("in-review", 2), ("approved", 3)]:
+            call("report-review", compartment=scope, id=report, state=state, expected_revision=revision, confirmed=True)
+        cli("report-export-approve", scope, id=ticket["id"], sha256=ticket["sha256"],
+            format="json", destination="local-stdout", success=False)
+        successor = call("report-create", compartment=scope, type="daily", title="Successor", previous=report)
+        call("record-revise", compartment=scope, id=report, title="Ordinary revision", expected=400)
+        revised = call("inspect", compartment=scope, id=successor["id"], include_model=True)
+        self.assertEqual(revised["model"]["revision"]["previous_version_id"], report)
+        self.assertEqual(revised["report_review"]["state"], "draft")
+        protected = call("report-create", compartment=scope, type="daily", title="Confidential report", classification=3)
+        for state, revision in [("in-review", 0), ("approved", 1)]:
+            call("report-review", compartment=scope, id=protected["id"], state=state, expected_revision=revision, confirmed=True)
+        cli("report-export-propose", scope, id=protected["id"], format="json", destination="local-stdout", success=False)
+        schedule = call("report-schedule", compartment=scope, name="Scheduled digest", enabled=True, confirmed=True,
+                        interval_ms=86400000, start_ms=int(time.time() * 1000), input={"type": "daily", "title": "Scheduled output"})
+        receipt = cli("automation-run", scope, id=schedule["id"], confirmed=True)
+        self.assertEqual(receipt["status"], "completed")
+        self.assertEqual(call("inspect", compartment=scope, id=receipt["receipt"]["result"]["id"])["title"], "Scheduled output")
+        call("report-schedule", compartment=scope, expected=400, name="Unsafe report", confirmed=True,
+             interval_ms=86400000, input={"type": "daily", "draft": "external"})
+
     def test_document_examination_annotations_and_raster_are_scoped(self):
         bearer = {"Authorization": "Bearer " + self.token}
         access = {"passphrase": "synthetic examination fixture passphrase"}
@@ -666,6 +767,61 @@ class WorkstationTests(unittest.TestCase):
             selector.select_option(label="Review board")
             expect(handle).to_have_attribute("title", "Position 7, 4")
             expect(page.get_by_text("Evidence citation", exact=True)).to_be_visible()
+            page.set_viewport_size({"width": 390, "height": 844})
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+            page.get_by_role("button", name="Lock", exact=True).click()
+            expect(page.locator("#results")).to_be_empty()
+            browser.close()
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_create_review_revision_and_schedule_report(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic browser report passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Research archive")["vault"]
+        scope = call("compartment-create", name="Report browser scope", classification=1)["id"]
+        call("import-text", compartment=scope, title="Reference calibration", source="A measured original.")
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.goto(self.url)
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.locator('nav button[data-view="dossiers"]').click()
+            expect(page.get_by_label("Report template").locator("option")).to_have_count(12)
+            page.get_by_label("Report title", exact=True).fill("Current intelligence report")
+            page.get_by_role("button", name="Create report", exact=True).click()
+            report = page.locator(".record-view")
+            expect(report.get_by_text("Review status · Draft", exact=True)).to_be_visible()
+            expect(report.get_by_role("heading", name="Executive summary")).to_be_visible()
+            expect(report.get_by_role("button", name="Reference calibration", exact=True)).to_be_visible()
+            report.get_by_role("button", name="Record review decision").click()
+            expect(report.get_by_text("Review status · In review", exact=True)).to_be_visible()
+            report.get_by_label("Review decision").select_option("approved")
+            report.get_by_label("Review note").fill("Sources checked.")
+            report.get_by_role("button", name="Record review decision").click()
+            expect(report.get_by_text("Review status · Approved", exact=True)).to_be_visible()
+            report.get_by_label("Revision title").fill("Follow-up report")
+            report.get_by_role("button", name="Create draft revision").click()
+            expect(report.get_by_role("heading", name="Follow-up report", exact=True)).to_be_visible()
+            expect(report.get_by_text("Review status · Draft", exact=True)).to_be_visible()
+            report.get_by_role("button", name="Open previous version").click()
+            expect(report.get_by_text("Review status · Approved", exact=True)).to_be_visible()
+            page.get_by_label("Report template").select_option("weekly")
+            page.get_by_label("Report title", exact=True).fill("Weekly browser schedule")
+            page.get_by_label("Repeat interval").select_option(label="Weekly")
+            page.get_by_role("button", name="Authorize schedule").click()
+            expect(page.get_by_role("status")).to_have_text("Report schedule authorized.")
+            page.locator('nav button[data-view="automation"]').click()
+            expect(page.get_by_text("Weekly browser schedule", exact=True)).to_be_visible()
             page.set_viewport_size({"width": 390, "height": 844})
             self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
             page.get_by_role("button", name="Lock", exact=True).click()
