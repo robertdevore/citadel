@@ -18,7 +18,7 @@ Object bytes start with ASCII `CITADEL1` and the 24-byte libsodium secretstream 
 
 Plaintext and keys travel between the Kujo VM and narrow C host through anonymous pipes. The shipped runtime implements `spawn_process(stdin)` with a private disk-backed spool that is unlinked before spawn, so Citadel avoids that interface for protected material. Native buffers are wiped where controlled. Kujo, C stdio, browser memory, swap, and operating-system dump facilities have independent residual risks.
 
-The native adapter verifies streams without writing plaintext to disk. An explicitly approved original export is the sole exception. It stages the original in the target private directory before final publication, verifies the digest, then links without overwrite. A crash can leave a mode-0600 file named `.citadel-export-*` in that directory. The app excludes storage and installation directories as plaintext export destinations.
+The native adapter verifies streams without writing plaintext to disk. An explicitly approved original export is the sole exception. It stages the original in the target private directory before final publication, verifies the digest, then publishes it by exclusive rename on supported macOS filesystems. Publication removes the staging name in the same operation. A crash before publication can leave a mode-0600 file named `.citadel-export-*` in that directory. The app excludes storage and installation directories as plaintext export destinations.
 
 ## Atomicity and checkpoints
 

@@ -1,0 +1,261 @@
+{
+  "date": "2026-11-30",
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "runtime": "kujo 1.10.0",
+  "termination": "SIGKILL to the disposable Citadel host and VM process group at observed macOS syscalls",
+  "baseline": {
+    "commit": "d23d65da78db7f631d3988708db4cf664637bd31",
+    "eval_run_id": "eval-35a8cf1b-28f3-44e3-b067-1601279476b1",
+    "filesystem": "APFS system data volume",
+    "original_export": [
+      {
+        "operation": "export",
+        "edge": "before",
+        "syscall": "link",
+        "published": false,
+        "single_use_ticket_consumed": true,
+        "completion_receipt_missing": true,
+        "private_plaintext_residue": true
+      },
+      {
+        "operation": "export",
+        "edge": "after",
+        "syscall": "link",
+        "published": true,
+        "single_use_ticket_consumed": true,
+        "completion_receipt_missing": true,
+        "private_plaintext_residue": true
+      }
+    ]
+  },
+  "candidate": {
+    "commit": "78a4b2d62736b4e7f98150e4ec522a27ecfea636",
+    "filesystems": [
+      {
+        "filesystem": "APFS system data volume",
+        "observations": {
+          "platform": "macOS-26.6.2-x86_64-i386-64bit",
+          "termination": "SIGKILL process group",
+          "cases_passed": 10,
+          "cases": [
+            {
+              "operation": "import",
+              "edge": "before",
+              "syscall": "renameat",
+              "published": false,
+              "orphan_ciphertext": 1,
+              "previous_evidence_verified": true,
+              "retry_verified": true
+            },
+            {
+              "operation": "import",
+              "edge": "after",
+              "syscall": "renameat",
+              "published": true,
+              "orphan_ciphertext": 0,
+              "previous_evidence_verified": true,
+              "retry_verified": false
+            },
+            {
+              "operation": "rotation",
+              "edge": "before",
+              "syscall": "renameat",
+              "new_generation_visible": false,
+              "original_id_and_digest_preserved": true,
+              "orphan_ciphertext": 1,
+              "key_generation_after_recovery": 2,
+              "retirement_complete": true
+            },
+            {
+              "operation": "rotation",
+              "edge": "after",
+              "syscall": "renameat",
+              "new_generation_visible": true,
+              "original_id_and_digest_preserved": true,
+              "orphan_ciphertext": 0,
+              "key_generation_after_recovery": 2,
+              "retirement_complete": true
+            },
+            {
+              "operation": "backup",
+              "edge": "before",
+              "syscall": "renameatx_np",
+              "published_before_termination": false,
+              "resumed": true,
+              "verified_backup_originals": 1,
+              "existing_destination_rejected": false
+            },
+            {
+              "operation": "backup",
+              "edge": "after",
+              "syscall": "renameatx_np",
+              "published_before_termination": true,
+              "resumed": false,
+              "verified_backup_originals": 1,
+              "existing_destination_rejected": true
+            },
+            {
+              "operation": "restore",
+              "edge": "before",
+              "syscall": "renameatx_np",
+              "published_before_termination": false,
+              "resumed": true,
+              "verified_backup_originals": 1,
+              "existing_destination_rejected": false
+            },
+            {
+              "operation": "restore",
+              "edge": "after",
+              "syscall": "renameatx_np",
+              "published_before_termination": true,
+              "resumed": false,
+              "verified_backup_originals": 1,
+              "existing_destination_rejected": true
+            },
+            {
+              "operation": "export",
+              "edge": "before",
+              "syscall": "renamex_np",
+              "published": false,
+              "single_use_ticket_consumed": true,
+              "completion_receipt_missing": true,
+              "private_plaintext_residue": true
+            },
+            {
+              "operation": "export",
+              "edge": "after",
+              "syscall": "renamex_np",
+              "published": true,
+              "single_use_ticket_consumed": true,
+              "completion_receipt_missing": true,
+              "private_plaintext_residue": false
+            }
+          ]
+        }
+      },
+      {
+        "filesystem": "96 MiB HFS+ RAM disk",
+        "observations": {
+          "platform": "macOS-26.6.2-x86_64-i386-64bit",
+          "termination": "SIGKILL process group",
+          "cases_passed": 10,
+          "cases": [
+            {
+              "operation": "import",
+              "edge": "before",
+              "syscall": "renameat",
+              "published": false,
+              "orphan_ciphertext": 1,
+              "previous_evidence_verified": true,
+              "retry_verified": true
+            },
+            {
+              "operation": "import",
+              "edge": "after",
+              "syscall": "renameat",
+              "published": true,
+              "orphan_ciphertext": 0,
+              "previous_evidence_verified": true,
+              "retry_verified": false
+            },
+            {
+              "operation": "rotation",
+              "edge": "before",
+              "syscall": "renameat",
+              "new_generation_visible": false,
+              "original_id_and_digest_preserved": true,
+              "orphan_ciphertext": 1,
+              "key_generation_after_recovery": 2,
+              "retirement_complete": true
+            },
+            {
+              "operation": "rotation",
+              "edge": "after",
+              "syscall": "renameat",
+              "new_generation_visible": true,
+              "original_id_and_digest_preserved": true,
+              "orphan_ciphertext": 0,
+              "key_generation_after_recovery": 2,
+              "retirement_complete": true
+            },
+            {
+              "operation": "backup",
+              "edge": "before",
+              "syscall": "renameatx_np",
+              "published_before_termination": false,
+              "resumed": true,
+              "verified_backup_originals": 1,
+              "existing_destination_rejected": false
+            },
+            {
+              "operation": "backup",
+              "edge": "after",
+              "syscall": "renameatx_np",
+              "published_before_termination": true,
+              "resumed": false,
+              "verified_backup_originals": 1,
+              "existing_destination_rejected": true
+            },
+            {
+              "operation": "restore",
+              "edge": "before",
+              "syscall": "renameatx_np",
+              "published_before_termination": false,
+              "resumed": true,
+              "verified_backup_originals": 1,
+              "existing_destination_rejected": false
+            },
+            {
+              "operation": "restore",
+              "edge": "after",
+              "syscall": "renameatx_np",
+              "published_before_termination": true,
+              "resumed": false,
+              "verified_backup_originals": 1,
+              "existing_destination_rejected": true
+            },
+            {
+              "operation": "export",
+              "edge": "before",
+              "syscall": "renamex_np",
+              "published": false,
+              "single_use_ticket_consumed": true,
+              "completion_receipt_missing": true,
+              "private_plaintext_residue": true
+            },
+            {
+              "operation": "export",
+              "edge": "after",
+              "syscall": "renamex_np",
+              "published": true,
+              "single_use_ticket_consumed": true,
+              "completion_receipt_missing": true,
+              "private_plaintext_residue": false
+            }
+          ]
+        }
+      }
+    ],
+    "eval": {
+      "run_id": "eval-d79bd1d6-4e37-43c7-91ea-93c8bc3f76a2",
+      "suite_version": "1.4.0",
+      "active_policy_stage": "release",
+      "total": 10,
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "manifest": {
+      "algorithm": "sha256",
+      "path": ".state/citadel-crash-eval-current/artifact-manifest.json",
+      "verified_count": 8
+    },
+    "native_destination_collision": "existing bytes preserved",
+    "cli_original_export": "passed"
+  },
+  "limits": [
+    "Process termination only. Disk power loss and kernel recovery were outside this test.",
+    "Plaintext staging can remain if export stops before exclusive publication.",
+    "A consumed export authorization may lack a completion event."
+  ]
+}

@@ -200,6 +200,10 @@ Verify the Ollama startup message confirms that cloud features are disabled. App
 
 When attaching model-selected excerpts to a report, inspect the draft's Public question, model tag, approved payload digest, and linked originals. Compare each selected passage with the question before treating it as evidence. Existing drafts created before the question was recorded still open with their original references.
 
+## Interrupted original export
+
+If the process ends without a completion receipt, check the selected private destination before requesting another export. Verify an existing file against the SHA-256 digest in the reviewed request. The original authorization is already consumed when publication starts. If publication was interrupted before the destination appeared, look for an owner-only `.citadel-export-*` staging file in that directory and handle it according to the original's classification. The verified path uses exclusive rename on the tested macOS filesystem. [Crash evidence](../artifacts/publication-crash-verification.json), [Apple filesystem capability](https://developer.apple.com/documentation/foundation/urlresourcevalues/volumesupportsexclusiverenaming)
+
 ## Overwatch
 
 The [Overwatch exchange reference](overwatch.md) covers authenticated local transfer, protected review, evidence registration, and the legacy aggregate format.
