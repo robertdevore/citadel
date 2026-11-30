@@ -5,7 +5,7 @@ const classifications = ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED", "CI
 const viewTitles = {
   overview: "Command Center", vaults: "Vaults", compartments: "Compartments", documents: "Documents",
   search: "Search", analyst: "Analyst", intelligence: "Intelligence", evidence: "Evidence", graph: "Graph",
-  timeline: "Timeline", dossiers: "Dossiers", notebook: "Notebook", missions: "Missions", firewall: "Firewall",
+  timeline: "Timeline", board: "Intelligence Board", dossiers: "Dossiers", notebook: "Notebook", missions: "Missions", firewall: "Firewall",
   activity: "Activity", automation: "Automation", terminal: "Terminal", courier: "Courier",
   recovery: "Recovery", diagnostics: "Diagnostics", settings: "Settings",
 };
@@ -23,6 +23,7 @@ let transportOffline = false;
 let intelligenceKind = "claim";
 let generation = 0;
 let editorMode = "record";
+let editorPrevious = "";
 let pending = false;
 let idle;
 let idleDeadline = 0;
@@ -127,6 +128,7 @@ function lock() {
   clearTimeout(idle);
   idleDeadline = 0;
   byId("editor").close();
+  editorPrevious = "";
   byId("layout-editor").close();
   byId("layout-editor").replaceChildren();
   for (const form of document.querySelectorAll("form")) form.reset();
@@ -392,7 +394,10 @@ async function inspect(id) {
       await api("evidence-verify", { compartment: byId("compartment").value, id });
       if (marker === generation) notice("Original verified.");
     }));
-    article.append(verify);
+    const controls = element("div", undefined, "actions record-actions");
+    controls.append(verify, action("Import text version", () => openEditor("text", item)),
+      action("Import file version", () => openEditor("file", item)));
+    article.append(controls);
   }
   byId("results").querySelector(".record-view")?.remove();
   byId("results").prepend(article);
@@ -817,6 +822,14 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
     await showTerminal(compartment, marker, results);
     return;
   }
+  if (view === "graph" || view === "timeline") {
+    await showVisualization(results, compartment, view === "graph" ? "relationships" : "timeline", marker);
+    return;
+  }
+  if (view === "board") {
+    await showBoard(results, compartment, marker);
+    return;
+  }
 
   let result;
   const output = [];
@@ -829,17 +842,6 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   } else if (view === "search" && query) {
     result = await retrieveSearch(query, compartment, mode, offset);
     for (const item of result.hits) output.push(row(item, item.excerpt));
-  } else if (view === "graph") {
-    result = await api("graph", { compartment });
-    const labels = new Map(result.nodes.map(node => [node.id, node.title]));
-    for (const edge of result.edges) {
-      const relation = edge.details;
-      output.push(row(edge, labels.get(relation.from) + " → " + relation.relation + " → " + labels.get(relation.to)));
-    }
-    for (const node of result.nodes) output.push(row(node));
-  } else if (view === "timeline") {
-    result = await api("timeline", { compartment });
-    for (const event of result.events) output.push(row(event, event.date));
   } else if (view === "search") {
     results.append(element("p", "Enter a query to search the selected compartment.", "muted"));
     return;
@@ -885,10 +887,16 @@ byId("search").addEventListener("submit", event => {
   });
 });
 
-function openEditor(mode) {
+function openEditor(mode, previous) {
   editorMode = mode;
+  editorPrevious = previous?.id ?? "";
   byId("editor-form").reset();
   byId("editor-title").textContent = { record: "New record", text: "Import text", file: "Import file" }[mode];
+  if (previous) {
+    byId("editor-title").textContent = mode === "file" ? "Import new file version" : "Import new text version";
+    byId("title").value = previous.title.slice(0, 80);
+    byId("classification").value = previous.classification;
+  }
   byId("record-kind").hidden = mode !== "record";
   byId("editor-text").hidden = mode === "file";
   byId("editor-file").hidden = mode !== "file";
@@ -916,6 +924,7 @@ byId("add-document").addEventListener("click", () => openEditor("text"));
 byId("add-file").addEventListener("click", () => openEditor("file"));
 byId("add-record").addEventListener("click", () => openEditor("record"));
 byId("close-editor").addEventListener("click", () => byId("editor").close());
+byId("editor").addEventListener("close", () => { editorPrevious = ""; });
 byId("editor-form").addEventListener("submit", event => {
   event.preventDefault();
   run(async () => {
@@ -925,6 +934,7 @@ byId("editor-form").addEventListener("submit", event => {
       title: byId("title").value,
       classification: Number(byId("classification").value),
     };
+    if (editorPrevious) fields.previous_revision = editorPrevious;
     const body = byId("body").value;
     if (editorMode === "file") {
       const file = byId("document-file").files[0];

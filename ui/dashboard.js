@@ -133,7 +133,7 @@ function panelFor(configuration, data, marker) {
       ["Recovery credential", vault.recovery_enabled ? "Configured" : "Not configured"]]));
   } else if (id === "graph") {
     pane.append(facts([["Entities", scope.counts.entity ?? 0], ["Relationships", scope.counts.relationship ?? 0]]),
-      action("Open graph", () => navigate("graph")));
+      action("Open graph", () => navigate("graph")), action("Open board", () => navigate("board")));
   }
   return pane;
 }
