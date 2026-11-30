@@ -49,6 +49,8 @@ async function api(operation, fields = {}, access = session) {
 async function run(work) {
   if (pending) return;
   pending = true;
+  const compartmentControl = byId("compartment");
+  compartmentControl.disabled = true;
   notice("");
   try {
     await work();
@@ -56,6 +58,7 @@ async function run(work) {
   } catch (error) {
     notice(error.message);
   } finally {
+    compartmentControl.disabled = false;
     pending = false;
   }
 }
