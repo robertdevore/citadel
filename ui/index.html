@@ -8,18 +8,21 @@
   <script defer src="/app.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#view-title" id="skip-workspace" hidden>Skip to workspace</a>
   <header class="topbar">
     <a href="/" class="brand"><span class="mark" aria-hidden="true"></span>CITADEL</a>
     <div class="status"><span id="network">LOCAL</span><span id="lock-state">LOCKED</span></div>
-    <button id="cancel-search" class="quiet" type="button" hidden>Cancel search</button>
-    <button id="lockdown" type="button" class="quiet" disabled>Lock down vault</button>
-    <button id="lock" type="button" class="quiet" disabled>Lock</button>
+    <div class="top-actions">
+      <button id="cancel-search" class="quiet" type="button" hidden>Cancel search</button>
+      <button id="lock" class="quiet" type="button" disabled>Lock</button>
+      <button id="lockdown" class="emergency" type="button" disabled>Lock down vault</button>
+    </div>
   </header>
   <main>
     <section id="access" class="access">
       <div>
-        <h1>Intelligence<br>without exposure.</h1>
-        <p>Unlock a vault to examine evidence, search documents, and build a picture from your sources.</p>
+        <h1>Intelligence workstation</h1>
+        <p>Unlock your vault to work with compartment records and evidence.</p>
       </div>
       <div class="panel">
         <form id="unlock">
@@ -47,10 +50,10 @@
 
     <section id="workstation" class="workstation" hidden>
       <aside class="sidebar">
-        <h2 id="vault-title"></h2>
+        <div class="scope-switch">
         <label for="compartment">Compartment</label>
         <select id="compartment"></select>
-        <details>
+        <details id="compartment-setup">
           <summary>Create compartment</summary>
           <form id="create-compartment">
             <label for="compartment-name">Name</label>
@@ -63,17 +66,54 @@
             <button type="submit">Add compartment</button>
           </form>
         </details>
-        <nav aria-label="Workstation">
-          <button type="button" data-view="records" aria-current="page">Records</button>
-          <button type="button" data-view="graph">Relationships</button>
-          <button type="button" data-view="timeline">Timeline</button>
-          <button type="button" data-view="activity">Activity</button>
-          <button type="button" data-view="terminal">Terminal</button>
+        </div>
+        <button id="nav-toggle" class="nav-toggle quiet" type="button"
+          aria-controls="workstation-nav" aria-expanded="false">Modules</button>
+        <nav id="workstation-nav" aria-label="Workstation">
+          <div class="nav-group">
+            <p>Workspace</p>
+            <button type="button" data-view="overview" aria-current="page"><span aria-hidden="true">◈</span>Command Center</button>
+            <button type="button" data-view="vaults"><span aria-hidden="true">□</span>Vaults</button>
+            <button type="button" data-view="compartments"><span aria-hidden="true">▤</span>Compartments</button>
+            <button type="button" data-view="documents"><span aria-hidden="true">▧</span>Documents</button>
+            <button type="button" data-view="search" aria-label="Open search"><span aria-hidden="true">⌕</span>Search</button>
+          </div>
+          <div class="nav-group">
+            <p>Analysis</p>
+            <button type="button" data-view="analyst"><span aria-hidden="true">◇</span>Analyst</button>
+            <button type="button" data-view="intelligence"><span aria-hidden="true">▦</span>Intelligence</button>
+            <button type="button" data-view="evidence"><span aria-hidden="true">□</span>Evidence</button>
+            <button type="button" data-view="graph"><span aria-hidden="true">⋈</span>Graph</button>
+            <button type="button" data-view="timeline"><span aria-hidden="true">≡</span>Timeline</button>
+            <button type="button" data-view="dossiers"><span aria-hidden="true">▤</span>Dossiers</button>
+            <button type="button" data-view="notebook"><span aria-hidden="true">▧</span>Notebook</button>
+            <button type="button" data-view="missions"><span aria-hidden="true">◈</span>Missions</button>
+          </div>
+          <div class="nav-group">
+            <p>Operations</p>
+            <button type="button" data-view="firewall"><span aria-hidden="true">▣</span>Firewall</button>
+            <button type="button" data-view="activity"><span aria-hidden="true">≡</span>Activity</button>
+            <button type="button" data-view="automation"><span aria-hidden="true">⋈</span>Automation</button>
+            <button type="button" data-view="terminal"><span aria-hidden="true">›_</span>Terminal</button>
+            <button type="button" data-view="courier"><span aria-hidden="true">↗</span>Courier</button>
+            <button type="button" data-view="recovery"><span aria-hidden="true">□</span>Recovery</button>
+            <button type="button" data-view="diagnostics"><span aria-hidden="true">◇</span>Diagnostics</button>
+            <button type="button" data-view="settings"><span aria-hidden="true">▤</span>Settings</button>
+          </div>
         </nav>
       </aside>
       <div class="workspace">
+        <dl class="context-strip" aria-label="Current security context">
+          <div><dt>Vault</dt><dd id="vault-title"></dd></div>
+          <div><dt>Compartment</dt><dd id="context-compartment"></dd></div>
+          <div><dt>Classification</dt><dd id="scope" class="classification"></dd></div>
+          <div><dt>AI policy</dt><dd id="context-provider"></dd></div>
+          <div><dt>Jobs due</dt><dd id="context-jobs"></dd></div>
+          <div><dt>Approvals</dt><dd id="context-approvals"></dd></div>
+          <div><dt>Original storage</dt><dd id="context-storage"></dd></div>
+        </dl>
         <header class="workspace-header">
-          <div><p id="scope" class="mono"></p><h1 id="view-title">Records</h1></div>
+          <div><h1 id="view-title" tabindex="-1">Command Center</h1></div>
           <div id="write-controls" class="actions">
             <button id="add-record" type="button" class="quiet">New record</button>
             <button id="add-document" type="button">Import text</button>

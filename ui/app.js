@@ -2,13 +2,25 @@
 
 const byId = id => document.getElementById(id);
 const classifications = ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED", "CITADEL"];
-const viewTitles = { records: "Records", graph: "Relationships", timeline: "Timeline", activity: "Activity",
-  terminal: "Terminal" };
+const viewTitles = {
+  overview: "Command Center", vaults: "Vaults", compartments: "Compartments", documents: "Documents",
+  search: "Search", analyst: "Analyst", intelligence: "Intelligence", evidence: "Evidence", graph: "Graph",
+  timeline: "Timeline", dossiers: "Dossiers", notebook: "Notebook", missions: "Missions", firewall: "Firewall",
+  activity: "Activity", automation: "Automation", terminal: "Terminal", courier: "Courier",
+  recovery: "Recovery", diagnostics: "Diagnostics", settings: "Settings",
+};
+const preferences = { density: ["comfortable", "compact"], motion: ["system", "reduced"] };
+const scopedFields = ["vault-title", "context-compartment", "scope", "context-provider",
+  "context-jobs", "context-approvals", "context-storage"];
 let token = location.hash.slice(1);
 history.replaceState(null, "", "/");
 
 let session = null;
-let view = "records";
+let view = "overview";
+let compartmentOptions = [];
+let displayedScope = null;
+let transportOffline = false;
+let intelligenceKind = "claim";
 let generation = 0;
 let editorMode = "record";
 let pending = false;
@@ -31,6 +43,29 @@ function element(tag, text, className) {
   if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
   return node;
+}
+
+function setPreference(key, value, save) {
+  if (!preferences[key].includes(value)) value = preferences[key][0];
+  document.body.dataset[key] = value;
+  if (save) {
+    try { localStorage.setItem("citadel-" + key, value); } catch {}
+  }
+}
+
+function expandNavigation(expanded) {
+  byId("nav-toggle").setAttribute("aria-expanded", String(expanded));
+  byId("workstation-nav").parentElement.dataset.nav = expanded ? "expanded" : "collapsed";
+}
+
+byId("nav-toggle").addEventListener("click", event => {
+  expandNavigation(event.currentTarget.getAttribute("aria-expanded") !== "true");
+});
+
+for (const key of Object.keys(preferences)) {
+  let value;
+  try { value = localStorage.getItem("citadel-" + key); } catch {}
+  setPreference(key, value, false);
 }
 
 function resetIdle() {
@@ -61,6 +96,7 @@ async function api(operation, fields = {}, access = session, signal) {
 async function run(work) {
   if (pending) return;
   pending = true;
+  const previousFocus = document.activeElement;
   const accessPanel = byId("access");
   const workstation = byId("workstation");
   accessPanel.inert = true;
@@ -75,6 +111,8 @@ async function run(work) {
     accessPanel.inert = false;
     workstation.inert = false;
     pending = false;
+    if (document.activeElement === document.body && previousFocus?.isConnected &&
+        previousFocus.getClientRects().length && !previousFocus.disabled) previousFocus.focus();
   }
 }
 
@@ -84,14 +122,22 @@ function lock() {
   sessionRequests = new AbortController();
   activeSearch?.abort();
   session = null;
+  compartmentOptions = [];
+  displayedScope = null;
   clearTimeout(idle);
   idleDeadline = 0;
   byId("editor").close();
   for (const form of document.querySelectorAll("form")) form.reset();
   byId("results").replaceChildren();
   byId("compartment").replaceChildren();
-  byId("vault-title").textContent = "";
-  byId("scope").textContent = "";
+  for (const id of scopedFields) {
+    byId(id).textContent = "";
+    byId(id).removeAttribute("title");
+  }
+  delete byId("scope").dataset.level;
+  byId("skip-workspace").hidden = true;
+  expandNavigation(false);
+  byId("compartment-setup").open = false;
   byId("workstation").hidden = true;
   byId("access").hidden = false;
   byId("lock-state").textContent = "LOCKED";
@@ -102,6 +148,10 @@ function lock() {
 }
 byId("lock").addEventListener("click", lock);
 byId("cancel-search").addEventListener("click", () => activeSearch?.abort());
+byId("skip-workspace").addEventListener("click", event => {
+  event.preventDefault();
+  byId("view-title").focus();
+});
 window.addEventListener("pagehide", lock);
 
 function revokeWorkstation() {
@@ -117,7 +167,9 @@ async function refreshProtection() {
   const status = await api("protection-status", {}, null);
   idleMillis = status.idle_seconds * 1000;
   lockOnHidden = status.lock_on_hidden;
-  byId("network").textContent = status.offline ? "OFFLINE" : "LOCAL";
+  transportOffline = status.offline;
+  byId("network").textContent = transportOffline ? "OFFLINE" : "LOCAL LINKS";
+  if (displayedScope) byId("context-provider").textContent = providerCaption(displayedScope);
 }
 
 async function checkProtection() {
@@ -181,7 +233,7 @@ async function openVault(vault, passphrase) {
   if (marker !== generation) return;
   session = access;
   resetIdle();
-  view = "records";
+  view = "overview";
   byId("passphrase").value = "";
   try {
     await compartments();
@@ -192,6 +244,7 @@ async function openVault(vault, passphrase) {
   if (session !== access) return;
   byId("vault-title").textContent = info.name;
   byId("workstation").hidden = false;
+  byId("skip-workspace").hidden = false;
   byId("access").hidden = true;
   byId("lock-state").textContent = "UNLOCKED";
   byId("lock").disabled = false;
@@ -226,6 +279,7 @@ async function compartments(preferred) {
   const { compartments: items } = await api("compartments");
   if (marker !== generation) return;
   selected.replaceChildren();
+  compartmentOptions = items;
   for (const item of items) {
     const option = element("option", item.name + (item.locked ? " (locked)" : ""));
     option.value = item.id;
@@ -250,6 +304,7 @@ byId("create-compartment").addEventListener("submit", event => {
     });
     if (!session) return;
     event.target.reset();
+    byId("compartment-setup").open = false;
     await compartments(result.id);
   });
 });
@@ -276,10 +331,14 @@ function row(item, description = "", clickable = true, classification = true) {
   else title.textContent = item.title;
   if (clickable) {
     title.type = "button";
-    title.addEventListener("click", () => run(() => inspect(item.id)));
+    title.addEventListener("click", () => run(() => inspect(item.id)).then(() => {
+      byId("results").querySelector(".record-view h2")?.focus();
+    }));
   }
   const tag = classification ? classifications[item.classification] + " · " + item.kind : item.kind;
-  line.append(title, element("span", tag, "tag"));
+  const label = element("span", tag, "tag");
+  if (classification) label.dataset.level = item.classification;
+  line.append(title, label);
   if (description && item.field !== "title") {
     const excerpt = element("p");
     renderMarks(excerpt, description, item.highlights);
@@ -290,10 +349,20 @@ function row(item, description = "", clickable = true, classification = true) {
 
 async function inspect(id) {
   const marker = generation;
-  const item = await api("inspect", { compartment: byId("compartment").value, id });
+  const item = await api("inspect", { compartment: byId("compartment").value, id, include_model: true });
   if (marker !== generation) return;
   const article = element("article", undefined, "record-view");
-  article.append(element("h2", item.title), element("p", item.body || "No text available."));
+  const heading = element("h2", item.title);
+  heading.tabIndex = -1;
+  article.append(heading);
+  if (item.model) {
+    const { content_class: kind, provenance, revision } = item.model;
+    const meta = element("div", undefined, "record-model");
+    meta.append(element("span", caption(kind)), element("span", caption(provenance?.origin ?? "Unknown origin")));
+    if (revision) meta.append(element("span", "Revision " + revision.ordinal));
+    article.append(meta);
+  }
+  article.append(element("p", item.body || "No text available."));
   if (item.object) {
     article.append(element("p", "SHA-256 " + item.object.sha256, "mono"));
     const processing = item.details?.processing;
@@ -502,25 +571,268 @@ async function showTerminal(compartment, marker, target) {
   });
 }
 
+function caption(value) {
+  const text = String(value).replaceAll("-", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function sizeLabel(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KiB";
+  return (bytes / 1048576).toFixed(1) + " MiB";
+}
+
+function providerCaption(scope) {
+  if (transportOffline) return "Offline";
+  return scope.model_enabled ? "Local permitted" : "Disabled";
+}
+
+function showContext(data) {
+  displayedScope = data.compartment;
+  const scope = data.compartment;
+  const values = [data.vault.name, scope?.name ?? "No selection",
+    scope ? classifications[scope.classification] : "—", scope ? providerCaption(scope) : "—",
+    scope?.workflows_due ?? "—", scope?.pending_count ?? "—",
+    scope ? sizeLabel(scope.original_bytes) : "—"];
+  for (const [index, id] of scopedFields.entries()) {
+    byId(id).textContent = values[index];
+    byId(id).title = values[index];
+  }
+  if (scope) byId("scope").dataset.level = scope.classification;
+  else delete byId("scope").dataset.level;
+}
+
+function section(title) {
+  const pane = element("section", undefined, "panel section-panel");
+  pane.append(element("h2", title));
+  return pane;
+}
+
+function facts(entries) {
+  const list = element("dl", undefined, "detail-grid");
+  for (const [title, value] of entries) list.append(element("dt", title), element("dd", value));
+  return list;
+}
+
+function action(text, callback) {
+  const button = element("button", text, "quiet");
+  button.type = "button";
+  button.addEventListener("click", callback);
+  return button;
+}
+
+function populateRows(target, items, empty) {
+  target.append(...(items.length ? items : [element("p", empty, "muted")]));
+}
+
+function navigate(next) {
+  return run(async () => {
+    view = next;
+    await render();
+  }).then(() => {
+    if (session && view === next) {
+      expandNavigation(false);
+      byId("view-title").focus();
+    }
+  });
+}
+
+function showOverview(target, scope) {
+  const dashboard = element("div", undefined, "dashboard");
+  const metrics = element("dl", undefined, "metrics");
+  const intelligence = ["claim", "finding", "hypothesis", "gap"].reduce((sum, kind) => sum + (scope.counts[kind] ?? 0), 0);
+  for (const [label, value] of [["Records", scope.total], ["Documents", scope.counts.document ?? 0],
+    ["Intelligence records", intelligence], ["Pending approvals", scope.pending_count]]) {
+    const pair = element("div", undefined, "metric");
+    const reading = element("dd", value.toLocaleString());
+    if (label === "Pending approvals" && value > 0) reading.dataset.emphasis = "true";
+    pair.append(element("dt", label), reading);
+    metrics.append(pair);
+  }
+  const columns = element("div", undefined, "dashboard-detail");
+  const recent = section("Recent records");
+  populateRows(recent, scope.recent.map(item => row(item, new Date(item.created_ms).toLocaleString())),
+    "This compartment has no records.");
+  const activity = section("Recent compartment activity");
+  populateRows(activity, scope.activity.map(item => row({ title: item.action, kind: "#" + item.sequence },
+    new Date(item.timestamp_ms).toLocaleString(), false, false)), "No recorded activity in this compartment.");
+  columns.append(recent, activity);
+  dashboard.append(metrics, columns);
+  target.append(dashboard);
+}
+
+function showCompartments(target, selected) {
+  const pane = section("Vault compartments");
+  if (!compartmentOptions.length) {
+    pane.append(element("p", "Create a compartment to start organizing records.", "muted"),
+      action("Open compartment form", () => {
+        byId("compartment-setup").open = true;
+        byId("compartment-name").focus();
+      }));
+  }
+  for (const item of compartmentOptions) {
+    const line = element("div", undefined, "row");
+    const actions = element("div", undefined, "row-actions");
+    const label = element("span", classifications[item.classification], "tag");
+    label.dataset.level = item.classification;
+    actions.append(label);
+    if (item.id !== selected && !item.locked) {
+      actions.append(action("Select", () => run(async () => {
+        byId("compartment").value = item.id;
+        await render();
+      })));
+    }
+    const toggle = item.locked ? "Unlock compartment" : "Lock compartment";
+    actions.append(action(toggle, () => run(async () => {
+      await api(item.locked ? "compartment-unlock" : "compartment-lock", { compartment: item.id });
+      await compartments(item.locked ? item.id : selected);
+    })));
+    line.append(element("strong", item.name + (item.locked ? " · Locked" : "")), actions);
+    pane.append(line);
+  }
+  target.append(pane);
+}
+
+function showSettings(target) {
+  const pane = section("Display preferences");
+  const form = element("form");
+  for (const [key, options] of Object.entries(preferences)) {
+    const label = element("label", key === "motion" ? "Motion" : "Interface density");
+    const select = element("select");
+    select.id = "preference-" + key;
+    label.htmlFor = select.id;
+    for (const value of options) {
+      const option = element("option", caption(value));
+      option.value = value;
+      select.append(option);
+    }
+    select.value = document.body.dataset[key];
+    select.addEventListener("change", () => setPreference(key, select.value, true));
+    form.append(label, select);
+  }
+  pane.append(form);
+  target.append(pane);
+}
+
+function showAnalyst(target, scope, marker) {
+  const pane = section("Local source lookup");
+  pane.append(element("p", "Provider policy · " + providerCaption(scope), "muted"));
+  const form = element("form", undefined, "search");
+  const input = element("input");
+  input.type = "search";
+  input.id = "source-query";
+  input.required = true;
+  input.maxLength = 300;
+  input.placeholder = "Find source excerpts";
+  const label = element("label", "Source query", "visually-hidden");
+  label.htmlFor = input.id;
+  const submit = element("button", "Find sources");
+  submit.type = "submit";
+  const output = element("div");
+  form.append(label, input, submit);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      const lookup = await api("analyst-sources", { compartment: scope.id, query: input.value.trim(), limit: 12 });
+      if (marker !== generation) return;
+      output.replaceChildren();
+      populateRows(output, lookup.sources.map(hit => row(hit, hit.excerpt)), "No matching source excerpts.");
+    });
+  });
+  pane.append(form, output);
+  target.append(pane);
+}
+
+async function administration(target, data, marker) {
+  const scope = data.compartment;
+  const vault = data.vault;
+  if (view === "settings") { showSettings(target); return true; }
+  if (view === "compartments") { showCompartments(target, scope?.id); return true; }
+  if (view === "vaults") {
+    const list = await api("vault-list", {}, null);
+    if (marker !== generation) return true;
+    const pane = section("Available vaults");
+    for (const id of list.vaults) {
+      const line = element("div", undefined, "row");
+      line.append(element("strong", id === vault.id ? vault.name : id));
+      if (id === vault.id) line.append(element("span", "Current vault", "tag"));
+      else line.append(action("Switch vault", () => {
+        lock();
+        run(async () => {
+          await vaults();
+          byId("vault").value = id;
+        }).then(() => byId("passphrase").focus());
+      }));
+      pane.append(line);
+    }
+    target.append(pane);
+    return true;
+  }
+  if (view === "courier") {
+    const identity = await api("courier-identity");
+    if (marker !== generation) return true;
+    const pane = section("Public exchange identity");
+    pane.append(facts([["Recipient", identity.destination], ["Signing key", identity.signing_key]]));
+    target.append(pane);
+    return true;
+  }
+  if (view === "recovery" || view === "diagnostics") {
+    const pane = section(view === "recovery" ? "Vault recovery status" : "Local runtime status");
+    const rows = [["Storage format", "v" + vault.storage_format],
+      ["Recovery credential", vault.recovery_enabled ? "Configured" : "Not configured"]];
+    if (view === "diagnostics") rows.push(["API transport", "Loopback"], ["Connection policy", transportOffline ? "Offline" : "Local"]);
+    if (scope) rows.push(["Selected originals", sizeLabel(scope.original_bytes)]);
+    pane.append(facts(rows));
+    if (view === "recovery") pane.append(element("p", "Backup verification and restore are available through the CLI.", "muted"));
+    else if (scope) pane.append(action("Open Terminal", () => navigate("terminal")));
+    target.append(pane);
+    return true;
+  }
+  return false;
+}
+
 async function render(query, offset = 0, mode = byId("search-mode").value) {
   if (!session) return;
   const marker = ++generation;
   const current = byId("compartment");
-  const selected = current.selectedOptions[0];
   const compartment = current.value;
-  const scope = byId("scope");
-  scope.textContent = selected ? classifications[selected.dataset.level] : "";
   byId("view-title").textContent = query ? "Search results" : viewTitles[view];
-  byId("write-controls").hidden = view !== "records" || !compartment;
-  byId("search").hidden = view !== "records" || !compartment;
+  const quick = ["overview", "documents", "search"].includes(view);
+  byId("write-controls").hidden = !compartment || !(quick || ["notebook", "intelligence", "missions", "dossiers"].includes(view));
+  byId("search").hidden = !quick || !compartment;
   for (const button of document.querySelectorAll("[data-view]")) {
     if (button.dataset.view === view) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
   const results = byId("results");
   results.replaceChildren();
+  const data = await api("workstation-overview", { compartment });
+  if (marker !== generation) return;
+  showContext(data);
+  if (await administration(results, data, marker)) return;
   if (!compartment && view !== "activity") {
-    results.append(element("p", "Create or unlock a compartment to begin."));
+    const pane = section("No compartment selected");
+    pane.append(element("p", "Select an unlocked compartment to see its records and approvals.", "muted"),
+      action("Manage compartments", () => navigate("compartments")));
+    results.append(pane);
+    return;
+  }
+  const scope = data.compartment;
+  if (view === "overview") { showOverview(results, scope); return; }
+  if (view === "analyst") { showAnalyst(results, scope, marker); return; }
+  if (view === "firewall") {
+    const pane = section("Pending authorization reviews");
+    populateRows(pane, scope.pending.map(item => row({ title: caption(item.operation), kind: item.id },
+      "Expires " + new Date(item.expires_ms).toLocaleTimeString(), false, false)), "No pending authorizations.");
+    results.append(pane);
+    return;
+  }
+  if (view === "automation") {
+    const pane = section("Configured workflows");
+    populateRows(pane, scope.workflows.map(job => row({ title: job.name, kind: caption(job.state) },
+      caption(job.workflow) + (job.last_status ? " · Last run " + caption(job.last_status) : ""), false, false)),
+    "No workflows configured for this compartment.");
+    results.append(pane);
     return;
   }
   if (view === "terminal") {
@@ -536,7 +848,7 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
       const stamp = new Date(entry.timestamp_ms).toLocaleString();
       output.push(row({ title: entry.action, kind: "#" + entry.sequence }, stamp, false, false));
     }
-  } else if (query) {
+  } else if (view === "search" && query) {
     result = await retrieveSearch(query, compartment, mode, offset);
     for (const item of result.hits) output.push(row(item, item.excerpt));
   } else if (view === "graph") {
@@ -550,25 +862,49 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   } else if (view === "timeline") {
     result = await api("timeline", { compartment });
     for (const event of result.events) output.push(row(event, event.date));
+  } else if (view === "search") {
+    results.append(element("p", "Enter a query to search the selected compartment.", "muted"));
+    return;
   } else {
-    result = await api("records", { compartment, limit: 100 });
+    const kinds = { documents: "document", evidence: "document", dossiers: "dossier",
+      notebook: "note", missions: "mission", intelligence: intelligenceKind };
+    result = await api("records", { compartment, kind: kinds[view], limit: 100 });
     for (const item of result.records) output.push(row(item));
   }
   if (marker !== generation) return;
   results.replaceChildren(...(output.length ? output : [element("p", "No matching records.")]));
+  if (view === "intelligence") {
+    const label = element("label", "Intelligence type");
+    const select = element("select");
+    select.id = "intelligence-kind";
+    label.htmlFor = select.id;
+    for (const kind of ["claim", "finding", "hypothesis", "gap", "entity"]) {
+      const option = element("option", caption(kind));
+      option.value = kind;
+      select.append(option);
+    }
+    select.value = intelligenceKind;
+    select.addEventListener("change", () => {
+      intelligenceKind = select.value;
+      run(() => render()).then(() => byId("intelligence-kind")?.focus());
+    });
+    const filter = element("div", undefined, "view-filter");
+    filter.append(label, select);
+    results.prepend(filter);
+  }
   if (query && result.total > result.limit) results.append(searchPaging(result, query, mode));
 }
 
 byId("compartment").addEventListener("change", () => run(() => render()));
 for (const button of document.querySelectorAll("[data-view]")) {
-  button.addEventListener("click", () => run(() => {
-    view = button.dataset.view;
-    return render();
-  }));
+  button.addEventListener("click", () => navigate(button.dataset.view));
 }
 byId("search").addEventListener("submit", event => {
   event.preventDefault();
-  run(() => render(byId("query").value.trim()));
+  run(() => {
+    view = "search";
+    return render(byId("query").value.trim());
+  });
 });
 
 function openEditor(mode) {
@@ -625,6 +961,7 @@ byId("editor-form").addEventListener("submit", event => {
     if (marker !== generation) return;
     event.target.reset();
     byId("editor").close();
+    if (editorMode !== "record") view = "documents";
     await render();
   });
 });

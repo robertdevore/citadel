@@ -8,6 +8,14 @@ The optional listener is `127.0.0.1:8787` by default. `POST /api/v1/operations` 
 
 Browser operations cover vault creation and access, compartment creation and lock state, record creation and inspection, search, pasted text and selected-file import, source-part inspection, graph and timeline lists, retrieval, activity, and evidence verification. Backup, restoration, Courier, import by filesystem path, original export, signed checkpoints, and provider transport use explicit CLI operations.
 
+### Command Center
+
+The command center opens after vault unlock. Selecting a compartment updates its classification, indexed context, pending approvals, jobs due, and original-byte usage. Its cards and recent activity contain data only from the selected compartment. Documents, Evidence, and the record inspector use the existing protected records. The inspector also shows versioned provenance and revision metadata.
+
+Use Vaults to switch credentials and Compartments to select or lock a scope. The Firewall lists current review IDs and expiry times. Automation shows the configured workflows and their recorded status. Analyst offers local source lookup and shows policy for the model connection. Provider execution and automation changes still use their approved CLI workflows. Courier displays the vault’s public exchange identity. Recovery displays the configured recovery state.
+
+Settings applies compact or comfortable spacing and supports system or reduced motion. Only these display preferences persist in browser storage. Use the skip link or keyboard-activated navigation to move focus into the workspace. At narrow widths the Modules button opens navigation. Locking clears the protected panels and status text. Lock down vault is available from the top bar.
+
 | Operations | Arguments beyond the common fields |
 |---|---|
 | `vault-create`, `vault-list`, `vault-info`, `vault-rename`, `vault-archive`, `vault-unarchive` | `name` on create or rename. List returns opaque IDs. |

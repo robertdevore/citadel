@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Desktop-oriented command center with scoped status, 21 module views, and accessible display preferences.
 - Versioned information views for record lineage, source provenance, policy, workflows, exchange, and backup receipts.
 - Vault storage validation, configurable record and original-byte quotas, reviewed retention, and authenticated ciphertext compaction.
 - Versioned encrypted backup manifests, resumable staging, backup health checks, and recovery rehearsals in a separate root.

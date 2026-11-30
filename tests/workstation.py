@@ -145,6 +145,52 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["result"]["body"], "Verified upload")
 
+    def test_command_center_overview_projects_only_selected_compartment(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic scoped overview passphrase"}
+
+        def result(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = result("vault-create", name="Synthetic scope fixture")["vault"]
+        public = result("compartment-create", name="Research", classification=0)["id"]
+        restricted = result("compartment-create", name="Restricted evidence", classification=3)["id"]
+        document = result("import-text", compartment=public, title="Selected title", source="Sampled material")
+        result("import-text", compartment=restricted, title="Other scope title", source="Other scope original")
+
+        def cli(operation, **fields):
+            request = {"operation": operation, **access, **fields}
+            response = subprocess.run([REPO / "citadel", "request"], text=True, capture_output=True, check=True,
+                                      input=json.dumps(request) + "\n",
+                                      env={**os.environ, "CITADEL_HOME": self.tmp.name})
+            return json.loads(response.stdout)["result"]
+
+        ticket = cli("export-propose", compartment=public, id=document["id"], destination="local-stdout")
+        cli("automation-create", compartment=public, workflow="duplicate-detection", name="Real due workflow",
+            interval_ms=60000, start_ms=int(time.time() * 1000), enabled=True, confirmed=True)
+        overview = result("workstation-overview", compartment=public)
+        self.assertEqual(overview["compartment"]["total"], 1)
+        self.assertEqual(overview["compartment"]["original_bytes"], len("Sampled material"))
+        self.assertEqual(overview["compartment"]["recent"][0]["title"], "Selected title")
+        self.assertEqual(overview["compartment"]["pending_count"], 1)
+        self.assertEqual(overview["compartment"]["pending"][0]["id"], ticket["id"])
+        self.assertNotIn("preview", overview["compartment"]["pending"][0])
+        self.assertNotIn("destination", overview["compartment"]["pending"][0])
+        self.assertEqual(overview["compartment"]["workflows_due"], 1)
+        self.assertEqual(overview["compartment"]["workflows"][0]["name"], "Real due workflow")
+        self.assertNotIn("Other scope", json.dumps(overview))
+        self.assertIsNone(result("workstation-overview")["compartment"])
+        inspected = result("inspect", compartment=public, id=document["id"], include_model=True)
+        self.assertEqual(inspected["model"]["content_class"], "derived")
+        self.assertEqual(inspected["model"]["provenance"]["origin"], "operator-import")
+        self.assertEqual(set(result("courier-identity")), {"destination", "signing_key"})
+        result("compartment-lock", compartment=restricted)
+        query = {"operation": "workstation-overview", "compartment": restricted, **access}
+        self.assertEqual(self.post(query, **bearer)[0], 400)
+        self.assertEqual(self.post(query)[0], 403)
+
     def test_terminal_rejects_shell_backup_and_cross_surface_approval(self):
         bearer = {"Authorization": "Bearer " + self.token}
         auth = {"passphrase": "synthetic terminal access passphrase"}
@@ -201,6 +247,72 @@ class WorkstationTests(unittest.TestCase):
         status, _, body = self.post(run, **bearer)
         self.assertEqual(status, 200, body)
         self.assertEqual(json.loads(body)["result"]["status"], "completed")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_command_center_navigation_preferences_and_scope_cleanup(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        valid = {"Authorization": "Bearer " + self.token}
+        credentials = {"passphrase": "synthetic command center passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **credentials, **fields}, **valid)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        credentials["vault"] = call("vault-create", name="Synthetic Command Vault")["vault"]
+        selected = call("compartment-create", name="Research Alpha", classification=2)["id"]
+        other = call("compartment-create", name="Research Beta", classification=3)["id"]
+        call("import-text", compartment=selected, title="Calibrated fixture", source="Observed calibration")
+        call("import-text", compartment=other, title="Unselected fixture", source="Other compartment record")
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            context = browser.new_context(viewport={"width": 1280, "height": 820}, reduced_motion="reduce")
+            page = context.new_page()
+            page.goto(self.url)
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(credentials["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            expect(page.locator("#lock-state")).to_have_text("UNLOCKED")
+            page.locator("#compartment").select_option(selected)
+            expect(page.locator("#context-compartment")).to_have_text("Research Alpha")
+            expect(page.locator("#scope")).to_have_text("CONFIDENTIAL")
+            expect(page.get_by_role("heading", name="Recent records", exact=True)).to_be_visible()
+            expect(page.get_by_text("Calibrated fixture", exact=True)).to_be_visible()
+            expect(page.get_by_text("Unselected fixture", exact=True)).to_have_count(0)
+            expect(page.locator("nav button")).to_have_count(21)
+            page.get_by_role("link", name="Skip to workspace").focus()
+            page.keyboard.press("Enter")
+            expect(page.locator("#view-title")).to_be_focused()
+            for view in ("vaults", "compartments", "documents", "search", "analyst", "intelligence", "evidence",
+                         "graph", "timeline", "dossiers", "notebook", "missions", "firewall", "activity",
+                         "automation", "terminal", "courier", "recovery", "diagnostics", "settings"):
+                nav = page.locator(f'nav button[data-view="{view}"]')
+                nav.focus()
+                page.keyboard.press("Enter")
+                expect(nav).to_have_attribute("aria-current", "page")
+                expect(page.locator("#view-title")).to_be_focused()
+                expect(page.locator("#notice")).to_be_hidden()
+            page.get_by_label("Interface density").select_option("compact")
+            page.get_by_label("Motion", exact=True).select_option("reduced")
+            self.assertEqual(page.locator("body").get_attribute("data-density"), "compact")
+            second = context.new_page()
+            second.goto(self.url)
+            expect(second.locator("body")).to_have_attribute("data-density", "compact")
+            expect(second.locator("body")).to_have_attribute("data-motion", "reduced")
+            second.close()
+            page.set_viewport_size({"width": 390, "height": 740})
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+            expect(page.locator("#workstation-nav")).to_be_hidden()
+            page.get_by_role("button", name="Modules", exact=True).click()
+            page.get_by_role("button", name="Command Center", exact=True).click()
+            expect(page.get_by_role("heading", name="Command Center", exact=True)).to_be_visible()
+            expect(page.locator("#workstation-nav")).to_be_hidden()
+            page.get_by_role("button", name="Lock", exact=True).click()
+            for element in ("vault-title", "context-compartment", "scope", "context-provider", "results"):
+                expect(page.locator("#" + element)).to_be_empty()
+            expect(page.get_by_role("link", name="Skip to workspace")).to_be_hidden()
+            browser.close()
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_create_import_search_and_lock(self):
@@ -279,7 +391,7 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_role("button", name="Review command", exact=True).click()
             expect(page.get_by_text("Agent proposal · operator approval required", exact=True)).to_be_visible()
             expect(page.get_by_text("records.read", exact=True)).to_be_visible()
-            expect(page.get_by_text("Disabled", exact=True)).to_be_visible()
+            expect(page.locator(".terminal-review").get_by_text("Disabled", exact=True)).to_be_visible()
             page.get_by_role("button", name="Run approved command").click()
             expect(page.get_by_text("completed · Exit result 0", exact=True)).to_be_visible()
             expect(page.locator(".terminal-result > pre")).to_contain_text("Extracted upload marker")
