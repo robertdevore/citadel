@@ -1,0 +1,22 @@
+{
+  "schema": "citadel-terminal-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "e792b9d3aab1366b4d5f014dcbf33e1923662c10",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "deterministic_cli_checks_passed": 31,
+  "vm_fixtures_passed": 2,
+  "local_api_checks_passed": 4,
+  "chrome_smoke": "passed",
+  "exact_single_use_approval": "passed",
+  "expired_approval_without_admission": "passed",
+  "cross_compartment_cli_and_listener_rejection": "passed",
+  "policy_change_and_lockdown_revocation": "passed",
+  "receipt_and_result_tampering_rejected": "passed",
+  "office_processing_and_worker_sandbox_probe": "passed",
+  "explicit_cli_backup_and_failure_receipt": "passed",
+  "open": [
+    "external worker integration",
+    "independent security review"
+  ]
+}

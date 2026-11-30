@@ -40,6 +40,10 @@ The synthetic loopback model fixture verifies ordinary inference, stale consent 
 
 Fixtures cover exact workflow permissions, same-compartment inputs and outputs, offline scheduling, concurrent attempts to claim the same occurrence, authenticated cancellation while the ordinary vault lock is held, tampered-evidence failure receipts, policy reauthorization, and restored-root scheduling opt-in. A terminal fixture drives the credentialed watcher, checks that the prompt suppresses echo, and verifies that lockdown stops it. Unattended credential custody, scheduled backups and intake, retention policies, and external workers remain open. [Automation verification](../artifacts/automation-verification.json)
 
+## Controlled terminal
+
+The CLI fixtures verify exact approval binding, one-time use, compartment isolation, policy and lockdown invalidation, selected Office processing, automation permission disclosure, and signed results, including a failed backup. An elapsed-time fixture submits the original plan after `expires_ms` and verifies that the ledger records no admission. The API fixture rejects shell and backup proposals and rejects reuse across listeners and CLI. Chrome exercises operator review of an agent proposal, executes scoped search and a selected Office import, and displays the signed receipt. External worker integration and independent security review remain open. [Terminal verification](../artifacts/terminal-verification.json)
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.
