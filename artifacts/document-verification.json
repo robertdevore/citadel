@@ -1,0 +1,17 @@
+{
+  "schema": "citadel-office-processing-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "0f8d19331de23d0cc0efd8eb351cde7d552f3a23",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "libarchive": "3.8.5",
+  "deterministic_cli_checks_passed": 21,
+  "vm_policy_fixture": "passed",
+  "local_api_checks_passed": 2,
+  "chrome_workstation": "passed",
+  "declared_office_part_order_and_relationship_limits": "passed",
+  "independently_generated_xlsx": "passed",
+  "original_and_derivative_digests": "passed",
+  "macos_profile_filesystem_and_loopback_denial": "passed",
+  "independent_worker_security_review": "open"
+}

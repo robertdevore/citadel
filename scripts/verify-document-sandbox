@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+workspace=$(mktemp -d)
+trap 'rm -r "$workspace"' EXIT
+cc -Wall -Wextra -Werror -Wno-deprecated-declarations tests/document-sandbox-probe.c -o "$workspace/probe"
+CITADEL_PROFILE_PROBE="$workspace/probe" python3 - <<'PY'
+import os
+import socket
+import subprocess
+import tempfile
+
+with tempfile.NamedTemporaryFile() as file, socket.socket() as listener:
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    subprocess.run([os.environ["CITADEL_PROFILE_PROBE"], file.name, str(listener.getsockname()[1])],
+                   check=True, timeout=8)
+print("Document profile denied fresh file opens and loopback connections.")
+PY
