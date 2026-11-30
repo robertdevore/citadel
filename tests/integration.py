@@ -13,6 +13,7 @@ import pty
 import select
 import shutil
 import signal
+import socket
 import subprocess
 import tempfile
 import threading
@@ -106,6 +107,139 @@ class CitadelTests(unittest.TestCase):
         if identifier is not None:
             fields["id"] = identifier
         return self.call("model-read", **fields)
+
+    def test_named_cli_protected_input_output_and_confirmation(self):
+        access = {"vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD}
+
+        def cli(*argv, fields=None, expected=0):
+            data = None if fields is None else json.dumps(fields) + "\n"
+            invocation = subprocess.run([REPO / "citadel", *argv], input=data, stdin=subprocess.DEVNULL if data is None else None,
+                                        text=True, capture_output=True, timeout=30,
+                                        env={**os.environ, "CITADEL_HOME": str(self.home)})
+            self.assertEqual(invocation.returncode, expected, (invocation.stdout, invocation.stderr))
+            self.assertNotIn(PASSWORD, invocation.stdout + invocation.stderr)
+            if argv[0] == "--json":
+                return json.loads(invocation.stdout)
+            return invocation.stdout
+
+        self.assertIn("Kujo 1.10.0", cli("version"))
+        self.assertTrue(cli("--json", "init")["result"]["initialized"])
+        self.assertFalse(cli("--json", "status")["result"]["offline"])
+        listing = cli("--json", "help")
+        specs = {row["path"]: row for row in listing["commands"]}
+        self.assertIn("analyst query", specs)
+        self.assertTrue(specs["analyst query"]["stdin_only"])
+        self.assertTrue(specs["dossier export"]["json_required"])
+        self.assertTrue(specs["compartment lock"]["confirmation_required"])
+        self.assertIn("backup verify", cli("help", "backup"))
+        self.assertIn(self.vault, json.loads(cli("vault-list"))["result"]["vaults"])
+        self.assertNotIn(self.vault, cli("vault", "list"))
+        self.assertNotIn("Meridian synthetic vault", cli("--human", "vault-list"))
+        self.assertIn(self.vault, cli("--json", "vault", "list")["result"]["vaults"])
+
+        original = {"title": "Protected named record", "source": MARKER, **access}
+        created = cli("--json", "import", "text", "--stdin", fields=original)["result"]
+        self.assertIn("Operation completed", cli("documents", "list", "--stdin", fields=access))
+        summary = cli("documents", "inspect", "--stdin", fields={**access, "id": created["id"]})
+        self.assertNotIn("Protected named record", summary)
+        self.assertNotIn(created["id"], summary)
+        self.assertNotIn(MARKER, summary)
+        inspected = cli("--json", "documents", "inspect", "--stdin", fields={**access, "id": created["id"]})["result"]
+        self.assertEqual(inspected["attributes"]["body"], MARKER)
+        docs = cli("--json", "documents", "list", "--stdin", fields={**access, "offset": 0, "limit": 1})["result"]
+        self.assertEqual(docs["records"][0]["id"], created["id"])
+        destination = self.location / "cli-backup"
+        destination.mkdir(mode=0o700)
+        exported = json.loads(cli("backup", "create", "--stdin", fields={**access, "destination": str(destination) + "/"}))
+        self.assertTrue(exported["ok"])
+        self.assertEqual(cli("--json", "backup", "verify", "--stdin",
+                             fields={**access, "source": str(destination)})["result"]["objects_verified"], 1)
+        rejected = cli("--json", "documents", "list", "--stdin", fields={**access, "kind": "note"}, expected=3)
+        self.assertEqual(rejected["code"], "secure_input")
+        blocked = cli("--json", "import", "text", "--stdin", fields={**original, "operation": "vault-lockdown"}, expected=3)
+        self.assertEqual(blocked["code"], "secure_input")
+        self.assertEqual(cli("--json", "documents", "list", self.vault, self.scope, expected=3)["code"], "secure_input")
+        self.assertEqual(cli("--json", "vault", "inspect", "invalid-id", expected=2)["code"], "usage")
+        self.assertEqual(cli("--json", "does-not-exist", expected=2)["code"], "usage")
+        wrong_pass = cli("--json", "vault", "inspect", "--stdin", fields={**access, "passphrase": NEW_PASSWORD}, expected=1)
+        self.assertEqual(wrong_pass["code"], "operation_failed")
+
+        simulation = {"classification": 0, "intent": "export-text", "destination": "local-stdout"}
+        accepted = cli("--json", "policy", "simulate", "--stdin", fields={**access, **simulation})["result"]
+        self.assertEqual(accepted, {"classification": 1, "permitted_by_destination_policy": True,
+                                    "authorization_required": True})
+        denied = cli("policy", "simulate", "--stdin", fields={**access, **simulation, "compartment": self.other})
+        self.assertIn("denies", denied)
+        self.assertIn("authentic", cli("activity", "verify", "--stdin", fields=access))
+        self.assertIn("requires a reviewed request", cli("analyst", "providers"))
+        self.assertIn("requires --json", cli("analyst", "query", "--stdin", fields=access, expected=2))
+        self.assertEqual(cli("--json", "request", fields={**access, "operation": "analyst-approve"}, expected=3)["code"],
+                         "secure_input")
+        self.assertEqual(cli("--json", "compartment", "lock", self.vault, self.scope, expected=2)["code"], "usage")
+        self.assertEqual(cli("--json", "compartment", "lock", "--stdin", fields=access, expected=3)["code"], "secure_input")
+        self.assertEqual(cli("--json", "compartment", "lock", "--stdin", fields={**access, "confirmed": True})["result"]["locked"],
+                         True)
+        self.assertTrue(cli("--json", "compartment", "unlock", "--stdin", fields=access)["ok"])
+
+    def test_named_cli_secure_prompt_and_foreground_start(self):
+        executable = str(REPO / "citadel")
+        env = {**os.environ, "CITADEL_HOME": str(self.home)}
+        pid, terminal = pty.fork()
+        if pid == 0:
+            os.execve(executable, [executable, "--json", "vault", "create", "Terminal fixture"], env)
+        content = bytearray()
+
+        def read_until(marker):
+            deadline = time.monotonic() + 15
+            while marker not in content and time.monotonic() < deadline:
+                readable, _, _ = select.select([terminal], [], [], max(0, deadline - time.monotonic()))
+                if not readable:
+                    break
+                content.extend(os.read(terminal, 4096))
+            self.assertIn(marker, content)
+
+        reaped = False
+        try:
+            read_until(b"Vault passphrase: ")
+            os.write(terminal, NEW_PASSWORD.encode() + b"\n")
+            read_until(b"Confirm passphrase: ")
+            os.write(terminal, NEW_PASSWORD.encode() + b"\n")
+            read_until(b'"vault":')
+            self.assertNotIn(NEW_PASSWORD.encode(), content)
+            _, status = os.waitpid(pid, 0)
+            reaped = True
+            self.assertEqual(os.waitstatus_to_exitcode(status), 0)
+        finally:
+            if not reaped:
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                os.waitpid(pid, 0)
+            os.close(terminal)
+
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        with subprocess.Popen([executable, "--json", "start", str(port)], env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as server:
+            try:
+                ready, _, _ = select.select([server.stdout], [], [], 15)
+                self.assertTrue(ready, "the foreground listener failed to announce readiness")
+                url = json.loads(server.stdout.readline())["result"]["url"]
+                self.assertTrue(url.startswith(f"http://127.0.0.1:{port}/#"))
+                for _ in range(20):
+                    try:
+                        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                            self.assertIsNone(server.poll())
+                        break
+                    except ConnectionRefusedError:
+                        time.sleep(0.05)
+                else:
+                    self.fail("the foreground listener did not bind")
+            finally:
+                server.terminate()
+                server.communicate(timeout=5)
 
     def test_information_model_views_lineage_scope_and_provenance(self):
         contract = self.call("model-schema", passphrase="not needed")
@@ -1367,11 +1501,12 @@ class CitadelTests(unittest.TestCase):
         connection = threading.Thread(target=listener.serve_forever, daemon=True)
         connection.start()
 
-        def approve(ticket, **extra):
+        def approve(ticket, *, named=False, **extra):
             body = {"operation": "analyst-approve", "vault": self.vault, "passphrase": PASSWORD,
                     **request, "id": ticket["id"], "destination": ticket["destination"],
                     "sha256": ticket["sha256"], "public_query_confirmed": True, **extra}
-            process = subprocess.Popen([REPO / "citadel", "analyst-request"], stdin=subprocess.PIPE,
+            command = ["--json", "analyst", "query", "--stdin"] if named else ["analyst-request"]
+            process = subprocess.Popen([REPO / "citadel", *command], stdin=subprocess.PIPE,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                        env={**os.environ, "CITADEL_HOME": str(self.home)})
             self.addCleanup(process.kill)
@@ -1392,7 +1527,7 @@ class CitadelTests(unittest.TestCase):
             proposal = self.call("analyst-propose", **request, **title)
             rejected = approve(proposal)
             self.assertFalse(json.loads(rejected.communicate(timeout=10)[0])["ok"])
-            drafted = approve(proposal, **title)
+            drafted = approve(proposal, named=True, **title)
             output, error = drafted.communicate(timeout=10)
             self.assertEqual(drafted.returncode, 0, (output, error))
             draft = json.loads(output)["result"]["report_draft"]
