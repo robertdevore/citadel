@@ -3,6 +3,8 @@ from policy import level
 const KINDS := ["document", "note", "entity", "claim", "relationship", "event", "finding",
     "hypothesis", "gap", "dossier", "mission", "conversation"]
 const NO_LIMITS := {"records": null, "original_bytes": null}
+const ORIGINS := ["operator-entry", "operator-import", "courier-import", "overwatch-import",
+    "deterministic-mission-brief"]
 
 func identifier(value) {
     if !is_string(value) || !regex_match(value, "^[A-Za-z0-9_-]{24}$") { throw("invalid stored identifier") }
@@ -80,6 +82,24 @@ func name(value) {
     return is_string(value) && byte_length(value) > 0 && byte_length(value) <= 180
 }
 
+export func stored_origin(record) {
+    if has_key(record, "information_origin") == 0 { return "legacy-unspecified" }
+    let origin := record["information_origin"]
+    if !contains(ORIGINS, origin) ||
+        (contains(["operator-import", "overwatch-import"], origin) && record["kind"] != "document") ||
+        (origin == "deterministic-mission-brief" && record["kind"] != "dossier") ||
+        (origin == "operator-entry" && record["kind"] == "document") {
+        throw("invalid information provenance")
+    }
+    return origin
+}
+
+func optional_timestamp(value, key) {
+    if has_key(value, key) == 1 && (!is_int(value[key]) || value[key] < 1) {
+        throw("invalid stored metadata timestamp")
+    }
+}
+
 func valid_record(record, id, scope, records) {
     if !is_dict(record) || record["version"] != 1 || record["id"] != id || record["scope"] != scope["id"] ||
         !contains(KINDS, record["kind"]) || !name(record["title"]) || !is_string(record["body"]) ||
@@ -89,6 +109,7 @@ func valid_record(record, id, scope, records) {
         throw("invalid record schema")
     }
     identifier(id)
+    stored_origin(record)
     for ref in record["refs"] {
         identifier(ref)
         if ref == id || has_key(records, ref) == 0 ||
@@ -127,6 +148,7 @@ export func verify_catalog_schema(catalog, vault) {
         throw("invalid vault schema")
     }
     mut physical_ids := {}
+    optional_timestamp(catalog, "modified_ms")
     let scopes := catalog["compartments"]
     for id in keys(scopes) {
         let scope := scopes[id]
@@ -137,6 +159,8 @@ export func verify_catalog_schema(catalog, vault) {
             throw("invalid compartment schema")
         }
         level(scope["floor"])
+        optional_timestamp(scope, "created_ms")
+        optional_timestamp(scope, "modified_ms")
         retention_age(scope)
         let records := scope["records"]
         for key in keys(records) {

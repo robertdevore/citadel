@@ -104,8 +104,9 @@ export func create(root, name, passphrase) {
     sync_directory_beneath(root, ".")
     sync_directory_beneath(path, ".")
     let session := {"vault": vault, "path": path, "key": reveal(secure_random_token(32))}
+    let now := current_timestamp()
     let catalog := {"version": 2, "name": name, "vault": vault,
-        "created_ms": current_timestamp(), "compartments": {}, "ledger": [], "archived": false,
+        "created_ms": now, "modified_ms": now, "compartments": {}, "ledger": [], "archived": false,
         "identity_keys": new_identities(), "key_generation": 1}
     let wrap := rewrap(session, passphrase)
     save(session, catalog, wrap, false)

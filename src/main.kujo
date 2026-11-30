@@ -24,6 +24,7 @@ func help() {
         "citadel backup create VAULT DESTINATION", "citadel backup verify|health|restore VAULT SOURCE",
         "citadel backup rehearse VAULT SOURCE DESTINATION",
         "citadel storage-status VAULT", "citadel storage-validate VAULT", "citadel request < storage-maintenance-json",
+        "citadel model-schema", "citadel request < information-model-json",
         "citadel analyst-request < one-line-json", "citadel doctor"]})
 }
 
@@ -37,7 +38,7 @@ func request_for(argv) {
         }
         return request
     }
-    if contains(["vault-list", "protection-status", "automation-workflows"], command) &&
+    if contains(["vault-list", "protection-status", "automation-workflows", "model-schema"], command) &&
         len(argv) == 1 { return {"operation": command} }
     if command == "lockdown" && len(argv) == 2 {
         if argv[1] == "--all" { return {"operation": command, "all": true, "confirmed": true} }

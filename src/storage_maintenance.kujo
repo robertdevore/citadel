@@ -133,7 +133,7 @@ export func apply_deletion(session, scope, request) {
         }
     }
     let updated := merge(scope, {"records": retained, "retired_objects": retired,
-        "policy_version": scope["policy_version"] + 1, "approvals": {}})
+        "modified_ms": now, "policy_version": scope["policy_version"] + 1, "approvals": {}})
     return {"compartment": index_prune(updated, chosen), "ids": sort(keys(chosen)),
         "original_bytes_removed": bytes, "pending_ciphertext": len(retired)}
 }

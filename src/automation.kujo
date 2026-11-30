@@ -143,6 +143,7 @@ func create_job(session, compartment, request, now) {
     }
     let id := opaque_id()
     return {"id": id, "name": label(request["name"]), "description": description,
+        "created_ms": now, "modified_ms": now,
         "workflow": workflow, "workflow_version": 1, "permissions": WORKFLOWS[workflow],
         "scope": compartment["id"], "policy_version": compartment["policy_version"],
         "root_binding": ensure_root_binding(session),
@@ -269,7 +270,7 @@ func run_job(session, compartment, job, epoch) {
         let receipt := {"id": opaque_id(), "started_ms": start, "finished_ms": now,
             "status": final_status, "result": final["result"]}
         let history := push(job["history"], receipt)
-        let next := merge(job, {"history": slice(history, max(0, len(history) - 12), len(history)),
+        let next := merge(job, {"history": slice(history, max(0, len(history) - 12), len(history)), "modified_ms": now,
             "last_result": receipt, "next_ms": now + job["trigger"]["interval_ms"]})
         persist(session, final["scope"], next, "automation." + final_status)
         return {"id": job["id"], "status": final_status, "committed": true,
@@ -317,7 +318,7 @@ export func operate_automation(session, compartment, request, command) {
         let job := job_for(compartment, request["id"])
         let enabled := request["enabled"]
         if !is_bool(enabled) { throw("invalid automation enabled status") }
-        mut next := merge(job, {"enabled": enabled})
+        mut next := merge(job, {"enabled": enabled, "modified_ms": now})
         if enabled {
             if job["workflow_version"] != 1 || job["permissions"] != WORKFLOWS[job["workflow"]] {
                 throw("review and create a new automation for the changed workflow")

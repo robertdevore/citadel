@@ -247,7 +247,8 @@ export func prepare_bundle_import(scope, bundle, sender) {
                 "classification": entry["classification"], "refs": refs, "details": local_details(entry, mapping)})
         }
         let id := draft["id"]
-        let saved := merge(draft, {"details": merge(draft["details"], {"courier": provenance})})
+        let saved := merge(draft, {"details": merge(draft["details"], {"courier": provenance}),
+            "information_origin": "courier-import"})
         mapping[entry["origin"]] = id
         records[id] = saved
         prepared = merge(scope, {"records": records})

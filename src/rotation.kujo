@@ -6,6 +6,7 @@ export func rotate_compartment_objects(session, current) {
         throw("finish retiring the previous ciphertext generation first")
     }
     let replacement := merge(current, {"key": reveal(secure_random_token(32)),
+        "modified_ms": current_timestamp(),
         "policy_version": current["policy_version"] + 1,
         "key_generation": get_default(current, "key_generation", 1) + 1})
     let objects := session["path"] + "/objects"

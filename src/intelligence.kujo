@@ -16,9 +16,10 @@ export func mission_brief_record(compartment, id, title) {
         sections = concat(sections, ["", evidence["title"] + " [" + ref + "]",
             substring(evidence["body"], 0, min(len(evidence["body"]), 500))])
     }
-    return intelligence_record(compartment, {"kind": "dossier", "title": label(title),
+    let draft := intelligence_record(compartment, {"kind": "dossier", "title": label(title),
         "body": join(sections, "\n"), "classification": mission["classification"],
         "refs": push(mission["refs"], mission["id"]), "details": {"method": "deterministic-mission-brief/v1"}})
+    return merge(draft, {"information_origin": "deterministic-mission-brief"})
 }
 
 func valid_date(date) {
@@ -80,7 +81,8 @@ export func intelligence_record(compartment, request) {
     if kind == "finding" && len(source_ids) == 0 { throw("findings require evidence references") }
     return {"version": 1, "id": opaque_id(), "kind": kind, "title": title, "body": body,
         "classification": classification, "refs": source_ids, "details": details,
-        "scope": compartment["id"], "created_ms": current_timestamp(), "status": "asserted"}
+        "scope": compartment["id"], "created_ms": current_timestamp(), "status": "asserted",
+        "information_origin": "operator-entry"}
 }
 
 export func summary(record) {

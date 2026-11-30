@@ -1,0 +1,246 @@
+from intelligence import record_for
+from ledger import verify_ledger
+from storage_schema import retention_age, stored_origin
+from policy import level
+
+const SCHEMA := "citadel-information/v1"
+const RECORDS := ["document", "entity", "claim", "relationship", "event", "finding",
+    "hypothesis", "gap", "note", "conversation", "dossier", "mission"]
+const DIRECT := ["vault", "compartment", "artifact", "source", "evidence", "policy",
+    "authorization", "workflow", "activity-record"]
+
+export func information_contract() {
+    return {"schema": SCHEMA, "objects": concat(DIRECT, concat(RECORDS, ["export-package", "backup"])),
+        "model_read": concat(DIRECT, RECORDS), "model_list": RECORDS, "content_classes":
+            ["original", "derived", "operator-assertion", "interpretation", "administrative", "legacy-unspecified"],
+        "fields": ["schema", "type", "id", "compartment", "created_ms", "modified_ms", "classification",
+            "content_class", "provenance", "revision", "integrity", "access_policy", "retention_policy", "attributes"],
+        "absent_metadata": null}
+}
+
+func timestamp(value) {
+    if value == null { return null }
+    if !is_int(value) || value < 1 { throw("invalid information timestamp") }
+    return value
+}
+
+func information(kind, id, scope, facts) {
+    mut scope_id := null
+    mut access := {"scope": "vault"}
+    mut retention := null
+    if scope != null {
+        scope_id = scope["id"]
+        access = {"scope": "compartment", "policy_version": scope["policy_version"],
+            "classification_floor": scope["floor"]}
+        retention = {"age_ms": retention_age(scope)}
+    }
+    let created := timestamp(get_default(facts, "created_ms", null))
+    let modified := timestamp(get_default(facts, "modified_ms", created))
+    let classification := get_default(facts, "classification", null)
+    if classification != null { level(classification) }
+    return {"schema": SCHEMA, "type": kind, "id": id, "compartment": scope_id,
+        "created_ms": created, "modified_ms": modified,
+        "classification": classification,
+        "content_class": get_default(facts, "content_class", "administrative"),
+        "provenance": get_default(facts, "provenance", null),
+        "revision": get_default(facts, "revision", null),
+        "integrity": get_default(facts, "integrity", {}),
+        "access_policy": access, "retention_policy": retention, "attributes": facts["attributes"]}
+}
+
+func revision_chain(scope, record) {
+    let parent := get_default(record, "previous_revision", "")
+    mut root := record
+    mut seen := {}
+    mut depth := 0
+    while get_default(root, "previous_revision", "") != "" {
+        let current := root["id"]
+        if has_key(seen, current) == 1 { throw("cyclic information revision") }
+        seen[current] = true
+        depth += 1
+        if depth > 4096 { throw("information revision limit exceeded") }
+        let previous := root["previous_revision"]
+        if !contains(root["refs"], previous) { throw("missing information revision reference") }
+        root = record_for(scope, previous)
+        if root["kind"] != record["kind"] { throw("information revision type mismatch") }
+    }
+    mut previous_id := null
+    if parent != "" { previous_id = parent }
+    return {"stable_id": root["id"], "version_id": record["id"], "previous_version_id": previous_id,
+        "ordinal": depth + 1, "created_ms": root["created_ms"]}
+}
+
+func record_origin(record) {
+    let known := stored_origin(record)
+    mut provenance := {"origin": known}
+    if known == "courier-import" {
+        let details := record["details"]
+        provenance = merge(provenance, {"exchange": get_default(details, "courier", null)})
+    }
+    if known == "overwatch-import" {
+        provenance = merge(provenance, {"exchange_sha256": record["details"]["exchange_digest"]})
+    }
+    return provenance
+}
+
+func record_class(record) {
+    let kind := record["kind"]
+    if kind == "document" { return "derived" }
+    if contains(["claim", "finding", "hypothesis", "gap"], kind) ||
+        get_default(record, "information_origin", "") == "deterministic-mission-brief" { return "interpretation" }
+    if get_default(record, "information_origin", "") == "courier-import" { return "derived" }
+    if get_default(record, "information_origin", "") == "" { return "legacy-unspecified" }
+    return "operator-assertion"
+}
+
+func record_view(scope, record, brief) {
+    let revision := revision_chain(scope, record)
+    mut attributes := {"title": record["title"], "status": record["status"], "refs": record["refs"]}
+    if !brief { attributes = merge(attributes, {"body": record["body"], "details": record["details"]}) }
+    mut integrity := {"record_sha256": sha256(to_json(record))}
+    if record["kind"] == "document" {
+        let origin := record["object"]
+        attributes = merge(attributes, {"artifact_id": record["id"], "source_id": record["id"],
+            "evidence_id": record["id"]})
+        integrity = merge(integrity, {"original_sha256": origin["sha256"]})
+    }
+    return information(record["kind"], record["id"], scope, {"created_ms": revision["created_ms"],
+        "modified_ms": record["created_ms"], "classification": record["classification"],
+        "content_class": record_class(record), "provenance": record_origin(record), "revision": revision,
+        "integrity": integrity, "attributes": attributes})
+}
+
+func document_view(scope, record, kind) {
+    if record["kind"] != "document" { throw("information type requires a document") }
+    let object := record["object"]
+    let details := record["details"]
+    let id := record["id"]
+    let source := record_origin(record)
+    mut attributes := {"document_id": id, "title": record["title"]}
+    mut content_class := "original"
+    mut integrity := {"original_sha256": object["sha256"]}
+    if kind == "artifact" {
+        attributes = merge(attributes, {"bytes": object["bytes"], "format": get_default(details, "document_type", null)})
+    } else if kind == "source" {
+        attributes = merge(attributes, {"acquisition": get_default(details, "acquisition", null)})
+    } else {
+        content_class = "derived"
+        let processing := get_default(details, "processing", null)
+        attributes = merge(attributes, {"state": "recorded", "verification_operation": "evidence-verify",
+            "processing": processing})
+        if processing != null { integrity = merge(integrity, {"derived_sha256": processing["text_sha256"]}) }
+    }
+    return information(kind, id, scope, {"created_ms": record["created_ms"], "classification": record["classification"],
+        "content_class": content_class, "provenance": source, "integrity": integrity, "attributes": attributes})
+}
+
+export func information_vault(session) {
+    let catalog := session["catalog"]
+    return information("vault", session["vault"], null, {"created_ms": catalog["created_ms"],
+        "modified_ms": get_default(catalog, "modified_ms", null), "attributes":
+            {"name": catalog["name"], "archived": catalog["archived"], "storage_version": catalog["version"]}})
+}
+
+func scope_view(scope, kind) {
+    let common := {"name": scope["name"], "floor": scope["floor"],
+        "policy_version": scope["policy_version"], "model_enabled": get_default(scope, "model_enabled", false)}
+    mut revision := null
+    if kind == "policy" {
+        revision = {"stable_id": scope["id"], "version_id": null,
+            "previous_version_id": null, "ordinal": scope["policy_version"]}
+    }
+    return information(kind, scope["id"], scope, {"created_ms": get_default(scope, "created_ms", null),
+        "modified_ms": get_default(scope, "modified_ms", null), "classification": scope["floor"],
+        "revision": revision, "attributes": common})
+}
+
+func authorization_view(session, scope, id) {
+    let approvals := scope["approvals"]
+    let bundles := get_default(scope, "courier_bundles", {})
+    let ticket := get_default(approvals, id, get_default(bundles, id, null))
+    if ticket == null { throw("authorization unavailable") }
+    let current := ticket["state"] == "pending" && ticket["expires_ms"] > current_timestamp() &&
+        ticket["policy_version"] == scope["policy_version"] &&
+        get_default(ticket, "session_epoch", "initial") == session["epoch"]
+    return information("authorization", id, scope, {"created_ms": get_default(ticket, "created_ms", null),
+        "modified_ms": get_default(ticket, "modified_ms", null),
+        "classification": get_default(ticket, "classification", null),
+        "integrity": {"bound_sha256": get_default(ticket, "sha256", null)},
+        "attributes": {"operation": ticket["operation"], "state": ticket["state"], "current": current,
+            "issued_policy_version": ticket["policy_version"], "expires_ms": ticket["expires_ms"]}})
+}
+
+func workflow_view(scope, id) {
+    let job := get_default(get_default(scope, "automations", {}), id, null)
+    if job == null { throw("workflow unavailable") }
+    return information("workflow", id, scope, {"created_ms": get_default(job, "created_ms", null),
+        "modified_ms": get_default(job, "modified_ms", null), "classification": scope["floor"],
+        "attributes": {"name": job["name"], "workflow": job["workflow"],
+            "workflow_version": job["workflow_version"], "network": job["network"],
+            "authorized_policy_version": job["policy_version"],
+            "configuration_enabled": job["enabled"]}})
+}
+
+func activity_view(session, scope, id) {
+    let entries := session["catalog"]["ledger"]
+    if !is_int(id) || id < 1 || id > len(entries) { throw("activity record unavailable") }
+    let entry := entries[id - 1]
+    if entry["scope"] != scope["id"] { throw("activity record unavailable in compartment") }
+    verify_ledger(session)
+    return information("activity-record", id, scope, {"created_ms": entry["timestamp_ms"],
+        "integrity": {"hmac_sha256": entry["tag"]}, "attributes": {"action": entry["action"], "subject": entry["subject"]}})
+}
+
+export func information_scoped(session, scope, request, command) {
+    let kind := request["type"]
+    if command == "model-list" {
+        if !contains(RECORDS, kind) { throw("information type does not support listing") }
+        let offset := get_default(request, "offset", 0)
+        let limit := get_default(request, "limit", 25)
+        if !is_int(offset) || offset < 0 || offset > 100000 || !is_int(limit) || limit < 1 || limit > 50 {
+            throw("invalid information page")
+        }
+        mut items := []
+        mut total := 0
+        let records := scope["records"]
+        for id in sort(keys(records)) {
+            if records[id]["kind"] == kind {
+                if total >= offset && len(items) < limit { items = push(items, record_view(scope, records[id], true)) }
+                total += 1
+            }
+        }
+        return {"schema": SCHEMA, "items": items, "offset": offset, "total": total}
+    }
+    let id := get_default(request, "id", scope["id"])
+    if kind == "compartment" || kind == "policy" {
+        if id != scope["id"] { throw("information object belongs to another compartment") }
+        return scope_view(scope, kind)
+    }
+    if kind == "authorization" { return authorization_view(session, scope, id) }
+    if kind == "workflow" { return workflow_view(scope, id) }
+    if kind == "activity-record" { return activity_view(session, scope, id) }
+    let record := record_for(scope, id)
+    if contains(["artifact", "source", "evidence"], kind) { return document_view(scope, record, kind) }
+    if kind != record["kind"] || !contains(RECORDS, kind) { throw("information type does not match record") }
+    return record_view(scope, record, false)
+}
+
+export func information_package(scope, verified) {
+    let sender := verified["sender_signing_key"]
+    mut authority := "shared-passphrase"
+    if sender != "" { authority = "pinned-sender" }
+    return information("export-package", verified["package_id"], scope,
+        {"created_ms": verified["created_ms"], "classification": verified["classification"],
+         "provenance": {"origin": authority, "vault": verified["source_vault"],
+             "compartment": verified["source_compartment"]},
+         "integrity": {"manifest_sha256": verified["sha256"]},
+         "attributes": {"records": len(verified["records"])}})
+}
+
+export func information_backup(result) {
+    return information("backup", get_default(result, "backup_id", null), null,
+        {"created_ms": get_default(result, "created_ms", null),
+         "integrity": {"ledger_head": result["ledger"]["head"]},
+         "attributes": {"format": result["backup_format"], "health": result["health"],
+             "originals_verified": result["objects_verified"]}})
+}
