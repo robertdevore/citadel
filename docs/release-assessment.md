@@ -34,7 +34,11 @@ Fixtures cover literal punctuation, Unicode offsets, overlapping phrases, ranked
 
 The verification exercises selected and global lockdown across CLI invocations, passphrase reauthorization, revoked approvals and listener tokens, and fail-closed handling of malformed or dangling root policy state. The API fixture holds the ordinary request lock while checking that status and authenticated lockdown still work. Chrome verifies local and persistent locking, preview removal, and the idle deadline after an elapsed-time jump.
 
-The synthetic loopback model fixture verifies ordinary inference, stale consent rejection, and termination during both offline activation and lockdown. The local-only Ollama smoke also passed. Offline operation preserves local vault access. Native operating-system lock integration, cancellation of future background automation, and a reproducible offline distribution bundle remain open. [Session protection verification](../artifacts/session-protection-verification.json)
+The synthetic loopback model fixture verifies ordinary inference, stale consent rejection, and termination during both offline activation and lockdown. The local-only Ollama smoke also passed. Offline operation preserves local vault access. Native operating-system lock integration and a reproducible offline distribution bundle remain open. [Session protection verification](../artifacts/session-protection-verification.json)
+
+## Scoped foreground automation
+
+Fixtures cover exact workflow permissions, same-compartment inputs and outputs, offline scheduling, concurrent attempts to claim the same occurrence, authenticated cancellation while the ordinary vault lock is held, tampered-evidence failure receipts, policy reauthorization, and restored-root scheduling opt-in. A terminal fixture drives the credentialed watcher, checks that the prompt suppresses echo, and verifies that lockdown stops it. Unattended credential custody, scheduled backups and intake, retention policies, and external workers remain open. [Automation verification](../artifacts/automation-verification.json)
 
 ## Measurements
 

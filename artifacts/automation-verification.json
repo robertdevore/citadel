@@ -1,0 +1,23 @@
+{
+  "schema": "citadel-automation-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "8287c92b6c5201bb2867bbd3e063ce294ce8765d",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "deterministic_cli_checks_passed": 29,
+  "vm_fixtures_passed": 2,
+  "api_checks_passed": 3,
+  "chrome_smoke": "passed",
+  "v1_vault_compatibility": "passed",
+  "fixed_workflow_permissions_and_scope": "passed",
+  "offline_schedule_and_concurrent_tick_serialization": "passed",
+  "encrypted_success_and_failure_receipts": "passed",
+  "cancellation_while_vault_lock_held": "passed",
+  "foreground_watcher_exits_after_lockdown": "passed",
+  "restored_root_requires_reauthorization_including_same_path": "passed",
+  "open": [
+    "unattended scheduling and credential custody",
+    "scheduled backups, document intake, classification and retention",
+    "authorized external collection and isolated external workflow execution"
+  ]
+}
