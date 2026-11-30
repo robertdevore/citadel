@@ -113,6 +113,7 @@ func matching_rows(session, target, contents) {
         } else {
             copied = copy_file_beneath(session["path"], relative, target, relative, size)
         }
+        if !is_dict(copied) { throw("backup object copy did not complete") }
         try {
             if copied["bytes"] != size || copied["sha256"] != row["ciphertext_sha256"] {
                 throw("staged backup object differs from source")
@@ -224,6 +225,12 @@ func publish(session, target_root, kind, request, wrap) {
         write_sealed(session, path, MANIFEST, "manifest", manifest, true)
     } else {
         save(staging_session, without_backup_marker(session["catalog"]), wrap, true)
+    }
+    mut expected_files := [STAGE_PLAN, "objects", "vault.json"]
+    if kind == "backup" { expected_files = push(expected_files, MANIFEST) }
+    let listing := list_dir_page(path, "", 1000, "")
+    if listing["truncated"] || sort(listing["entries"]) != sort(expected_files) {
+        throw("unexpected metadata in snapshot staging")
     }
     with_protection_lock(session["root"], func() {
         authority_check(session)

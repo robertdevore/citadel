@@ -20,11 +20,14 @@ import subprocess
 PASSWORD = "synthetic verification passphrase"
 
 
-def request(build, operation, **fields):
+def request(build, operation, *, home=None, **fields):
+    environment = dict(os.environ)
+    if home is not None:
+        environment["CITADEL_HOME"] = str(home)
     result = subprocess.run(
         [os.environ[build + "_CITADEL"], "request"], text=True, capture_output=True,
         input=json.dumps({"operation": operation, "passphrase": PASSWORD, **fields}) + "\n",
-        timeout=30,
+        env=environment, timeout=30,
     )
     reply = json.loads(result.stdout)
     assert reply["ok"] == (result.returncode == 0), (operation, reply, result.stderr)
@@ -45,6 +48,15 @@ anchor = require("LEGACY", "ledger-checkpoint", vault=vault)
 envelope = Path(os.environ["CITADEL_HOME"]) / vault / "vault.json"
 assert json.loads(envelope.read_text())["version"] == 1
 require("CURRENT", "evidence-verify", vault=vault, compartment=scope, id=record["id"])
+archive = envelope.parent.parent.parent / "backup"
+archive.mkdir(mode=0o700)
+require("CURRENT", "backup-create", vault=vault, destination=str(archive))
+checked = require("CURRENT", "backup-verify", vault=vault, source=str(archive), checkpoint=anchor,
+                  trusted_public_key=anchor["public_key"])
+assert checked["backup_format"] == "citadel-backup/v1" and checked["anchor"]["verified"]
+restored = archive.parent / "restored"
+require("CURRENT", "backup-restore", vault=vault, source=str(archive), home=restored)
+assert require("LEGACY", "verify", vault=vault, home=restored)["objects_verified"] == 1
 rotation = require("CURRENT", "compartment-rotate-key", vault=vault, compartment=scope, confirmed=True)
 assert rotation["key_generation"] == 2 and not rotation["retirement_pending"]
 assert json.loads(envelope.read_text())["version"] == 2
@@ -68,5 +80,5 @@ check = require("CURRENT", "verify", **new_auth, checkpoint=previous_checkpoint,
                 trusted_public_key=previous_checkpoint["public_key"])
 assert check["anchor"]["verified"] and check["objects_verified"] == 1
 assert require("CURRENT", "courier-identity", **new_auth) == identity
-print("v1 vaults migrated by both rotation paths; historical trust verified; v1 client rejected v2")
+print("v1 vault backup and restore verified by both clients; both rotation paths preserved historical trust")
 PY

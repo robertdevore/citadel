@@ -606,6 +606,12 @@ class CitadelTests(unittest.TestCase):
         damaged.write_bytes(ciphertext)
         self.call("backup-create", destination=str(target), success=False)
         self.call("backup-create", destination=str(target), resume=True, max_bytes=4000, success=False)
+        unrelated = stage / "unrelated.txt"
+        unrelated.write_text("operator fixture")
+        self.call("backup-create", destination=str(target), resume=True, success=False)
+        self.assertEqual(unrelated.read_text(), "operator fixture")
+        self.assertFalse((target / self.vault).exists())
+        unrelated.unlink()
         self.call("backup-create", destination=str(target), resume=True)
         slot = target / self.vault
         self.assertFalse(stage.exists())
