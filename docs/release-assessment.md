@@ -100,6 +100,12 @@ The authenticated loopback API advertises its operation and route contract from 
 
 Remote access and persistent event subscriptions remain open.
 
+## Kujo CLI
+
+The CLI exposes named groups with generated help, protected stdin, native passphrase prompts, explicit confirmations, and machine-readable exit reasons. Human output omits protected result data. Explicit JSON output, legacy JSON commands, and the earlier approval paths remain available. Foreground startup supports a JSON readiness envelope. [CLI verification](../artifacts/cli-verification.json)
+
+Managed background startup and cross-terminal service stop remain open.
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.

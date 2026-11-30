@@ -1,0 +1,41 @@
+# Citadel CLI
+
+Use `citadel --help` for available groups and `citadel help GROUP` for command arguments. `citadel --json help GROUP` returns the same command descriptors in JSON. Named commands cover vaults, compartments, documents, search, the notebook, evidence, Analyst, intelligence, the graph and timeline, dossiers, missions, policy, the firewall, activity, workflows, Courier, backups, and keys.
+
+## Lifecycle
+
+- `citadel init` prepares the private data directory. It uses `CITADEL_HOME` or the default `~/.citadel`.
+- `citadel version` prints the application and required runtime versions. `citadel doctor` retains its JSON capability report. `citadel --human doctor` prints a short build summary.
+- `citadel status` reports model transport and the default vault protection state.
+- `citadel start [PORT]` runs the loopback listener in the foreground. It prints a workstation link containing that listener's bearer. Use Ctrl+C in the launching terminal to stop it. Prefix the command with `--json` for a readiness envelope containing `result.url`.
+
+## Commands and output
+
+Named commands default to concise human output. For protected record contents, identifiers, source metadata, and receipts, explicitly prefix the command with `--json`. Some commands require that flag because their results are needed for the next approved operation. Legacy flat commands, `citadel request`, `citadel analyst-request`, and the existing backup commands retain their JSON defaults. Prefix those with `--human` to suppress operation data. The unflagged `citadel help` retains its JSON usage list.
+
+Interactive commands accept the required IDs or arguments and read the vault passphrase through the native terminal prompt with echo disabled. New vault creation prompts twice. Here are several read and management forms using placeholder IDs.
+
+```sh
+citadel --json vault list
+citadel --json documents list VAULT_ID COMPARTMENT_ID
+citadel --json policy inspect VAULT_ID COMPARTMENT_ID
+citadel activity verify VAULT_ID
+citadel compartment lock VAULT_ID COMPARTMENT_ID --confirm
+```
+
+For noninteractive use, supply `--stdin` in place of all positional arguments and send a single JSON object through a protected input producer. Close stdin after the request. The command provides its operation and fixed fields. An explicit conflicting operation or fixed field is rejected. For example, the `documents list` command always lists documents. Supported operation fields such as `offset` and `limit` remain available on stdin. Choose `--json` for scripts consuming the result. Keep passphrases away from process arguments, environment variables, shell history and logs.
+
+Commands listed with `--confirm` require explicit confirmation before an interactive prompt. In protected input mode, use `"confirmed": true` in the object. Commands marked `--stdin` in help require that input path. Key rotation, reviewed deletion, Courier and report export, report review, and model execution preserve the underlying policy and approval requirements.
+
+Analyst providers and models show the configured allowlist without contacting the provider. Use `citadel --json analyst propose --stdin` to review a request and `citadel --json analyst query --stdin` for the matching approval. `citadel request` keeps the existing separate `analyst-request` approval entry point. Policy simulation evaluates the classification floor and destination rules without issuing an authorization. Use the existing firewall and Courier workflows for approved external transfers.
+
+## Exit status
+
+| Code | Meaning |
+|---|---|
+| 0 | Completed successfully. |
+| 1 | The service could not complete or verify the operation. |
+| 2 | Invalid command syntax, missing explicit confirmation flag, or a missing required output mode. |
+| 3 | Protected input was missing, invalid, or unavailable. |
+
+Named JSON errors include a stable `code` and a readable `error`. Existing flat commands can also return code 1 for argument or prompt failures. See the [operator reference](operations.md) for operation-specific fields and approvals.

@@ -4,6 +4,8 @@
 
 `./citadel help` lists direct commands. Remote clients are outside this interface. For the full CLI use `./citadel request` with a single JSON object on stdin, then close stdin. For protected commands supply `operation`, `vault` and `passphrase`, plus `compartment` for scoped operations. API and CLI return JSON operation results. Keep requests containing secrets away from shell history, arguments, environment variables, and saved logs. Direct CLI commands carry vault IDs, labels, paths, and search arguments in the OS process list. Use a protected stdin producer when those values are sensitive.
 
+The [CLI reference](cli.md) covers named commands, protected stdin, explicit output modes, confirmations, and exit status.
+
 The optional listener is `127.0.0.1:8787` by default. `POST /api/v1/operations` accepts bounded JSON with exact `Content-Type: application/json` and `Authorization: Bearer TOKEN`. Requests with an Origin must use the workstation origin. The Host must match the selected loopback authority. The token is generated for that listener and expires after eight hours. Protected operations also require the vault passphrase. The listener serves no CORS permission, marks responses `no-store`, and permits one active state operation per server. Malicious local processes and browser extensions with equivalent OS access remain outside the boundary.
 
 The [Local API v1 reference](local-api.md) covers capability discovery, stable errors, rate limits, and compartment activity replay.
