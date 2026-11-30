@@ -89,13 +89,19 @@ static int write_frame(FILE *out, crypto_secretstream_xchacha20poly1305_state *s
            fwrite(frame, 1, (size_t)size, out) == size;
 }
 
+static int start_encrypted_stream(FILE *out, crypto_secretstream_xchacha20poly1305_state *state,
+                                  const unsigned char key[32]) {
+    unsigned char header[crypto_secretstream_xchacha20poly1305_HEADERBYTES];
+    return crypto_secretstream_xchacha20poly1305_init_push(state, header, key) == 0 &&
+           fwrite(magic, 1, sizeof magic - 1, out) == sizeof magic - 1 &&
+           fwrite(header, 1, sizeof header, out) == sizeof header;
+}
+
 static int encrypt_stream(FILE *source, FILE *out, const unsigned char key[32], const char *context,
                    crypto_hash_sha256_state *digest, unsigned long long *total) {
     crypto_secretstream_xchacha20poly1305_state state;
-    unsigned char header[crypto_secretstream_xchacha20poly1305_HEADERBYTES], plain[CHUNK];
-    int ok = crypto_secretstream_xchacha20poly1305_init_push(&state, header, key) == 0 &&
-        fwrite(magic, 1, sizeof magic - 1, out) == sizeof magic - 1 &&
-        fwrite(header, 1, sizeof header, out) == sizeof header;
+    unsigned char plain[CHUNK];
+    int ok = start_encrypted_stream(out, &state, key);
     while (ok) {
         size_t length = fread(plain, 1, sizeof plain, source);
         if (ferror(source) || length + *total > MAX_OBJECT) {
@@ -170,9 +176,24 @@ done:
     return ok;
 }
 
+struct stream_output {
+    FILE *file;
+    crypto_secretstream_xchacha20poly1305_state *encryption;
+    const char *context;
+};
+
+static int emit_plaintext(const struct stream_output *out, const unsigned char *plain,
+                          size_t length, unsigned char tag) {
+    if (out == NULL) return 1;
+    if (out->encryption != NULL) {
+        return write_frame(out->file, out->encryption, plain, length, tag, out->context);
+    }
+    return length == 0 || fwrite(plain, 1, length, out->file) == length;
+}
+
 static int decrypt(FILE *source, const unsigned char key[32], const char *context,
                    crypto_hash_sha256_state *digest, unsigned long long *total,
-                   unsigned char *preview, FILE *output) {
+                   unsigned char *preview, const struct stream_output *output) {
     crypto_secretstream_xchacha20poly1305_state state;
     unsigned char actual[sizeof magic - 1], header[crypto_secretstream_xchacha20poly1305_HEADERBYTES];
     unsigned char plain[CHUNK], ciphertext[CHUNK + OVERHEAD];
@@ -192,19 +213,56 @@ static int decrypt(FILE *source, const unsigned char key[32], const char *contex
                 &state, plain, &length, &tag, ciphertext, count,
                 (const unsigned char *)context, strlen(context)) != 0) break;
         if (tag == FINAL) {
-            complete = length == 0 && fgetc(source) == EOF && !ferror(source);
+            complete = length == 0 && fgetc(source) == EOF && !ferror(source) &&
+                emit_plaintext(output, plain, 0, FINAL);
             break;
         }
         if (tag != MESSAGE || length == 0 || length + *total > MAX_OBJECT) break;
         if (preview != NULL && length + *total > MAX_PREVIEW) break;
         if (preview != NULL) memcpy(preview + *total, plain, (size_t)length);
-        if (output != NULL && fwrite(plain, 1, (size_t)length, output) != length) break;
+        if (!emit_plaintext(output, plain, (size_t)length, MESSAGE)) break;
         crypto_hash_sha256_update(digest, plain, length);
         *total += length;
     }
     sodium_memzero(plain, sizeof plain);
     sodium_memzero(&state, sizeof state);
     return complete;
+}
+
+int reencrypt_object(const char *old_key_hex, const char *old_context, const char *source_path,
+                     const char *new_key_hex, const char *new_context, const char *destination,
+                     FILE *reply) {
+    unsigned char old_key[32], new_key[32];
+    crypto_secretstream_xchacha20poly1305_state encryption;
+    crypto_hash_sha256_state digest;
+    unsigned long long total = 0;
+    FILE *source = open_regular(source_path);
+    int ok = 0, created = 0;
+    crypto_hash_sha256_init(&digest);
+    if (source == NULL || !stream_key(old_key, old_key_hex) ||
+        !stream_key(new_key, new_key_hex)) goto done;
+    int fd = open(destination, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) goto done;
+    created = 1;
+    FILE *output = fdopen(fd, "wb");
+    if (output == NULL) {
+        close(fd);
+        goto done;
+    }
+    struct stream_output encrypted_output = {output, &encryption, new_context};
+    ok = start_encrypted_stream(output, &encryption, new_key) &&
+         decrypt(source, old_key, old_context, &digest, &total, NULL, &encrypted_output) &&
+         fflush(output) == 0 && fsync(fd) == 0;
+    if (fclose(output) != 0) ok = 0;
+done:
+    if (source != NULL) fclose(source);
+    if (ok) report(reply, &digest, total, NULL, 0);
+    else if (created) unlink(destination);
+    sodium_memzero(old_key, sizeof old_key);
+    sodium_memzero(new_key, sizeof new_key);
+    sodium_memzero(&encryption, sizeof encryption);
+    sodium_memzero(&digest, sizeof digest);
+    return ok;
 }
 
 int read_object(const char *mode, const char *encoded_key, const char *context,
@@ -347,7 +405,8 @@ int extract_object(const char *encoded_key, const char *context, const char *sou
         close(fd);
         goto done;
     }
-    int complete = decrypt(source, key, context, &digest, &total, NULL, output);
+    struct stream_output plain_output = {output, NULL, NULL};
+    int complete = decrypt(source, key, context, &digest, &total, NULL, &plain_output);
     crypto_hash_sha256_final(&digest, hash);
     sodium_bin2hex(hex, sizeof hex, hash, sizeof hash);
     int synced = complete && strcmp(hex, expected_digest) == 0 && fflush(output) == 0 && fsync(fd) == 0;

@@ -8,6 +8,9 @@
 int derive_key(const char *encoded_salt, const char *encoded_passphrase, FILE *reply);
 int seal_object(const char *mode, const char *key, const char *context,
                 const char *encoded_source, const char *destination, FILE *reply);
+int reencrypt_object(const char *old_key_hex, const char *old_context, const char *source_path,
+                     const char *new_key_hex, const char *new_context, const char *destination,
+                     FILE *reply);
 int read_object(const char *mode, const char *key, const char *context,
                 const char *path, FILE *reply);
 char *decode_field(const char *encoded, size_t limit, size_t *size);

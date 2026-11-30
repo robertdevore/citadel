@@ -83,8 +83,38 @@ static int absent_destination(const char *encoded, FILE *reply) {
     return ok;
 }
 
+static char *decode_absolute_path(const char *encoded) {
+    size_t length = 0;
+    char *value = decode_field(encoded, 4096, &length);
+    if (value != NULL && (strlen(value) != length || value[0] != '/')) {
+        free(value);
+        return NULL;
+    }
+    return value;
+}
+
+static int retire_object(const char *encoded_directory, const char *name, FILE *reply) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+    if (strlen(name) != 24 || strspn(name, alphabet) != 24) return 0;
+    char *path = decode_absolute_path(encoded_directory);
+    if (path == NULL) return 0;
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    free(path);
+    if (fd < 0) return 0;
+    struct stat st;
+    int ok = fstat(fd, &st) == 0 && st.st_uid == geteuid() && (st.st_mode & 07777) == 0700;
+    if (ok && fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) == 0) {
+        ok = S_ISREG(st.st_mode) && st.st_uid == geteuid() && unlinkat(fd, name, 0) == 0;
+    } else if (ok) {
+        ok = errno == ENOENT;
+    }
+    close(fd);
+    if (ok) fputs("OK retired\n", reply);
+    return ok;
+}
+
 static int rpc(char *line, FILE *reply) {
-    char *fields[6];
+    char *fields[7];
     size_t count = 0;
     char *remaining = line;
     while (remaining != NULL && count < sizeof fields / sizeof fields[0]) {
@@ -117,12 +147,20 @@ static int rpc(char *line, FILE *reply) {
             strcmp(fields[1], "new") != 0) return 0;
         return private_directory(fields[2], fields[1], reply);
     }
+    if (count == 3 && strcmp(op, "retire-object") == 0) return retire_object(fields[1], fields[2], reply);
+    if (count == 7 && strcmp(op, "reencrypt") == 0) {
+        char *source = decode_absolute_path(fields[3]);
+        char *destination = decode_absolute_path(fields[6]);
+        int ok = source != NULL && destination != NULL &&
+            reencrypt_object(fields[1], fields[2], source, fields[4], fields[5], destination, reply);
+        free(source);
+        free(destination);
+        return ok;
+    }
     if (count == 6 && strcmp(op, "extract") == 0) {
-        size_t src_size = 0, dest_size = 0;
-        char *source = decode_field(fields[3], 4096, &src_size);
-        char *destination = decode_field(fields[4], 4096, &dest_size);
-        int ok = source != NULL && destination != NULL && strlen(source) == src_size &&
-            strlen(destination) == dest_size && source[0] == '/' && destination[0] == '/' &&
+        char *source = decode_absolute_path(fields[3]);
+        char *destination = decode_absolute_path(fields[4]);
+        int ok = source != NULL && destination != NULL &&
             extract_object(fields[1], fields[2], source, destination, fields[5], reply);
         free(source);
         free(destination);
