@@ -29,4 +29,6 @@ Notes created with `document-annotate` have `operator-document-annotation` prove
 
 Generated dossiers carry `deterministic-intelligence-report` provenance and scoped report data in `details.report`. Review status lives alongside the immutable record. Approved Analyst excerpt notes carry `analyst-report-draft` provenance.
 
+Imported Overwatch evidence carries `overwatch-import` provenance and the source payload digest. Signed imports also carry the format, key identity, and packet kind. Automatically registered findings, events, entities, and dossiers carry `overwatch-projection` provenance and cite their original evidence document.
+
 Record SHA-256 covers the stored record at projection time. Key rotation and policy updates can change that catalog digest; the immutable version ID and original-byte digest remain the relevant continuity references. Activity HMACs, Courier manifest digests, and backup ledger heads retain the semantics of their owning interfaces. Authorization and workflow projections omit credentials, internal capability state, and plaintext previews.

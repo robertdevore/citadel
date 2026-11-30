@@ -32,6 +32,7 @@ CITADEL_HOME="$demo_directory" ./citadel serve
 - [CLI, local API, policy and operator workflows](docs/operations.md)
 - [CLI command groups, protected input, and exit status](docs/cli.md)
 - [Local API v1 contract and event replay](docs/local-api.md)
+- [Overwatch authenticated exchange](docs/overwatch.md)
 - [Vault format and key architecture](docs/vault-format.md)
 - [Threat model](docs/threat-model.md)
 - [Kujo capability audit](docs/capability-audit.md)

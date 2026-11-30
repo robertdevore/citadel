@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Authenticated Overwatch imports with searchable aggregate text, evidence registration, linked findings, timeline events, and dossiers.
 - Named CLI commands with generated help, protected stdin, explicit JSON output, and confirmation checks.
 - Local API capability discovery, stable error codes, request rate limits, and compartment activity replay over JSON and SSE.
 - Twelve scoped intelligence report templates, scheduled drafts, reviewed revisions, and policy-bound export.

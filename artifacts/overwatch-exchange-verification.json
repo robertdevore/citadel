@@ -1,0 +1,22 @@
+{
+  "schema": "citadel-overwatch-exchange-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "136522415d6c146e6ba5877cdc3fceedee2133fa",
+  "producer_contract_commit": "1f5631c49098a85dc02765290d408553f2d55436",
+  "producer_fixture_sha256": "36ee1f13524dadab84866a28373a245018d48fb9627d9e2b8fab2e01f49214e1",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "command": "CITADEL_BROWSER_TEST=1 ./scripts/verify",
+  "deterministic_cli_checks_passed": 43,
+  "vm_fixtures_passed": 3,
+  "local_api_checks_passed": 11,
+  "chrome_flows_passed": 6,
+  "optional_live_ollama_checks_skipped": 1,
+  "actual_producer_packet_kinds": ["summary", "findings", "events", "evidence", "reports", "health", "assets"],
+  "protected_review_hmac_shape_and_scope_validation": "passed",
+  "encrypted_original_and_searchable_projection": "passed",
+  "atomic_classification_deduplication_and_quota_precheck": "passed",
+  "compartment_linked_evidence_after_key_rotation": "passed",
+  "supplemental_real_producer_chrome_inspection": "passed",
+  "open": ["scheduled imports", "producer-to-recipient retention propagation"]
+}

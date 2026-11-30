@@ -85,7 +85,7 @@ Use `report-export-propose` with the approved report ID, a format of `markdown`,
 | `analyst-sources`, `analyst-propose`, `analyst-approve` | Query, optional exact `retrieval_query`, and configured model. Approval requires the matching ticket, digest, destination, and `public_query_confirmed: true`. Use `analyst-request` for approval. |
 | `automation-workflows`, `automation-list`, `automation-create`, `automation-set-enabled`, `automation-run`, `automation-tick`, `automation-cancel` | CLI only. Workflows lists the fixed permissions. Create specifies the workflow and schedule. Set-enabled, run, and cancel take an automation `id`. State-changing operations require `confirmed: true`. |
 | `terminal-commands`, `terminal-plan`, `terminal-run`, `terminal-receipt-verify` | The first three use the selected compartment. Plan and run accept `action`, `arguments`, and optional `origin`. Run also takes `plan_id`, `plan_sha256`, and `confirmed: true`. Receipt verification is CLI only and takes `receipt`, `trusted_public_key`, and optional `result`. |
-| `overwatch-import` | `authorized: true`, `title`, untouched bundle JSON as `source`, and separately reviewed `expected_digest`. |
+| `overwatch-review`, `overwatch-import`, `overwatch-evidence` | Review and import take the untouched packet as `source`, independently reviewed `expected_digest`, and `share_key` for signed packets. Import also requires `authorized: true` and `title`. Evidence lookup takes a finding `id`. |
 
 ## Session protection and offline operation
 
@@ -200,4 +200,4 @@ Verify the Ollama startup message confirms that cloud features are disabled. App
 
 ## Overwatch
 
-The recognized envelope is `overwatch.environment-summary/v1` from `overwatch/0.1.0`. The importer validates aggregate series, ranges, digest equality, and duplicate payloads within the compartment. Imports have a Confidential floor. The resulting evidence can be referenced by timeline, mission, and dossier records. SHA-256 verifies the unchanged aggregate payload. The independently reviewed digest does not prove who produced it. Raw sensor evidence, third-party identifiers, and live or scheduled collection are outside this contract.
+The [Overwatch exchange reference](overwatch.md) covers authenticated local transfer, protected review, evidence registration, and the legacy aggregate format.
