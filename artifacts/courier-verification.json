@@ -1,0 +1,26 @@
+{
+  "schema": "citadel-courier-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "abea7105ddbef71e43f1bc7432843cfffa6cbe32",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "deterministic_cli_checks_passed": 33,
+  "vm_fixtures_passed": 2,
+  "local_api_checks_passed": 4,
+  "chrome_smoke": "passed",
+  "single_text_v1_passphrase_and_recipient": "passed",
+  "redacted_multirecord_bundle_and_reference_remapping": "passed",
+  "classification_policy_and_destination_floor": "passed",
+  "export_replay_and_stale_import_review_rejected": "passed",
+  "duplicate_import_rejected": "passed",
+  "recipient_pin_and_signature_verification": "passed",
+  "office_original_digest_preserved": "passed",
+  "near_limit_passphrase_envelope_bytes": 129128,
+  "near_limit_recipient_envelope_bytes": 129504,
+  "oversized_bundle_rejected": "passed",
+  "open": [
+    "workstation package selection and review",
+    "larger streaming packages",
+    "independent cryptographic review"
+  ]
+}

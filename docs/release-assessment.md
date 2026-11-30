@@ -44,6 +44,12 @@ Fixtures cover exact workflow permissions, same-compartment inputs and outputs, 
 
 The CLI fixtures verify exact approval binding, one-time use, compartment isolation, policy and lockdown invalidation, selected Office processing, automation permission disclosure, and signed results, including a failed backup. An elapsed-time fixture submits the original plan after `expires_ms` and verifies that the ledger records no admission. The API fixture rejects shell and backup proposals and rejects reuse across listeners and CLI. Chrome exercises operator review of an agent proposal, executes scoped search and a selected Office import, and displays the signed receipt. External worker integration and independent security review remain open. [Terminal verification](../artifacts/terminal-verification.json)
 
+## Courier bundle exchange
+
+The passphrase fixture exports a redacted document with dependent claim and dossier records. It verifies policy rejection for a restricted source, selection closure, request replay rejection, fresh review after lockdown, classification floors, mapped references, and duplicate-package rejection. The recipient fixture verifies the pinned sender and destination, rejects a modified signature, and preserves an exact Office original through destination evidence verification. Near-limit synthetic bundles opened in both encryption modes, and an over-limit projection was rejected.
+
+The bundle path is available through the CLI. Workstation selection and review, larger streaming packages, and independent cryptographic review remain open. [Courier verification](../artifacts/courier-verification.json)
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.
