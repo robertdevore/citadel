@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Persistent vault lockdown and offline policy, listener and approval revocation, configurable workstation inactivity lock, and cancellation of active analyst requests.
+
 - Encrypted compartment lexical indexing, ranked exact, phrase and Boolean search, source-linked highlights, and workstation paging and cancellation.
 
 - Isolated DOCX, XLSX and PPTX text extraction with authenticated source-part receipts and workstation file selection.

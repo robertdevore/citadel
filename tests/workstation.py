@@ -1,5 +1,6 @@
 """Local API tests and an optional interactive Chrome workstation smoke test."""
 import base64
+import fcntl
 import http.client
 import json
 import os
@@ -27,7 +28,10 @@ class WorkstationTests(unittest.TestCase):
         self.authority = f"127.0.0.1:{self.port}"
         self.server = subprocess.Popen(
             [REPO / "citadel", "serve", str(self.port)], stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, env={**os.environ, "CITADEL_HOME": self.tmp.name},
+            stderr=subprocess.PIPE, env={
+                **os.environ, "CITADEL_HOME": self.tmp.name,
+                "CITADEL_IDLE_SECONDS": "300", "CITADEL_LOCK_ON_HIDDEN": "0",
+            },
         )
         self.addCleanup(self.stop)
         ready, _, _ = select.select([self.server.stdout], [], [], 15)
@@ -79,6 +83,39 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(header(headers, "cache-control"), "no-store")
         self.assertIn("frame-ancestors 'none'", header(headers, "content-security-policy"))
         self.assertIsNone(header(headers, "access-control-allow-origin"))
+
+    def test_offline_status_and_bootstrap_token_revocation(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        auth = {"passphrase": "synthetic vault lockdown passphrase"}
+        status, _, body = self.post({"operation": "vault-create", "name": "Fixture", **auth}, **bearer)
+        self.assertEqual(status, 200)
+        auth["vault"] = json.loads(body)["result"]["vault"]
+        status, _, body = self.post({"operation": "protection-status"}, **bearer)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["result"]["idle_seconds"], 300)
+        self.assertEqual(self.post({"operation": "offline-set", "offline": True,
+                                    "confirmed": True}, **bearer)[0], 403)
+
+        def cli(args):
+            return subprocess.run([REPO / "citadel", *args], check=True, capture_output=True, text=True,
+                                  env={**os.environ, "CITADEL_HOME": self.tmp.name})
+
+        cli(["offline", "on"])
+        status, _, body = self.post({"operation": "protection-status"}, **bearer)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["result"]["offline"])
+        lock = {"operation": "vault-lockdown", "confirmed": True, **auth}
+        self.assertEqual(self.post({**lock, "passphrase": "bad synthetic passphrase"}, **bearer)[0], 400)
+        self.assertEqual(self.post({"operation": "vault-list"}, **bearer)[0], 200)
+        with (Path(self.tmp.name) / ".api-request.lock").open("r+b") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertEqual(self.post({"operation": "vault-list"}, **bearer)[0], 429)
+            self.assertEqual(self.post({"operation": "protection-status"}, **bearer)[0], 200)
+            status, _, body = self.post(lock, **bearer)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["result"]["locked"])
+        self.assertEqual(self.post({"operation": "vault-list"}, **bearer)[0], 403)
+        self.assertEqual(self.post({"operation": "vault-unlock", "confirmed": True, **auth}, **bearer)[0], 403)
 
     def test_selected_file_is_scoped_and_validated(self):
         bearer = {"Authorization": "Bearer " + self.token}
@@ -180,6 +217,13 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#lock-state")).to_have_text("LOCKED")
             expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_have_count(0)
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill("browser fixture passphrase")
+            page.get_by_role("button", name="Unlock vault", exact=True).click()
+            expect(page.locator("#lock-state")).to_have_text("UNLOCKED")
+            page.get_by_role("button", name="Lock down vault", exact=True).click()
+            expect(page.locator("#lock-state")).to_have_text("LOCKED")
+            expect(page.get_by_role("status")).to_contain_text("Vault locked down")
+            expect(page.get_by_role("button", name="Unlock vault", exact=True)).to_be_disabled()
             self.assertNotIn("#", page.url)
             self.assertEqual(errors, [])
             browser.close()

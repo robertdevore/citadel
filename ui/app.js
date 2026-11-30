@@ -12,6 +12,11 @@ let generation = 0;
 let editorMode = "record";
 let pending = false;
 let idle;
+let idleDeadline = 0;
+let idleMillis = 300000;
+let lockOnHidden = false;
+let authorizationRevoked = false;
+let verifyingProtection = false;
 let activeSearch;
 
 function notice(message) {
@@ -29,7 +34,8 @@ function element(tag, text, className) {
 function resetIdle() {
   if (!session) return;
   clearTimeout(idle);
-  idle = setTimeout(lock, 5 * 60 * 1000);
+  idleDeadline = Date.now() + idleMillis;
+  idle = setTimeout(lock, idleMillis);
 }
 
 async function api(operation, fields = {}, access = session, signal) {
@@ -44,7 +50,9 @@ async function api(operation, fields = {}, access = session, signal) {
     body: JSON.stringify({ operation, ...access, ...fields }),
   });
   const envelope = await response.json();
-  if (!response.ok || !envelope.ok) throw new Error(envelope.error ?? "Operation failed.");
+  if (!response.ok || !envelope.ok) {
+    throw Object.assign(new Error(envelope.error ?? "Operation failed."), { status: response.status });
+  }
   return envelope.result;
 }
 
@@ -60,7 +68,8 @@ async function run(work) {
     await work();
     resetIdle();
   } catch (error) {
-    if (error.name !== "AbortError") notice(error.message);
+    if (error.status === 403) revokeWorkstation();
+    else if (error.name !== "AbortError") notice(error.message);
   } finally {
     accessPanel.inert = false;
     workstation.inert = false;
@@ -73,6 +82,7 @@ function lock() {
   activeSearch?.abort();
   session = null;
   clearTimeout(idle);
+  idleDeadline = 0;
   byId("editor").close();
   for (const form of document.querySelectorAll("form")) form.reset();
   byId("results").replaceChildren();
@@ -83,13 +93,68 @@ function lock() {
   byId("access").hidden = false;
   byId("lock-state").textContent = "LOCKED";
   byId("lock").disabled = true;
+  byId("lockdown").disabled = true;
   byId("passphrase").focus();
   notice("");
 }
 byId("lock").addEventListener("click", lock);
 byId("cancel-search").addEventListener("click", () => activeSearch?.abort());
 window.addEventListener("pagehide", lock);
-for (const event of ["pointerdown", "keydown"]) document.addEventListener(event, resetIdle);
+
+function revokeWorkstation() {
+  authorizationRevoked = true;
+  lock();
+  byId("unlock").querySelector("button").disabled = true;
+  byId("create-vault").querySelector("button").disabled = true;
+  notice("Workstation authorization ended. Open the URL from a new Citadel listener.");
+}
+
+async function refreshProtection() {
+  const status = await api("protection-status", {}, null);
+  idleMillis = status.idle_seconds * 1000;
+  lockOnHidden = status.lock_on_hidden;
+  byId("network").textContent = status.offline ? "OFFLINE" : "LOCAL";
+}
+
+async function checkProtection() {
+  if (!session || verifyingProtection || authorizationRevoked) return;
+  if (Date.now() >= idleDeadline || (lockOnHidden && document.hidden)) {
+    lock();
+    return;
+  }
+  verifyingProtection = true;
+  try {
+    await refreshProtection();
+  } catch (error) {
+    if (error.status === 403) revokeWorkstation();
+  } finally {
+    verifyingProtection = false;
+  }
+}
+
+function userActivity() {
+  if (session && Date.now() >= idleDeadline) { lock(); return; }
+  resetIdle();
+}
+
+for (const event of ["pointerdown", "keydown"]) document.addEventListener(event, userActivity);
+document.addEventListener("visibilitychange", checkProtection);
+window.addEventListener("focus", checkProtection);
+setInterval(checkProtection, 1000);
+
+byId("lockdown").addEventListener("click", async () => {
+  if (!session) return;
+  const current = session;
+  lock();
+  try {
+    await api("vault-lockdown", { confirmed: true }, current);
+    revokeWorkstation();
+    notice("Vault locked down. Open the URL from a new Citadel listener to unlock it.");
+  } catch (error) {
+    if (error.status === 403) revokeWorkstation();
+    else notice("Vault lockdown could not be confirmed. The workstation is locked.");
+  }
+});
 
 async function vaults() {
   const select = byId("vault");
@@ -108,9 +173,10 @@ async function vaults() {
 async function openVault(vault, passphrase) {
   const marker = ++generation;
   const access = { vault, passphrase };
-  const info = await api("vault-info", {}, access);
+  const info = await api("vault-unlock", { confirmed: true }, access);
   if (marker !== generation) return;
   session = access;
+  resetIdle();
   view = "records";
   byId("passphrase").value = "";
   try {
@@ -125,6 +191,7 @@ async function openVault(vault, passphrase) {
   byId("access").hidden = true;
   byId("lock-state").textContent = "UNLOCKED";
   byId("lock").disabled = false;
+  byId("lockdown").disabled = false;
 }
 
 byId("unlock").addEventListener("submit", event => {
@@ -413,4 +480,4 @@ byId("editor-form").addEventListener("submit", event => {
   });
 });
 
-run(vaults);
+run(async () => { await refreshProtection(); await vaults(); });

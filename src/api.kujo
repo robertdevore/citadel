@@ -1,5 +1,6 @@
 from service import execute
 from storage import root_path
+from protection import load_protection, protection_status
 
 func secured(response) {
     mut result := set_header(response, "Cache-Control", "no-store")
@@ -28,12 +29,25 @@ func header(req, key, fallback_key) {
     return get_default(headers, key, get_default(headers, fallback_key, ""))
 }
 
-func browser_operation(req, authority, token_digest, key, gate, expires) {
+func authorization_valid(policy) {
+    try {
+        return current_timestamp() < policy["expires"] &&
+            load_protection(policy["root"])["session_epoch"] == policy["session_epoch"]
+    } except err {
+        return false
+    }
+}
+
+func revoked_response() {
+    return secured(json_response(403, {"error": "Local API authorization required"}))
+}
+
+func browser_operation(req, authority, token_digest, key, gate, policy) {
     let origin := header(req, "origin", "Origin")
     let bearer := header(req, "authorization", "Authorization")
     if !local_host(req, authority) || (origin != "" && origin != "http://" + authority) ||
-        current_timestamp() >= expires || !hmac_sha256_verify(key, bearer, token_digest) {
-        return secured(json_response(403, {"error": "Local API authorization required"}))
+        !hmac_sha256_verify(key, bearer, token_digest) || !authorization_valid(policy) {
+        return revoked_response()
     }
     let raw := req["body"]
     if header(req, "content-type", "Content-Type") != "application/json" ||
@@ -44,7 +58,21 @@ func browser_operation(req, authority, token_digest, key, gate, expires) {
     let request := parse_json(raw)
     if !is_dict(request) { return secured(json_response(400, {"error": "Invalid request"})) }
     let operation := request["operation"]
-    if !contains(["vault-list", "vault-create", "vault-info", "compartments", "compartment-create",
+    if operation == "protection-status" {
+        let status := merge(protection_status(policy["root"]), {"idle_seconds": policy["idle_seconds"],
+            "lock_on_hidden": policy["lock_on_hidden"]})
+        return secured(json_response(200, {"ok": true, "result": status}))
+    }
+    if operation == "vault-lockdown" {
+        try {
+            let result := execute(merge(request, {"expected_epoch": policy["session_epoch"]}))
+            return secured(json_response(200, {"ok": true, "result": result}))
+        } except err {
+            if !authorization_valid(policy) { return revoked_response() }
+            return secured(json_response(400, {"error": "Citadel rejected the request or could not verify the operation"}))
+        }
+    }
+    if !contains(["vault-unlock", "vault-list", "vault-create", "vault-info", "compartments", "compartment-create",
         "compartment-lock", "compartment-unlock", "records", "inspect", "search", "import-text", "import-selected-file",
         "record-add", "record-revise", "claim-assess", "graph", "timeline", "analyst-sources", "activity", "evidence-verify"], operation) {
         return secured(json_response(403, {"error": "Operation is unavailable through the local API"}))
@@ -56,8 +84,13 @@ func browser_operation(req, authority, token_digest, key, gate, expires) {
         return secured(json_response(429, {"error": "Citadel is processing another local request"}))
     }
     try {
+        if !authorization_valid(policy) {
+            file_unlock(handle)
+            return revoked_response()
+        }
         let result := execute(request)
         file_unlock(handle)
+        if !authorization_valid(policy) { return revoked_response() }
         return secured(json_response(200, {"ok": true, "result": result}))
     } except err {
         file_unlock(handle)
@@ -75,7 +108,14 @@ export func serve(port) {
     let key := secure_random_token(32)
     let token := reveal(secure_random_token(32))
     let token_digest := hmac_sha256(key, "Bearer " + token)
-    let expires := current_timestamp() + 28800000
+    let configured_idle := env_or("CITADEL_IDLE_SECONDS", "300")
+    if !regex_match(configured_idle, "^[0-9]{1,4}$") { throw("invalid workstation idle duration") }
+    let idle := parse_int(configured_idle)
+    if idle < 5 || idle > 3600 { throw("workstation idle duration outside allowed range") }
+    let hidden := env_or("CITADEL_LOCK_ON_HIDDEN", "0")
+    if !contains(["0", "1"], hidden) { throw("invalid workstation visibility policy") }
+    let policy := {"root": root, "session_epoch": load_protection(root)["session_epoch"],
+        "expires": current_timestamp() + 28800000, "idle_seconds": idle, "lock_on_hidden": hidden == "1"}
     mut server := http_listen(host, port)
     server = server.route("GET", "/", func(request) {
         return static_asset(request, authority, install, "index.html", "text/html; charset=utf-8")
@@ -87,7 +127,7 @@ export func serve(port) {
         return static_asset(request, authority, install, "app.js", "text/javascript; charset=utf-8")
     })
     server = server.route("POST", "/api/v1/operations", func(request) {
-        return browser_operation(request, authority, token_digest, key, gate, expires)
+        return browser_operation(request, authority, token_digest, key, gate, policy)
     })
     print("http://" + authority + "/#" + token)
     server.listen()

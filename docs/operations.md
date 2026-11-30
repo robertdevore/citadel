@@ -11,6 +11,7 @@ Browser operations cover vault creation and access, compartment creation and loc
 | Operations | Arguments beyond the common fields |
 |---|---|
 | `vault-create`, `vault-list`, `vault-info`, `vault-rename`, `vault-archive`, `vault-unarchive` | `name` on create or rename. List returns opaque IDs. |
+| `vault-lockdown`, `vault-unlock`, `protection-status` | Lockdown requires `confirmed: true` and the selected vault credential in the API. Unlock requires the vault credential. Status needs only the listener bearer in the API. |
 | `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases and `model_enabled` for Public scopes. |
 | `import-file`, `import-text`, `evidence-verify` | `title`, `source` (absolute path or text), optional `classification` and `tags`. Verification accepts `id`. |
 | `import-selected-file` | `title`, `filename` (basename), `source` (standard base64 of up to 256 KiB), optional `classification` and `tags`. The listener receives file bytes from the workstation picker or drop target. |
@@ -28,6 +29,18 @@ Browser operations cover vault creation and access, compartment creation and loc
 | `courier-identity`, `courier-recipient-propose`, `courier-recipient-create`, `courier-recipient-import` | Pin the recipient’s `x25519:…` destination independently. The importer pins `trusted_sender` to the sender’s Ed25519 signing key. The signed sealed-box payload is capped at 96 KiB. |
 | `analyst-sources`, `analyst-propose`, `analyst-approve` | Query, optional exact `retrieval_query`, and configured model. Approval requires the matching ticket, digest, destination, and `public_query_confirmed: true`. Use `analyst-request` for approval. |
 | `overwatch-import` | `authorized: true`, `title`, untouched bundle JSON as `source`, and separately reviewed `expected_digest`. |
+
+## Session protection and offline operation
+
+Run `./citadel lockdown VAULT` to lock a selected vault or `./citadel lockdown --all` to lock the data root, including vaults created under that policy. The owner of the local data root can run either command without a vault passphrase. The workstation’s **Lock down vault** button applies the selected-vault policy using the open vault’s credentials.
+
+Both forms revoke every listener bootstrap token and outstanding export, Courier, and analyst approval in that root. The policy persists across restarts. Run `./citadel vault-unlock VAULT` and enter the current passphrase for each vault you want to reopen. Restart the listener to receive a new URL. An admitted operation can complete a local write while lockdown is taking effect. Protected results still pending at the response check are discarded.
+
+The workstation clears its open view and aborts the pending browser request when the operator clicks **Lock**, the configured idle interval expires, or the listener reports revocation. Start the listener with `CITADEL_IDLE_SECONDS` set to 5–3,600 seconds to change the default of 300, or `CITADEL_LOCK_ON_HIDDEN=1` to also lock the view when it becomes hidden. Idle time includes time spent asleep. Window closure discards that page’s session, and the listener URL expires separately. There is no native sleep or OS session-lock integration.
+
+Run `./citadel offline on` to disable the separate analyst model connection or `./citadel offline off` to permit its usual approval workflow. `./citadel protection-status` reports the effective policy. The local browser listener, encrypted storage, search, deterministic analysis, and local backups remain available while offline. A policy change invalidates existing analyst approvals. Activating offline mode or lockdown terminates an active Citadel model worker and discards its response. An independent model service can retain bytes it already received or continue its own computation.
+
+For disconnected use, stage the verified Kujo runtime, compiler and native dependencies, this checkout and its local documentation, and any optional local model service with its already installed model data. Compare staged files with the trusted publisher’s digests or signatures on the receiving system. The build uses installed dependencies without fetching them. Keep backups on private, encrypted local storage and rehearse restoration into a separate disconnected root.
 
 ## Classification, intelligence and exchange
 
