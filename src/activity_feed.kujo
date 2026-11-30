@@ -1,0 +1,35 @@
+from ledger import verify_ledger
+
+export func activity_feed(session, scope, request) {
+    let after := get_default(request, "after", 0)
+    let limit := get_default(request, "limit", 30)
+    let tail := get_default(request, "tail", false)
+    if !is_int(after) || after < 0 || !is_int(limit) || limit < 1 || limit > 64 ||
+        !is_bool(tail) || (tail && has_key(request, "after") == 1) { throw("invalid activity page") }
+    verify_ledger(session)
+    mut number := 0
+    mut rows := []
+    for entry in session["catalog"]["ledger"] {
+        if entry["scope"] != scope["id"] { continue }
+        number += 1
+        if tail && len(rows) == limit { rows = slice(rows, 1, len(rows)) }
+        if tail || (number > after && len(rows) < limit) {
+            rows = push(rows, {"cursor": number, "action": entry["action"],
+                "timestamp_ms": entry["timestamp_ms"], "subject": entry["subject"]})
+        }
+    }
+    if after > number { throw("activity cursor is outside the selected compartment history") }
+    mut next := after
+    if len(rows) > 0 { next = rows[len(rows) - 1]["cursor"] }
+    return {"schema": "citadel-activity-feed/v1", "compartment": scope["id"], "events": rows,
+        "next_cursor": next, "has_more": next < number}
+}
+
+export func event_stream(page) {
+    mut lines := []
+    for row in page["events"] {
+        lines = push(lines, "id: " + to_string(row["cursor"]) + "\nevent: activity\ndata: " + to_json(row) + "\n\n")
+    }
+    let cursor := {"compartment": page["compartment"], "next_cursor": page["next_cursor"], "has_more": page["has_more"]}
+    return join(lines, "") + "event: checkpoint\ndata: " + to_json(cursor) + "\n\n"
+}

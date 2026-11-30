@@ -1,5 +1,7 @@
 from service import execute_as
-from storage import root_path
+from storage import root_path, valid_id
+from api_contract import api_body_limit, api_needs_vault, api_allowed, api_capabilities, api_take_token
+from activity_feed import event_stream
 from protection import load_protection, protection_status
 
 func secured(response) {
@@ -14,8 +16,7 @@ func secured(response) {
 
 func local_host(req, authority) {
     let headers := req["headers"]
-    return get_default(headers, "host", "") == authority ||
-        get_default(headers, "Host", "") == authority
+    return get_default(headers, "host", get_default(headers, "Host", "")) == authority
 }
 
 func static_asset(request, authority, install, filename, content_type) {
@@ -38,68 +39,127 @@ func authorization_valid(policy) {
     }
 }
 
-func revoked_response() {
-    return secured(json_response(403, {"error": "Local API authorization required"}))
+func api_response(response) {
+    return secured(set_header(response, "X-Citadel-API-Version", "1"))
 }
 
-func browser_operation(req, authority, token_digest, key, gate, policy) {
+func problem(status, code, message) {
+    let response := json_response(status, {"ok": false, "code": code, "error": message})
+    if status == 429 { return api_response(set_header(response, "Retry-After", "1")) }
+    return api_response(response)
+}
+
+func revoked_response() {
+    return problem(403, "authorization_required", "Local API authorization required")
+}
+
+func approved_request(req, authority, token_digest, key, policy) {
     let origin := header(req, "origin", "Origin")
     let bearer := header(req, "authorization", "Authorization")
-    if !local_host(req, authority) || (origin != "" && origin != "http://" + authority) ||
-        !hmac_sha256_verify(key, bearer, token_digest) || !authorization_valid(policy) {
-        return revoked_response()
-    }
-    let raw := req["body"]
-    if header(req, "content-type", "Content-Type") != "application/json" ||
-        !is_string(raw) || byte_length(raw) > 524288 {
-        return secured(json_response(400, {"error": "A bounded JSON request is required"}))
-    }
+    return local_host(req, authority) && (origin == "" || origin == "http://" + authority) &&
+        hmac_sha256_verify(key, bearer, token_digest) && authorization_valid(policy)
+}
 
-    let request := parse_json(raw)
-    if !is_dict(request) { return secured(json_response(400, {"error": "Invalid request"})) }
+func capabilities_response(req, authority, token_digest, key, policy, take) {
+    if !approved_request(req, authority, token_digest, key, policy) { return revoked_response() }
+    if !take() { return problem(429, "rate_limited", "Local API request rate exceeded") }
+    return api_response(json_response(200, {"ok": true, "result": api_capabilities()}))
+}
+
+func read_body(raw) {
+    try {
+        let decoded := parse_json(raw)
+        if is_dict(decoded) { return decoded }
+    } except err {}
+    return null
+}
+
+func prepared_request(req, events, take) {
+    let raw := req["body"]
+    if header(req, "content-type", "Content-Type") != "application/json" {
+        return {"error": problem(415, "unsupported_media_type", "Use Content-Type application/json")}
+    }
+    if !is_string(raw) { return {"error": problem(400, "invalid_request", "A JSON object is required")} }
+    if byte_length(raw) > api_body_limit() {
+        return {"error": problem(413, "request_too_large", "The local API request exceeds its byte limit")}
+    }
+    mut request := read_body(raw)
+    if request == null { return {"error": problem(400, "invalid_request", "A JSON object is required")} }
+    if events {
+        if has_key(request, "operation") == 1 {
+            return {"error": problem(400, "invalid_request", "Supply an activity cursor and compartment credentials")}
+        }
+        request = merge(request, {"operation": "activity-feed"})
+    }
+    let operation := get_default(request, "operation", null)
+    if !contains(["protection-status", "vault-lockdown"], operation) && !take() {
+        return {"error": problem(429, "rate_limited", "Local API request rate exceeded")}
+    }
+    if !is_string(operation) {
+        return {"error": problem(400, "invalid_request", "A named operation is required")}
+    }
+    if !api_allowed(operation) {
+        return {"error": problem(403, "operation_unavailable", "Operation is unavailable through the local API")}
+    }
+    if api_needs_vault(operation) {
+        let secret := get_default(request, "passphrase", null)
+        if !valid_id(get_default(request, "vault", null)) || !is_string(secret) || byte_length(secret) < 1 || byte_length(secret) > 1024 {
+            return {"error": problem(400, "invalid_request", "Vault credentials are required")}
+        }
+    }
+    if events && !valid_id(get_default(request, "compartment", null)) {
+        return {"error": problem(400, "invalid_request", "A selected compartment is required")}
+    }
+    return {"request": request}
+}
+
+func browser_operation(req, authority, token_digest, key, gate, policy, take, events) {
+    if !approved_request(req, authority, token_digest, key, policy) { return revoked_response() }
+    let decoded := prepared_request(req, events, take)
+    if has_key(decoded, "error") == 1 { return decoded["error"] }
+    let request := decoded["request"]
     let operation := request["operation"]
+    if operation == "api-capabilities" {
+        return api_response(json_response(200, {"ok": true, "result": api_capabilities()}))
+    }
     if operation == "protection-status" {
         let status := merge(protection_status(policy["root"]), {"idle_seconds": policy["idle_seconds"],
             "lock_on_hidden": policy["lock_on_hidden"]})
-        return secured(json_response(200, {"ok": true, "result": status}))
+        return api_response(json_response(200, {"ok": true, "result": status}))
     }
     if operation == "vault-lockdown" {
         try {
             let result := execute_as(merge(request, {"expected_epoch": policy["session_epoch"]}), "workstation", token_digest)
-            return secured(json_response(200, {"ok": true, "result": result}))
+            return api_response(json_response(200, {"ok": true, "result": result}))
         } except err {
             if !authorization_valid(policy) { return revoked_response() }
-            return secured(json_response(400, {"error": "Citadel rejected the request or could not verify the operation"}))
+            return problem(400, "operation_failed", "Citadel rejected the request or could not verify the operation")
         }
-    }
-    if !contains(["vault-unlock", "vault-list", "vault-create", "vault-info", "compartments", "compartment-create",
-        "compartment-lock", "compartment-unlock", "records", "inspect", "search", "import-text", "import-selected-file",
-        "record-add", "record-revise", "claim-assess", "graph", "timeline", "analyst-sources", "activity", "evidence-verify",
-        "terminal-commands", "terminal-plan", "terminal-run", "workstation-overview", "courier-identity",
-        "dashboard-save", "visualization", "boards", "board-read", "board-save", "board-verify-link",
-        "document-preview", "document-annotate", "reports", "report-create", "report-review", "report-schedule"], operation) {
-        return secured(json_response(403, {"error": "Operation is unavailable through the local API"}))
     }
     mut handle := 0
     try {
         handle = file_lock(gate, 0)
     } except err {
-        return secured(json_response(429, {"error": "Citadel is processing another local request"}))
+        return problem(429, "busy", "Citadel is processing another local request")
     }
+    mut result := null
     try {
-        if !authorization_valid(policy) {
-            file_unlock(handle)
-            return revoked_response()
-        }
-        let result := execute_as(merge(request, {"required_session_epoch": policy["session_epoch"]}),
+        if !authorization_valid(policy) { throw("local API session revoked") }
+        result = execute_as(merge(request, {"required_session_epoch": policy["session_epoch"]}),
             "workstation", token_digest)
-        file_unlock(handle)
-        if !authorization_valid(policy) { return revoked_response() }
-        return secured(json_response(200, {"ok": true, "result": result}))
     } except err {
         file_unlock(handle)
-        return secured(json_response(400, {"error": "Citadel rejected the request or could not verify the operation"}))
+        if !authorization_valid(policy) { return revoked_response() }
+        return problem(400, "operation_failed", "Citadel rejected the request or could not verify the operation")
     }
+    file_unlock(handle)
+    if !authorization_valid(policy) { return revoked_response() }
+    if events {
+        let payload := event_stream(result)
+        if !authorization_valid(policy) { return revoked_response() }
+        return api_response(set_header(http_response(200, payload), "Content-Type", "text/event-stream; charset=utf-8"))
+    }
+    return api_response(json_response(200, {"ok": true, "result": result}))
 }
 
 export func serve(port) {
@@ -120,6 +180,7 @@ export func serve(port) {
     if !contains(["0", "1"], hidden) { throw("invalid workstation visibility policy") }
     let policy := {"root": root, "session_epoch": load_protection(root)["session_epoch"],
         "expires": current_timestamp() + 28800000, "idle_seconds": idle, "lock_on_hidden": hidden == "1"}
+    let take := api_take_token(func() { return performance_now() })
     mut server := http_listen(host, port)
     server = server.route("GET", "/", func(request) {
         return static_asset(request, authority, install, "index.html", "text/html; charset=utf-8")
@@ -145,8 +206,14 @@ export func serve(port) {
     server = server.route("GET", "/reports.js", func(request) {
         return static_asset(request, authority, install, "reports.js", "text/javascript; charset=utf-8")
     })
+    server = server.route("GET", "/api/v1/capabilities", func(request) {
+        return capabilities_response(request, authority, token_digest, key, policy, take)
+    })
     server = server.route("POST", "/api/v1/operations", func(request) {
-        return browser_operation(request, authority, token_digest, key, gate, policy)
+        return browser_operation(request, authority, token_digest, key, gate, policy, take, false)
+    })
+    server = server.route("POST", "/api/v1/events", func(request) {
+        return browser_operation(request, authority, token_digest, key, gate, policy, take, true)
     })
     print("http://" + authority + "/#" + token)
     server.listen()

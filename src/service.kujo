@@ -19,6 +19,7 @@ from reports import make_report, report_listing, report_review, change_report_re
     require_report_approval
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
+from activity_feed import activity_feed
 from recovery import verify_contents, backup, recover
 from analyst import plan, invoke_guarded
 from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open, seal_bundle, open_bundle
@@ -503,6 +504,7 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if command == "activity-feed" { return activity_feed(session, compartment, request) }
     if command == "reports" { return report_listing(compartment) }
     if command == "report-schedule" {
         return operate_automation(session, compartment, merge(request, {"workflow": "intelligence-report"}), "automation-create")

@@ -1,0 +1,54 @@
+const API := {
+    "session": ["api-capabilities", "protection-status", "vault-lockdown"],
+    "vaults": ["vault-list", "vault-create", "vault-info", "vault-unlock", "vault-rename"],
+    "compartments": ["compartments", "compartment-create", "compartment-lock", "compartment-unlock"],
+    "records": ["records", "inspect", "record-add", "record-revise", "document-preview", "document-annotate"],
+    "information": ["model-schema", "model-read", "model-list", "claim-assess", "graph", "timeline"],
+    "retrieval": ["search", "analyst-sources", "import-text", "import-selected-file", "evidence-verify"],
+    "activity": ["activity", "activity-feed"],
+    "workflow": ["automation-list", "terminal-commands", "terminal-plan", "terminal-run"],
+    "workstation": ["workstation-overview", "courier-identity", "dashboard-save", "visualization",
+        "boards", "board-read", "board-save", "board-verify-link"],
+    "reporting": ["reports", "report-create", "report-review", "report-schedule"]
+}
+const GLOBAL := ["api-capabilities", "protection-status", "model-schema", "vault-list", "vault-create"]
+const BODY_LIMIT := 524288
+const CAPACITY := 32
+const REFILL := 8
+
+export func api_body_limit() { return BODY_LIMIT }
+export func api_needs_vault(operation) { return !contains(GLOBAL, operation) }
+
+export func api_allowed(operation) {
+    for group in values(API) {
+        if contains(group, operation) { return true }
+    }
+    return false
+}
+
+export func api_capabilities() {
+    return {"schema": "citadel-local-api/v1", "version": 1, "binding": "loopback",
+        "endpoints": {"operations": {"method": "POST", "path": "/api/v1/operations"},
+            "capabilities": {"method": "GET", "path": "/api/v1/capabilities"},
+            "events": {"method": "POST", "path": "/api/v1/events", "media_type": "text/event-stream",
+                "delivery": "bounded-replay", "limit": 64}},
+        "operations": API, "without_existing_vault_credentials": GLOBAL,
+        "limits": {"request_bytes": BODY_LIMIT, "burst": CAPACITY, "refill_per_second": REFILL,
+            "concurrent_state_operations": 1},
+        "errors": {"invalid_request": 400, "operation_failed": 400, "authorization_required": 403,
+            "operation_unavailable": 403, "request_too_large": 413, "unsupported_media_type": 415,
+            "busy": 429, "rate_limited": 429}}
+}
+
+export func api_take_token(clock) {
+    mut units := CAPACITY
+    mut stamp := clock()
+    return func() {
+        let now := clock()
+        units = min(CAPACITY, units + max(0, now - stamp) * REFILL / 1000)
+        stamp = now
+        if units < 1 { return false }
+        units -= 1
+        return true
+    }
+}
