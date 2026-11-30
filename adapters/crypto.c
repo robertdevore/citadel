@@ -135,7 +135,7 @@ int seal_object(const char *mode, const char *encoded_key, const char *context,
                 const char *encoded_source, const char *destination, FILE *reply) {
     unsigned char key[32];
     size_t size = 0;
-    int inline_text = strcmp(mode, "seal-text") == 0;
+    int inline_text = strcmp(mode, "seal-text") == 0 || strcmp(mode, "seal-bytes") == 0;
     FILE *source = NULL, *output = NULL;
     int ok = 0, created = 0;
     char *value = NULL;
@@ -193,7 +193,7 @@ static int emit_plaintext(const struct stream_output *out, const unsigned char *
 
 static int decrypt(FILE *source, const unsigned char key[32], const char *context,
                    crypto_hash_sha256_state *digest, unsigned long long *total,
-                   unsigned char *preview, const struct stream_output *output) {
+                   unsigned char *preview, size_t preview_limit, const struct stream_output *output) {
     crypto_secretstream_xchacha20poly1305_state state;
     unsigned char actual[sizeof magic - 1], header[crypto_secretstream_xchacha20poly1305_HEADERBYTES];
     unsigned char plain[CHUNK], ciphertext[CHUNK + OVERHEAD];
@@ -218,7 +218,7 @@ static int decrypt(FILE *source, const unsigned char key[32], const char *contex
             break;
         }
         if (tag != MESSAGE || length == 0 || length + *total > MAX_OBJECT) break;
-        if (preview != NULL && length + *total > MAX_PREVIEW) break;
+        if (preview != NULL && length + *total > preview_limit) break;
         if (preview != NULL) memcpy(preview + *total, plain, (size_t)length);
         if (!emit_plaintext(output, plain, (size_t)length, MESSAGE)) break;
         crypto_hash_sha256_update(digest, plain, length);
@@ -251,7 +251,7 @@ int reencrypt_object(const char *old_key_hex, const char *old_context, const cha
     }
     struct stream_output encrypted_output = {output, &encryption, new_context};
     ok = start_encrypted_stream(output, &encryption, new_key) &&
-         decrypt(source, old_key, old_context, &digest, &total, NULL, &encrypted_output) &&
+         decrypt(source, old_key, old_context, &digest, &total, NULL, 0, &encrypted_output) &&
          fflush(output) == 0 && fsync(fd) == 0;
     if (fclose(output) != 0) ok = 0;
 done:
@@ -261,6 +261,26 @@ done:
     sodium_memzero(old_key, sizeof old_key);
     sodium_memzero(new_key, sizeof new_key);
     sodium_memzero(&encryption, sizeof encryption);
+    sodium_memzero(&digest, sizeof digest);
+    return ok;
+}
+
+int read_authenticated_bytes(const char *key_hex, const char *context, const char *path,
+                             unsigned char *buffer, size_t limit, size_t *size, char digest_hex[65]) {
+    unsigned char key[32], hash[crypto_hash_sha256_BYTES];
+    unsigned long long total = 0;
+    crypto_hash_sha256_state digest;
+    crypto_hash_sha256_init(&digest);
+    FILE *source = open_regular(path);
+    int ok = source != NULL && stream_key(key, key_hex) &&
+        decrypt(source, key, context, &digest, &total, buffer, limit, NULL);
+    if (ok) {
+        crypto_hash_sha256_final(&digest, hash);
+        sodium_bin2hex(digest_hex, 65, hash, sizeof hash);
+    }
+    *size = (size_t)total;
+    if (source != NULL) fclose(source);
+    sodium_memzero(key, sizeof key);
     sodium_memzero(&digest, sizeof digest);
     return ok;
 }
@@ -275,7 +295,7 @@ int read_object(const char *mode, const char *encoded_key, const char *context,
     unsigned char *preview = wants_preview ? calloc(MAX_PREVIEW, 1) : NULL;
     FILE *source = open_regular(path);
     int ok = source != NULL && (!wants_preview || preview != NULL) &&
-        stream_key(key, encoded_key) && decrypt(source, key, context, &digest, &total, preview, NULL);
+        stream_key(key, encoded_key) && decrypt(source, key, context, &digest, &total, preview, MAX_PREVIEW, NULL);
     if (ok) report(reply, &digest, total, preview, wants_preview ? (size_t)total : 0);
     if (source != NULL) fclose(source);
     if (preview != NULL) {
@@ -406,7 +426,7 @@ int extract_object(const char *encoded_key, const char *context, const char *sou
         goto done;
     }
     struct stream_output plain_output = {output, NULL, NULL};
-    int complete = decrypt(source, key, context, &digest, &total, NULL, &plain_output);
+    int complete = decrypt(source, key, context, &digest, &total, NULL, 0, &plain_output);
     crypto_hash_sha256_final(&digest, hash);
     sodium_bin2hex(hex, sizeof hex, hash, sizeof hash);
     int synced = complete && strcmp(hex, expected_digest) == 0 && fflush(output) == 0 && fsync(fd) == 0;

@@ -1,4 +1,5 @@
 #include "crypto.h"
+#include "office.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -15,6 +16,7 @@
 #define MAX_LINE (512U * 1024U)
 #define RPC "CITADEL_RPC "
 
+static const char *program_path;
 static volatile sig_atomic_t child_process;
 
 static void forward_signal(int signal_number) {
@@ -148,6 +150,12 @@ static int rpc(char *line, FILE *reply) {
         return private_directory(fields[2], fields[1], reply);
     }
     if (count == 3 && strcmp(op, "retire-object") == 0) return retire_object(fields[1], fields[2], reply);
+    if (count == 5 && strcmp(op, "office-parts") == 0) {
+        char *source = decode_absolute_path(fields[4]);
+        int ok = source != NULL && office_parts(program_path, fields[1], fields[2], fields[3], source, reply);
+        free(source);
+        return ok;
+    }
     if (count == 7 && strcmp(op, "reencrypt") == 0) {
         char *source = decode_absolute_path(fields[3]);
         char *destination = decode_absolute_path(fields[6]);
@@ -167,7 +175,8 @@ static int rpc(char *line, FILE *reply) {
         return ok;
     }
     if ((count == 4 && (strcmp(op, "verify") == 0 || strcmp(op, "preview") == 0)) ||
-        (count == 5 && (strcmp(op, "seal") == 0 || strcmp(op, "seal-text") == 0))) {
+        (count == 5 && (strcmp(op, "seal") == 0 || strcmp(op, "seal-text") == 0 ||
+                        strcmp(op, "seal-bytes") == 0))) {
         size_t length = 0;
         char *path = decode_field(fields[count - 1], 4096, &length);
         int ok = 0;
@@ -205,6 +214,10 @@ static void relay(FILE *child, FILE *reply) {
 }
 
 int main(int argc, char **argv) {
+    program_path = argv[0];
+    if (argc == 3 && strcmp(argv[1], "--office-worker") == 0) {
+        return sodium_init() < 0 ? 2 : office_worker_main(argv[2]);
+    }
     if (argc < 3 || sodium_init() < 0) return 1;
     umask(077);
     struct rlimit core = {0, 0};

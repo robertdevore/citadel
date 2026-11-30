@@ -11,6 +11,8 @@ int seal_object(const char *mode, const char *key, const char *context,
 int reencrypt_object(const char *old_key_hex, const char *old_context, const char *source_path,
                      const char *new_key_hex, const char *new_context, const char *destination,
                      FILE *reply);
+int read_authenticated_bytes(const char *key_hex, const char *context, const char *path,
+                             unsigned char *buffer, size_t limit, size_t *size, char digest_hex[65]);
 int read_object(const char *mode, const char *key, const char *context,
                 const char *path, FILE *reply);
 char *decode_field(const char *encoded, size_t limit, size_t *size);
