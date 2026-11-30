@@ -23,7 +23,7 @@ To explore a fictional two-vault environment, use a dedicated directory and keep
 
 ```sh
 demo_directory=$(mktemp -d)
-CITADEL_HOME="$demo_directory" ./citadel demo
+CITADEL_HOME="$demo_directory" ./citadel --json demo
 CITADEL_HOME="$demo_directory" ./citadel serve
 ```
 
@@ -39,6 +39,7 @@ CITADEL_HOME="$demo_directory" ./citadel serve
 - [Vault format and key architecture](docs/vault-format.md)
 - [Threat model](docs/threat-model.md) and [plaintext exposure audit](docs/privacy-audit.md)
 - [Kujo capability audit](docs/capability-audit.md)
+- [Synthetic demo walkthrough](docs/demo.md)
 - [Installation and packaging](docs/installation.md)
 - [Verification, performance and release assessment](docs/release-assessment.md)
 - [Security reporting and recovery guidance](SECURITY.md)

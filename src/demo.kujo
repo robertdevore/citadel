@@ -15,6 +15,14 @@ export func demo() {
     let access := {"vault": primary["vault"], "passphrase": PASSWORD}
     let research := execute(merge(access, {"operation": "compartment-create", "name": "Meridian lab", "classification": 1}))
     let restricted := execute(merge(access, {"operation": "compartment-create", "name": "Review", "classification": 3}))
+    let training := execute(merge(access, {"operation": "compartment-create", "name": "Public training material", "classification": 0}))
+    let public_scope := merge(access, {"compartment": training["id"]})
+    let public_original := execute(merge(public_scope, {"operation": "import-text", "title": "Meridian public bulletin · synthetic",
+        "source": "Fictional Meridian training bulletin: the November 13 calibration exercise used a reference valve.",
+        "classification": 0}))
+    execute(merge(public_scope, {"operation": "record-add", "kind": "conversation",
+        "title": "Citation walkthrough · scripted example", "classification": 0, "refs": [public_original["id"]],
+        "body": "Question: What did the fictional calibration exercise use?\nScripted response: The training bulletin records a reference valve.\nSource: " + public_original["id"]}))
     let scope := merge(access, {"compartment": research["id"]})
     let original := execute(merge(scope, {"operation": "import-text", "title": "Calibration log · synthetic", "source": RAW}))
     let conflict := execute(merge(scope, {"operation": "import-text", "title": "Dispatch sheet · synthetic",
@@ -27,8 +35,16 @@ export func demo() {
         "refs": [original["id"]], "details": {"date": "2026-11-13"}}))
     let claim := execute(merge(scope, {"operation": "record-add", "kind": "claim", "title": "Calibration measured 42 units",
         "details": {"support": [original["id"]], "contradiction": [conflict["id"]]}}))
+    let finding := execute(merge(scope, {"operation": "record-add", "kind": "finding",
+        "title": "Two records disagree on the measured value", "refs": [claim["id"], original["id"], conflict["id"]]}))
+    let gap := execute(merge(scope, {"operation": "record-add", "kind": "gap",
+        "title": "Obtain the original instrument printout", "refs": [finding["id"]]}))
+    execute(merge(scope, {"operation": "record-add", "kind": "hypothesis",
+        "title": "The field note and dispatch sheet may describe different samples",
+        "refs": [finding["id"], gap["id"]], "details": {"confidence": "low"}}))
     let mission := execute(merge(scope, {"operation": "record-add", "kind": "mission", "title": "Reconcile conflicting readings",
-        "body": "Compare source material and record gaps.", "refs": [original["id"], conflict["id"], claim["id"]]}))
+        "body": "Compare source material and record gaps.",
+        "refs": [original["id"], conflict["id"], claim["id"], finding["id"], gap["id"]]}))
     execute(merge(scope, {"operation": "mission-brief", "id": mission["id"], "title": "Calibration evidence review"}))
     execute(merge(scope, {"operation": "record-add", "kind": "note", "title": "Research note",
         "body": "Request the original instrument printout.", "refs": [claim["id"]]}))
@@ -39,6 +55,7 @@ export func demo() {
         "digest_algorithm": "sha256", "digest": digest, "payload_json": measurements})
     execute(merge(access, {"compartment": restricted["id"], "operation": "overwatch-import", "authorized": true,
         "title": "Fictional Overwatch infrastructure summary", "source": bundle, "expected_digest": digest}))
+    execute(merge(scope, {"operation": "report-create", "type": "daily", "title": "Meridian daily intelligence · synthetic"}))
     let authorization := execute(merge(scope, {"operation": "export-propose", "id": original["id"], "destination": "local-stdout"}))
     return {"mode": "synthetic", "vaults": [primary["vault"], secondary["vault"]],
         "demo_passphrase": PASSWORD, "review_authorization": authorization["id"],

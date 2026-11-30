@@ -32,7 +32,7 @@ On the destination, extract the archive into a private working directory and fol
 
 Verify an encrypted backup and keep its credentials and an independently stored ledger checkpoint before updating. Install the candidate in a separate directory and restore the backup into a separate private root for rehearsal. New vaults use format v2. The current build reads v1 and upgrades storage on the first storage-key rotation. Retain the verified backup and prior runtime for rehearsing rollback. [Backup and upgrade procedures](operations.md), [vault format](vault-format.md)
 
-Stop the listener and remove the source installation after preserving backups. Confirm the location of the data root first, especially if you configured `CITADEL_HOME` relative to your installation. Keep the vault directory private and separately owned by the operator.
+Stop the listener and remove the source installation after preserving backups. Confirm the location of the data root first, especially if you placed `CITADEL_HOME` under the installation directory. Keep the vault directory private and separately owned by the operator.
 
 ## Desktop distribution strategy
 
