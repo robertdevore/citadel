@@ -29,4 +29,18 @@ Use the support command to generate a small shareable JSON summary. Its fields a
 | `ledger_check_failed` | Preserve the vault and compare its authenticated history against a trusted external checkpoint and verified backup. |
 | `index_interactive_limit` or `evidence_interactive_limit` | Use `citadel policy validate` for broader validation or `citadel vault verify` for evidence verification. |
 
-Watchdog integration, a Lens verification lane, external process telemetry, and durable worker queue monitoring remain release work. Use the local verification and recovery commands for the supported development build.
+External process telemetry, unattended health monitoring, and larger installation load tests remain release work.
+
+## Worker admission and health
+
+The installation admits one network worker by default and holds up to two waiting requests for 2,500 ms. Analyst execution, public research collection, and the optional provider probe share these limits across vaults and CLI processes in the same private data root. Workers perform the existing scope and Firewall checks after admission. Waiting is foreground and bounded. The queue holds no durable payload or credential.
+
+Use `citadel --json workers status` to inspect counts of running and waiting leases. Use `citadel workers configure --stdin` with a protected request containing `confirmed: true` and a `limits` object. Its required fields are `concurrency` from 1 to 4, `queue_capacity` from 0 to 8, and `wait_ms` from 100 to 5,000. Changes require an idle worker pool and apply to subsequent admissions. File locks release when their owning process exits. Child transports have their own timeout and supervised cancellation. A sudden supervisor failure can leave an already launched transport alive until its timeout.
+
+An operation returning `worker-busy` supplies `worker_queue_full` or `worker_queue_timeout`. Retry while the reviewed authorization remains current. An unadmitted Analyst request leaves the approval pending. An unadmitted research request leaves its source schedule and collection rate allowance intact. Lockdown or offline activation removes queued network authority. The pool admits waiting callers ahead of new immediate callers, without guaranteeing arrival order among waiters.
+
+## Local observability integrations
+
+After a scoped diagnostic check, run `./citadel --json diagnostics watchdog VAULT COMPARTMENT --confirm` to prepare a canonical Watchdog telemetry v2 batch. The operation emits JSON for review on stdout and opens no connection. The batch contains only fixed diagnostic states, a new correlation ID, and the export time. It excludes vault and compartment identifiers, private text, metrics, credentials, and provider data. If approved, submit the reviewed result object to the token-authenticated local Watchdog `/telemetry/v2/batches` endpoint. Reusing the same batch preserves its replay identity. [Watchdog](https://github.com/kujolang/watchdog)
+
+Run `python3 scripts/verify-observability.py --watchdog-repo /absolute/path/to/watchdog --lens /absolute/path/to/lens` after building Citadel. Either option can run alone. The Watchdog check uses a disposable loopback receiver and checks authentication, persisted states, replay and content exclusion. The Lens check uses the installed browser bridge and a separate synthetic Citadel listener. It runs responsive locked-page checks and exercises unlock, diagnostics, and lock on desktop and mobile. The script removes its temporary credentials and browser artifacts and checks generated text artifacts for the synthetic credentials before cleanup. [Lens](https://github.com/kujolang/lens)
