@@ -1,0 +1,24 @@
+{
+  "schema": "citadel-session-protection-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "4a1edec20870513f4a894a1dc8e376a7ad78a111",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "deterministic_cli_checks_passed": 26,
+  "vm_fixtures_passed": 2,
+  "local_api_checks_passed": 3,
+  "chrome_smoke": "passed",
+  "office_worker_sandbox_probe": "passed",
+  "selected_and_global_lockdown": "passed",
+  "persistent_revocation_and_reauthorization": "passed",
+  "api_lockdown_while_ordinary_request_gate_is_held": "passed",
+  "malformed_root_state_rejected": "passed",
+  "chrome_manual_idle_and_persistent_lock": "passed",
+  "synthetic_loopback_cancellation_by_lockdown_and_offline": "passed",
+  "local_only_ollama_smoke": "passed",
+  "open": [
+    "native operating-system lock integration",
+    "persistent background automation cancellation",
+    "reproducible offline distribution bundles"
+  ]
+}

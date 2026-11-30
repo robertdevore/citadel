@@ -30,6 +30,12 @@ The integration suite exercised Office content types, declared worksheet and sli
 
 Fixtures cover literal punctuation, Unicode offsets, overlapping phrases, ranked Boolean filtering, duplicates, entity and date filtering, provenance, paging, and locked compartment isolation. Index tests cover legacy scan parity, incrementally indexing immutable revisions, confirmation, deletion with fallback, rebuild, source and payload corruption rejection, and finite query budgets. The workstation exercises marked excerpts and canceling a pending search. The [search benchmark](../artifacts/search-benchmark.json) measures five in-memory query runs each on 64 and 256 synthetic records with and without the lexical index. Reproduce it with `kujo run scripts/search-benchmark.kujo`. Larger diverse corpora, end-to-end search latency, and semantic/hybrid relevance evaluation remain open.
 
+## Session protection
+
+The verification exercises selected and global lockdown across CLI invocations, passphrase reauthorization, revoked approvals and listener tokens, and fail-closed handling of malformed or dangling root policy state. The API fixture holds the ordinary request lock while checking that status and authenticated lockdown still work. Chrome verifies local and persistent locking, preview removal, and the idle deadline after an elapsed-time jump.
+
+The synthetic loopback model fixture verifies ordinary inference, stale consent rejection, and termination during both offline activation and lockdown. The local-only Ollama smoke also passed. Offline operation preserves local vault access. Native operating-system lock integration, cancellation of future background automation, and a reproducible offline distribution bundle remain open. [Session protection verification](../artifacts/session-protection-verification.json)
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.
