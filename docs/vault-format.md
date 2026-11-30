@@ -1,18 +1,20 @@
-# Vault format v1
+# Vault formats v1 and v2
 
 The mode-0700 root contains one directory per randomly generated, 24-character opaque vault ID. A vault directory contains `vault.json`, `objects/`, and an advisory lockfile. Object names are opaque. The filesystem retains approximate sizes, counts, timestamps, storage patterns, and opaque identifiers.
 
 ## Key custody
 
-A fresh Kujo OS-CSPRNG token generates a 256-bit vault root. Argon2id 1.3 derives a 32-byte wrapping input with 3 operations, 64 MiB of memory, and a random 16-byte salt. Kujo HMAC-SHA256 binds the input to the format purpose and vault ID. Kujo AES-256-GCM wraps the root and encrypts the catalog with separate HMAC-derived contexts. Kujo AES takes a key string and SHA-256 hashes it into its internal key. AES nonces come from the installed runtime. The credential envelope and catalog publish in a single atomic replacement.
+A fresh Kujo OS-CSPRNG token generates a 256-bit vault root. Argon2id 1.3 derives a 32-byte wrapping input with 3 operations, 64 MiB of memory, and a random 16-byte salt. Kujo HMAC-SHA256 binds the input to the format purpose and vault ID. Kujo AES-256-GCM wraps the root and encrypts the catalog with separate HMAC-derived contexts. V2 additionally separates its catalog encryption context from v1. Kujo AES takes a key string and SHA-256 hashes it into its internal key. AES nonces come from the installed runtime. The credential envelope and catalog publish in a single atomic replacement.
 
 Optional recovery uses a 256-bit random token with its own wrapping context. Store it offline. Recovery reset rewraps the same data keys and retires the active recovery wrapper. Older snapshots and backups retain their original wrappers. Loss of all valid credentials and recovery material prevents access.
+
+V2 holds four separately scoped long-lived keys in the encrypted catalog for activity MAC, checkpoint signing, Courier recipient exchange, and Courier signing. New vaults generate them independently. Migrated v1 vaults carry forward their existing derived identity keys. Vault storage rotation preserves these keys to maintain trust continuity.
 
 Every compartment holds a random key inside the encrypted catalog. The application derives a distinct secretstream key per object. The catalog is an authenticated unit under the vault root. The OS account and the unlocked application can access its full contents. Operational users can scope and lock compartments within the app.
 
 ## Stream and metadata
 
-Object bytes start with ASCII `CITADEL1` and the 24-byte libsodium secretstream header. Each frame has a three-byte big-endian ciphertext length and XChaCha20-Poly1305 authenticated contents. Frames carry up to 64 KiB of original bytes. Every frame binds the original vault, compartment, and object ID as additional authenticated data. The final authenticated frame is empty and must end the file. SHA-256 receipts cover exact plaintext bytes. The current object ceiling is 2 GiB, and the serialized plaintext catalog ceiling is 2.5 MB.
+Object bytes start with ASCII `CITADEL1` and the 24-byte libsodium secretstream header. Each frame has a three-byte big-endian ciphertext length and XChaCha20-Poly1305 authenticated contents. Frames carry up to 64 KiB of original bytes. Every frame binds the vault, compartment and logical object ID as additional authenticated data. A rotated object also binds its new physical storage ID. The final authenticated frame is empty and must end the file. SHA-256 receipts cover exact plaintext bytes. The current object ceiling is 2 GiB, and the serialized plaintext catalog ceiling is 2.5 MB.
 
 Plaintext and keys travel between the Kujo VM and narrow C host through anonymous pipes. The shipped runtime implements `spawn_process(stdin)` with a private disk-backed spool that is unlinked before spawn, so Citadel avoids that interface for protected material. Native buffers are wiped where controlled. Kujo, C stdio, browser memory, swap, and operating-system dump facilities have independent residual risks.
 
@@ -24,4 +26,6 @@ Per-vault advisory locking serializes all app operations. Objects publish before
 
 The ledger includes a SHA-256 MAC per entry chained to the prior tag. A separate derived Ed25519 key signs checkpoint bytes, and an external verifier supplies a trusted public key. Compare a verified external checkpoint against a current vault to detect rollback past that checkpoint. The current design depends on operator custody of the checkpoint and key outside the rollback boundary.
 
-The storage format is an encrypted catalog and streaming objects. This build has no SQLite or plaintext cache. Format and record version 1 are explicitly checked. No prior schema requires migration. The format is development-stage and has no guarantee of future compatibility.
+The storage format uses an encrypted catalog and streaming objects. The app reads authenticated envelope/catalog pairs at versions 1 and 2 and creates new vaults at v2. A successful storage-key rotation of a v1 vault activates v2 atomically. A v1-only client rejects v2 before opening the catalog. The credential wrapper, document records and stream format retain their existing versions.
+
+During rotation, original streams are authenticated and re-encrypted in one bounded-memory pass. Each replacement is verified against its original digest and byte count before the catalog points to it. The old storage IDs remain authoritative until the new catalog is durable. The new catalog records the superseded storage IDs until retirement succeeds. Pre-activation interruption can leave unreferenced encrypted files. Post-activation interruption is recoverable by repeating retirement under the active credentials.

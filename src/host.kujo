@@ -23,7 +23,11 @@ export func stream(op, key, context, source, path) {
     if op == "seal" || op == "seal-text" {
         command = command + encode_base64(source) + " "
     }
-    let result := split(rpc(command + encode_base64(path)), ":")
+    return stream_receipt(rpc(command + encode_base64(path)))
+}
+
+export func stream_receipt(text) {
+    let result := split(text, ":")
     if len(result) != 3 { throw("invalid storage receipt") }
     return {"bytes": parse_int(result[0]), "sha256": result[1], "encoded": result[2]}
 }

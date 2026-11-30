@@ -1,5 +1,5 @@
 from host import rpc, derive
-from storage import key_for, validate_passphrase
+from storage import identity_key, key_for, validate_passphrase
 from policy import level
 
 func package_key(salt, passphrase) {
@@ -39,8 +39,8 @@ func verified_payload(text) {
     return plain
 }
 
-func exchange_seed(session) { return key_for(session["key"], "courier/recipient/x25519") }
-func signer_seed(session) { return key_for(session["key"], "courier/signing/ed25519") }
+func exchange_seed(session) { return identity_key(session, "courier/recipient/x25519") }
+func signer_seed(session) { return identity_key(session, "courier/signing/ed25519") }
 
 export func courier_identity(session) {
     let public := rpc("courier-public " + exchange_seed(session))

@@ -1,4 +1,4 @@
-from storage import key_for, need_id
+from storage import identity_key, need_id
 from host import rpc
 
 func signature_input(entry) {
@@ -12,12 +12,12 @@ export func append_event(session, catalog, action, scope, subject) {
     if len(chain) > 0 { previous = chain[len(chain) - 1]["tag"] }
     let entry := {"sequence": len(chain) + 1, "timestamp_ms": current_timestamp(),
         "action": action, "scope": scope, "subject": subject, "previous": previous}
-    let tag := hmac_sha256(key_for(session["key"], "activity-ledger"), signature_input(entry))
+    let tag := hmac_sha256(identity_key(session, "activity-ledger"), signature_input(entry))
     return merge(catalog, {"ledger": push(chain, merge(entry, {"tag": tag}))})
 }
 
 export func verify_ledger(session) {
-    let key := key_for(session["key"], "activity-ledger")
+    let key := identity_key(session, "activity-ledger")
     mut previous := "genesis"
     mut sequence := 0
     for entry in session["catalog"]["ledger"] {
@@ -40,7 +40,7 @@ export func checkpoint(session) {
     let ledger := verify_ledger(session)
     let data := merge(ledger, {"format": "citadel-ledger-checkpoint/v1", "vault": session["vault"],
         "issued_ms": current_timestamp()})
-    let seed := key_for(session["key"], "ledger-signing/ed25519")
+    let seed := identity_key(session, "ledger-signing/ed25519")
     let signature := split(rpc("sign-checkpoint " + seed + " " + encode_base64(checkpoint_message(data))), ":")
     return merge(data, {"public_key": signature[0], "signature": signature[1]})
 }

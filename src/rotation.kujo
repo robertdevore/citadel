@@ -1,0 +1,56 @@
+from host import directory, rpc
+from storage import need_id, object_filename, rotate_object
+
+export func rotate_compartment_objects(session, current) {
+    if len(get_default(current, "retired_objects", [])) != 0 {
+        throw("finish retiring the previous ciphertext generation first")
+    }
+    let replacement := merge(current, {"key": reveal(secure_random_token(32)),
+        "policy_version": current["policy_version"] + 1,
+        "key_generation": get_default(current, "key_generation", 1) + 1})
+    let objects := session["path"] + "/objects"
+    directory(objects, false)
+    mut records := current["records"]
+    mut retired := []
+    for id in sort(keys(records)) {
+        let record := records[id]
+        if record["kind"] == "document" {
+            let old := record["object"]
+            let next := rotate_object(session, current, replacement, old)
+            records[id] = merge(record, {"object": next})
+            retired = push(retired, object_filename(old))
+        }
+    }
+    sync_directory_beneath(objects, ".")
+    return merge(replacement, {"records": records, "retired_objects": retired})
+}
+
+export func retire_ciphertext(session, remaining) {
+    let objects := session["path"] + "/objects"
+    directory(objects, false)
+    mut live := {}
+    for scope in values(session["catalog"]["compartments"]) {
+        for record in values(scope["records"]) {
+            if record["kind"] == "document" { live[object_filename(record["object"])] = true }
+        }
+    }
+    for id in remaining {
+        if has_key(live, need_id(id)) == 1 { throw("ciphertext is still live") }
+    }
+    # Reassert catalog durability before any removal, including after a restart.
+    sync_directory_beneath(session["path"], ".")
+    for id in remaining { rpc("retire-object " + encode_base64(objects) + " " + id) }
+    sync_directory_beneath(objects, ".")
+    return len(remaining)
+}
+
+export func vault_retirement_plan(catalog) {
+    mut compartments := catalog["compartments"]
+    mut retired := []
+    for id in sort(keys(compartments)) {
+        let current := compartments[id]
+        retired = concat(retired, get_default(current, "retired_objects", []))
+        compartments[id] = merge(current, {"retired_objects": []})
+    }
+    return {"objects": retired, "catalog": merge(catalog, {"compartments": compartments})}
+}

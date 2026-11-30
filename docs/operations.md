@@ -18,6 +18,8 @@ Browser operations cover vault creation and access, compartment creation and loc
 | `verify`, `activity`, `ledger-checkpoint`, `ledger-checkpoint-verify` | Signed verification supplies `checkpoint` and `trusted_public_key`. The standalone checkpoint verifier requires those fields and uses no vault credential. |
 | `backup-create`, `backup-verify`, `backup-restore` | Set `destination` or `source` to a private absolute directory, excluding the opaque vault ID. Restore selects a different `CITADEL_HOME`. |
 | `rewrap`, `recovery-enable`, `recovery-disable`, `recovery-reset` | Use `new_passphrase` for rewrap and reset. Recovery operations require `confirmed: true`. Reset uses `recovery_token` instead of the vault passphrase. |
+| `compartment-rotate-key`, `compartment-retire-ciphertext` | Scope to a compartment and supply `confirmed: true`. Rotation preserves IDs and content digests, invalidates prior approvals, and reports any pending ciphertext retirement. |
+| `vault-rotate-key`, `vault-retire-ciphertext` | Supply `confirmed: true`. Vault rotation also requires a distinct `new_passphrase` and `confirmed_retire_recovery: true` when a recovery token is active. If the response reports pending retirement, retry it with the credentials for the active vault generation. |
 | `export-propose`, `export-approve`, `export-original-propose`, `export-original-approve` | Propose by record `id` and destination. Approve with returned ticket `id`, exact `sha256`, and destination. Text uses `local-stdout`. Original bytes require an absent file in a separate private absolute directory. |
 | `courier-propose`, `courier-create`, `courier-import` | Passphrase packages use destination `local-stdout`. Create and import use `package_passphrase`. Import receives the returned `package` object. |
 | `courier-identity`, `courier-recipient-propose`, `courier-recipient-create`, `courier-recipient-import` | Pin the recipient’s `x25519:…` destination independently. The importer pins `trusted_sender` to the sender’s Ed25519 signing key. The signed sealed-box payload is capped at 96 KiB. |
@@ -33,6 +35,14 @@ Local text and original-file exports and Courier packages are allowed only for l
 Import stores arbitrary original files up to the stream limit. Plain UTF-8 up to 256 KiB is searchable after authentication. Citadel renders it as text, including Markdown, HTML, JSON, CSV, and XML source. Other formats and invalid UTF-8 are stored as opaque blobs. There is no archive extraction, OCR, PDF parser, browser-loaded document preview, or remote import in this build.
 
 Notebook entries, entities, claims, events, findings, hypotheses, dossiers, missions, and other supported record kinds keep stable IDs and immutable revisions. Relationships link two existing entities. Timeline requires an explicit calendar date. Claim assessments group exact duplicates by source SHA-256 and surface operator-labeled support and disagreement. Source independence and factual truth require review. Deterministic mission briefing joins bounded verbatim excerpts with original record IDs.
+
+## Storage-key rotation
+
+Verify a separate backup before rotation and keep enough space for a second encrypted copy of each affected object. A compartment rotation stages new ciphertext under a fresh compartment key. Vault rotation also replaces the catalog root and re-encrypts originals in all compartments, including locked ones, while preserving their access state. These are CLI operations. The native stream keeps decrypted chunks in memory. The protected ledger records activation and later retirement.
+
+The old catalog remains usable if staging fails. Verification lists abandoned ciphertext as unreferenced. Once a new catalog activates, verification reports any old ciphertext still present under `retired_ciphertext_present`. A confirmed retirement retry removes only files named in the authenticated retirement list. Successful retirement unlinks the old files from the current vault. Snapshots, backups, and copies can retain them. Vault rotation retires the active recovery token. Create and store a replacement separately if needed.
+
+Courier identity keys and the activity MAC and signing keys carry forward, preserving peer pins and trusted checkpoint ancestry. A storage rotation does not revoke copied identity keys. Suspend exchange or checkpoint signing if their custody is in doubt.
 
 ## Local analyst
 

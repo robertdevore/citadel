@@ -16,6 +16,10 @@ Current maturity is a development milestone on Intel macOS. Production release g
 
 Run `./scripts/verify` for the deterministic checks. The browser test requires Python Playwright and the installed macOS Chrome binary, and runs with `CITADEL_BROWSER_TEST=1 python3 tests/workstation.py`. The live-model test uses an installed local-only service and runs with `CITADEL_OLLAMA_TEST=1 python3 tests/integration.py CitadelTests.test_model_live_extracts_verified_references_only`. The [Spec](../specs/development-gate.spec.yml) and [Eval suite](../evals/intelligence.json) identify the deterministic development gates.
 
+## Storage-key rotation
+
+Focused CLI checks cover compartment and vault rotation, multi-frame, empty and text originals, stable evidence identifiers, rejection of replayed old object ciphertext, backup compatibility, preserved ledger and Courier trust, credential retirement, aborted staging, and retry after an actual macOS immutable-file unlink failure. A format upgrade probe creates a v1 vault with the prior release commit, rotates it using the current checkout, confirms the v1 program refuses further access, and verifies the historical checkpoint against the upgraded vault. This evidence does not establish secure erasure of filesystem snapshots or backups.
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.
@@ -23,7 +27,7 @@ The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI pr
 ## Unmet production gates
 
 - Independently review format details, key management, API/session boundary, file-export crash residue, backup behavior, dependency integrity, and model egress. Establish automated custody of external checkpoint state or explicitly operationalize manual custody.
-- Add platform credential stores, hardware-backed keys, true vault/compartment data key rotation, encrypted device synchronization, schema migration tooling and verified credential retirement.
+- Add platform credential stores, hardware-backed keys, independently governed checkpoint and Courier identity rollover, encrypted device synchronization, and migration tooling for future schemas.
 - Verify larger corpora and workload isolation. Add bounded workers, background task cancellation and quota management, corpus-specific semantic retrieval, and scheduled workflows with explicit credential custody.
 - Add sandboxed rich parsing and OCR, redaction and a policy-mediated network gateway before enabling any authorized remote transport.
 - Expand historical/event uncertainty, source independence, workflow lifecycle, intelligence evaluation quality, editable visual workspaces and accessible browser tests. The current graph has an accessible relationship list and the timeline has chronological rows.

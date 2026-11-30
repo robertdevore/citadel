@@ -302,6 +302,135 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(result["details"]["exchange_digest"], digest)
         self.assertTrue(self.call("overwatch-import", **fields, authorized=True)["duplicate"])
 
+    def test_compartment_rotation_preserves_evidence_and_invalidates_old_tickets(self):
+        original = self.document()
+        opaque_source = self.location / "multiframe.bin"
+        opaque_source.write_bytes(bytes(range(256)) * 700)
+        binary = self.call("import-file", title="Binary evidence", source=str(opaque_source))
+        empty_source = self.location / "empty.bin"
+        empty_source.touch()
+        empty = self.call("import-file", title="Empty evidence", source=str(empty_source))
+        outside = self.document(compartment=self.other)
+        objects = self.home / self.vault / "objects"
+        old = {item["id"]: (objects / item["id"]).read_bytes() for item in (original, binary, empty, outside)}
+        ticket = self.call("export-propose", id=original["id"], destination="local-stdout")
+        self.call("compartment-rotate-key", success=False)
+        self.call("compartment-rotate-key", confirmed=True, compartment="A" * 24, success=False)
+        result = self.call("compartment-rotate-key", confirmed=True)
+        self.assertEqual(result["key_generation"], 2)
+        self.assertEqual(result["retired"], 3)
+        self.assertFalse(result["retirement_pending"])
+        self.assertEqual((objects / outside["id"]).read_bytes(), old[outside["id"]])
+        for item in (original, binary, empty):
+            current = self.call("inspect", id=item["id"])["object"]
+            self.assertEqual(current["sha256"], item["object"]["sha256"])
+            self.assertEqual(current["id"], item["id"])
+            self.assertFalse((objects / item["id"]).exists())
+            new_path = objects / current["storage_id"]
+            encrypted = new_path.read_bytes()
+            self.assertNotEqual(encrypted, old[item["id"]])
+            self.call("evidence-verify", id=item["id"])
+            new_path.write_bytes(old[item["id"]])
+            self.call("evidence-verify", id=item["id"], success=False)
+            new_path.write_bytes(encrypted)
+        self.call("export-approve", id=ticket["id"], destination=ticket["destination"],
+                  sha256=ticket["sha256"], success=False)
+        destination = self.location / "rotated-export.bin"
+        approved = self.call("export-original-propose", id=binary["id"], destination=str(destination))
+        self.call("export-original-approve", id=approved["id"], sha256=approved["sha256"],
+                  destination=str(destination))
+        self.assertEqual(destination.read_bytes(), opaque_source.read_bytes())
+        target = self.location / "backup"
+        target.mkdir(mode=0o700)
+        self.call("backup-create", destination=str(target))
+        self.assertEqual(self.call("backup-verify", source=str(target))["objects_verified"], 4)
+        restored = self.location / "restored"
+        self.call("backup-restore", source=str(target), home=restored)
+        self.call("evidence-verify", id=binary["id"], home=restored)
+        self.assertEqual(self.call("search", query="calibration")["hits"][0]["id"], original["id"])
+        result = self.call("compartment-rotate-key", confirmed=True)
+        self.assertEqual(result["key_generation"], 3)
+        self.assertEqual(self.call("verify")["unreferenced_ciphertext"], [])
+
+    def test_vault_rotation_changes_all_storage_keys_and_preserves_identity(self):
+        records = [self.document(), self.document(compartment=self.other)]
+        objects = self.home / self.vault / "objects"
+        originals = {item["id"]: (objects / item["id"]).read_bytes() for item in records}
+        checkpoint = self.call("ledger-checkpoint")
+        identity = self.call("courier-identity")
+        token = self.call("recovery-enable", confirmed=True)["recovery_token"]
+        target = self.location / "old-backup"
+        target.mkdir(mode=0o700)
+        self.call("backup-create", destination=str(target))
+        self.call("compartment-lock", compartment=self.other)
+        before = (objects.parent / "vault.json").read_bytes()
+        self.call("vault-rotate-key", confirmed=True, new_passphrase=NEW_PASSWORD, success=False)
+        self.call("vault-rotate-key", confirmed=True, confirmed_retire_recovery=True,
+                  new_passphrase=PASSWORD, success=False)
+        self.assertEqual((objects.parent / "vault.json").read_bytes(), before)
+        rotation = self.call("vault-rotate-key", confirmed=True, confirmed_retire_recovery=True,
+                             new_passphrase=NEW_PASSWORD)
+        self.assertEqual(rotation["key_generation"], 2)
+        self.assertEqual(rotation["retired"], 2)
+        self.assertFalse(rotation["recovery_enabled"])
+        self.assertFalse(rotation["retirement_pending"])
+        self.call("vault-info", success=False)
+        self.call("recovery-reset", confirmed=True, recovery_token=token, new_passphrase=PASSWORD,
+                  success=False)
+        auth = {"passphrase": NEW_PASSWORD}
+        verified = self.call("verify", checkpoint=checkpoint, trusted_public_key=checkpoint["public_key"],
+                             **auth)
+        self.assertTrue(verified["anchor"]["verified"])
+        self.assertEqual(verified["objects_verified"], 2)
+        self.assertEqual(self.call("courier-identity", **auth), identity)
+        self.call("inspect", id=records[1]["id"], compartment=self.other, success=False, **auth)
+        self.call("compartment-unlock", compartment=self.other, **auth)
+        for record, scope in zip(records, [self.scope, self.other]):
+            original = originals[record["id"]]
+            new_id = self.call("inspect", id=record["id"], compartment=scope, **auth)["object"]["storage_id"]
+            self.assertFalse((objects / record["id"]).exists())
+            self.assertNotEqual((objects / new_id).read_bytes(), original)
+        self.assertEqual(self.call("backup-verify", source=str(target))["objects_verified"], 2)
+
+    def test_rotation_keeps_catalog_authoritative_when_staging_fails(self):
+        first, damaged = sorted((self.document(), self.document(title="Damaged fixture")),
+                                key=lambda item: item["id"])
+        vault = self.home / self.vault
+        source = vault / "objects" / damaged["id"]
+        ciphertext = source.read_bytes()
+        source.write_bytes(ciphertext[:-5])
+        before = (vault / "vault.json").read_bytes()
+        self.call("compartment-rotate-key", confirmed=True, success=False)
+        self.call("vault-rotate-key", confirmed=True, new_passphrase=NEW_PASSWORD, success=False)
+        self.assertEqual((vault / "vault.json").read_bytes(), before)
+        self.call("vault-info", passphrase=NEW_PASSWORD, success=False)
+        self.call("evidence-verify", id=first["id"])
+        source.write_bytes(ciphertext)
+        result = self.call("verify")
+        self.assertEqual(result["objects_verified"], 2)
+        self.assertEqual(len(result["unreferenced_ciphertext"]), 2)
+        self.assertEqual(self.call("compartment-rotate-key", confirmed=True)["key_generation"], 2)
+
+    @unittest.skipUnless(os.uname().sysname == "Darwin", "requires macOS immutable file flags")
+    def test_ciphertext_retirement_resumes_after_unlink_failure(self):
+        original = self.document()
+        ciphertext = self.home / self.vault / "objects" / original["id"]
+        subprocess.run(["chflags", "uchg", ciphertext], check=True)
+        try:
+            rotation = self.call("compartment-rotate-key", confirmed=True)
+            self.assertEqual(rotation["key_generation"], 2)
+            self.assertTrue(rotation["retirement_pending"])
+            self.assertEqual(self.call("verify")["retired_ciphertext_present"], [original["id"]])
+            self.call("compartment-rotate-key", confirmed=True, success=False)
+        finally:
+            subprocess.run(["chflags", "nouchg", ciphertext], check=True)
+        resumed = self.call("compartment-retire-ciphertext", confirmed=True)
+        self.assertFalse(resumed["retirement_pending"])
+        self.assertEqual(resumed["retired"], 1)
+        self.assertFalse(ciphertext.exists())
+        self.assertEqual(self.call("verify")["retired_ciphertext_present"], [])
+        self.assertEqual(self.call("compartment-retire-ciphertext", confirmed=True)["retired"], 0)
+
     def test_model_approval_and_source_guards(self):
         scope = self.call("compartment-create", name="Public sources", classification=0)["id"]
         public = self.document(compartment=scope, classification=0)

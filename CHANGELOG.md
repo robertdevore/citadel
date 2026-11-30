@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Compartment and vault storage-key rotation with streaming re-encryption, format v2 migration and retryable retirement.
+
 ## 0.1.0-dev
 
 - Kujo CLI and loopback workstation on the Intel macOS development host.

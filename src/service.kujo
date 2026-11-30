@@ -1,6 +1,7 @@
 from host import directory
-from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap
+from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from policy import authorized, destination_allowed, effective, level
+from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from recovery import verify_contents, backup, recover
 from analyst import plan, invoke
@@ -203,6 +204,34 @@ func model_operation(session, compartment, request, command) {
     }
 }
 
+func compartment_rotation(session, compartment, request, command) {
+    if request["confirmed"] != true { throw("key rotation and retirement require explicit confirmation") }
+    let id := compartment["id"]
+    mut working := session
+    mut current := compartment
+    if command == "compartment-rotate-key" {
+        current = rotate_compartment_objects(session, compartment)
+        let catalog := merge(with_compartment(session, current),
+            {"version": 2, "identity_keys": freeze_identities(session)})
+        let updated := append_event(session, catalog, command, id, id)
+        save(session, updated, session["wrap"], true)
+        working = merge(session, {"catalog": updated})
+    }
+    let pending := len(get_default(current, "retired_objects", []))
+    let generation := get_default(current, "key_generation", 1)
+    if pending == 0 {
+        return {"id": id, "key_generation": generation, "retired": 0, "retirement_pending": false}
+    }
+    try {
+        let retired := retire_ciphertext(working, current["retired_objects"])
+        let cleaned := with_compartment(working, merge(current, {"retired_objects": []}))
+        commit(working, cleaned, "compartment-retire-ciphertext", id, id)
+        return {"id": id, "key_generation": generation, "retired": retired, "retirement_pending": false}
+    } except err {
+        return {"id": id, "key_generation": generation, "retired": null, "retirement_pending": true}
+    }
+}
+
 func scoped(session, request, command) {
     let id := need_id(request["compartment"])
     let compartments := session["catalog"]["compartments"]
@@ -231,6 +260,9 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if command == "compartment-rotate-key" || command == "compartment-retire-ciphertext" {
+        return compartment_rotation(session, compartment, request, command)
+    }
     if command == "record-add" { return add_record(session, compartment, intelligence_record(compartment, request)) }
     if command == "record-revise" { return add_record(session, compartment, revise_record(compartment, request)) }
     if command == "claim-assess" { return assess_claim(compartment, request["id"]) }
@@ -317,11 +349,57 @@ func scoped(session, request, command) {
     throw("unknown operation")
 }
 
+func vault_rotation(session, request, command) {
+    if request["confirmed"] != true { throw("key rotation and retirement require explicit confirmation") }
+    let vault := session["vault"]
+    mut current := session
+    if command == "vault-rotate-key" {
+        let passphrase := request["new_passphrase"]
+        validate_passphrase(passphrase)
+        if passphrase == request["passphrase"] { throw("choose a distinct replacement passphrase") }
+        if get_default(session["wrap"], "recovery", "") != "" &&
+            get_default(request, "confirmed_retire_recovery", false) != true {
+            throw("vault rotation requires explicit retirement of the active recovery token")
+        }
+        verify_ledger(session)
+        let old := session["catalog"]
+        if len(vault_retirement_plan(old)["objects"]) != 0 {
+            throw("finish retiring the previous ciphertext generation first")
+        }
+        let replacement := merge(session, {"key": reveal(secure_random_token(32))})
+        let wrap := rewrap(replacement, passphrase)
+        mut compartments := old["compartments"]
+        for id in sort(keys(compartments)) {
+            compartments[id] = rotate_compartment_objects(session, compartments[id])
+        }
+        let catalog := merge(old, {"version": 2, "compartments": compartments,
+            "identity_keys": freeze_identities(session), "key_generation": get_default(old, "key_generation", 1) + 1})
+        let updated := append_event(session, catalog, command, "", vault)
+        save(replacement, updated, wrap, true)
+        current = merge(replacement, {"catalog": updated, "wrap": wrap})
+    }
+    let plan := vault_retirement_plan(current["catalog"])
+    let generation := get_default(current["catalog"], "key_generation", 1)
+    let result := {"vault": vault, "key_generation": generation,
+        "recovery_enabled": get_default(current["wrap"], "recovery", "") != ""}
+    if len(plan["objects"]) == 0 {
+        return merge(result, {"retired": 0, "retirement_pending": false})
+    }
+    try {
+        let retired := retire_ciphertext(current, plan["objects"])
+        commit(current, plan["catalog"], "vault-retire-ciphertext", "", vault)
+        return merge(result, {"retired": retired, "retirement_pending": false})
+    } except err {
+        return merge(result, {"retired": null, "retirement_pending": true})
+    }
+}
+
 func authenticated(session, request, command) {
     if command == "vault-info" {
         let catalog := session["catalog"]
         return {"vault": session["vault"], "name": catalog["name"], "archived": catalog["archived"],
-            "created_ms": catalog["created_ms"], "compartments": len(catalog["compartments"])}
+            "created_ms": catalog["created_ms"], "compartments": len(catalog["compartments"]),
+            "key_generation": get_default(catalog, "key_generation", 1)}
     }
     if command == "verify" {
         let result := verify_contents(session)
@@ -361,6 +439,8 @@ func authenticated(session, request, command) {
             let item := session["catalog"]["compartments"][id]
             output = push(output, {"id": id, "name": item["name"], "classification": item["floor"],
                 "locked": item["locked"], "policy_version": item["policy_version"],
+                "key_generation": get_default(item, "key_generation", 1),
+                "retirement_pending": len(get_default(item, "retired_objects", [])) > 0,
                 "model_enabled": get_default(item, "model_enabled", false)})
         }
         return {"compartments": output}
@@ -374,6 +454,9 @@ func authenticated(session, request, command) {
     }
     if session["catalog"]["archived"] { throw("vault archived") }
     if command == "compartment-create" { return create_compartment(session, request) }
+    if command == "vault-rotate-key" || command == "vault-retire-ciphertext" {
+        return vault_rotation(session, request, command)
+    }
     return scoped(session, request, command)
 }
 

@@ -60,7 +60,7 @@ if argv[0] == "serve" {
     exit(0)
 }
 if argv[0] == "doctor" {
-    output(merge(capabilities(), {"application_version": "0.1.0-dev", "runtime": "Kujo 1.10.0", "format": 1,
+    output(merge(capabilities(), {"application_version": "0.1.0-dev", "runtime": "Kujo 1.10.0", "format": 2, "readable_formats": [1, 2],
         "storage": "encrypted-catalog+secretstream", "network_client_default": false, "release_ready": false}))
     exit(0)
 }

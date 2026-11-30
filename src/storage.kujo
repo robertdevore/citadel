@@ -1,4 +1,4 @@
-from host import rpc, directory, new_directory, derive, stream
+from host import rpc, directory, new_directory, derive, stream, stream_receipt
 
 export func opaque_id() { return reveal(secure_random_token(18)) }
 
@@ -20,6 +20,34 @@ export func label(value) {
 
 export func key_for(root_key, purpose) {
     return hmac_sha256(root_key, "CITADEL/v1/" + purpose)
+}
+
+const IDENTITY_PURPOSES := ["activity-ledger", "ledger-signing/ed25519",
+    "courier/recipient/x25519", "courier/signing/ed25519"]
+
+export func identity_key(session, purpose) {
+    if !contains(IDENTITY_PURPOSES, purpose) { throw("unknown identity key purpose") }
+    let catalog := session["catalog"]
+    if has_key(catalog, "identity_keys") == 0 { return key_for(session["key"], purpose) }
+    let identities := catalog["identity_keys"]
+    if !is_dict(identities) || has_key(identities, purpose) == 0 { throw("vault identity key unavailable") }
+    let key := identities[purpose]
+    if !is_string(key) || !regex_match(key, "^[0-9a-f]{64}$") { throw("invalid vault identity key") }
+    return key
+}
+
+export func freeze_identities(session) {
+    mut result := {}
+    for purpose in IDENTITY_PURPOSES { result[purpose] = identity_key(session, purpose) }
+    return result
+}
+
+func new_identities() {
+    mut result := {}
+    for purpose in IDENTITY_PURPOSES {
+        result[purpose] = key_for(reveal(secure_random_token(32)), purpose)
+    }
+    return result
 }
 
 export func root_path() {
@@ -46,11 +74,18 @@ export func rewrap(session, passphrase) {
         "wrapped": aes_encrypt(session["key"], wrapping_key(session["vault"], salt, passphrase))}
 }
 
+func catalog_key(root_key, vault, version) {
+    if version == 1 { return key_for(root_key, "catalog/" + vault) }
+    if version == 2 { return key_for(root_key, "catalog-v2/" + vault) }
+    throw("unsupported vault format")
+}
+
 export func save(session, catalog, wrap, overwrite) {
     let plaintext := to_json(catalog)
     if byte_length(plaintext) > 2500000 { throw("vault catalog limit reached") }
-    let envelope := {"version": 1, "credential": wrap,
-        "catalog": aes_encrypt(plaintext, key_for(session["key"], "catalog/" + session["vault"]))}
+    let version := catalog["version"]
+    let envelope := {"version": version, "credential": wrap,
+        "catalog": aes_encrypt(plaintext, catalog_key(session["key"], session["vault"], version))}
     if !write_file_atomic_beneath(session["path"], "vault.json", to_json(envelope), overwrite) {
         throw("catalog publication failed")
     }
@@ -67,8 +102,9 @@ export func create(root, name, passphrase) {
     sync_directory_beneath(root, ".")
     sync_directory_beneath(path, ".")
     let session := {"vault": vault, "path": path, "key": reveal(secure_random_token(32))}
-    let catalog := {"version": 1, "name": name, "vault": vault,
-        "created_ms": current_timestamp(), "compartments": {}, "ledger": [], "archived": false}
+    let catalog := {"version": 2, "name": name, "vault": vault,
+        "created_ms": current_timestamp(), "compartments": {}, "ledger": [], "archived": false,
+        "identity_keys": new_identities(), "key_generation": 1}
     let wrap := rewrap(session, passphrase)
     save(session, catalog, wrap, false)
     return vault
@@ -77,7 +113,7 @@ export func create(root, name, passphrase) {
 func envelope_at(path) {
     let envelope := parse_json(read_file_beneath(path, "vault.json", 4000000))
     let wrap := envelope["credential"]
-    if envelope["version"] != 1 || wrap["version"] != 1 ||
+    if !contains([1, 2], envelope["version"]) || wrap["version"] != 1 ||
         !regex_match(wrap["salt"], "^[0-9a-f]{32}$") { throw("unsupported vault format") }
     return envelope
 }
@@ -90,8 +126,10 @@ func open_catalog(path, vault, envelope, wrapped, wrap_key) {
         throw("credentials or vault integrity check failed")
     }
     if !is_string(root_key) || len(root_key) != 43 { throw("invalid vault key") }
-    let catalog := parse_json(aes_decrypt(envelope["catalog"], key_for(root_key, "catalog/" + vault)))
-    if catalog["version"] != 1 || catalog["vault"] != vault { throw("catalog context mismatch") }
+    let version := envelope["version"]
+    let catalog := parse_json(aes_decrypt(envelope["catalog"], catalog_key(root_key, vault, version)))
+    if catalog["version"] != version || catalog["vault"] != vault { throw("catalog context mismatch") }
+    if version == 2 && !is_dict(catalog["identity_keys"]) { throw("vault identity catalog missing") }
     return {"vault": vault, "path": path, "key": root_key, "catalog": catalog, "wrap": envelope["credential"]}
 }
 
@@ -139,6 +177,28 @@ func object_context(session, compartment, id) {
     return "CITADEL/v1/" + session["vault"] + "/" + compartment["id"] + "/" + id
 }
 
+export func object_filename(object) {
+    let id := need_id(object["id"])
+    return need_id(get_default(object, "storage_id", id))
+}
+
+func stream_binding(session, compartment, object) {
+    let id := need_id(object["id"])
+    let filename := object_filename(object)
+    mut binding := id
+    if filename != id { binding = id + "/" + filename }
+    return {"key": object_key(compartment, binding),
+        "context": object_context(session, compartment, binding),
+        "path": session["path"] + "/objects/" + filename}
+}
+
+func publish_object(temporary, destination) {
+    let published := publish_file_noreplace(temporary, destination)
+    if !published["published"] || !published["verified"] {
+        throw("object publication could not be confirmed")
+    }
+}
+
 export func seal(session, compartment, id, source, inline_text) {
     let objects := session["path"] + "/objects"
     directory(objects, false)
@@ -148,20 +208,16 @@ export func seal(session, compartment, id, source, inline_text) {
     if inline_text { op = "seal-text" }
     let receipt := stream(op, object_key(compartment, id), object_context(session, compartment, id),
         source, temporary)
-    let published := publish_file_noreplace(temporary, path)
-    if !published["published"] || !published["verified"] {
-        throw("object publication could not be confirmed")
-    }
+    publish_object(temporary, path)
     sync_directory_beneath(objects, ".")
     return receipt
 }
 
 export func check_object(session, compartment, object, preview) {
-    let id := need_id(object["id"])
+    let binding := stream_binding(session, compartment, object)
     mut op := "verify"
     if preview { op = "preview" }
-    let receipt := stream(op, object_key(compartment, id), object_context(session, compartment, id),
-        "", session["path"] + "/objects/" + id)
+    let receipt := stream(op, binding["key"], binding["context"], "", binding["path"])
     if receipt["sha256"] != object["sha256"] || receipt["bytes"] != object["bytes"] {
         throw("evidence digest mismatch")
     }
@@ -169,10 +225,25 @@ export func check_object(session, compartment, object, preview) {
 }
 
 export func export_object(session, compartment, object, destination) {
-    let id := need_id(object["id"])
-    let context := object_context(session, compartment, id)
-    let source := session["path"] + "/objects/" + id
-    let result := split(rpc("extract " + object_key(compartment, id) + " " + context + " " +
-        encode_base64(source) + " " + encode_base64(destination) + " " + object["sha256"]), ":")
-    return {"bytes": parse_int(result[0]), "sha256": result[1]}
+    let binding := stream_binding(session, compartment, object)
+    let reply := rpc("extract " + binding["key"] + " " + binding["context"] + " " +
+        encode_base64(binding["path"]) + " " + encode_base64(destination) + " " + object["sha256"])
+    let result := stream_receipt(reply)
+    return {"bytes": result["bytes"], "sha256": result["sha256"]}
+}
+
+export func rotate_object(session, current, replacement, object) {
+    let old := stream_binding(session, current, object)
+    let next := merge(object, {"storage_id": opaque_id()})
+    let new := stream_binding(session, replacement, next)
+    let temporary := session["path"] + "/objects/.stage-" + opaque_id()
+    let reply := rpc("reencrypt " + old["key"] + " " + old["context"] + " " + encode_base64(old["path"]) +
+        " " + new["key"] + " " + new["context"] + " " + encode_base64(temporary))
+    let receipt := stream_receipt(reply)
+    if receipt["sha256"] != object["sha256"] || receipt["bytes"] != object["bytes"] {
+        throw("re-encrypted evidence digest mismatch")
+    }
+    publish_object(temporary, new["path"])
+    check_object(session, replacement, next, false)
+    return next
 }

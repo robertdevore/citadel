@@ -1,17 +1,19 @@
 from host import directory, new_directory
 from ledger import verify_ledger
-from storage import check_object, need_id, unlock
+from storage import check_object, need_id, unlock, object_filename
 
 export func verify_contents(session) {
     let ledger := verify_ledger(session)
     mut checked := 0
     mut expected_ids := {}
+    mut retired_ids := {}
     for compartment in values(session["catalog"]["compartments"]) {
+        for id in get_default(compartment, "retired_objects", []) { retired_ids[need_id(id)] = true }
         for record in values(compartment["records"]) {
             if record["kind"] == "document" {
                 let object := record["object"]
                 check_object(session, compartment, object, false)
-                expected_ids[object["id"]] = true
+                expected_ids[object_filename(object)] = true
                 checked += 1
             }
         }
@@ -19,10 +21,13 @@ export func verify_contents(session) {
     let listing := list_dir_page(session["path"] + "/objects", "", 10000, "")
     if listing["truncated"] { throw("object diagnostics limit reached") }
     mut unreferenced := []
+    mut retirement_pending := []
     for id in listing["entries"] {
-        if has_key(expected_ids, id) == 0 { unreferenced = push(unreferenced, id) }
+        if has_key(retired_ids, id) == 1 { retirement_pending = push(retirement_pending, id) }
+        else if has_key(expected_ids, id) == 0 { unreferenced = push(unreferenced, id) }
     }
-    return {"objects_verified": checked, "ledger": ledger, "unreferenced_ciphertext": unreferenced}
+    return {"objects_verified": checked, "ledger": ledger, "unreferenced_ciphertext": unreferenced,
+        "retired_ciphertext_present": retirement_pending}
 }
 
 func snapshot(session, target_root, passphrase) {
@@ -36,7 +41,7 @@ func snapshot(session, target_root, passphrase) {
         for record in values(compartment["records"]) {
             if record["kind"] == "document" {
                 let object := record["object"]
-                let id := need_id(object["id"])
+                let id := object_filename(object)
                 copy_file_beneath(session["path"], "objects/" + id, target, "objects/" + id, 4294967296)
                 check_object(merge(session, {"path": target}), compartment, object, false)
             }
