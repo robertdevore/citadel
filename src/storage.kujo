@@ -1,0 +1,141 @@
+from host import rpc, directory, new_directory, derive, stream
+
+export func opaque_id() { return reveal(secure_random_token(18)) }
+
+export func valid_id(value) {
+    return is_string(value) && regex_match(value, "^[A-Za-z0-9_-]{24}$")
+}
+
+export func need_id(value) {
+    if !valid_id(value) { throw("invalid identifier") }
+    return value
+}
+
+export func label(value) {
+    if !is_string(value) || byte_length(value) < 1 || byte_length(value) > 180 {
+        throw("invalid label")
+    }
+    return value
+}
+
+export func key_for(root_key, purpose) {
+    return hmac_sha256(root_key, "CITADEL/v1/" + purpose)
+}
+
+export func root_path() {
+    mut root := env("CITADEL_HOME")
+    if !is_string(root) || root == "" { root = env("HOME") + "/.citadel" }
+    directory(root, true)
+    return root
+}
+
+export func validate_passphrase(passphrase) {
+    if !is_string(passphrase) || byte_length(passphrase) < 12 || byte_length(passphrase) > 1024 {
+        throw("passphrase must contain 12–1024 UTF-8 bytes")
+    }
+}
+
+func wrapping_key(vault, salt, passphrase) {
+    return key_for(derive(salt, passphrase), "credential/" + vault)
+}
+
+export func rewrap(session, passphrase) {
+    validate_passphrase(passphrase)
+    let salt := rpc("salt argon2id")
+    return {"version": 1, "salt": salt,
+        "wrapped": aes_encrypt(session["key"], wrapping_key(session["vault"], salt, passphrase))}
+}
+
+export func save(session, catalog, wrap, overwrite) {
+    let plaintext := to_json(catalog)
+    if byte_length(plaintext) > 2500000 { throw("vault catalog limit reached") }
+    let envelope := {"version": 1, "credential": wrap,
+        "catalog": aes_encrypt(plaintext, key_for(session["key"], "catalog/" + session["vault"]))}
+    if !write_file_atomic_beneath(session["path"], "vault.json", to_json(envelope), overwrite) {
+        throw("catalog publication failed")
+    }
+    sync_directory_beneath(session["path"], ".")
+}
+
+export func create(root, name, passphrase) {
+    validate_passphrase(passphrase)
+    label(name)
+    let vault := opaque_id()
+    let path := root + "/" + vault
+    new_directory(path)
+    new_directory(path + "/objects")
+    sync_directory_beneath(root, ".")
+    sync_directory_beneath(path, ".")
+    let session := {"vault": vault, "path": path, "key": reveal(secure_random_token(32))}
+    let catalog := {"version": 1, "name": name, "vault": vault,
+        "created_ms": current_timestamp(), "compartments": {}, "ledger": [], "archived": false}
+    let wrap := rewrap(session, passphrase)
+    save(session, catalog, wrap, false)
+    return vault
+}
+
+export func unlock(path, vault, passphrase) {
+    validate_passphrase(passphrase)
+    let envelope := parse_json(read_file_beneath(path, "vault.json", 4000000))
+    let wrap := envelope["credential"]
+    if envelope["version"] != 1 || wrap["version"] != 1 || len(wrap["salt"]) != 32 {
+        throw("unsupported vault format")
+    }
+    let wrap_key := wrapping_key(vault, wrap["salt"], passphrase)
+    mut root_key := ""
+    try {
+        root_key = aes_decrypt(wrap["wrapped"], wrap_key)
+    } except err {
+        throw("credentials or vault integrity check failed")
+    }
+    if !is_string(root_key) || len(root_key) != 43 { throw("invalid vault key") }
+    let catalog := parse_json(aes_decrypt(envelope["catalog"], key_for(root_key, "catalog/" + vault)))
+    if catalog["version"] != 1 || catalog["vault"] != vault { throw("catalog context mismatch") }
+    return {"vault": vault, "path": path, "key": root_key, "catalog": catalog, "wrap": wrap}
+}
+
+export func active_compartment(session, identifier) {
+    need_id(identifier)
+    let available := session["catalog"]["compartments"]
+    if has_key(available, identifier) == 0 { throw("compartment unavailable") }
+    let compartment := available[identifier]
+    if compartment["locked"] { throw("compartment locked") }
+    return compartment
+}
+
+func object_key(compartment, id) {
+    return key_for(compartment["key"], "object/" + id)
+}
+
+func object_context(session, compartment, id) {
+    return "CITADEL/v1/" + session["vault"] + "/" + compartment["id"] + "/" + id
+}
+
+export func seal(session, compartment, id, source, inline_text) {
+    let objects := session["path"] + "/objects"
+    directory(objects, false)
+    let path := objects + "/" + id
+    let temporary := objects + "/.stage-" + opaque_id()
+    mut op := "seal"
+    if inline_text { op = "seal-text" }
+    let receipt := stream(op, object_key(compartment, id), object_context(session, compartment, id),
+        source, temporary)
+    let published := publish_file_noreplace(temporary, path)
+    if !published["published"] || !published["verified"] {
+        throw("object publication could not be confirmed")
+    }
+    sync_directory_beneath(objects, ".")
+    return receipt
+}
+
+export func check_object(session, compartment, object, preview) {
+    let id := need_id(object["id"])
+    mut op := "verify"
+    if preview { op = "preview" }
+    let receipt := stream(op, object_key(compartment, id), object_context(session, compartment, id),
+        "", session["path"] + "/objects/" + id)
+    if receipt["sha256"] != object["sha256"] || receipt["bytes"] != object["bytes"] {
+        throw("evidence digest mismatch")
+    }
+    return receipt
+}

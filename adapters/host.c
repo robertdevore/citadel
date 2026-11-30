@@ -1,0 +1,160 @@
+#include "crypto.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <readpassphrase.h>
+#include <signal.h>
+#include <sodium.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#define MAX_LINE (512U * 1024U)
+#define RPC "CITADEL_RPC "
+
+static int prompt(FILE *reply, int confirm) {
+    char first[1025], second[1025];
+    int ok = readpassphrase("Vault passphrase: ", first, sizeof first, RPP_REQUIRE_TTY) != NULL &&
+        strlen(first) >= 12 && strlen(first) < sizeof first - 1;
+    if (ok && confirm) {
+        ok = readpassphrase("Confirm passphrase: ", second, sizeof second, RPP_REQUIRE_TTY) != NULL &&
+             strlen(first) == strlen(second) && sodium_memcmp(first, second, strlen(first)) == 0;
+    }
+    if (ok) {
+        fputs("OK ", reply);
+        print_encoded(reply, (unsigned char *)first, strlen(first));
+        fputc('\n', reply);
+    }
+    sodium_memzero(first, sizeof first);
+    sodium_memzero(second, sizeof second);
+    return ok;
+}
+
+static int request(FILE *reply) {
+    char *line = calloc(MAX_LINE, 1);
+    if (line == NULL) return 0;
+    int ok = fgets(line, MAX_LINE, stdin) != NULL;
+    if (ok) {
+        size_t size = strlen(line);
+        if (size > 0 && line[size - 1] == '\n') line[--size] = '\0';
+        ok = size > 0 && size < MAX_LINE - 1 && fgetc(stdin) == EOF;
+        if (ok) fprintf(reply, "OK %s\n", line);
+    }
+    sodium_memzero(line, MAX_LINE);
+    free(line);
+    return ok;
+}
+
+static int private_directory(const char *encoded, const char *mode, FILE *reply) {
+    size_t length = 0;
+    char *path = decode_field(encoded, 4096, &length);
+    if (path == NULL) return 0;
+    struct stat st;
+    int valid_path = strlen(path) == length && path[0] == '/' && length > 1;
+    int ok = valid_path;
+    if (ok && strcmp(mode, "check") != 0) {
+        ok = mkdir(path, 0700) == 0 || (strcmp(mode, "create") == 0 && errno == EEXIST);
+    }
+    ok = ok && lstat(path, &st) == 0 && S_ISDIR(st.st_mode) &&
+        st.st_uid == geteuid() && (st.st_mode & 07777) == 0700;
+    if (ok) fputs("OK ready\n", reply);
+    free(path);
+    return ok;
+}
+
+static int rpc(char *line, FILE *reply) {
+    char *fields[6];
+    size_t count = 0;
+    char *remaining = line;
+    while (remaining != NULL && count < sizeof fields / sizeof fields[0]) {
+        fields[count++] = strsep(&remaining, " ");
+    }
+    if (remaining != NULL || count == 0) return 0;
+    const char *op = fields[0];
+    if (count == 1 && strcmp(op, "request") == 0) return request(reply);
+    if (count == 2 && strcmp(op, "prompt") == 0) return prompt(reply, strcmp(fields[1], "confirm") == 0);
+    if (count == 3 && strcmp(op, "derive") == 0) return derive_key(fields[1], fields[2], reply);
+    if (count == 2 && strcmp(op, "salt") == 0 && strcmp(fields[1], "argon2id") == 0) {
+        unsigned char salt[crypto_pwhash_SALTBYTES];
+        char hex[2 * crypto_pwhash_SALTBYTES + 1];
+        randombytes_buf(salt, sizeof salt);
+        fprintf(reply, "OK %s\n", sodium_bin2hex(hex, sizeof hex, salt, sizeof salt));
+        return 1;
+    }
+    if (count == 3 && strcmp(op, "directory") == 0) {
+        if (strcmp(fields[1], "check") != 0 && strcmp(fields[1], "create") != 0 &&
+            strcmp(fields[1], "new") != 0) return 0;
+        return private_directory(fields[2], fields[1], reply);
+    }
+    if ((count == 4 && (strcmp(op, "verify") == 0 || strcmp(op, "preview") == 0)) ||
+        (count == 5 && (strcmp(op, "seal") == 0 || strcmp(op, "seal-text") == 0))) {
+        size_t length = 0;
+        char *path = decode_field(fields[count - 1], 4096, &length);
+        int ok = 0;
+        if (path != NULL && strlen(path) == length && path[0] == '/') {
+            ok = count == 4 ? read_object(op, fields[1], fields[2], path, reply) :
+                 seal_object(op, fields[1], fields[2], fields[3], path, reply);
+        }
+        free(path);
+        return ok;
+    }
+    return 0;
+}
+
+static void relay(FILE *child, FILE *reply) {
+    char *line = calloc(MAX_LINE, 1);
+    if (line == NULL) return;
+    const size_t prefix = sizeof RPC - 1;
+    while (fgets(line, MAX_LINE, child) != NULL) {
+        if (strncmp(line, RPC, prefix) == 0) {
+            char *newline = strchr(line + prefix, '\n');
+            if (newline == NULL) break;
+            *newline = '\0';
+            if (!rpc(line + prefix, reply)) fputs("ERR operation-failed\n", reply);
+            if (fflush(reply) != 0) break;
+        } else {
+            fputs(line, stdout);
+            fflush(stdout);
+        }
+        sodium_memzero(line, MAX_LINE);
+    }
+    sodium_memzero(line, MAX_LINE);
+    free(line);
+}
+
+int main(int argc, char **argv) {
+    if (argc < 3 || sodium_init() < 0) return 1;
+    umask(077);
+    struct rlimit core = {0, 0};
+    if (setrlimit(RLIMIT_CORE, &core) != 0) return 1;
+    int to_child[2], from_child[2];
+    if (pipe(to_child) != 0 || pipe(from_child) != 0) return 1;
+    pid_t child = fork();
+    if (child < 0) return 1;
+    if (child == 0) {
+        if (dup2(to_child[0], STDIN_FILENO) < 0 || dup2(from_child[1], STDOUT_FILENO) < 0) _exit(127);
+        close(to_child[0]); close(to_child[1]); close(from_child[0]); close(from_child[1]);
+        execv(argv[1], argv + 1);
+        _exit(127);
+    }
+    close(to_child[0]);
+    close(from_child[1]);
+    signal(SIGPIPE, SIG_IGN);
+    FILE *requests = fdopen(from_child[0], "r");
+    FILE *replies = fdopen(to_child[1], "w");
+    if (requests == NULL || replies == NULL) {
+        kill(child, SIGTERM);
+        return 1;
+    }
+    relay(requests, replies);
+    fclose(replies);
+    fclose(requests);
+    int status;
+    while (waitpid(child, &status, 0) < 0) {
+        if (errno != EINTR) return 1;
+    }
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}

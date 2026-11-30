@@ -1,0 +1,31 @@
+from storage import key_for
+
+func signature_input(entry) {
+    return to_json([entry["sequence"], entry["timestamp_ms"], entry["action"],
+        entry["scope"], entry["subject"], entry["previous"]])
+}
+
+export func append_event(session, catalog, action, scope, subject) {
+    let chain := catalog["ledger"]
+    mut previous := "genesis"
+    if len(chain) > 0 { previous = chain[len(chain) - 1]["tag"] }
+    let entry := {"sequence": len(chain) + 1, "timestamp_ms": current_timestamp(),
+        "action": action, "scope": scope, "subject": subject, "previous": previous}
+    let tag := hmac_sha256(key_for(session["key"], "activity-ledger"), signature_input(entry))
+    return merge(catalog, {"ledger": push(chain, merge(entry, {"tag": tag}))})
+}
+
+export func verify_ledger(session) {
+    let key := key_for(session["key"], "activity-ledger")
+    mut previous := "genesis"
+    mut sequence := 0
+    for entry in session["catalog"]["ledger"] {
+        sequence += 1
+        if entry["sequence"] != sequence || entry["previous"] != previous ||
+            !hmac_sha256_verify(key, signature_input(entry), entry["tag"]) {
+            throw("activity chain invalid")
+        }
+        previous = entry["tag"]
+    }
+    return {"entries": sequence, "head": previous}
+}

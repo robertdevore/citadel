@@ -1,0 +1,29 @@
+export func rpc(command) {
+    let response := input("CITADEL_RPC " + command + "\n")
+    if !starts_with(response, "OK ") {
+        throw("host operation failed")
+    }
+    return substring(response, 3, len(response))
+}
+
+export func directory(path, create) {
+    mut op := "check"
+    if create { op = "create" }
+    return rpc("directory " + op + " " + encode_base64(path))
+}
+
+export func new_directory(path) { return rpc("directory new " + encode_base64(path)) }
+
+export func derive(salt, passphrase) {
+    return rpc("derive " + salt + " " + encode_base64(passphrase))
+}
+
+export func stream(op, key, context, source, path) {
+    mut command := op + " " + key + " " + context + " "
+    if op == "seal" || op == "seal-text" {
+        command = command + encode_base64(source) + " "
+    }
+    let result := split(rpc(command + encode_base64(path)), ":")
+    if len(result) != 3 { throw("invalid storage receipt") }
+    return {"bytes": parse_int(result[0]), "sha256": result[1], "encoded": result[2]}
+}

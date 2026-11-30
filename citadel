@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+runtime=$(command -v kujo) || { printf '%s\n' 'Kujo 1.10.0 is required.' >&2; exit 1; }
+case "$runtime" in /*) ;; *) printf '%s\n' 'Kujo must resolve to an absolute path.' >&2; exit 1 ;; esac
+if [ "$("$runtime" --version)" != 'kujo 1.10.0' ]; then
+    printf '%s\n' 'Citadel requires Kujo 1.10.0.' >&2
+    exit 1
+fi
+if [ ! -x "$root/.build/citadel-host" ]; then
+    printf '%s\n' 'Build the native adapter with scripts/build.' >&2
+    exit 1
+fi
+export CITADEL_INSTALL="$root"
+exec "$root/.build/citadel-host" "$runtime" run --isolated-imports --untrusted \
+    --allow-fs-read --allow-fs-write --allow-fs-delete --allow-env-read \
+    --allow-clock --allow-random --scheduler-no-timeout "$root/src/main.kujo" -- "$@"

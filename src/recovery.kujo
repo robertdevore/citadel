@@ -1,0 +1,77 @@
+from host import directory, new_directory
+from ledger import verify_ledger
+from storage import check_object, need_id, unlock
+
+export func verify_contents(session) {
+    let ledger := verify_ledger(session)
+    mut checked := 0
+    mut expected_ids := {}
+    for compartment in values(session["catalog"]["compartments"]) {
+        for record in values(compartment["records"]) {
+            if record["kind"] == "document" {
+                let object := record["object"]
+                check_object(session, compartment, object, false)
+                expected_ids[object["id"]] = true
+                checked += 1
+            }
+        }
+    }
+    let listing := list_dir_page(session["path"] + "/objects", "", 10000, "")
+    if listing["truncated"] { throw("object diagnostics limit reached") }
+    mut unreferenced := []
+    for id in listing["entries"] {
+        if has_key(expected_ids, id) == 0 { unreferenced = push(unreferenced, id) }
+    }
+    return {"objects_verified": checked, "ledger": ledger, "unreferenced_ciphertext": unreferenced}
+}
+
+func snapshot(session, target_root, passphrase) {
+    directory(target_root, false)
+    let target := target_root + "/" + session["vault"]
+    new_directory(target)
+    new_directory(target + "/objects")
+    sync_directory_beneath(target_root, ".")
+    sync_directory_beneath(target, ".")
+    for compartment in values(session["catalog"]["compartments"]) {
+        for record in values(compartment["records"]) {
+            if record["kind"] == "document" {
+                let object := record["object"]
+                let id := need_id(object["id"])
+                copy_file_beneath(session["path"], "objects/" + id, target, "objects/" + id, 4294967296)
+                check_object(merge(session, {"path": target}), compartment, object, false)
+            }
+        }
+    }
+    sync_directory_beneath(target + "/objects", ".")
+    let envelope := read_file_beneath(session["path"], "vault.json", 4000000)
+    let reopened := unlock(session["path"], session["vault"], passphrase)
+    if reopened["catalog"] != session["catalog"] { throw("source changed during snapshot") }
+    write_file_atomic_beneath(target, "vault.json", envelope, false)
+    sync_directory_beneath(target, ".")
+    return {"vault": session["vault"], "path": target}
+}
+
+export func backup(session, request) {
+    verify_ledger(session)
+    return snapshot(session, request["destination"], request["passphrase"])
+}
+
+export func recover(root, request, restore) {
+    let vault := need_id(request["vault"])
+    let source := request["source"]
+    directory(source, false)
+    let path := source + "/" + vault
+    directory(path, false)
+    directory(path + "/objects", false)
+    let lock := file_lock(path + "/.lock", 10000)
+    try {
+        let session := unlock(path, vault, request["passphrase"])
+        mut result := verify_contents(session)
+        if restore { result = merge(result, snapshot(session, root, request["passphrase"])) }
+        file_unlock(lock)
+        return result
+    } except err {
+        file_unlock(lock)
+        throw(err)
+    }
+}

@@ -1,0 +1,112 @@
+from policy import effective
+from storage import label, opaque_id, need_id
+
+export func record_for(compartment, identifier) {
+    need_id(identifier)
+    if has_key(compartment["records"], identifier) == 0 { throw("record unavailable") }
+    return compartment["records"][identifier]
+}
+
+export func intelligence_record(compartment, request) {
+    let kind := request["kind"]
+    if !contains(["note", "entity", "claim", "relationship", "event", "finding",
+        "hypothesis", "gap", "dossier", "mission", "conversation"], kind) {
+        throw("unsupported record kind")
+    }
+    let title := label(request["title"])
+    let body := get_default(request, "body", "")
+    if !is_string(body) || byte_length(body) > 65536 { throw("record body exceeds limit") }
+    let source_ids := get_default(request, "refs", [])
+    if !is_array(source_ids) || len(source_ids) > 32 { throw("invalid evidence references") }
+    mut sources := []
+    for id in source_ids { sources = push(sources, record_for(compartment, id)) }
+    let classification := effective(get_default(request, "classification", 1), compartment["floor"], sources)
+    let details := get_default(request, "details", {})
+    if !is_dict(details) || byte_length(to_json(details)) > 8192 { throw("invalid record details") }
+    if kind == "relationship" {
+        let left := record_for(compartment, details["from"])
+        let right := record_for(compartment, details["to"])
+        if left["kind"] != "entity" || right["kind"] != "entity" ||
+            !contains(source_ids, left["id"]) || !contains(source_ids, right["id"]) {
+            throw("relationship requires two referenced entities")
+        }
+        label(details["relation"])
+    }
+    if kind == "event" {
+        let date := details["date"]
+        if !is_string(date) || !regex_match(date, "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$") {
+            throw("event date must be YYYY-MM-DD")
+        }
+    }
+    if kind == "finding" && len(source_ids) == 0 { throw("findings require evidence references") }
+    return {"version": 1, "id": opaque_id(), "kind": kind, "title": title, "body": body,
+        "classification": classification, "refs": source_ids, "details": details,
+        "scope": compartment["id"], "created_ms": current_timestamp(), "status": "asserted"}
+}
+
+export func summary(record) {
+    return {"id": record["id"], "kind": record["kind"], "title": record["title"],
+        "classification": record["classification"], "created_ms": record["created_ms"],
+        "status": record["status"]}
+}
+
+export func list_records(compartment, kind, offset, limit) {
+    mut result := []
+    mut skipped := 0
+    for id in sort(keys(compartment["records"])) {
+        let record := compartment["records"][id]
+        if kind == "" || record["kind"] == kind {
+            if skipped >= offset && len(result) < limit { result = push(result, summary(record)) }
+            skipped += 1
+        }
+    }
+    return {"records": result, "total": skipped}
+}
+
+export func search_records(compartment, query, limit) {
+    if !is_string(query) || byte_length(query) < 1 || byte_length(query) > 300 {
+        throw("invalid search query")
+    }
+    let needle := lower(query)
+    mut hits := []
+    for id in sort(keys(compartment["records"])) {
+        let record := compartment["records"][id]
+        let text := record["body"]
+        if len(hits) < limit && (contains(lower(record["title"]), needle) || contains(lower(text), needle)) {
+            let index := index_of(lower(text), needle)
+            let start := max(0, index - 60)
+            let end := min(len(text), start + 220)
+            let hit := merge(summary(record), {"excerpt": substring(text, start, end), "offset": start})
+            hits = push(hits, hit)
+        }
+    }
+    return hits
+}
+
+export func graph(compartment) {
+    mut nodes := []
+    mut edges := []
+    for id in sort(keys(compartment["records"])) {
+        let record := compartment["records"][id]
+        if record["kind"] == "entity" { nodes = push(nodes, summary(record)) }
+        if record["kind"] == "relationship" {
+            edges = push(edges, merge(summary(record), {"details": record["details"], "refs": record["refs"]}))
+        }
+    }
+    return {"nodes": nodes, "edges": edges}
+}
+
+export func timeline(compartment) {
+    mut dates := {}
+    for id in sort(keys(compartment["records"])) {
+        let record := compartment["records"][id]
+        if record["kind"] == "event" {
+            let date := record["details"]["date"]
+            dates[date] = push(get_default(dates, date, []), merge(summary(record),
+                {"date": date, "refs": record["refs"]}))
+        }
+    }
+    mut result := []
+    for date in sort(keys(dates)) { result = concat(result, dates[date]) }
+    return result
+}

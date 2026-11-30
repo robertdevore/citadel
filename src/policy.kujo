@@ -1,0 +1,26 @@
+export func level(value) {
+    if !is_int(value) || value < 0 || value > 4 { throw("invalid classification") }
+    return value
+}
+
+export func effective(requested, floor, references) {
+    mut result := level(requested)
+    if level(floor) > result { result = floor }
+    for source in references {
+        let inherited := level(source["classification"])
+        if inherited > result { result = inherited }
+    }
+    return result
+}
+
+export func destination_allowed(classification, destination) {
+    return level(classification) <= 1 && destination == "local-stdout"
+}
+
+export func authorized(authorization, scope, digest, policy_version, timestamp) {
+    return authorization["state"] == "pending" &&
+        authorization["scope"] == scope && authorization["operation"] == "export-text" &&
+        destination_allowed(authorization["classification"], authorization["destination"]) &&
+        authorization["sha256"] == digest && authorization["policy_version"] == policy_version &&
+        authorization["expires_ms"] > timestamp
+}

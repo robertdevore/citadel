@@ -1,0 +1,247 @@
+from host import directory
+from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock
+from policy import authorized, destination_allowed, effective, level
+from ledger import append_event, verify_ledger
+from recovery import verify_contents, backup, recover
+from intelligence import graph, intelligence_record, list_records, record_for, search_records, summary, timeline
+
+func bounded_integer(request, key, fallback, minimum, maximum) {
+    let value := get_default(request, key, fallback)
+    if !is_int(value) || value < minimum || value > maximum { throw("invalid operation limit") }
+    return value
+}
+
+func commit(session, catalog, action, scope, subject) {
+    let updated := append_event(session, catalog, action, scope, subject)
+    save(session, updated, session["wrap"], true)
+}
+
+func with_compartment(session, compartment) {
+    mut compartments := session["catalog"]["compartments"]
+    compartments[compartment["id"]] = compartment
+    return merge(session["catalog"], {"compartments": compartments})
+}
+
+func add_record(session, compartment, record) {
+    mut records := compartment["records"]
+    records[record["id"]] = record
+    let catalog := with_compartment(session, merge(compartment, {"records": records}))
+    commit(session, catalog, "record.add", compartment["id"], record["id"])
+    return summary(record)
+}
+
+func create_compartment(session, request) {
+    let name := label(request["name"])
+    let id := opaque_id()
+    let floor := level(get_default(request, "classification", 1))
+    let compartment := {"id": id, "name": name, "floor": floor, "key": reveal(secure_random_token(32)),
+        "locked": false, "policy_version": 1, "records": {}, "approvals": {}}
+    let catalog := with_compartment(session, compartment)
+    commit(session, catalog, "compartment.create", id, id)
+    return {"id": id, "name": name, "classification": floor}
+}
+
+func import_document(session, compartment, request, inline_text) {
+    let title := label(request["title"])
+    let source := request["source"]
+    if !is_string(source) || byte_length(source) == 0 {
+        throw("document source is required")
+    }
+    if inline_text && byte_length(source) > 262144 { throw("text import exceeds 256 KiB") }
+    if !inline_text && (!starts_with(source, "/") || byte_length(source) > 4096) {
+        throw("file import requires an absolute local path")
+    }
+    let classification := effective(get_default(request, "classification", 1), compartment["floor"], [])
+    let id := opaque_id()
+    let receipt := seal(session, compartment, id, source, inline_text)
+    let object := {"id": id, "bytes": receipt["bytes"], "sha256": receipt["sha256"]}
+    mut body := ""
+    mut extraction := "stored"
+    if object["bytes"] <= 262144 {
+        let preview := check_object(session, compartment, object, true)
+        if preview["encoded"] != "" {
+            try {
+                let decoded := decode_base64_utf8(preview["encoded"])
+                if is_string(decoded) && !regex_match(decoded, "[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]") {
+                    body = decoded
+                    extraction = "utf8"
+                }
+            } except err {
+                extraction = "stored"
+            }
+        }
+    }
+    mut duplicates := []
+    for record in values(compartment["records"]) {
+        if record["kind"] == "document" && record["object"]["sha256"] == object["sha256"] {
+            duplicates = push(duplicates, record["id"])
+        }
+    }
+    mut acquisition := "local-file"
+    if inline_text { acquisition = "pasted-text" }
+    let details := {"extraction": extraction, "same_digest": duplicates,
+        "acquisition": acquisition, "source_label": title}
+    let record := {"version": 1, "id": id, "kind": "document", "title": title,
+        "classification": classification, "body": body, "created_ms": current_timestamp(),
+        "scope": compartment["id"], "object": object, "status": "preserved",
+        "refs": [], "details": details}
+    return merge(add_record(session, compartment, record), {"object": object, "details": details})
+}
+
+func preview_export(record) {
+    if record["body"] == "" { throw("record has no exportable text") }
+    return record["body"]
+}
+
+func propose_export(session, compartment, request) {
+    let record := record_for(compartment, request["id"])
+    let destination := request["destination"]
+    if !destination_allowed(record["classification"], destination) { throw("export denied by policy") }
+    let payload := preview_export(record)
+    let id := opaque_id()
+    let ticket := {"id": id, "scope": compartment["id"], "record": record["id"], "operation": "export-text",
+        "destination": destination, "classification": record["classification"], "state": "pending",
+        "sha256": sha256(payload), "expires_ms": current_timestamp() + 300000,
+        "policy_version": compartment["policy_version"]}
+    mut approvals := compartment["approvals"]
+    approvals[id] = ticket
+    commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
+        "export.propose", compartment["id"], id)
+    return merge(ticket, {"preview": payload})
+}
+
+func consume_export(session, compartment, request) {
+    let id := need_id(request["id"])
+    if has_key(compartment["approvals"], id) == 0 { throw("authorization unavailable") }
+    let ticket := compartment["approvals"][id]
+    let record := record_for(compartment, ticket["record"])
+    let payload := preview_export(record)
+    if ticket["destination"] != request["destination"] ||
+        ticket["sha256"] != request["sha256"] || ticket["classification"] != record["classification"] ||
+        !authorized(ticket, compartment["id"], sha256(payload), compartment["policy_version"], current_timestamp()) {
+        throw("authorization denied")
+    }
+    mut approvals := compartment["approvals"]
+    approvals[id] = merge(ticket, {"state": "consumed"})
+    commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
+        "export.consume", compartment["id"], id)
+    return {"destination": ticket["destination"], "sha256": ticket["sha256"], "payload": payload}
+}
+
+func scoped(session, request, command) {
+    let id := need_id(request["compartment"])
+    let compartments := session["catalog"]["compartments"]
+    if command == "compartment-lock" || command == "compartment-unlock" {
+        if has_key(compartments, id) == 0 { throw("compartment unavailable") }
+        let value := command == "compartment-lock"
+        let old := compartments[id]
+        let next := merge(old, {"locked": value, "policy_version": old["policy_version"] + 1})
+        commit(session, with_compartment(session, next), command, id, id)
+        return {"id": id, "locked": value}
+    }
+    let compartment := active_compartment(session, id)
+    if command == "record-add" { return add_record(session, compartment, intelligence_record(compartment, request)) }
+    if command == "import-file" || command == "import-text" {
+        return import_document(session, compartment, request, command == "import-text")
+    }
+    if command == "records" {
+        return list_records(compartment, get_default(request, "kind", ""),
+            bounded_integer(request, "offset", 0, 0, 100000),
+            bounded_integer(request, "limit", 40, 1, 100))
+    }
+    if command == "inspect" { return record_for(compartment, request["id"]) }
+    if command == "search" || command == "analyst-sources" {
+        let hits := search_records(compartment, request["query"], bounded_integer(request, "limit", 20, 1, 40))
+        if command == "search" { return {"hits": hits} }
+        mut status := "sources-available"
+        if len(hits) == 0 { status = "insufficient-evidence" }
+        return {"status": status, "method": "local-exact-retrieval", "sources": hits}
+    }
+    if command == "graph" { return graph(compartment) }
+    if command == "timeline" { return {"events": timeline(compartment)} }
+    if command == "export-propose" { return propose_export(session, compartment, request) }
+    if command == "export-approve" { return consume_export(session, compartment, request) }
+    if command == "evidence-verify" {
+        let record := record_for(compartment, request["id"])
+        if record["kind"] != "document" { throw("record contains no original artifact") }
+        let evidence := check_object(session, compartment, record["object"], false)
+        return {"verified": true, "evidence": evidence}
+    }
+    throw("unknown operation")
+}
+
+func authenticated(session, request, command) {
+    if command == "vault-info" {
+        let catalog := session["catalog"]
+        return {"vault": session["vault"], "name": catalog["name"], "archived": catalog["archived"],
+            "created_ms": catalog["created_ms"], "compartments": len(catalog["compartments"])}
+    }
+    if command == "verify" { return verify_contents(session) }
+    if command == "backup-create" { return backup(session, request) }
+    if command == "activity" {
+        let receipt := verify_ledger(session)
+        let entries := session["catalog"]["ledger"]
+        let limit := bounded_integer(request, "limit", 30, 1, 100)
+        return {"ledger": receipt, "entries": slice(entries, max(0, len(entries) - limit), len(entries))}
+    }
+    if command == "rewrap" {
+        let wrap := rewrap(session, request["new_passphrase"])
+        let catalog := append_event(session, session["catalog"], "vault.rewrap", "", session["vault"])
+        save(session, catalog, wrap, true)
+        return {"vault": session["vault"], "rewrapped": true}
+    }
+    if command == "compartments" {
+        mut output := []
+        for id in sort(keys(session["catalog"]["compartments"])) {
+            let item := session["catalog"]["compartments"][id]
+            output = push(output, {"id": id, "name": item["name"], "classification": item["floor"],
+                "locked": item["locked"], "policy_version": item["policy_version"]})
+        }
+        return {"compartments": output}
+    }
+    if command == "vault-rename" || command == "vault-archive" || command == "vault-unarchive" {
+        mut catalog := session["catalog"]
+        if command == "vault-rename" { catalog["name"] = label(request["name"]) }
+        else { catalog["archived"] = command == "vault-archive" }
+        commit(session, catalog, command, "", session["vault"])
+        return {"vault": session["vault"], "name": catalog["name"], "archived": catalog["archived"]}
+    }
+    if session["catalog"]["archived"] { throw("vault archived") }
+    if command == "compartment-create" { return create_compartment(session, request) }
+    return scoped(session, request, command)
+}
+
+export func execute(request) {
+    if !is_dict(request) { throw("request must be an object") }
+    let command := request["operation"]
+    let root := root_path()
+    if command == "vault-list" {
+        let page := list_dir_page(root, "", 1000, "")
+        mut result := []
+        for id in page["entries"] {
+            if len(result) < 100 && is_string(id) && regex_match(id, "^[A-Za-z0-9_-]{24}$") &&
+                file_exists(root + "/" + id + "/vault.json") {
+                result = push(result, id)
+            }
+        }
+        return {"vaults": result}
+    }
+    if command == "vault-create" { return {"vault": create(root, request["name"], request["passphrase"])} }
+    if command == "backup-verify" || command == "backup-restore" {
+        return recover(root, request, command == "backup-restore")
+    }
+    let vault := need_id(request["vault"])
+    let path := root + "/" + vault
+    directory(path, false)
+    directory(path + "/objects", false)
+    let handle := file_lock(path + "/.lock", 10000)
+    try {
+        let session := unlock(path, vault, request["passphrase"])
+        let result := authenticated(session, request, command)
+        file_unlock(handle)
+        return result
+    } except err {
+        file_unlock(handle)
+        throw(err)
+    }
+}
