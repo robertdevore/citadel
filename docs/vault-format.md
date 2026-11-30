@@ -22,13 +22,19 @@ The native adapter verifies streams without writing plaintext to disk. An explic
 
 ## Atomicity and checkpoints
 
-Per-vault advisory locking serializes all app operations. Objects publish before catalog replacement. After an interruption, verification lists any ciphertext left without a catalog reference. The app preserves those files for inspection. Vault checks detect missing or modified referenced objects, and backup verification independently authenticates copied objects. Backups and restores publish the catalog last into previously absent slots. A partial slot omits the manifest and requires deliberate operator handling before retrying that destination.
+Per-vault advisory locking serializes live vault operations. Objects publish before catalog replacement. After an interruption, verification lists any ciphertext left without a catalog reference. The app preserves those files for inspection. Vault checks detect missing or modified referenced objects, and backup verification independently authenticates copied objects.
 
 The ledger includes a SHA-256 MAC per entry chained to the prior tag. A separate derived Ed25519 key signs checkpoint bytes, and an external verifier supplies a trusted public key. Compare a verified external checkpoint against a current vault to detect rollback past that checkpoint. The current design depends on operator custody of the checkpoint and key outside the rollback boundary.
 
 The storage format uses an encrypted catalog and streaming objects. The app reads authenticated envelope/catalog pairs at versions 1 and 2 and creates new vaults at v2. A successful storage-key rotation of a v1 vault activates v2 atomically. A v1-only client rejects v2 before opening the catalog. The credential wrapper, document records and stream format retain their existing versions.
 
 During rotation, original streams are authenticated and re-encrypted in one bounded-memory pass. Each replacement is verified against its original digest and byte count before the catalog points to it. The old storage IDs remain authoritative until the new catalog is durable. The new catalog records the superseded storage IDs until retirement succeeds. Pre-activation interruption can leave unreferenced encrypted files. Post-activation interruption is recoverable by repeating retirement under the active credentials.
+
+## Backup manifest v1
+
+Versioned backups encrypt a `citadel-backup/v1` manifest under a domain-separated vault key. It records the snapshot ID and timestamp, vault format, exact encrypted catalog digest and byte count, ledger head and length, and original object identities with ciphertext and plaintext checksums and sizes. The backed-up encrypted catalog binds the snapshot ID and requires the manifest. Restore removes that marker when creating the live catalog.
+
+Backup and restore stage under destination-local directories with an encrypted, source-bound plan. After verifying and synchronizing the staged files, the native adapter publishes the whole directory with an exclusive rename and syncs its parent. Resume authenticates the plan before reusing verified files. An interruption before the plan becomes durable can require a fresh destination.
 
 ## Courier bundle v2
 

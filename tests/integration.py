@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -512,6 +513,105 @@ class CitadelTests(unittest.TestCase):
         self.call("verify", success=False)
         self.assertEqual(self.call("verify", passphrase=NEW_PASSWORD)["objects_verified"], 1)
         self.assertEqual(self.call("backup-verify", source=str(target))["objects_verified"], 1)
+        legacy = self.location / "legacy-copy"
+        legacy.mkdir(mode=0o700)
+        shutil.copytree(self.home / self.vault, legacy / self.vault)
+        legacy_health = self.call("backup-health", source=str(legacy), passphrase=NEW_PASSWORD)
+        self.assertEqual(legacy_health["backup_format"], "legacy-unmanifested")
+        self.assertEqual(legacy_health["objects_verified"], 1)
+        legacy_restore = self.location / "legacy-restored"
+        self.call("backup-restore", source=str(legacy), home=legacy_restore, passphrase=NEW_PASSWORD)
+        self.assertEqual(self.call("verify", home=legacy_restore, passphrase=NEW_PASSWORD)["objects_verified"], 1)
+
+    def test_versioned_backup_manifest_limits_and_recovery_rehearsal(self):
+        original = self.document()
+        token = self.call("recovery-enable", confirmed=True)["recovery_token"]
+        checkpoint = self.call("ledger-checkpoint")
+        target = self.location / "manifested"
+        target.mkdir(mode=0o700)
+        self.call("backup-create", destination=str(target), max_bytes=1, success=False)
+        self.assertFalse((target / self.vault).exists())
+        self.assertFalse((target / f".citadel-backup-{self.vault}").exists())
+        backup = self.call("backup-create", destination=str(target))
+        slot = target / self.vault
+        manifest_path = slot / "backup-manifest.json"
+        manifest = manifest_path.read_bytes()
+        self.assertNotIn(MARKER.encode(), manifest)
+        self.assertNotIn(token.encode(), manifest)
+        info = self.call("backup-health", source=str(target), max_age_ms=1)
+        self.assertEqual(info["backup_format"], "citadel-backup/v1")
+        self.assertEqual(info["backup_id"], backup["snapshot_id"])
+        self.assertEqual(info["health"], "stale")
+        self.assertEqual(info["ciphertext_bytes"], (slot / "objects" / original["id"]).stat().st_size)
+        anchored = self.call("backup-verify", source=str(target), checkpoint=checkpoint,
+                             trusted_public_key=checkpoint["public_key"])
+        self.assertTrue(anchored["anchor"]["verified"])
+        self.document(title="Later checkpoint", source="Synthetic post-backup text")
+        later = self.call("ledger-checkpoint")
+        self.call("backup-verify", source=str(target), checkpoint=later,
+                  trusted_public_key=later["public_key"], success=False)
+        manifest_path.unlink()
+        self.call("backup-verify", source=str(target), success=False)
+        manifest_path.write_bytes(manifest)
+        manifest_path.chmod(0o600)
+        manifest_path.write_bytes(manifest[:-1])
+        self.call("backup-verify", source=str(target), success=False)
+        second = self.location / "another-backup"
+        second.mkdir(mode=0o700)
+        self.call("backup-create", destination=str(second))
+        manifest_path.write_bytes((second / self.vault / "backup-manifest.json").read_bytes())
+        self.call("backup-verify", source=str(target), success=False)
+        manifest_path.write_bytes(manifest)
+        self.call("record-add", home=target, kind="note", title="Write to backup", success=False)
+        self.call("backup-verify", source=str(target), max_bytes=1, success=False)
+        self.assertEqual(self.call("backup-verify", source=str(target), passphrase="synthetic invalid credential",
+                                   recovery_token=token)["health"], "verified")
+        live = (self.home / self.vault / "vault.json").read_bytes()
+        scratch = self.location / "rehearsal"
+        scratch.mkdir(mode=0o700)
+        self.call("backup-rehearse", source=str(target), destination=str(self.home) + "/.",
+                  success=False)
+        fields = {"source": str(target), "destination": str(scratch), "recovery_token": token,
+                  "passphrase": "synthetic invalid credential", "new_passphrase": NEW_PASSWORD}
+        self.call("backup-rehearse", **fields, success=False)
+        exercised = self.call("backup-rehearse", **fields, confirmed=True)
+        self.assertTrue(exercised["rehearsed"])
+        self.assertEqual(exercised["restored_verification"]["objects_verified"], 1)
+        self.assertEqual((self.home / self.vault / "vault.json").read_bytes(), live)
+        self.call("verify", home=scratch, success=False)
+        self.assertEqual(self.call("verify", home=scratch, passphrase=NEW_PASSWORD)["objects_verified"], 1)
+        self.call("recovery-reset", home=scratch, recovery_token=token, new_passphrase=PASSWORD,
+                  confirmed=True, success=False)
+        self.call("backup-rehearse", **fields, confirmed=True, success=False)
+
+    def test_backup_resumes_verified_staging_without_publishing_an_incomplete_slot(self):
+        first = self.document()
+        second = self.document(title="Another document", source="Two encrypted originals")
+        target = self.location / "staged-backup"
+        target.mkdir(mode=0o700)
+        damaged = self.home / self.vault / "objects" / max(first["id"], second["id"])
+        ciphertext = damaged.read_bytes()
+        damaged.write_bytes(ciphertext[:-1])
+        self.call("backup-create", destination=str(target), success=False)
+        self.assertFalse((target / self.vault).exists())
+        stage = target / f".citadel-backup-{self.vault}"
+        self.assertTrue((stage / ".snapshot-plan.json").is_file())
+        retained = stage / "objects" / min(first["id"], second["id"])
+        self.assertTrue(retained.is_file())
+        self.assertFalse((stage / "objects" / damaged.name).exists())
+        old_inode = retained.stat().st_ino
+        dropped = stage / "objects" / ".kujo-beneath-12345678-1234-1234-1234-123456789abc.tmp"
+        dropped.write_bytes(b"interrupted encrypted write")
+        dropped.chmod(0o600)
+        damaged.write_bytes(ciphertext)
+        self.call("backup-create", destination=str(target), success=False)
+        self.call("backup-create", destination=str(target), resume=True, max_bytes=4000, success=False)
+        self.call("backup-create", destination=str(target), resume=True)
+        slot = target / self.vault
+        self.assertFalse(stage.exists())
+        self.assertFalse((slot / "objects" / dropped.name).exists())
+        self.assertEqual((slot / "objects" / retained.name).stat().st_ino, old_inode)
+        self.assertEqual(self.call("backup-verify", source=str(target))["objects_verified"], 2)
 
     def test_authorization_and_courier(self):
         record = self.document()

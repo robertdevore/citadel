@@ -21,6 +21,8 @@ func help() {
         "citadel automation-cancel VAULT COMPARTMENT ID", "citadel demo", "citadel serve [PORT]",
         "citadel terminal-commands VAULT COMPARTMENT", "citadel request < terminal-operation-json",
         "citadel courier-identity VAULT", "citadel request < courier-bundle-operation-json",
+        "citadel backup create VAULT DESTINATION", "citadel backup verify|health|restore VAULT SOURCE",
+        "citadel backup rehearse VAULT SOURCE DESTINATION",
         "citadel analyst-request < one-line-json", "citadel doctor"]})
 }
 
@@ -49,6 +51,16 @@ func request_for(argv) {
     }
     if command == "vault-create" && len(argv) == 2 {
         return {"operation": command, "name": argv[1], "passphrase": decode_base64_utf8(rpc("prompt confirm"))}
+    }
+    if command == "backup" && (len(argv) == 4 || len(argv) == 5) {
+        let action := argv[1]
+        mut fields := {}
+        if action == "create" && len(argv) == 4 { fields = {"destination": argv[3]} }
+        else if contains(["verify", "health", "restore"], action) && len(argv) == 4 { fields = {"source": argv[3]} }
+        else if action == "rehearse" && len(argv) == 5 { fields = {"source": argv[3], "destination": argv[4]} }
+        else { throw("invalid backup command arguments") }
+        return merge(fields, {"operation": "backup-" + action, "vault": argv[2],
+            "passphrase": decode_base64_utf8(rpc("prompt read"))})
     }
     if contains(["vault-info", "verify", "compartments", "courier-identity"], command) && len(argv) == 2 {
         return {"operation": command, "vault": argv[1], "passphrase": decode_base64_utf8(rpc("prompt read"))}
