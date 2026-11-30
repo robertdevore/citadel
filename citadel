@@ -12,6 +12,16 @@ if [ ! -x "$root/.build/citadel-host" ]; then
     exit 1
 fi
 export CITADEL_INSTALL="$root"
+network_flag=""
+case "${1:-}" in
+    serve) network_flag="--allow-net-server" ;;
+    analyst-request)
+        network_flag="--allow-net-client"
+        unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+        export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
+        ;;
+esac
+# network_flag is empty or one fixed Kujo capability flag.
 exec "$root/.build/citadel-host" "$runtime" run --isolated-imports --untrusted \
     --allow-fs-read --allow-fs-write --allow-fs-delete --allow-env-read \
-    --allow-clock --allow-random --scheduler-no-timeout "$root/src/main.kujo" -- "$@"
+    --allow-clock --allow-random $network_flag --scheduler-no-timeout "$root/src/main.kujo" -- "$@"

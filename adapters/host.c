@@ -15,6 +15,12 @@
 #define MAX_LINE (512U * 1024U)
 #define RPC "CITADEL_RPC "
 
+static volatile sig_atomic_t child_process;
+
+static void forward_signal(int signal_number) {
+    if (child_process > 0) kill((pid_t)child_process, signal_number);
+}
+
 static int prompt(FILE *reply, int confirm) {
     char first[1025], second[1025];
     int ok = readpassphrase("Vault passphrase: ", first, sizeof first, RPP_REQUIRE_TTY) != NULL &&
@@ -140,6 +146,14 @@ int main(int argc, char **argv) {
         execv(argv[1], argv + 1);
         _exit(127);
     }
+    child_process = child;
+    struct sigaction action = {0};
+    action.sa_handler = forward_signal;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = SA_RESTART;
+    sigaction(SIGINT, &action, NULL);
+    sigaction(SIGTERM, &action, NULL);
+    sigaction(SIGHUP, &action, NULL);
     close(to_child[0]);
     close(from_child[1]);
     signal(SIGPIPE, SIG_IGN);

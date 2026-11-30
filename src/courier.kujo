@@ -1,0 +1,36 @@
+from host import rpc, derive
+from storage import key_for, validate_passphrase
+from policy import level
+
+func package_key(salt, passphrase) {
+    validate_passphrase(passphrase)
+    return key_for(derive(salt, passphrase), "courier/text")
+}
+
+export func courier_payload(record) {
+    if level(record["classification"]) > 1 || record["body"] == "" {
+        throw("record is unavailable for Courier")
+    }
+    return to_json({"version": 1, "origin": record["id"], "kind": record["kind"],
+        "title": record["title"], "classification": record["classification"],
+        "text": record["body"], "sha256": sha256(record["body"])})
+}
+
+export func courier_seal(payload, passphrase) {
+    let salt := rpc("salt argon2id")
+    return {"format": "citadel-courier/text/v1", "salt": salt,
+        "ciphertext": aes_encrypt(payload, package_key(salt, passphrase))}
+}
+
+export func courier_open(package, passphrase) {
+    if !is_dict(package) || byte_length(to_json(package)) > 425000 ||
+        package["format"] != "citadel-courier/text/v1" ||
+        !regex_match(package["salt"], "^[0-9a-f]{32}$") { throw("unsupported Courier package") }
+    let plain := parse_json(aes_decrypt(package["ciphertext"], package_key(package["salt"], passphrase)))
+    if plain["version"] != 1 || level(plain["classification"]) > 1 ||
+        !is_string(plain["text"]) || plain["text"] == "" || byte_length(plain["text"]) > 262144 ||
+        sha256(plain["text"]) != plain["sha256"] {
+        throw("Courier package verification failed")
+    }
+    return plain
+}

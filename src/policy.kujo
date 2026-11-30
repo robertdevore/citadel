@@ -17,9 +17,9 @@ export func destination_allowed(classification, destination) {
     return level(classification) <= 1 && destination == "local-stdout"
 }
 
-export func authorized(authorization, scope, digest, policy_version, timestamp) {
+export func authorized(authorization, operation, scope, digest, policy_version, timestamp) {
     return authorization["state"] == "pending" &&
-        authorization["scope"] == scope && authorization["operation"] == "export-text" &&
+        authorization["scope"] == scope && authorization["operation"] == operation &&
         destination_allowed(authorization["classification"], authorization["destination"]) &&
         authorization["sha256"] == digest && authorization["policy_version"] == policy_version &&
         authorization["expires_ms"] > timestamp

@@ -1,0 +1,41 @@
+const SERIES := ["wifi:signal:dBm", "wifi:noise:dBm", "wifi:channel:channel", "wifi:link_rate:Mbps",
+    "bluetooth:advertisements:count", "network:interfaces_up:count", "network:latency:ms", "radio:power:dBFS"]
+
+export func inspect_overwatch(text, expected_digest) {
+    if !is_string(text) || byte_length(text) > 32768 { throw("invalid Overwatch bundle size") }
+    let bundle := parse_json(text)
+    if !is_dict(bundle) || len(keys(bundle)) != 5 ||
+        bundle["schema"] != "overwatch.environment-summary/v1" || bundle["producer"] != "overwatch/0.1.0" ||
+        bundle["digest_algorithm"] != "sha256" || !is_string(bundle["payload_json"]) ||
+        bundle["digest"] != expected_digest || sha256(bundle["payload_json"]) != expected_digest {
+        throw("Overwatch bundle identity or digest rejected")
+    }
+    let data := parse_json(bundle["payload_json"])
+    if !is_dict(data) || len(keys(data)) != 2 || !contains(["local", "synthetic"], data["source"]) ||
+        !is_array(data["measurements"]) || len(data["measurements"]) > 32 {
+        throw("invalid Overwatch payload")
+    }
+    mut seen := {}
+    for row in data["measurements"] {
+        if !is_dict(row) || len(keys(row)) != 7 || !is_string(row["module"]) ||
+            !is_string(row["metric"]) || !is_string(row["unit"]) {
+            throw("invalid Overwatch measurement")
+        }
+        let series := row["module"] + ":" + row["metric"] + ":" + row["unit"]
+        let samples := row["samples"]
+        if !contains(SERIES, series) || has_key(seen, series) == 1 ||
+            !is_int(samples) || samples < 1 || samples > 1000000 { throw("invalid Overwatch series") }
+        for name in ["low", "mean", "high"] {
+            let value := row[name]
+            if (!is_int(value) && !is_float(value)) || value < -200 || value > 1000000000 {
+                throw("invalid Overwatch measurement range")
+            }
+        }
+        if row["low"] > row["mean"] + 0.0000001 || row["mean"] > row["high"] + 0.0000001 {
+            throw("inconsistent Overwatch measurement")
+        }
+        seen[series] = true
+    }
+    return {"acquisition": "overwatch-exchange", "producer": bundle["producer"], "exchange_digest": expected_digest,
+        "classification_source": data["source"], "series": len(data["measurements"])}
+}

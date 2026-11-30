@@ -1,0 +1,94 @@
+from service import execute
+from storage import root_path
+
+func secured(response) {
+    mut result := set_header(response, "Cache-Control", "no-store")
+    result = set_header(result, "Referrer-Policy", "no-referrer")
+    result = set_header(result, "X-Content-Type-Options", "nosniff")
+    result = set_header(result, "X-Frame-Options", "DENY")
+    result = set_header(result, "Content-Security-Policy",
+        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+    return result
+}
+
+func local_host(req, authority) {
+    let headers := req["headers"]
+    return get_default(headers, "host", "") == authority ||
+        get_default(headers, "Host", "") == authority
+}
+
+func static_asset(request, authority, install, filename, content_type) {
+    if !local_host(request, authority) { return secured(json_response(403, {"error": "Local host required"})) }
+    let text := read_file_beneath(install, "ui/" + filename, 180000)
+    return secured(set_header(http_response(200, text), "Content-Type", content_type))
+}
+
+func header(req, key, fallback_key) {
+    let headers := req["headers"]
+    return get_default(headers, key, get_default(headers, fallback_key, ""))
+}
+
+func browser_operation(req, authority, token_digest, key, gate, expires) {
+    let origin := header(req, "origin", "Origin")
+    let bearer := header(req, "authorization", "Authorization")
+    if !local_host(req, authority) || (origin != "" && origin != "http://" + authority) ||
+        current_timestamp() >= expires || !hmac_sha256_verify(key, bearer, token_digest) {
+        return secured(json_response(403, {"error": "Local API authorization required"}))
+    }
+    let raw := req["body"]
+    if header(req, "content-type", "Content-Type") != "application/json" ||
+        !is_string(raw) || byte_length(raw) > 524288 {
+        return secured(json_response(400, {"error": "A bounded JSON request is required"}))
+    }
+
+    let request := parse_json(raw)
+    if !is_dict(request) { return secured(json_response(400, {"error": "Invalid request"})) }
+    let operation := request["operation"]
+    if !contains(["vault-list", "vault-create", "vault-info", "compartments", "compartment-create",
+        "compartment-lock", "compartment-unlock", "records", "inspect", "search", "import-text",
+        "record-add", "graph", "timeline", "analyst-sources", "activity", "evidence-verify"], operation) {
+        return secured(json_response(403, {"error": "Operation is unavailable through the local API"}))
+    }
+    mut handle := 0
+    try {
+        handle = file_lock(gate, 0)
+    } except err {
+        return secured(json_response(429, {"error": "Citadel is processing another local request"}))
+    }
+    try {
+        let result := execute(request)
+        file_unlock(handle)
+        return secured(json_response(200, {"ok": true, "result": result}))
+    } except err {
+        file_unlock(handle)
+        return secured(json_response(400, {"error": "Citadel rejected the request or could not verify the operation"}))
+    }
+}
+
+export func serve(port) {
+    if !is_int(port) || port < 1024 || port > 65535 { throw("invalid local API port") }
+    let root := root_path()
+    let gate := root + "/.api-request.lock"
+    let install := env("CITADEL_INSTALL")
+    let host := "127.0.0.1"
+    let authority := host + ":" + to_string(port)
+    let key := secure_random_token(32)
+    let token := reveal(secure_random_token(32))
+    let token_digest := hmac_sha256(key, "Bearer " + token)
+    let expires := current_timestamp() + 28800000
+    mut server := http_listen(host, port)
+    server = server.route("GET", "/", func(request) {
+        return static_asset(request, authority, install, "index.html", "text/html; charset=utf-8")
+    })
+    server = server.route("GET", "/app.css", func(request) {
+        return static_asset(request, authority, install, "app.css", "text/css; charset=utf-8")
+    })
+    server = server.route("GET", "/app.js", func(request) {
+        return static_asset(request, authority, install, "app.js", "text/javascript; charset=utf-8")
+    })
+    server = server.route("POST", "/api/v1/operations", func(request) {
+        return browser_operation(request, authority, token_digest, key, gate, expires)
+    })
+    print("http://" + authority + "/#" + token)
+    server.listen()
+}

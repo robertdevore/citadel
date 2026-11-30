@@ -3,6 +3,9 @@ from storage import active_compartment, check_object, create, label, need_id, op
 from policy import authorized, destination_allowed, effective, level
 from ledger import append_event, verify_ledger
 from recovery import verify_contents, backup, recover
+from analyst import plan, invoke
+from courier import courier_payload, courier_seal, courier_open
+from overwatch import inspect_overwatch
 from intelligence import graph, intelligence_record, list_records, record_for, search_records, summary, timeline
 
 func bounded_integer(request, key, fallback, minimum, maximum) {
@@ -41,7 +44,7 @@ func create_compartment(session, request) {
     return {"id": id, "name": name, "classification": floor}
 }
 
-func import_document(session, compartment, request, inline_text) {
+func import_document(session, compartment, request, inline_text, provenance) {
     let title := label(request["title"])
     let source := request["source"]
     if !is_string(source) || byte_length(source) == 0 {
@@ -79,8 +82,8 @@ func import_document(session, compartment, request, inline_text) {
     }
     mut acquisition := "local-file"
     if inline_text { acquisition = "pasted-text" }
-    let details := {"extraction": extraction, "same_digest": duplicates,
-        "acquisition": acquisition, "source_label": title}
+    let details := merge({"extraction": extraction, "same_digest": duplicates,
+        "acquisition": acquisition, "source_label": title}, provenance)
     let record := {"version": 1, "id": id, "kind": "document", "title": title,
         "classification": classification, "body": body, "created_ms": current_timestamp(),
         "scope": compartment["id"], "object": object, "status": "preserved",
@@ -88,18 +91,19 @@ func import_document(session, compartment, request, inline_text) {
     return merge(add_record(session, compartment, record), {"object": object, "details": details})
 }
 
-func preview_export(record) {
+func preview_export(record, operation) {
+    if operation == "courier" { return courier_payload(record) }
     if record["body"] == "" { throw("record has no exportable text") }
     return record["body"]
 }
 
-func propose_export(session, compartment, request) {
+func propose_export(session, compartment, request, operation) {
     let record := record_for(compartment, request["id"])
     let destination := request["destination"]
     if !destination_allowed(record["classification"], destination) { throw("export denied by policy") }
-    let payload := preview_export(record)
+    let payload := preview_export(record, operation)
     let id := opaque_id()
-    let ticket := {"id": id, "scope": compartment["id"], "record": record["id"], "operation": "export-text",
+    let ticket := {"id": id, "scope": compartment["id"], "record": record["id"], "operation": operation,
         "destination": destination, "classification": record["classification"], "state": "pending",
         "sha256": sha256(payload), "expires_ms": current_timestamp() + 300000,
         "policy_version": compartment["policy_version"]}
@@ -110,22 +114,62 @@ func propose_export(session, compartment, request) {
     return merge(ticket, {"preview": payload})
 }
 
-func consume_export(session, compartment, request) {
+func consume_export(session, compartment, request, operation) {
     let id := need_id(request["id"])
     if has_key(compartment["approvals"], id) == 0 { throw("authorization unavailable") }
     let ticket := compartment["approvals"][id]
     let record := record_for(compartment, ticket["record"])
-    let payload := preview_export(record)
+    let payload := preview_export(record, operation)
     if ticket["destination"] != request["destination"] ||
         ticket["sha256"] != request["sha256"] || ticket["classification"] != record["classification"] ||
-        !authorized(ticket, compartment["id"], sha256(payload), compartment["policy_version"], current_timestamp()) {
+        !authorized(ticket, operation, compartment["id"], sha256(payload), compartment["policy_version"], current_timestamp()) {
         throw("authorization denied")
     }
+    mut package := null
+    if operation == "courier" { package = courier_seal(payload, request["package_passphrase"]) }
     mut approvals := compartment["approvals"]
     approvals[id] = merge(ticket, {"state": "consumed"})
     commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
         "export.consume", compartment["id"], id)
+    if operation == "courier" { return {"package": package, "sha256": ticket["sha256"]} }
     return {"destination": ticket["destination"], "sha256": ticket["sha256"], "payload": payload}
+}
+
+func model_operation(session, compartment, request, command) {
+    let proposal := plan(compartment, request["query"], request["model"])
+    mut approvals := compartment["approvals"]
+    if command == "analyst-propose" {
+        let id := opaque_id()
+        let ticket := {"id": id, "operation": "analyst", "state": "pending", "scope": compartment["id"],
+            "destination": proposal["destination"], "sha256": proposal["sha256"],
+            "expires_ms": current_timestamp() + 300000, "policy_version": compartment["policy_version"]}
+        approvals[id] = ticket
+        commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
+            "analyst.propose", compartment["id"], id)
+        return merge(proposal, {"id": id, "expires_ms": ticket["expires_ms"]})
+    }
+    let id := need_id(request["id"])
+    if has_key(approvals, id) == 0 { throw("model authorization unavailable") }
+    let ticket := approvals[id]
+    if ticket["operation"] != "analyst" || ticket["state"] != "pending" ||
+        ticket["scope"] != compartment["id"] || ticket["policy_version"] != compartment["policy_version"] ||
+        current_timestamp() >= ticket["expires_ms"] || request["destination"] != ticket["destination"] ||
+        request["sha256"] != ticket["sha256"] || proposal["sha256"] != ticket["sha256"] ||
+        request["public_query_confirmed"] != true {
+        throw("local model consent does not match the payload")
+    }
+    approvals[id] = merge(ticket, {"state": "consumed"})
+    let catalog := with_compartment(session, merge(compartment, {"approvals": approvals}))
+    let started := append_event(session, catalog, "analyst.approve", compartment["id"], id)
+    save(session, started, session["wrap"], true)
+    try {
+        let result := invoke(proposal)
+        commit(session, started, "analyst.complete", compartment["id"], id)
+        return result
+    } except err {
+        commit(session, started, "analyst.failed", compartment["id"], id)
+        throw("local model operation failed")
+    }
 }
 
 func scoped(session, request, command) {
@@ -142,7 +186,7 @@ func scoped(session, request, command) {
     let compartment := active_compartment(session, id)
     if command == "record-add" { return add_record(session, compartment, intelligence_record(compartment, request)) }
     if command == "import-file" || command == "import-text" {
-        return import_document(session, compartment, request, command == "import-text")
+        return import_document(session, compartment, request, command == "import-text", {})
     }
     if command == "records" {
         return list_records(compartment, get_default(request, "kind", ""),
@@ -159,8 +203,45 @@ func scoped(session, request, command) {
     }
     if command == "graph" { return graph(compartment) }
     if command == "timeline" { return {"events": timeline(compartment)} }
-    if command == "export-propose" { return propose_export(session, compartment, request) }
-    if command == "export-approve" { return consume_export(session, compartment, request) }
+    if command == "export-propose" { return propose_export(session, compartment, request, "export-text") }
+    if command == "export-approve" { return consume_export(session, compartment, request, "export-text") }
+    if command == "courier-propose" { return propose_export(session, compartment, request, "courier") }
+    if command == "courier-create" { return consume_export(session, compartment, request, "courier") }
+    if command == "courier-import" {
+        let received := courier_open(request["package"], request["package_passphrase"])
+        let imported := {"title": received["title"], "source": received["text"],
+            "classification": received["classification"]}
+        return import_document(session, compartment, imported, true,
+            {"acquisition": "courier-package", "origin": received["origin"], "origin_digest": received["sha256"]})
+    }
+    if command == "overwatch-import" {
+        if request["authorized"] != true { throw("Overwatch import requires authorization") }
+        let provenance := inspect_overwatch(request["source"], request["expected_digest"])
+        for record in values(compartment["records"]) {
+            if get_default(record["details"], "exchange_digest", "") == provenance["exchange_digest"] {
+                return {"duplicate": true, "id": record["id"]}
+            }
+        }
+        let imported := merge(request, {"classification": effective(get_default(request, "classification", 2), 2, [])})
+        return import_document(session, compartment, imported, true, provenance)
+    }
+    if command == "mission-brief" {
+        let mission := record_for(compartment, request["id"])
+        if mission["kind"] != "mission" || len(mission["refs"]) == 0 { throw("mission requires evidence references") }
+        mut sections := ["Scope", mission["body"], "", "Evidence"]
+        for id in mission["refs"] {
+            let evidence := record_for(compartment, id)
+            sections = concat(sections, ["", evidence["title"] + " [" + id + "]",
+                substring(evidence["body"], 0, min(len(evidence["body"]), 500))])
+        }
+        let draft := intelligence_record(compartment, {"kind": "dossier", "title": label(request["title"]),
+            "body": join(sections, "\n"), "classification": mission["classification"],
+            "refs": push(mission["refs"], mission["id"]), "details": {"method": "deterministic-mission-brief/v1"}})
+        return add_record(session, compartment, draft)
+    }
+    if command == "analyst-propose" || command == "analyst-approve" {
+        return model_operation(session, compartment, request, command)
+    }
     if command == "evidence-verify" {
         let record := record_for(compartment, request["id"])
         if record["kind"] != "document" { throw("record contains no original artifact") }

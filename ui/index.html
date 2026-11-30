@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Citadel</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand"><span class="mark" aria-hidden="true"></span>CITADEL</a>
+    <div class="status"><span id="network">LOCAL</span><span id="lock-state">LOCKED</span></div>
+    <button id="lock" type="button" class="quiet" disabled>Lock</button>
+  </header>
+  <main>
+    <section id="access" class="access">
+      <div>
+        <h1>Intelligence<br>without exposure.</h1>
+        <p>Unlock a vault to examine evidence, search documents, and build a picture from your sources.</p>
+      </div>
+      <div class="panel">
+        <form id="unlock">
+          <h2>Vault access</h2>
+          <label for="vault">Vault</label>
+          <select id="vault" required></select>
+          <label for="passphrase">Passphrase</label>
+          <input id="passphrase" type="password" required autocomplete="off">
+          <button type="submit">Unlock vault</button>
+        </form>
+        <details>
+          <summary>Create vault</summary>
+          <form id="create-vault">
+            <label for="vault-name">Vault name</label>
+            <input id="vault-name" required maxlength="80">
+            <label for="new-passphrase">Passphrase</label>
+            <input id="new-passphrase" type="password" required minlength="12" autocomplete="new-password">
+            <label for="confirm-passphrase">Confirm passphrase</label>
+            <input id="confirm-passphrase" type="password" required minlength="12" autocomplete="new-password">
+            <button type="submit">Create vault</button>
+          </form>
+        </details>
+      </div>
+    </section>
+
+    <section id="workstation" class="workstation" hidden>
+      <aside class="sidebar">
+        <h2 id="vault-title"></h2>
+        <label for="compartment">Compartment</label>
+        <select id="compartment"></select>
+        <details>
+          <summary>Create compartment</summary>
+          <form id="create-compartment">
+            <label for="compartment-name">Name</label>
+            <input id="compartment-name" required maxlength="80">
+            <label for="compartment-level">Minimum classification</label>
+            <select id="compartment-level">
+              <option value="0">Public</option><option value="1" selected>Internal</option>
+              <option value="2">Confidential</option><option value="3">Restricted</option><option value="4">Citadel</option>
+            </select>
+            <button type="submit">Add compartment</button>
+          </form>
+        </details>
+        <nav aria-label="Workstation">
+          <button type="button" data-view="records" aria-current="page">Records</button>
+          <button type="button" data-view="graph">Relationships</button>
+          <button type="button" data-view="timeline">Timeline</button>
+          <button type="button" data-view="activity">Activity</button>
+        </nav>
+      </aside>
+      <div class="workspace">
+        <header class="workspace-header">
+          <div><p id="scope" class="mono"></p><h1 id="view-title">Records</h1></div>
+          <div id="write-controls" class="actions">
+            <button id="add-record" type="button" class="quiet">New record</button>
+            <button id="add-document" type="button">Import text</button>
+          </div>
+        </header>
+        <form id="search" class="search">
+          <label class="visually-hidden" for="query">Search this compartment</label>
+          <input id="query" type="search" placeholder="Search this compartment">
+          <button type="submit">Search</button>
+        </form>
+        <div id="results" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <dialog id="editor">
+      <form id="editor-form">
+        <h2 id="editor-title"></h2>
+        <div id="record-kind">
+          <label for="kind">Record type</label>
+          <select id="kind">
+            <option value="note">Note</option><option value="entity">Entity</option><option value="claim">Claim</option>
+            <option value="hypothesis">Hypothesis</option><option value="gap">Intelligence gap</option>
+            <option value="dossier">Dossier</option><option value="mission">Mission</option>
+          </select>
+        </div>
+        <label for="title">Title</label>
+        <input id="title" required maxlength="80">
+        <label for="classification">Classification</label>
+        <select id="classification">
+          <option value="0">Public</option><option value="1">Internal</option><option value="2">Confidential</option>
+          <option value="3">Restricted</option><option value="4">Citadel</option>
+        </select>
+        <label for="body">Text</label>
+        <textarea id="body" rows="9" maxlength="65000"></textarea>
+        <div class="actions">
+          <button id="close-editor" type="button" class="quiet">Cancel</button>
+          <button type="submit">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <p id="notice" class="notice" role="status" hidden></p>
+  </main>
+</body>
+</html>
