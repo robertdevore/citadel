@@ -3,9 +3,15 @@ from host import rpc
 from protection import protection_path
 
 const DESTINATION := "http://127.0.0.1:11435/api/chat"
+const MODELS := ["qwen2.5-coder:1.5b-instruct", "qwen2.5-coder:3b-instruct-q4_K_M"]
+
+export func analyst_profile() {
+    return {"provider": "ollama", "destination": DESTINATION, "models": MODELS,
+        "network": "local-loopback", "approval_required": true}
+}
 
 export func plan(compartment, query, retrieval_query, model) {
-    if !contains(["qwen2.5-coder:1.5b-instruct", "qwen2.5-coder:3b-instruct-q4_K_M"], model) {
+    if !contains(MODELS, model) {
         throw("model is outside the verified local profile")
     }
     if !is_string(query) || byte_length(query) == 0 || byte_length(query) > 500 {

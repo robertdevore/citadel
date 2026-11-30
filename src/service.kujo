@@ -5,7 +5,7 @@ from terminal import terminal_operation, terminal_commands, prepare_terminal, co
     terminal_receipt, verify_terminal_receipt
 from registry import capabilities
 from information import information_contract, information_vault, information_scoped, information_package, information_backup
-from workstation import workstation_overview
+from workstation import workstation_overview, firewall_pending
 from dashboard import dashboard_state, dashboard_update
 from visualization import visualization
 from board import board_index, board_read, board_update, board_original
@@ -21,7 +21,7 @@ from rotation import rotate_compartment_objects, retire_ciphertext, vault_retire
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from activity_feed import activity_feed
 from recovery import verify_contents, backup, recover
-from analyst import plan, invoke_guarded
+from analyst import plan, invoke_guarded, analyst_profile
 from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open, seal_bundle, open_bundle
 from courier_bundle import bundle_operation, make_bundle, validate_bundle, bundle_review, prepare_bundle_import, materialize_bundle_record
 from overwatch import inspect_overwatch
@@ -504,6 +504,16 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if command == "firewall-pending" { return firewall_pending(session, compartment) }
+    if command == "policy-simulate" {
+        let kind := request["intent"]
+        if !contains(["export-text", "courier", "courier-recipient", "report-export"], kind) {
+            throw("unsupported transfer simulation")
+        }
+        let classification := effective(request["classification"], compartment["floor"], [])
+        return {"classification": classification, "permitted_by_destination_policy":
+            destination_allowed(classification, request["destination"], kind), "authorization_required": true}
+    }
     if command == "activity-feed" { return activity_feed(session, compartment, request) }
     if command == "reports" { return report_listing(compartment) }
     if command == "report-schedule" {
@@ -871,6 +881,7 @@ func authenticated(session, request, command) {
     }
     if command == "ledger-checkpoint" { return checkpoint(session) }
     if command == "courier-identity" { return courier_identity(session) }
+    if command == "activity-verify" { return merge(verify_ledger(session), {"verified": true}) }
     if command == "backup-create" { return backup_with_status(session, request) }
     if command == "activity" {
         let receipt := verify_ledger(session)
@@ -930,6 +941,7 @@ export func execute_as(request, surface, channel) {
     let command := request["operation"]
     if command == "model-schema" { return information_contract() }
     if command == "automation-workflows" { return automation_workflows() }
+    if command == "analyst-profile" { return analyst_profile() }
     if command == "terminal-receipt-verify" { return verify_terminal_receipt(request) }
     if command == "ledger-checkpoint-verify" {
         return check_checkpoint(request["checkpoint"], request["trusted_public_key"])

@@ -1,0 +1,182 @@
+from host import rpc
+from storage import label, valid_id
+
+func command(path, operation, args, text, fixed, options) {
+    return {"path": path, "operation": operation, "args": args, "description": text, "fixed": fixed, "options": options}
+}
+
+func catalog() {
+    let vault := ["vault:id"]
+    let scope := ["vault:id", "compartment:id"]
+    let record := concat(scope, ["id:id"])
+    return [
+        command("vault list", "vault-list", [], "List vaults.", {}, []),
+        command("vault create", "vault-create", ["name:label"], "Create a vault with a confirmed passphrase.", {}, ["new-passphrase"]),
+        command("vault unlock", "vault-unlock", vault, "Unlock a vault using its passphrase.", {"confirmed": true}, []),
+        command("vault lock", "vault-lockdown", vault, "Lock a vault and revoke its active sessions.", {}, ["confirm"]),
+        command("vault inspect", "vault-info", vault, "Inspect vault metadata.", {}, []),
+        command("vault verify", "verify", vault, "Verify the vault ledger and evidence.", {}, []),
+        command("vault archive", "vault-archive", vault, "Archive a vault.", {}, ["confirm"]),
+        command("vault rename", "vault-rename", concat(vault, ["name:label"]), "Rename a vault.", {}, []),
+        command("compartment list", "compartments", vault, "List compartments.", {}, []),
+        command("compartment create", "compartment-create", concat(vault, ["name:label", "classification:level"]),
+            "Create a compartment with a classification floor.", {}, []),
+        command("compartment inspect", "model-read", scope, "Inspect the selected compartment.", {"type": "compartment"}, []),
+        command("compartment lock", "compartment-lock", scope, "Lock a compartment.", {}, ["confirm"]),
+        command("compartment unlock", "compartment-unlock", scope, "Unlock a compartment.", {}, []),
+        command("import file", "import-file", concat(scope, ["source:path"]), "Import a local document.", {}, ["file-title"]),
+        command("import text", "import-text", [], "Import document text from a protected request.", {}, ["stdin"]),
+        command("documents list", "records", scope, "List document summaries.", {"kind": "document"}, []),
+        command("documents inspect", "model-read", record, "Inspect a document by record ID.", {"type": "document"}, []),
+        command("documents verify", "evidence-verify", record, "Verify the preserved original.", {}, []),
+        command("search documents", "search", concat(scope, ["query:text"]), "Search the selected compartment.", {}, []),
+        command("notes list", "records", scope, "List notebook records.", {"kind": "note"}, []),
+        command("notes create", "record-add", [], "Create a notebook record.", {"kind": "note"}, ["stdin"]),
+        command("index status", "index-verify", scope, "Check the selected search index.", {}, []),
+        command("index rebuild", "index-rebuild", scope, "Rebuild the selected search index.", {}, ["confirm"]),
+        command("analyst providers", "analyst-profile", [], "Show the approved local provider profile.", {}, []),
+        command("analyst models", "analyst-profile", [], "Show the allowlisted local model IDs.", {}, []),
+        command("analyst sources", "analyst-sources", concat(scope, ["query:text"]), "Find local sources without invoking a model.", {}, []),
+        command("analyst propose", "analyst-propose", [], "Prepare the model request for review.", {}, ["stdin", "json"]),
+        command("analyst query", "analyst-approve", [], "Execute a previously reviewed local model request.", {}, ["stdin", "json"]),
+        command("intelligence findings", "records", scope, "List recorded findings.", {"kind": "finding"}, []),
+        command("intelligence gaps", "records", scope, "List open intelligence gaps.", {"kind": "gap"}, []),
+        command("intelligence inspect", "inspect", record, "Inspect an intelligence record.", {"include_model": true}, []),
+        command("intelligence briefing", "report-create", scope, "Create a daily intelligence briefing.", {"type": "daily"}, []),
+        command("evidence list", "records", scope, "List documented evidence.", {"kind": "document"}, []),
+        command("evidence inspect", "model-read", record, "Inspect source and processing evidence.", {"type": "evidence"}, []),
+        command("evidence verify", "evidence-verify", record, "Verify original bytes.", {}, []),
+        command("graph inspect", "graph", scope, "Inspect compartment graph data.", {}, []),
+        command("timeline inspect", "timeline", scope, "Inspect compartment event history.", {}, []),
+        command("dossier create", "record-add", [], "Create a dossier.", {"kind": "dossier"}, ["stdin"]),
+        command("dossier list", "records", scope, "List dossiers.", {"kind": "dossier"}, []),
+        command("dossier generate", "report-create", concat(scope, ["type:text"]), "Generate a report from a named template.", {}, []),
+        command("dossier export-plan", "report-export-propose", [], "Review a formatted report export.", {}, ["stdin", "json"]),
+        command("dossier export", "report-export-approve", [], "Complete an approved report export.", {}, ["stdin", "json"]),
+        command("reports list", "reports", scope, "List report templates, revisions, and review status.", {}, []),
+        command("reports review", "report-review", [], "Record a report review decision.", {}, ["stdin", "confirm"]),
+        command("mission create", "record-add", [], "Create a mission with scoped references.", {"kind": "mission"}, ["stdin"]),
+        command("mission status", "model-read", record, "Inspect a mission record.", {"type": "mission"}, []),
+        command("mission run", "mission-brief", concat(record, ["title:label"]), "Generate a deterministic mission briefing.", {}, []),
+        command("policy inspect", "model-read", scope, "Inspect compartment policy.", {"type": "policy"}, []),
+        command("policy simulate", "policy-simulate", concat(scope, ["classification:level", "intent:text", "destination:text"]),
+            "Evaluate a proposed transfer without issuing permission.", {}, []),
+        command("policy validate", "storage-validate", vault, "Validate stored policies, references, and indexes.", {}, []),
+        command("policy change", "compartment-policy", [], "Apply an explicit compartment policy change.", {}, ["stdin", "confirm"]),
+        command("firewall status", "workstation-overview", scope, "Inspect status for the selected compartment.", {}, []),
+        command("firewall pending", "firewall-pending", scope, "List current authorization metadata.", {}, []),
+        command("activity list", "activity-feed", scope, "Read the selected compartment activity page.", {}, []),
+        command("activity verify", "activity-verify", vault, "Authenticate the vault activity chain.", {}, []),
+        command("courier create", "courier-bundle-export", [], "Complete a reviewed encrypted export.", {}, ["stdin", "json", "confirm"]),
+        command("courier verify", "courier-bundle-review", [], "Verify a Courier package and prepare its import review.", {}, ["stdin", "json"]),
+        command("courier import", "courier-bundle-import", [], "Apply a verified import review.", {}, ["stdin", "confirm"]),
+        command("courier propose", "courier-bundle-propose", [], "Review a selection for Courier export.", {}, ["stdin", "json"]),
+        command("backup create", "backup-create", concat(vault, ["destination:path"]), "Create an encrypted backup.", {}, ["legacy-json"]),
+        command("backup verify", "backup-verify", concat(vault, ["source:path"]), "Verify a backup without restoring it.", {}, ["legacy-json"]),
+        command("backup health", "backup-health", concat(vault, ["source:path"]), "Check backup health.", {}, ["legacy-json"]),
+        command("backup restore", "backup-restore", concat(vault, ["source:path"]), "Restore a verified backup into the selected data root.", {}, ["legacy-json"]),
+        command("backup rehearse", "backup-rehearse", concat(vault, ["source:path", "destination:path"]),
+            "Rehearse recovery in a separate private root.", {}, ["legacy-json"]),
+        command("keys rotate", "vault-rotate-key", [], "Rotate the vault key using protected credential input.", {}, ["stdin", "confirm"]),
+        command("keys rotate-compartment", "compartment-rotate-key", scope, "Rotate a compartment key.", {}, ["confirm"]),
+        command("storage delete-plan", "storage-delete-plan", [], "Review a record deletion selection.", {}, ["stdin", "json"]),
+        command("storage delete", "storage-delete", [], "Apply a reviewed record deletion.", {}, ["stdin", "confirm"]),
+        command("workflows list", "automation-list", scope, "List compartment workflow schedules.", {}, []),
+        command("workflows run", "automation-run", record, "Run an authorized workflow.", {}, ["confirm"]),
+        command("terminal commands", "terminal-commands", scope, "Discover controlled terminal operations.", {}, [])
+    ]
+}
+
+export func cli_catalog() {
+    return map(catalog(), func(entry) {
+        return {"path": entry["path"], "operation": entry["operation"], "arguments": entry["args"],
+            "stdin_only": contains(entry["options"], "stdin"), "confirmation_required": contains(entry["options"], "confirm"),
+            "json_required": contains(entry["options"], "json"), "description": entry["description"]}
+    })
+}
+
+export func cli_entry(argv) {
+    if len(argv) < 2 { return null }
+    let path := argv[0] + " " + argv[1]
+    for entry in catalog() {
+        if entry["path"] == path { return entry }
+    }
+    return null
+}
+
+export func cli_group(name) {
+    for entry in catalog() {
+        if starts_with(entry["path"], name + " ") { return true }
+    }
+    return false
+}
+
+func argument(value, type) {
+    if type == "id" && !valid_id(value) { throw("invalid identifier") }
+    if type == "label" { return label(value) }
+    if type == "level" {
+        if !regex_match(value, "^[0-4]$") { throw("invalid classification") }
+        return parse_int(value)
+    }
+    if type == "path" && (!starts_with(value, "/") || byte_length(value) > 4096) { throw("invalid path") }
+    if type == "text" && (trim(value) == "" || byte_length(value) > 1024) { throw("invalid text") }
+    return value
+}
+
+func protect_fixed_fields(entry, request) {
+    for field in keys(entry["fixed"]) {
+        if has_key(request, field) == 1 && request[field] != entry["fixed"][field] {
+            throw("named command field conflicts with protected input")
+        }
+    }
+    return merge(merge(request, entry["fixed"]), {"operation": entry["operation"]})
+}
+
+export func cli_input_fields(entry, argv, json) {
+    let args := slice(argv, 2, len(argv))
+    let options := entry["options"]
+    let protected_input := args == ["--stdin"]
+    if contains(options, "json") && !json { throw("explicit JSON output is required") }
+    if protected_input { return {"stdin": true, "fields": {}, "prompt": ""} }
+    if contains(options, "stdin") { throw("protected input is required") }
+    let needs_confirmation := contains(options, "confirm")
+    mut actual := args
+    if needs_confirmation {
+        if len(args) == 0 || args[len(args) - 1] != "--confirm" { throw("confirmation required") }
+        actual = slice(args, 0, len(args) - 1)
+    }
+    let expected := entry["args"]
+    if len(actual) != len(expected) { throw("invalid command arguments") }
+    mut fields := {}
+    mut index := 0
+    for spec in expected {
+        let parts := split(spec, ":")
+        fields[parts[0]] = argument(actual[index], parts[1])
+        index += 1
+    }
+    if needs_confirmation { fields["confirmed"] = true }
+    if contains(options, "file-title") {
+        let parts := split(fields["source"], "/")
+        fields["title"] = label(parts[len(parts) - 1])
+    }
+    mut prompt := ""
+    if has_key(fields, "vault") == 1 { prompt = "read" }
+    if contains(options, "new-passphrase") { prompt = "confirm" }
+    return {"stdin": false, "fields": protect_fixed_fields(entry, fields), "prompt": prompt}
+}
+
+export func cli_protected_request(entry) {
+    let input := parse_json(rpc("request"))
+    if !is_dict(input) ||
+        (has_key(input, "operation") == 1 && input["operation"] != entry["operation"]) {
+        throw("protected input must match its named command")
+    }
+    if contains(entry["options"], "confirm") && get_default(input, "confirmed", false) != true {
+        throw("confirmed:true required in protected input")
+    }
+    return protect_fixed_fields(entry, input)
+}
+
+export func cli_prompt(command) {
+    return decode_base64_utf8(rpc("prompt " + command))
+}

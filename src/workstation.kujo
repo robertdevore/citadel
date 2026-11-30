@@ -31,6 +31,11 @@ func pending_authorizations(session, scope, state, now) {
     return ready
 }
 
+export func firewall_pending(session, scope) {
+    let pending := pending_authorizations(session, scope, load_protection(session["root"]), current_timestamp())
+    return {"compartment": scope["id"], "count": len(pending), "authorizations": slice(pending, 0, min(25, len(pending)))}
+}
+
 func scoped_activity(catalog, id) {
     let entries := catalog["ledger"]
     mut result := []
