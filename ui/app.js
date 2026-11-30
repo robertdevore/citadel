@@ -9,7 +9,7 @@ history.replaceState(null, "", "/");
 let session = null;
 let view = "records";
 let generation = 0;
-let editingDocument = false;
+let editorMode = "record";
 let pending = false;
 let idle;
 
@@ -49,8 +49,10 @@ async function api(operation, fields = {}, access = session) {
 async function run(work) {
   if (pending) return;
   pending = true;
-  const compartmentControl = byId("compartment");
-  compartmentControl.disabled = true;
+  const accessPanel = byId("access");
+  const workstation = byId("workstation");
+  accessPanel.inert = true;
+  workstation.inert = true;
   notice("");
   try {
     await work();
@@ -58,7 +60,8 @@ async function run(work) {
   } catch (error) {
     notice(error.message);
   } finally {
-    compartmentControl.disabled = false;
+    accessPanel.inert = false;
+    workstation.inert = false;
     pending = false;
   }
 }
@@ -106,12 +109,18 @@ async function openVault(vault, passphrase) {
   session = access;
   view = "records";
   byId("passphrase").value = "";
+  try {
+    await compartments();
+  } catch (error) {
+    if (session === access) lock();
+    throw error;
+  }
+  if (session !== access) return;
   byId("vault-title").textContent = info.name;
   byId("workstation").hidden = false;
   byId("access").hidden = true;
   byId("lock-state").textContent = "UNLOCKED";
   byId("lock").disabled = false;
-  await compartments();
 }
 
 byId("unlock").addEventListener("submit", event => {
@@ -191,6 +200,25 @@ async function inspect(id) {
   article.append(element("h2", item.title), element("p", item.body || "No text available."));
   if (item.object) {
     article.append(element("p", "SHA-256 " + item.object.sha256, "mono"));
+    const processing = item.details?.processing;
+    if (processing) {
+      const captions = {
+        extracted: "Text extracted",
+        "office-rejected": "Original preserved. Office text extraction was rejected.",
+        "office-size-limit": "Original preserved. The document exceeds the Office processing limit.",
+      };
+      article.append(element("p", captions[processing.status] || "Original preserved without extracted text."));
+      if (processing.segments.some(segment => segment.part !== "original")) {
+        const details = element("details");
+        details.append(element("summary", "Source parts"));
+        const list = element("ul");
+        for (const segment of processing.segments) {
+          list.append(element("li", segment.part, "mono"));
+        }
+        details.append(list);
+        article.append(details);
+      }
+    }
     const verify = element("button", "Verify original", "quiet");
     verify.type = "button";
     verify.addEventListener("click", () => run(async () => {
@@ -267,15 +295,36 @@ byId("search").addEventListener("submit", event => {
   run(() => render(byId("query").value.trim()));
 });
 
-function openEditor(isDocument) {
-  editingDocument = isDocument;
+function openEditor(mode) {
+  editorMode = mode;
   byId("editor-form").reset();
-  byId("editor-title").textContent = isDocument ? "Import text" : "New record";
-  byId("record-kind").hidden = isDocument;
+  byId("editor-title").textContent = { record: "New record", text: "Import text", file: "Import file" }[mode];
+  byId("record-kind").hidden = mode !== "record";
+  byId("editor-text").hidden = mode === "file";
+  byId("editor-file").hidden = mode !== "file";
+  byId("document-file").required = mode === "file";
   byId("editor").showModal();
 }
-byId("add-document").addEventListener("click", () => openEditor(true));
-byId("add-record").addEventListener("click", () => openEditor(false));
+
+function labelSelectedFile() {
+  const file = byId("document-file").files[0];
+  if (file && !byId("title").value) byId("title").value = file.name.slice(0, 80);
+}
+byId("document-file").addEventListener("change", labelSelectedFile);
+byId("editor-file").addEventListener("dragover", event => event.preventDefault());
+byId("editor-file").addEventListener("drop", event => {
+  event.preventDefault();
+  if (event.dataTransfer.files.length !== 1) {
+    notice("Drop one file at a time.");
+    return;
+  }
+  byId("document-file").files = event.dataTransfer.files;
+  labelSelectedFile();
+});
+
+byId("add-document").addEventListener("click", () => openEditor("text"));
+byId("add-file").addEventListener("click", () => openEditor("file"));
+byId("add-record").addEventListener("click", () => openEditor("record"));
 byId("close-editor").addEventListener("click", () => byId("editor").close());
 byId("editor-form").addEventListener("submit", event => {
   event.preventDefault();
@@ -287,8 +336,23 @@ byId("editor-form").addEventListener("submit", event => {
       classification: Number(byId("classification").value),
     };
     const body = byId("body").value;
-    if (editingDocument) await api("import-text", { ...fields, source: body });
-    else await api("record-add", { ...fields, body, kind: byId("kind").value });
+    if (editorMode === "file") {
+      const file = byId("document-file").files[0];
+      if (!file || file.size === 0 || file.size > 262144) {
+        throw new Error("Select a non-empty document up to 256 KiB.");
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (marker !== generation) return;
+      let encoded = "";
+      for (let start = 0; start < bytes.length; start += 16384) {
+        encoded += String.fromCharCode(...bytes.subarray(start, start + 16384));
+      }
+      await api("import-selected-file", { ...fields, filename: file.name, source: btoa(encoded) });
+    } else if (editorMode === "text") {
+      await api("import-text", { ...fields, source: body });
+    } else {
+      await api("record-add", { ...fields, body, kind: byId("kind").value });
+    }
     if (marker !== generation) return;
     event.target.reset();
     byId("editor").close();

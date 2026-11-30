@@ -1,4 +1,5 @@
 """Local API tests and an optional interactive Chrome workstation smoke test."""
+import base64
 import http.client
 import json
 import os
@@ -9,6 +10,8 @@ import subprocess
 import tempfile
 import time
 import unittest
+
+from integration import office_bundle, word_document
 
 REPO = Path(__file__).resolve().parents[1]
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -77,6 +80,33 @@ class WorkstationTests(unittest.TestCase):
         self.assertIn("frame-ancestors 'none'", header(headers, "content-security-policy"))
         self.assertIsNone(header(headers, "access-control-allow-origin"))
 
+    def test_selected_file_is_scoped_and_validated(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        auth = {"passphrase": "browser synthetic upload passphrase"}
+        status, _, body = self.post({"operation": "vault-create", "name": "Fixture", **auth}, **bearer)
+        self.assertEqual(status, 200)
+        auth["vault"] = json.loads(body)["result"]["vault"]
+        status, _, body = self.post({"operation": "compartment-create", "name": "Scope", **auth}, **bearer)
+        self.assertEqual(status, 200)
+        auth["compartment"] = json.loads(body)["result"]["id"]
+        data = office_bundle("docx", [("word/document.xml", word_document("Verified upload"))])
+        payload = {"operation": "import-selected-file", "title": "Selected fixture", **auth,
+                   "filename": "file.docx", "source": base64.b64encode(data).decode()}
+        self.assertEqual(self.post(payload)[0], 403)
+        self.assertEqual(self.post({**payload, "filename": "../file.docx"}, **bearer)[0], 400)
+        self.assertEqual(self.post({**payload, "filename": "sub\\file.docx"}, **bearer)[0], 400)
+        self.assertEqual(self.post({**payload, "source": "invalid payload"}, **bearer)[0], 400)
+        oversized = base64.b64encode(b"z" * (262144 + 1)).decode()
+        self.assertEqual(self.post({**payload, "source": oversized}, **bearer)[0], 400)
+        status, _, body = self.post(payload, **bearer)
+        self.assertEqual(status, 200)
+        record = json.loads(body)["result"]
+        self.assertEqual(record["details"]["acquisition"], "selected-file")
+        self.assertEqual(record["details"]["extraction"], "ooxml-docx/v1")
+        status, _, body = self.post({"operation": "inspect", "id": record["id"], **auth}, **bearer)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["result"]["body"], "Verified upload")
+
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_create_import_search_and_lock(self):
         from playwright.sync_api import expect, sync_playwright
@@ -109,6 +139,21 @@ class WorkstationTests(unittest.TestCase):
             expect(page.get_by_role("button", name="Verify original")).to_be_visible()
             page.get_by_role("button", name="Verify original").click()
             expect(page.get_by_role("status")).to_have_text("Original verified.")
+            page.get_by_role("button", name="Import file", exact=True).click()
+            office = office_bundle("docx", [("word/document.xml", word_document("Extracted upload marker"))])
+            page.locator("#document-file").set_input_files({
+                "name": "Report.docx",
+                "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "buffer": office,
+            })
+            expect(page.get_by_label("Title", exact=True)).to_have_value("Report.docx")
+            page.get_by_role("button", name="Save", exact=True).click()
+            imported = page.get_by_role("button", name="Report.docx", exact=True)
+            expect(imported).to_be_visible()
+            imported.click()
+            expect(page.get_by_text("Extracted upload marker", exact=True)).to_be_visible()
+            page.get_by_text("Source parts", exact=True).click()
+            expect(page.get_by_text("word/document.xml", exact=True)).to_be_visible()
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#lock-state")).to_have_text("LOCKED")
             expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_have_count(0)

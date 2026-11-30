@@ -22,6 +22,8 @@ export func stream(op, key, context, source, path) {
     mut command := op + " " + key + " " + context + " "
     if op == "seal" || op == "seal-text" {
         command = command + encode_base64(source) + " "
+    } else if op == "seal-bytes" {
+        command = command + source + " "
     }
     return stream_receipt(rpc(command + encode_base64(path)))
 }

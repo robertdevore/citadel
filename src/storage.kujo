@@ -199,13 +199,14 @@ func publish_object(temporary, destination) {
     }
 }
 
-export func seal(session, compartment, id, source, inline_text) {
+export func seal(session, compartment, id, source, acquisition) {
     let objects := session["path"] + "/objects"
     directory(objects, false)
     let path := objects + "/" + id
     let temporary := objects + "/.stage-" + opaque_id()
     mut op := "seal"
-    if inline_text { op = "seal-text" }
+    if acquisition == "pasted-text" { op = "seal-text" }
+    else if acquisition == "selected-file" { op = "seal-bytes" }
     let receipt := stream(op, object_key(compartment, id), object_context(session, compartment, id),
         source, temporary)
     publish_object(temporary, path)
@@ -246,4 +247,22 @@ export func rotate_object(session, current, replacement, object) {
     publish_object(temporary, new["path"])
     check_object(session, replacement, next, false)
     return next
+}
+
+export func office_members(session, compartment, object, format) {
+    let binding := stream_binding(session, compartment, object)
+    let receipt := stream_receipt(rpc("office-parts " + format + " " + binding["key"] + " " +
+        binding["context"] + " " + encode_base64(binding["path"])))
+    if receipt["bytes"] != object["bytes"] || receipt["sha256"] != object["sha256"] {
+        throw("document processing receipt does not match original")
+    }
+    mut parts := {}
+    for entry in split(receipt["encoded"], ";") {
+        let pair := split(entry, ",")
+        if len(pair) != 2 { throw("invalid document worker response") }
+        let name := decode_base64_utf8(pair[0])
+        if has_key(parts, name) == 1 { throw("duplicate document part") }
+        parts[name] = decode_base64_utf8(pair[1])
+    }
+    return parts
 }

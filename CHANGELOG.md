@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Isolated DOCX, XLSX and PPTX text extraction with authenticated source-part receipts and workstation file selection.
+
 - Compartment and vault storage-key rotation with streaming re-encryption, format v2 migration and retryable retirement.
 
 ## 0.1.0-dev

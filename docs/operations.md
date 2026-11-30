@@ -6,13 +6,14 @@
 
 The optional listener is `127.0.0.1:8787` by default. `POST /api/v1/operations` accepts bounded JSON with exact `Content-Type: application/json` and `Authorization: Bearer TOKEN`. Requests with an Origin must use the workstation origin. The Host must match the selected loopback authority. The token is generated for that listener and expires after eight hours. Protected operations also require the vault passphrase. The listener serves no CORS permission, marks responses `no-store`, and permits one active state operation per server. Malicious local processes and browser extensions with equivalent OS access remain outside the boundary.
 
-Browser operations cover vault creation and access, compartment creation and lock state, record creation and inspection, search, text import, graph and timeline lists, retrieval, activity, and evidence verification. Backup, restoration, Courier, original file import and export, signed checkpoints, and provider transport use explicit CLI operations.
+Browser operations cover vault creation and access, compartment creation and lock state, record creation and inspection, search, pasted text and selected-file import, source-part inspection, graph and timeline lists, retrieval, activity, and evidence verification. Backup, restoration, Courier, import by filesystem path, original export, signed checkpoints, and provider transport use explicit CLI operations.
 
 | Operations | Arguments beyond the common fields |
 |---|---|
 | `vault-create`, `vault-list`, `vault-info`, `vault-rename`, `vault-archive`, `vault-unarchive` | `name` on create or rename. List returns opaque IDs. |
 | `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases and `model_enabled` for Public scopes. |
 | `import-file`, `import-text`, `evidence-verify` | `title`, `source` (absolute path or text), optional `classification`. Verification accepts `id`. |
+| `import-selected-file` | `title`, `filename` (basename), `source` (standard base64 of up to 256 KiB), optional `classification`. The listener receives file bytes from the workstation picker or drop target. |
 | `records`, `search`, `inspect`, `record-add`, `record-revise` | Optional `kind`, `offset`, `limit` on listings. Search takes `query`. Add uses `kind`, `title`, `body`, `refs`, `details`, and classification. Revise takes `id` and changed fields. |
 | `graph`, `timeline`, `claim-assess`, `mission-brief` | Claims and hypotheses accept document IDs in `details.support` and `details.contradiction`. Assessment takes `id`. Mission briefing takes mission `id` and a dossier `title`. |
 | `verify`, `activity`, `ledger-checkpoint`, `ledger-checkpoint-verify` | Signed verification supplies `checkpoint` and `trusted_public_key`. The standalone checkpoint verifier requires those fields and uses no vault credential. |
@@ -32,9 +33,16 @@ Levels 0–4 are Public, Internal, Confidential, Restricted, and Citadel. A new 
 
 Local text and original-file exports and Courier packages are allowed only for levels 0–1. Approval is bound to the operation, scope, destination, digest, policy version, and expiry. A successful approval consumes the ticket. Original publication and local inference consume the ticket before the external effect. Arbitrary network destinations, APIs, tools, commands or shell programs are outside the available workflow. Local filesystem backup is a full encrypted vault copy. Rehearse restoration in a separate private root.
 
-Import stores arbitrary original files up to the stream limit. Plain UTF-8 up to 256 KiB is searchable after authentication. Citadel renders it as text, including Markdown, HTML, JSON, CSV, and XML source. Other formats and invalid UTF-8 are stored as opaque blobs. There is no archive extraction, OCR, PDF parser, browser-loaded document preview, or remote import in this build.
 
 Notebook entries, entities, claims, events, findings, hypotheses, dossiers, missions, and other supported record kinds keep stable IDs and immutable revisions. Relationships link two existing entities. Timeline requires an explicit calendar date. Claim assessments group exact duplicates by source SHA-256 and surface operator-labeled support and disagreement. Source independence and factual truth require review. Deterministic mission briefing joins bounded verbatim excerpts with original record IDs.
+
+## Document processing
+
+The file picker and drop target accept one non-empty file up to 256 KiB. CLI path import supports the original object size limit. Citadel seals and hashes the original first, then reads its authenticated bytes for extraction. Plain UTF-8 up to 256 KiB stays searchable, including Markdown, HTML, JSON, CSV and XML source. The workstation renders extracted text as text.
+
+The Office processor selects a bounded set of UTF-8 XML parts from DOCX, XLSX and PPTX files up to 16 MiB. It supports transitional Office Open XML packages with matching content types. Word extracts paragraphs in the main document body. Excel extracts stored cell values and shared or inline strings, with formulas and their cached output omitted. PowerPoint extracts paragraph text from slides. Worksheets and slides follow the document’s declared internal relationships and preserve hidden labels. Embedded media, tracked deletions, macros, external links and alternate presentation content do not execute. PDF, non-Office ZIP, OCR, strict OOXML, and other rich media remain outside the extraction scope.
+
+Office extraction uses an isolated macOS worker and a versioned Kujo XML processor. It examines at most 512 ZIP entries and returns up to 64 allowlisted parts, with 128 KiB per part, 288 KiB of combined XML, and 128 KiB of derived text. When a package is rejected or exceeds a processing bound, the original remains available and the workstation shows its processing status. The encrypted record stores the original digest, derived text digest, and segment part names, character spans, and digests. Evidence verification checks these alongside the original. Existing originals without a processing receipt remain readable.
 
 ## Storage-key rotation
 

@@ -45,7 +45,7 @@ func browser_operation(req, authority, token_digest, key, gate, expires) {
     if !is_dict(request) { return secured(json_response(400, {"error": "Invalid request"})) }
     let operation := request["operation"]
     if !contains(["vault-list", "vault-create", "vault-info", "compartments", "compartment-create",
-        "compartment-lock", "compartment-unlock", "records", "inspect", "search", "import-text",
+        "compartment-lock", "compartment-unlock", "records", "inspect", "search", "import-text", "import-selected-file",
         "record-add", "record-revise", "claim-assess", "graph", "timeline", "analyst-sources", "activity", "evidence-verify"], operation) {
         return secured(json_response(403, {"error": "Operation is unavailable through the local API"}))
     }

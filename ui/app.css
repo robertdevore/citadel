@@ -50,6 +50,7 @@ input, select, textarea {
   border: 1px solid var(--border); border-radius: 4px;
 }
 textarea { resize: vertical; }
+#editor-text textarea, #editor-file input { display: block; width: 100%; margin-top: .35rem; }
 details { margin-top: 1.3rem; border-top: 1px solid var(--border); padding-top: .85rem; }
 details form { margin-top: .7rem; }
 summary { color: var(--muted); }

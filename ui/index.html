@@ -74,6 +74,7 @@
           <div id="write-controls" class="actions">
             <button id="add-record" type="button" class="quiet">New record</button>
             <button id="add-document" type="button">Import text</button>
+            <button id="add-file" type="button">Import file</button>
           </div>
         </header>
         <form id="search" class="search">
@@ -103,8 +104,14 @@
           <option value="0">Public</option><option value="1">Internal</option><option value="2">Confidential</option>
           <option value="3">Restricted</option><option value="4">Citadel</option>
         </select>
-        <label for="body">Text</label>
-        <textarea id="body" rows="9" maxlength="65000"></textarea>
+        <div id="editor-text">
+          <label for="body">Text</label>
+          <textarea id="body" rows="9" maxlength="65000"></textarea>
+        </div>
+        <div id="editor-file" hidden>
+          <label for="document-file">Choose or drop one document (up to 256 KiB)</label>
+          <input id="document-file" type="file">
+        </div>
         <div class="actions">
           <button id="close-editor" type="button" class="quiet">Cancel</button>
           <button type="submit">Save</button>

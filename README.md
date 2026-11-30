@@ -6,7 +6,7 @@ This is a **development milestone for synthetic data**. See the [release assessm
 
 ## Run on the verified Intel Mac
 
-Install Kujo **1.10.0**, a C compiler and `pkg-config`, and make libsodium **1.0.20** discoverable through `pkg-config`. The build uses the installed runtime and library and performs no downloads.
+Install Kujo **1.10.0**, a C compiler, and `pkg-config`. Make libsodium **1.0.20** and libarchive **3.8.5 or later** available through `pkg-config`. The build also recognizes Homebrew’s standard libarchive prefixes and uses installed dependencies without downloads.
 
 ```sh
 ./scripts/build

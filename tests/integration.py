@@ -1,12 +1,15 @@
 """End-to-end tests against the ordinary Citadel CLI and installed Kujo VM."""
 import concurrent.futures
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import warnings
+import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
 PASSWORD = "fictional Meridian vault password"
@@ -14,6 +17,45 @@ NEW_PASSWORD = "fictional Meridian replacement password"
 COURIER_PASSWORD = "fictional Courier transport passphrase"
 MARKER = "Meridian calibration was 42 units."
 MODEL = "qwen2.5-coder:1.5b-instruct"
+
+PACKAGE_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
+WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+WORKBOOK_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+SLIDE_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
+DRAWING_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
+PACKAGE_RELS = "http://schemas.openxmlformats.org/package/2006/relationships"
+OFFICE_RELS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def office_bundle(format_name, members):
+    main = {
+        "docx": ("word/document.xml", "wordprocessingml.document"),
+        "xlsx": ("xl/workbook.xml", "spreadsheetml.sheet"),
+        "pptx": ("ppt/presentation.xml", "presentationml.presentation"),
+    }[format_name]
+    content = (
+        f'<Types xmlns="{PACKAGE_NS}"><Override PartName="/{main[0]}" '
+        f'ContentType="application/vnd.openxmlformats-officedocument.{main[1]}.main+xml"/></Types>'
+    )
+    buffer = io.BytesIO()
+    with warnings.catch_warnings(), zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        warnings.filterwarnings("ignore", message="Duplicate name:")
+        zip_file.writestr("[Content_Types].xml", content)
+        for name, document in members:
+            zip_file.writestr(name, document)
+    return buffer.getvalue()
+
+
+def relationship_parts(kind, targets):
+    links = "".join(
+        f'<Relationship Id="{identifier}" Type="{OFFICE_RELS}/{kind}" Target="{path}"/>'
+        for identifier, path in targets
+    )
+    return f'<Relationships xmlns="{PACKAGE_RELS}">{links}</Relationships>'
+
+
+def word_document(text):
+    return f'<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>'
 
 
 class CitadelTests(unittest.TestCase):
@@ -430,6 +472,116 @@ class CitadelTests(unittest.TestCase):
         self.assertFalse(ciphertext.exists())
         self.assertEqual(self.call("verify")["retired_ciphertext_present"], [])
         self.assertEqual(self.call("compartment-retire-ciphertext", confirmed=True)["retired"], 0)
+
+    def test_office_processing_preserves_original_and_segments(self):
+        source = self.location / "synthetic.DoCx"
+        text = "Méridien technical calibration."
+        data = office_bundle("docx", [
+            ("word/document.xml", word_document(text)),
+            ("word/_rels/document.xml.rels", '<Relationships><Relationship TargetMode="External" '
+                'Target="file:///private/external-source-marker"/></Relationships>'),
+            ("word/media/synthetic.bin", hashlib.shake_256(b"synthetic-media").digest(300_000)),
+        ])
+        self.assertGreater(len(data), 262144)
+        source.write_bytes(data)
+        evidence = self.call("import-file", title="Synthetic Word evidence", source=str(source),
+                             compartment=self.other, classification=2)
+        self.assertEqual(evidence["details"]["extraction"], "ooxml-docx/v1")
+        self.assertEqual(evidence["object"]["sha256"], hashlib.sha256(data).hexdigest())
+        self.assertEqual(evidence["classification"], 3)
+        record = self.call("inspect", id=evidence["id"], compartment=self.other)
+        self.assertEqual(record["body"], text)
+        processing = record["details"]["processing"]
+        self.assertEqual(processing["text_sha256"], hashlib.sha256(text.encode()).hexdigest())
+        self.assertEqual(processing["segments"], [{
+            "part": "word/document.xml", "start": 0, "end": len(text),
+            "sha256": hashlib.sha256(text.encode()).hexdigest(),
+        }])
+        self.assertTrue(self.call("evidence-verify", id=evidence["id"], compartment=self.other)["verified"])
+        self.assertEqual(self.call("search", query="calibration")["hits"], [])
+        self.assertEqual(self.call("search", query="calibration", compartment=self.other)["hits"][0]["id"],
+                         evidence["id"])
+        for path in (self.home / self.vault).rglob("*"):
+            if path.is_file():
+                self.assertNotIn(text.encode(), path.read_bytes())
+
+    def test_worksheet_and_slide_parts_are_ordered_and_inert(self):
+        spreadsheet = self.location / "synthetic.xlsx"
+        shared = f'<sst xmlns="{WORKBOOK_NS}"><si><r><t>Shared </t></r><r><t>reading</t></r></si></sst>'
+        sheet_two = (f'<worksheet xmlns="{WORKBOOK_NS}"><sheetData><row>'
+                     '<c r="A1" t="s"><v>0</v></c>'
+                     '<c r="A2"><f>WEBSERVICE("http://example.invalid/")</f><v>cached-decoy</v></c>'
+                     '<c r="A3" t="inlineStr"><is><t>Inline marker</t></is></c>'
+                     '</row></sheetData></worksheet>')
+        sheet_ten = (f'<worksheet xmlns="{WORKBOOK_NS}"><sheetData><row><c r="B5"><v>42</v></c>'
+                     '</row></sheetData></worksheet>')
+        workbook = (f'<workbook xmlns="{WORKBOOK_NS}" xmlns:r="{OFFICE_RELS}"><sheets>'
+                    '<sheet name="Results" r:id="data"/><sheet name="History" state="hidden" r:id="old"/>'
+                    '</sheets></workbook>')
+        spreadsheet.write_bytes(office_bundle("xlsx", [("xl/workbook.xml", workbook),
+            ("xl/_rels/workbook.xml.rels", relationship_parts("worksheet", [
+                ("old", "worksheets/sheet2.xml"), ("data", "/xl/worksheets/sheet10.xml")])),
+            ("xl/sharedStrings.xml", shared), ("xl/worksheets/sheet10.xml", sheet_ten),
+            ("xl/worksheets/sheet2.xml", sheet_two)]))
+        record = self.call("import-file", title="Workbook", source=str(spreadsheet))
+        output = self.call("inspect", id=record["id"])
+        self.assertEqual(output["body"], "Worksheet 1 · Results\nB5 42\n\nWorksheet 2 · History (hidden)\nA1 Shared reading\tA3 Inline marker")
+        self.assertNotIn("cached-decoy", output["body"])
+        deck = self.location / "synthetic.pptx"
+        def slide(text):
+            return (f'<p:sld xmlns:p="{SLIDE_NS}" xmlns:a="{DRAWING_NS}"><p:cSld><a:p>'
+                    f'<a:r><a:t>{text}</a:t></a:r></a:p></p:cSld></p:sld>')
+        presentation = (f'<presentation xmlns="{SLIDE_NS}" xmlns:r="{OFFICE_RELS}"><sldIdLst>'
+                        '<sldId r:id="first"/><sldId r:id="second"/></sldIdLst></presentation>')
+        deck.write_bytes(office_bundle("pptx", [("ppt/presentation.xml", presentation),
+            ("ppt/_rels/presentation.xml.rels", relationship_parts("slide", [
+                ("second", "slides/slide2.xml"), ("first", "slides/slide10.xml")])),
+            ("ppt/slides/slide10.xml", slide("First marker")), ("ppt/slides/slide2.xml", slide("Second marker"))]))
+        record = self.call("import-file", title="Deck", source=str(deck))
+        output = self.call("inspect", id=record["id"])
+        self.assertEqual(output["body"], "Slide 1\nFirst marker\n\nSlide 2\nSecond marker")
+        self.assertEqual([segment["part"] for segment in record["details"]["processing"]["segments"]],
+                         ["ppt/slides/slide10.xml", "ppt/slides/slide2.xml"])
+        self.assertEqual(self.call("verify")["objects_verified"], 2)
+
+    def test_office_rejection_keeps_original_without_indexing_rejected_parts(self):
+        linked = zipfile.ZipInfo("word/linked-file")
+        linked.create_system = 3
+        linked.external_attr = 0o120777 << 16
+        cases = {
+            "traversal": [("../synthetic-outside.txt", "traversal-decoy")],
+            "symlink": [(linked, "/tmp/synthetic-symlink-decoy")],
+            "duplicate-header": [("word/document.xml", word_document("duplicate-decoy"))],
+            "expanded-part": [("word/document.xml", word_document("expansion-decoy " * 12000))],
+            "DTD": [("word/document.xml", '<!DOCTYPE w:document [<!ENTITY d SYSTEM "file:///private/dtd-decoy">]>'
+                      + word_document("&d;"))],
+        }
+        for name, extra in cases.items():
+            source = self.location / f"{name}.docx"
+            members = extra if name in ("expanded-part", "DTD") else [
+                ("word/document.xml", word_document("rejected content"))] + extra
+            data = office_bundle("docx", members)
+            source.write_bytes(data)
+            evidence = self.call("import-file", title=name, source=str(source))
+            self.assertEqual(evidence["details"]["processing"]["status"], "office-rejected", name)
+            self.assertEqual(evidence["object"]["sha256"], hashlib.sha256(data).hexdigest())
+            self.assertEqual(self.call("inspect", id=evidence["id"])["body"], "")
+            self.assertTrue(self.call("evidence-verify", id=evidence["id"])["verified"])
+        fake = self.location / "fake.docx"
+        fake.write_text("Not an Office package.")
+        evidence = self.call("import-file", title="Fake Office format", source=str(fake))
+        self.assertEqual(evidence["details"]["processing"]["status"], "office-rejected")
+        external = self.location / "external.xlsx"
+        workbook = (f'<workbook xmlns="{WORKBOOK_NS}" xmlns:r="{OFFICE_RELS}"><sheets>'
+                    '<sheet name="Fixture" r:id="external"/></sheets></workbook>')
+        relations = (f'<Relationships xmlns="{PACKAGE_RELS}"><Relationship Id="external" '
+                     f'Type="{OFFICE_RELS}/worksheet" TargetMode="External" '
+                     'Target="http://127.0.0.1:1/private-source"/></Relationships>')
+        external.write_bytes(office_bundle("xlsx", [("xl/workbook.xml", workbook),
+            ("xl/_rels/workbook.xml.rels", relations)]))
+        evidence = self.call("import-file", title="External relationship", source=str(external))
+        self.assertEqual(evidence["details"]["processing"]["status"], "office-rejected")
+        self.assertEqual(self.call("search", query="rejected content")["hits"], [])
 
     def test_model_approval_and_source_guards(self):
         scope = self.call("compartment-create", name="Public sources", classification=0)["id"]

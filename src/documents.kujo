@@ -1,0 +1,329 @@
+from storage import check_object, office_members
+
+const WORD := "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+const SHEET := "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+const PRESENTATION := "http://schemas.openxmlformats.org/presentationml/2006/main"
+const DRAWING := "http://schemas.openxmlformats.org/drawingml/2006/main"
+const TYPES := "http://schemas.openxmlformats.org/package/2006/content-types"
+const PACKAGE_RELS := "http://schemas.openxmlformats.org/package/2006/relationships"
+const OFFICE_RELS := "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+const COMPAT := "http://schemas.openxmlformats.org/markup-compatibility/2006"
+
+const FORMATS := {
+    "docx": {"main": "word/document.xml", "root": "document", "namespace": WORD,
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"},
+    "xlsx": {"main": "xl/workbook.xml", "root": "workbook", "namespace": SHEET,
+        "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"},
+    "pptx": {"main": "ppt/presentation.xml", "root": "presentation", "namespace": PRESENTATION,
+        "content_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"}
+}
+
+func is_element(node, namespace, name) {
+    return node["namespace"] == namespace && node["name"] == name
+}
+
+func ns_attr(node, namespace, name) {
+    for property in node["attributes"] {
+        if property["namespace"] == namespace && property["name"] == name { return property["value"] }
+    }
+    return ""
+}
+
+func attr(node, name) { return ns_attr(node, "", name) }
+
+func parse_part(parts, path, namespace, name) {
+    if has_key(parts, path) == 0 { throw("required document part is missing") }
+    let parsed := parse_xml_bounded(parts[path], {"max_input_bytes": 131072, "max_depth": 40,
+        "max_nodes": 6000, "max_attributes": 14000, "max_text_bytes": 131072, "max_tree_bytes": 1900000})
+    if !parsed["ok"] || !is_element(parsed["root"], namespace, name) {
+        throw("unexpected document part structure")
+    }
+    return parsed["root"]
+}
+
+func validate_package(parts, format) {
+    let shape := FORMATS[format]
+    let types := parse_part(parts, "[Content_Types].xml", TYPES, "Types")
+    mut primary := 0
+    for node in types["children"] {
+        if is_element(node, TYPES, "Override") && attr(node, "PartName") == "/" + shape["main"] {
+            if attr(node, "ContentType") != shape["content_type"] { throw("unsupported Office document type") }
+            primary += 1
+        }
+    }
+    if primary != 1 { throw("missing or repeated primary content type") }
+    return parse_part(parts, shape["main"], shape["namespace"], shape["root"])
+}
+
+func skip_branch(node) {
+    return is_element(node, COMPAT, "AlternateContent") || is_element(node, WORD, "del") ||
+        is_element(node, WORD, "moveFrom") || node["name"] == "extLst"
+}
+
+func runs(node, namespace) {
+    if skip_branch(node) { return "" }
+    if is_element(node, namespace, "t") { return node["text"] }
+    if is_element(node, namespace, "tab") { return "\t" }
+    if is_element(node, namespace, "br") || is_element(node, namespace, "cr") { return "\n" }
+    mut pieces := []
+    for child in node["children"] { pieces = push(pieces, runs(child, namespace)) }
+    return join(pieces, "")
+}
+
+func paragraphs(node, namespace) {
+    if skip_branch(node) { return [] }
+    if is_element(node, namespace, "p") {
+        let text := runs(node, namespace)
+        if trim(text) == "" { return [] }
+        return [text]
+    }
+    mut pieces := []
+    for child in node["children"] { pieces = concat(pieces, paragraphs(child, namespace)) }
+    return pieces
+}
+
+func rich_string(node) {
+    mut fragments := []
+    for child in node["children"] {
+        if is_element(child, SHEET, "t") || is_element(child, SHEET, "r") {
+            fragments = push(fragments, runs(child, SHEET))
+        }
+    }
+    return join(fragments, "")
+}
+
+func shared_strings(parts) {
+    if has_key(parts, "xl/sharedStrings.xml") == 0 { return [] }
+    let table := parse_part(parts, "xl/sharedStrings.xml", SHEET, "sst")
+    mut strings := []
+    for item in table["children"] {
+        if is_element(item, SHEET, "si") { strings = push(strings, rich_string(item)) }
+    }
+    return strings
+}
+
+func cell_value(cell, strings) {
+    let type := attr(cell, "t")
+    mut value := ""
+    for field in cell["children"] {
+        if is_element(field, SHEET, "f") { return "" }
+        if is_element(field, SHEET, "is") && type == "inlineStr" { value = rich_string(field) }
+        if is_element(field, SHEET, "v") {
+            if type == "s" {
+                if !regex_match(field["text"], "^[0-9]{1,5}$") { throw("invalid shared string index") }
+                let index := parse_int(field["text"])
+                if index >= len(strings) { throw("shared string unavailable") }
+                value = strings[index]
+            } else if contains(["", "n", "b", "str", "d"], type) {
+                value = field["text"]
+            }
+        }
+    }
+    return value
+}
+
+func worksheet_text(root, strings) {
+    mut rows := []
+    let grids := filter(root["children"], func(node) { return is_element(node, SHEET, "sheetData") })
+    if len(grids) != 1 { throw("worksheet has no unique cell grid") }
+    for row in grids[0]["children"] {
+        if !is_element(row, SHEET, "row") { continue }
+        mut values := []
+        for cell in row["children"] {
+            if !is_element(cell, SHEET, "c") { continue }
+            let text := cell_value(cell, strings)
+            if text != "" {
+                let position := attr(cell, "r")
+                if regex_match(position, "^[A-Z]{1,3}[1-9][0-9]{0,6}$") { values = push(values, position + " " + text) }
+                else { values = push(values, text) }
+            }
+        }
+        if len(values) > 0 { rows = push(rows, join(values, "\t")) }
+    }
+    return join(rows, "\n")
+}
+
+func children_named(node, namespace, name) {
+    return filter(node["children"], func(child) { return is_element(child, namespace, name) })
+}
+
+func only_child(node, namespace, name) {
+    let matches := children_named(node, namespace, name)
+    if len(matches) != 1 { throw("required Office element missing or repeated") }
+    return matches[0]
+}
+
+func relationships(parts, path) {
+    let root := parse_part(parts, path, PACKAGE_RELS, "Relationships")
+    mut relations := {}
+    for node in children_named(root, PACKAGE_RELS, "Relationship") {
+        let id := attr(node, "Id")
+        if id == "" || has_key(relations, id) == 1 { throw("invalid document relationship ID") }
+        relations[id] = {"type": attr(node, "Type"), "target": attr(node, "Target"),
+            "mode": attr(node, "TargetMode")}
+    }
+    return relations
+}
+
+func ordered_parts(parts, root, format) {
+    mut shape := {"rels": "ppt/_rels/presentation.xml.rels", "namespace": PRESENTATION,
+        "container": "ppt", "list": "sldIdLst", "entry": "sldId", "type": "slide",
+        "pattern": "^ppt/slides/slide[1-9][0-9]{0,4}\\.xml$"}
+    if format == "xlsx" {
+        shape = {"rels": "xl/_rels/workbook.xml.rels", "namespace": SHEET,
+            "container": "xl", "list": "sheets", "entry": "sheet", "type": "worksheet",
+            "pattern": "^xl/worksheets/sheet[1-9][0-9]{0,4}\\.xml$"}
+    }
+    let rels := relationships(parts, shape["rels"])
+    let sequence := only_child(root, shape["namespace"], shape["list"])
+    mut result := []
+    mut seen := {}
+    mut position := 0
+    for node in children_named(sequence, shape["namespace"], shape["entry"]) {
+        position += 1
+        let id := ns_attr(node, OFFICE_RELS, "id")
+        if has_key(rels, id) == 0 { throw("Office part relationship unavailable") }
+        let relation := rels[id]
+        if relation["type"] != OFFICE_RELS + "/" + shape["type"] {
+            if format == "xlsx" && relation["type"] == OFFICE_RELS + "/chartsheet" { continue }
+            throw("unsupported Office part relationship")
+        }
+        if relation["mode"] != "" && relation["mode"] != "Internal" { throw("external document part rejected") }
+        let target := relation["target"]
+        mut part := shape["container"] + "/" + target
+        if starts_with(target, "/") { part = substring(target, 1, len(target)) }
+        if !regex_match(part, shape["pattern"]) || has_key(seen, part) == 1 {
+            throw("unsafe or repeated document part")
+        }
+        seen[part] = true
+        result = push(result, {"part": part, "position": position, "name": attr(node, "name"),
+            "state": attr(node, "state")})
+    }
+    return result
+}
+
+func safe_text(body) {
+    let text := replace(replace(body, "\r\n", "\n"), "\r", "\n")
+    if regex_match(text, "[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]") || byte_length(text) > 131072 {
+        throw("invalid or oversized derived text")
+    }
+    return text
+}
+
+func office_sections(parts, format) {
+    let root := validate_package(parts, format)
+    if format == "docx" {
+        return [{"part": FORMATS[format]["main"], "text": join(paragraphs(only_child(root, WORD, "body"), WORD), "\n")}]
+    }
+    mut sections := []
+    let ordered := ordered_parts(parts, root, format)
+    if format == "xlsx" {
+        let strings := shared_strings(parts)
+        for item in ordered {
+            let sheet := parse_part(parts, item["part"], SHEET, "worksheet")
+            let text := worksheet_text(sheet, strings)
+            if text != "" {
+                let label := "Worksheet " + to_string(item["position"])
+                mut title := label
+                if item["name"] != "" { title = title + " · " + item["name"] }
+                if contains(["hidden", "veryHidden"], item["state"]) { title = title + " (hidden)" }
+                sections = push(sections, {"part": item["part"], "text": title + "\n" + text})
+            }
+        }
+    } else {
+        for item in ordered {
+            let slide := parse_part(parts, item["part"], PRESENTATION, "sld")
+            let text := join(paragraphs(only_child(slide, PRESENTATION, "cSld"), DRAWING), "\n")
+            if text != "" {
+                mut title := "Slide " + to_string(item["position"])
+                if contains(["0", "false"], attr(slide, "show")) { title = title + " (hidden)" }
+                sections = push(sections, {"part": item["part"], "text": title + "\n" + text})
+            }
+        }
+    }
+    return sections
+}
+
+func receipt(object, processor, sections) {
+    mut body := ""
+    mut segments := []
+    for section in sections {
+        let text := safe_text(section["text"])
+        if trim(text) == "" { continue }
+        if body != "" { body = body + "\n\n" }
+        let start := len(body)
+        body = body + text
+        if byte_length(body) > 131072 { throw("derived document exceeds text budget") }
+        segments = push(segments, {"part": section["part"], "start": start, "end": len(body),
+            "sha256": sha256(text)})
+    }
+    mut status := "extracted"
+    if body == "" { status = "no-text" }
+    return {"body": body, "extraction": processor, "processing": {
+        "schema": "citadel-document-processor/v1", "status": status, "processor": processor,
+        "source_sha256": object["sha256"], "text_sha256": sha256(body), "segments": segments}}
+}
+
+func stored(object, status) {
+    return {"body": "", "extraction": "stored", "processing": {
+        "schema": "citadel-document-processor/v1", "status": status, "processor": "opaque",
+        "source_sha256": object["sha256"], "text_sha256": sha256(""), "segments": []}}
+}
+
+export func process_document(session, compartment, object, filename) {
+    let format := lower(path_extension(filename))
+    if has_key(FORMATS, format) == 1 {
+        if object["bytes"] > 16777216 { return stored(object, "office-size-limit") }
+        let parts := office_members_or_empty(session, compartment, object, format)
+        if len(keys(parts)) == 0 { return stored(object, "office-rejected") }
+        try {
+            return receipt(object, "ooxml-" + format + "/v1", office_sections(parts, format))
+        } except err {
+            return stored(object, "office-rejected")
+        }
+    }
+    if object["bytes"] > 262144 { return stored(object, "opaque-or-size-limit") }
+    let preview := check_object(session, compartment, object, true)
+    if preview["encoded"] == "" { return stored(object, "no-text") }
+    try {
+        let text := decode_base64_utf8(preview["encoded"])
+        if !is_string(text) || regex_match(text, "[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]") {
+            return stored(object, "opaque")
+        }
+        # Retain legacy exact UTF-8 search behavior across line endings.
+        return {"body": text, "extraction": "utf8", "processing": {
+            "schema": "citadel-document-processor/v1", "status": "extracted", "processor": "utf8",
+            "source_sha256": object["sha256"], "text_sha256": sha256(text),
+            "segments": [{"part": "original", "start": 0, "end": len(text), "sha256": sha256(text)}]}}
+    } except err {
+        return stored(object, "opaque")
+    }
+}
+
+func office_members_or_empty(session, compartment, object, format) {
+    try {
+        return office_members(session, compartment, object, format)
+    } except err {
+        check_object(session, compartment, object, false)
+        return {}
+    }
+}
+
+export func verify_derivation(record) {
+    let details := record["details"]
+    if has_key(details, "processing") == 0 { return true }
+    let processing := details["processing"]
+    let body := record["body"]
+    if processing["schema"] != "citadel-document-processor/v1" ||
+        processing["source_sha256"] != record["object"]["sha256"] ||
+        processing["text_sha256"] != sha256(body) { throw("document derivation digest mismatch") }
+    mut previous := 0
+    for part in processing["segments"] {
+        let start := part["start"]
+        let end := part["end"]
+        if !is_int(start) || !is_int(end) || start < previous || end <= start || end > len(body) ||
+            sha256(substring(body, start, end)) != part["sha256"] { throw("document part digest mismatch") }
+        previous = end
+    }
+    return true
+}

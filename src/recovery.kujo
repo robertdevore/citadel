@@ -1,5 +1,6 @@
 from host import directory, new_directory
 from ledger import verify_ledger
+from documents import verify_derivation
 from storage import check_object, need_id, unlock, object_filename
 
 export func verify_contents(session) {
@@ -11,6 +12,7 @@ export func verify_contents(session) {
         for id in get_default(compartment, "retired_objects", []) { retired_ids[need_id(id)] = true }
         for record in values(compartment["records"]) {
             if record["kind"] == "document" {
+                verify_derivation(record)
                 let object := record["object"]
                 check_object(session, compartment, object, false)
                 expected_ids[object_filename(object)] = true
@@ -40,6 +42,7 @@ func snapshot(session, target_root, passphrase) {
     for compartment in values(session["catalog"]["compartments"]) {
         for record in values(compartment["records"]) {
             if record["kind"] == "document" {
+                verify_derivation(record)
                 let object := record["object"]
                 let id := object_filename(object)
                 copy_file_beneath(session["path"], "objects/" + id, target, "objects/" + id, 4294967296)

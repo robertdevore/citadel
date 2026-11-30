@@ -6,11 +6,11 @@ Current maturity is a development milestone on Intel macOS. Production release g
 
 | Area | Evidence |
 |---|---|
-| Runtime and dependencies | Kujo 1.10.0 default VM with isolated imports and explicit capabilities. Apple Clang 17 builds the C adapter against libsodium 1.0.20 with compiler warnings treated as errors. |
+| Runtime and dependencies | Kujo 1.10.0 default VM with isolated imports and explicit capabilities. Apple Clang 17 builds the C adapter against libsodium 1.0.20 and libarchive 3.8.5 with compiler warnings treated as errors. |
 | Cryptography and isolation | Tests exercise wrong passphrases, tampering, truncation, trailing bytes, object context mismatch, missing originals, passphrase rewrap, one-time recovery, signed checkpoints, recipient exchange, key pinning, and cross-compartment requests. |
 | Storage and recovery | Synthetic multi-frame binary import, duplicate receipts, mode-0600 storage, encrypted backup with restoration into a new root, two serialized concurrent imports, and orphan detection. Checkpoint exercise includes complete rollback with and without the external anchor. |
 | Policy and egress | Tests bind approvals to the payload, destination, scope, operation, policy version, and expiry. APIs reject a missing bearer, wrong authority or origin, and operations that require local filesystem or provider access. |
-| Workstation | Chrome smoke exercises vault creation, compartment creation, text import, search, original verification, and visible lock. Workstation renders imported content as text. |
+| Workstation | Chrome smoke exercises vault creation, compartment creation, text and file import, Office source-part inspection, search, original verification, and visible lock. Workstation renders imported content as text. |
 | Intelligence | Synthetic cases exercise duplicate-source grouping, explicit contradiction, immutable revision history, dated event ordering, scoped retrieval, Overwatch, deterministic dossier generation, and rejection of fabricated citation numbers. |
 | Model | The optional live Ollama check covers the local-only endpoint, Public-only payload, selection and abstention forms, and ticket consumption. This is a smoke test with a synthetic fixture, not a model-quality benchmark. |
 
@@ -19,6 +19,12 @@ Run `./scripts/verify` for the deterministic checks. The browser test requires P
 ## Storage-key rotation
 
 Focused CLI checks cover compartment and vault rotation, multi-frame, empty and text originals, stable evidence identifiers, rejection of replayed old object ciphertext, backup compatibility, preserved ledger and Courier trust, credential retirement, aborted staging, and retry after an actual macOS immutable-file unlink failure. Run `./scripts/verify-legacy-format` from a Git checkout to create v1 vaults with the prior release commit, test both v2 upgrade paths, confirm the v1 program refuses v2, and verify historical checkpoints and peer identity. This evidence does not establish secure erasure of filesystem snapshots or backups.
+
+## Office document processing
+
+The tested worker is Intel macOS-specific. It uses libarchive’s seekable ZIP reader on memory, then Kujo’s bounded namespace-aware XML parser handles selected Office parts. The worker runs under macOS’s deprecated pure-computation profile, closes inherited descriptors beyond its two transport pipes, and receives no vault credentials. CPU and wall-clock bounds, per-part ZIP and XML limits, and sampled physical footprint supplement the sandbox. Sampled footprint is an operational limit rather than a kernel-enforced address-space ceiling. The profile probe verified that fresh file opens and loopback connections were denied after the profile activated. Packaging and independent containment review remain production gates. [libarchive read API](https://github.com/libarchive/libarchive/blob/master/libarchive/archive_read_data.3), [Apple App Sandbox](https://developer.apple.com/documentation/security/app-sandbox)
+
+The integration suite exercised Office content types, declared worksheet and slide order, compressed originals above the ordinary text preview limit, formula omission, original and segment digests, compartment isolation, traversal, symlink and duplicate archive entries, declared expansion limits, external relationships, and XML DTD rejection. The workstation tests verified its authenticated selected-file path and source-part display.
 
 ## Measurements
 
@@ -29,7 +35,7 @@ The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI pr
 - Independently review format details, key management, API/session boundary, file-export crash residue, backup behavior, dependency integrity, and model egress. Establish automated custody of external checkpoint state or explicitly operationalize manual custody.
 - Add platform credential stores, hardware-backed keys, independently governed checkpoint and Courier identity rollover, encrypted device synchronization, and migration tooling for future schemas.
 - Verify larger corpora and workload isolation. Add bounded workers, background task cancellation and quota management, corpus-specific semantic retrieval, and scheduled workflows with explicit credential custody.
-- Add sandboxed rich parsing and OCR, redaction and a policy-mediated network gateway before enabling any authorized remote transport.
+- Extend sandboxed parsing beyond Office, add OCR and redaction, and build a policy-mediated network gateway before enabling any authorized remote transport.
 - Expand historical/event uncertainty, source independence, workflow lifecycle, intelligence evaluation quality, editable visual workspaces and accessible browser tests. The current graph has an accessible relationship list and the timeline has chronological rows.
 - Test Apple Silicon, Linux, and Windows packages before making compatibility claims. The current workstation is delivered in a local browser. Native installer, Code Signing, Gatekeeper verification and offline distribution bundles remain open.
 

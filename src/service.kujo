@@ -1,6 +1,7 @@
 from host import directory
 from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from policy import authorized, destination_allowed, effective, level
+from documents import process_document, verify_derivation
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from recovery import verify_contents, backup, recover
@@ -46,48 +47,43 @@ func create_compartment(session, request) {
     return {"id": id, "name": name, "classification": floor}
 }
 
-func import_document(session, compartment, request, inline_text, provenance) {
+func import_document(session, compartment, request, acquisition, provenance) {
     let title := label(request["title"])
     let source := request["source"]
-    if !is_string(source) || byte_length(source) == 0 {
-        throw("document source is required")
-    }
-    if inline_text && byte_length(source) > 262144 { throw("text import exceeds 256 KiB") }
-    if !inline_text && (!starts_with(source, "/") || byte_length(source) > 4096) {
-        throw("file import requires an absolute local path")
+    if !is_string(source) || byte_length(source) == 0 { throw("document source is required") }
+    mut filename := ""
+    if acquisition == "pasted-text" {
+        if byte_length(source) > 262144 { throw("text import exceeds 256 KiB") }
+    } else if acquisition == "selected-file" {
+        filename = request["filename"]
+        if byte_length(source) > 349528 || !regex_match(source, "^[A-Za-z0-9+/]+={0,2}$") {
+            throw("invalid selected file data")
+        }
+        if !is_string(filename) || byte_length(filename) < 1 || byte_length(filename) > 240 ||
+            contains(filename, "/") || contains(filename, "\\") || regex_match(filename, "[\\x00-\\x1F]") {
+            throw("invalid selected file name")
+        }
+    } else {
+        if !starts_with(source, "/") || byte_length(source) > 4096 {
+            throw("file import requires an absolute local path")
+        }
+        filename = source
     }
     let classification := effective(get_default(request, "classification", 1), compartment["floor"], [])
     let id := opaque_id()
-    let receipt := seal(session, compartment, id, source, inline_text)
+    let receipt := seal(session, compartment, id, source, acquisition)
     let object := {"id": id, "bytes": receipt["bytes"], "sha256": receipt["sha256"]}
-    mut body := ""
-    mut extraction := "stored"
-    if object["bytes"] <= 262144 {
-        let preview := check_object(session, compartment, object, true)
-        if preview["encoded"] != "" {
-            try {
-                let decoded := decode_base64_utf8(preview["encoded"])
-                if is_string(decoded) && !regex_match(decoded, "[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]") {
-                    body = decoded
-                    extraction = "utf8"
-                }
-            } except err {
-                extraction = "stored"
-            }
-        }
-    }
+    let derived := process_document(session, compartment, object, filename)
     mut duplicates := []
     for record in values(compartment["records"]) {
         if record["kind"] == "document" && record["object"]["sha256"] == object["sha256"] {
             duplicates = push(duplicates, record["id"])
         }
     }
-    mut acquisition := "local-file"
-    if inline_text { acquisition = "pasted-text" }
-    let details := merge({"extraction": extraction, "same_digest": duplicates,
+    let details := merge({"extraction": derived["extraction"], "processing": derived["processing"], "same_digest": duplicates,
         "acquisition": acquisition, "source_label": title}, provenance)
     let record := {"version": 1, "id": id, "kind": "document", "title": title,
-        "classification": classification, "body": body, "created_ms": current_timestamp(),
+        "classification": classification, "body": derived["body"], "created_ms": current_timestamp(),
         "scope": compartment["id"], "object": object, "status": "preserved",
         "refs": [], "details": details}
     return merge(add_record(session, compartment, record), {"object": object, "details": details})
@@ -266,8 +262,10 @@ func scoped(session, request, command) {
     if command == "record-add" { return add_record(session, compartment, intelligence_record(compartment, request)) }
     if command == "record-revise" { return add_record(session, compartment, revise_record(compartment, request)) }
     if command == "claim-assess" { return assess_claim(compartment, request["id"]) }
-    if command == "import-file" || command == "import-text" {
-        return import_document(session, compartment, request, command == "import-text", {})
+    if command == "import-file" { return import_document(session, compartment, request, "local-file", {}) }
+    if command == "import-text" { return import_document(session, compartment, request, "pasted-text", {}) }
+    if command == "import-selected-file" {
+        return import_document(session, compartment, request, "selected-file", {})
     }
     if command == "records" {
         return list_records(compartment, get_default(request, "kind", ""),
@@ -308,7 +306,7 @@ func scoped(session, request, command) {
         }
         let imported := {"title": received["title"], "source": received["text"],
             "classification": received["classification"]}
-        return import_document(session, compartment, imported, true,
+        return import_document(session, compartment, imported, "pasted-text",
             merge(provenance, {"acquisition": "courier-package", "origin": received["origin"],
                 "origin_digest": received["sha256"]}))
     }
@@ -321,7 +319,7 @@ func scoped(session, request, command) {
             }
         }
         let imported := merge(request, {"classification": effective(get_default(request, "classification", 2), 2, [])})
-        return import_document(session, compartment, imported, true, provenance)
+        return import_document(session, compartment, imported, "pasted-text", provenance)
     }
     if command == "mission-brief" {
         let mission := record_for(compartment, request["id"])
@@ -343,6 +341,7 @@ func scoped(session, request, command) {
     if command == "evidence-verify" {
         let record := record_for(compartment, request["id"])
         if record["kind"] != "document" { throw("record contains no original artifact") }
+        verify_derivation(record)
         let evidence := check_object(session, compartment, record["object"], false)
         return {"verified": true, "evidence": evidence}
     }
