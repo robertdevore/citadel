@@ -99,9 +99,54 @@ static char *decode_absolute_path(const char *encoded) {
     return value;
 }
 
-static int retire_object(const char *encoded_directory, const char *name, FILE *reply) {
+static int opaque_name(const char *name) {
     static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
-    if (strlen(name) != 24 || strspn(name, alphabet) != 24) return 0;
+    return strlen(name) == 24 && strspn(name, alphabet) == 24;
+}
+
+static int private_stat(const struct stat *st) {
+    return S_ISDIR(st->st_mode) && st->st_uid == geteuid() && (st->st_mode & 07777) == 0700;
+}
+
+static int path_contains(const char *parent, const char *child) {
+    size_t length = strlen(parent);
+    return strcmp(parent, "/") == 0 ||
+        (strncmp(parent, child, length) == 0 && (child[length] == '/' || child[length] == '\0'));
+}
+
+static int separate_snapshot_paths(const char *left, const char *right, FILE *reply) {
+    char *lhs = decode_absolute_path(left);
+    char *rhs = decode_absolute_path(right);
+    char *first = lhs == NULL ? NULL : realpath(lhs, NULL);
+    char *second = rhs == NULL ? NULL : realpath(rhs, NULL);
+    int ok = first != NULL && second != NULL && !path_contains(first, second) && !path_contains(second, first);
+    free(lhs);
+    free(rhs);
+    free(first);
+    free(second);
+    if (ok) fputs("OK separate\n", reply);
+    return ok;
+}
+
+static int publish_snapshot(const char *parent, const char *kind, const char *vault, FILE *reply) {
+    if (!opaque_name(vault) || (strcmp(kind, "backup") != 0 && strcmp(kind, "restore") != 0)) return 0;
+    char staging[64];
+    snprintf(staging, sizeof staging, ".citadel-%s-%s", kind, vault);
+    char *path = decode_absolute_path(parent);
+    if (path == NULL) return 0;
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    free(path);
+    if (fd < 0) return 0;
+    struct stat status;
+    int ok = fstat(fd, &status) == 0 && private_stat(&status) &&
+        fstatat(fd, staging, &status, AT_SYMLINK_NOFOLLOW) == 0 && private_stat(&status) &&
+        renameatx_np(fd, staging, fd, vault, RENAME_EXCL) == 0 && fsync(fd) == 0;
+    close(fd);
+    if (ok) fputs("OK published\n", reply);
+    return ok;
+}
+
+static int unlink_owned_file(const char *encoded_directory, const char *name, FILE *reply) {
     char *path = decode_absolute_path(encoded_directory);
     if (path == NULL) return 0;
     int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
@@ -117,6 +162,24 @@ static int retire_object(const char *encoded_directory, const char *name, FILE *
     close(fd);
     if (ok) fputs("OK retired\n", reply);
     return ok;
+}
+
+static int retire_object(const char *encoded_directory, const char *name, FILE *reply) {
+    return opaque_name(name) && unlink_owned_file(encoded_directory, name, reply);
+}
+
+static int remove_snapshot_temporary(const char *directory, const char *name, FILE *reply) {
+    const char prefix[] = ".kujo-beneath-";
+    const size_t prefix_size = sizeof prefix - 1;
+    if (strlen(name) != prefix_size + 40 || strncmp(name, prefix, prefix_size) != 0 ||
+        strcmp(name + prefix_size + 36, ".tmp") != 0) return 0;
+    for (size_t i = 0; i < 36; ++i) {
+        char ch = name[prefix_size + i];
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (ch != '-') return 0;
+        } else if (strchr("0123456789abcdef", ch) == NULL) return 0;
+    }
+    return unlink_owned_file(directory, name, reply);
 }
 
 struct model_lease {
@@ -225,6 +288,9 @@ static int rpc(char *line, FILE *reply) {
         return 1;
     }
     if (count == 2 && strcmp(op, "destination-absent") == 0) return absent_destination(fields[1], reply);
+    if (count == 3 && strcmp(op, "snapshot-separate") == 0) return separate_snapshot_paths(fields[1], fields[2], reply);
+    if (count == 4 && strcmp(op, "snapshot-publish") == 0) return publish_snapshot(fields[1], fields[2], fields[3], reply);
+    if (count == 3 && strcmp(op, "snapshot-remove-temp") == 0) return remove_snapshot_temporary(fields[1], fields[2], reply);
     if (count == 3 && strcmp(op, "directory") == 0) {
         if (strcmp(fields[1], "check") != 0 && strcmp(fields[1], "create") != 0 &&
             strcmp(fields[1], "new") != 0) return 0;

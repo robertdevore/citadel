@@ -1,7 +1,15 @@
-from host import directory, new_directory
-from ledger import verify_ledger
+from host import directory, new_directory, rpc
+from ledger import verify_anchor, verify_ledger
 from documents import verify_derivation
-from storage import check_object, need_id, unlock, object_filename
+from storage import check_object, key_for, need_id, opaque_id, object_filename, rewrap, save, unlock, unlock_recovery
+from protection import require_vault_open, with_protection_lock
+
+const MAX_FILE := 4294967296
+const DEFAULT_LIMIT := 8589934592
+const MAX_LIMIT := 68719476736
+const MANIFEST := "backup-manifest.json"
+const STAGE_PLAN := ".snapshot-plan.json"
+const BACKUP_FORMAT := "citadel-backup/v1"
 
 export func verify_contents(session) {
     let ledger := verify_ledger(session)
@@ -32,39 +40,249 @@ export func verify_contents(session) {
         "retired_ciphertext_present": retirement_pending}
 }
 
-func snapshot(session, target_root, passphrase) {
-    directory(target_root, false)
-    let target := target_root + "/" + session["vault"]
-    new_directory(target)
-    new_directory(target + "/objects")
-    sync_directory_beneath(target_root, ".")
-    sync_directory_beneath(target, ".")
+func bounded_bytes(request) {
+    let limit := get_default(request, "max_bytes", DEFAULT_LIMIT)
+    if !is_int(limit) || limit < 1 || limit > MAX_LIMIT { throw("invalid backup storage limit") }
+    return limit
+}
+
+func manifest_key(session, purpose) {
+    return key_for(session["key"], BACKUP_FORMAT + "/" + purpose + "/" + session["vault"])
+}
+
+func read_sealed(session, path, filename, purpose) {
+    let raw := read_file_beneath(path, filename, 4000000)
+    return parse_json(aes_decrypt(raw, manifest_key(session, purpose)))
+}
+
+func write_sealed(session, path, filename, purpose, data, overwrite) {
+    let plaintext := to_json(data)
+    if byte_length(plaintext) > 2000000 ||
+        !write_file_atomic_beneath(path, filename, aes_encrypt(plaintext, manifest_key(session, purpose)), overwrite) {
+        throw("backup metadata could not be published")
+    }
+    sync_directory_beneath(path, ".")
+}
+
+func authority_check(session) {
+    require_vault_open(session["root"], session["vault"], session["epoch"])
+}
+
+func inventory(session, limit) {
+    mut objects := {}
+    mut inventory_rows := {}
+    mut total := 0
     for compartment in values(session["catalog"]["compartments"]) {
         for record in values(compartment["records"]) {
             if record["kind"] == "document" {
+                authority_check(session)
                 verify_derivation(record)
                 let object := record["object"]
                 let id := object_filename(object)
-                copy_file_beneath(session["path"], "objects/" + id, target, "objects/" + id, 4294967296)
-                check_object(merge(session, {"path": target}), compartment, object, false)
+                if has_key(objects, id) == 1 { throw("duplicate backup object identifier") }
+                mut bound := limit - total
+                if bound > MAX_FILE { bound = MAX_FILE }
+                if bound <= 0 { throw("backup storage limit reached") }
+                let digest := sha256_file_beneath(session["path"], "objects/" + id, bound)
+                total += digest["bytes"]
+                inventory_rows[id] = {"compartment": compartment["id"], "object": object["id"],
+                    "plaintext_bytes": object["bytes"], "plaintext_sha256": object["sha256"],
+                    "ciphertext_bytes": digest["bytes"], "ciphertext_sha256": digest["sha256"]}
+                objects[id] = {"object": object, "scope": compartment["id"]}
+                if len(keys(objects)) > 4000 { throw("backup object count limit reached") }
             }
         }
     }
+    return {"objects": objects, "inventory": inventory_rows, "ciphertext_bytes": total}
+}
+
+func matching_rows(session, target, contents) {
+    let entries := contents["inventory"]
+    let objects := contents["objects"]
+    let scopes := session["catalog"]["compartments"]
+    let target_session := merge(session, {"path": target})
+    for id in sort(keys(entries)) {
+        authority_check(session)
+        let row := entries[id]
+        let relative := "objects/" + id
+        let size := row["ciphertext_bytes"]
+        let existing := file_exists(target + "/" + relative)
+        mut copied := {}
+        if existing {
+            copied = sha256_file_beneath(target, relative, size)
+        } else {
+            copied = copy_file_beneath(session["path"], relative, target, relative, size)
+        }
+        try {
+            if copied["bytes"] != size || copied["sha256"] != row["ciphertext_sha256"] {
+                throw("staged backup object differs from source")
+            }
+            check_object(target_session, scopes[objects[id]["scope"]], objects[id]["object"], false)
+        } except err {
+            if !existing {
+                let directory := target + "/objects"
+                rpc("retire-object " + encode_base64(directory) + " " + id)
+                sync_directory_beneath(directory, ".")
+            }
+            throw(err)
+        }
+    }
+    let listing := list_dir_page(target + "/objects", "", 10000, "")
+    if listing["truncated"] || sort(listing["entries"]) != sort(keys(entries)) {
+        throw("unexpected contents in snapshot staging")
+    }
     sync_directory_beneath(target + "/objects", ".")
+}
+
+func clear_snapshot_temporaries(path) {
+    let page := list_dir_page(path, "", 10000, ".tmp")
+    if page["truncated"] { throw("backup staging diagnostics exceed limit") }
+    for name in page["entries"] {
+        if regex_match(name, "^\\.kujo-beneath-[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}\\.tmp$") {
+            rpc("snapshot-remove-temp " + encode_base64(path) + " " + name)
+        }
+    }
+    sync_directory_beneath(path, ".")
+}
+
+func stage(session, target_root, kind, envelope, maximum, resume) {
+    let path := target_root + "/.citadel-" + kind + "-" + session["vault"]
+    let source := sha256(envelope)
+    mut plan := {}
+    if file_exists(path) {
+        if !resume { throw("snapshot staging already exists") }
+        directory(path, false)
+        plan = read_sealed(session, path, STAGE_PLAN, "stage")
+        if !is_dict(plan) || plan["format"] != BACKUP_FORMAT || plan["kind"] != kind ||
+            plan["vault"] != session["vault"] || plan["source_sha256"] != source ||
+            plan["max_bytes"] != maximum || !is_int(plan["created_ms"]) {
+            throw("staged snapshot does not match the current source or limits")
+        }
+        need_id(plan["id"])
+    } else {
+        if resume { throw("no staged snapshot is available") }
+        new_directory(path)
+        plan = {"format": BACKUP_FORMAT, "kind": kind, "vault": session["vault"], "source_sha256": source,
+            "id": opaque_id(), "created_ms": current_timestamp(), "max_bytes": maximum}
+        write_sealed(session, path, STAGE_PLAN, "stage", plan, false)
+        sync_directory_beneath(target_root, ".")
+    }
+    if !file_exists(path + "/objects") { new_directory(path + "/objects") }
+    directory(path + "/objects", false)
+    if resume {
+        clear_snapshot_temporaries(path)
+        clear_snapshot_temporaries(path + "/objects")
+    }
+    return {"path": path, "plan": plan}
+}
+
+func without_backup_marker(catalog) {
+    mut live := {}
+    for field in keys(catalog) {
+        if field != "backup_manifest_id" { live[field] = catalog[field] }
+    }
+    return live
+}
+
+func open_snapshot_source(path, vault, request) {
+    let token := get_default(request, "recovery_token", "")
+    if token != "" { return unlock_recovery(path, vault, token) }
+    return unlock(path, vault, request["passphrase"])
+}
+
+func publish(session, target_root, kind, request, wrap) {
+    authority_check(session)
+    let vault := session["vault"]
+    let destination := target_root + "/" + vault
+    rpc("destination-absent " + encode_base64(destination))
+    let resume := get_default(request, "resume", false)
+    if !is_bool(resume) { throw("invalid snapshot resume flag") }
     let envelope := read_file_beneath(session["path"], "vault.json", 4000000)
-    let reopened := unlock(session["path"], session["vault"], passphrase)
-    if reopened["catalog"] != session["catalog"] { throw("source changed during snapshot") }
-    write_file_atomic_beneath(target, "vault.json", envelope, false)
-    sync_directory_beneath(target, ".")
-    return {"vault": session["vault"], "path": target}
+    let reopened := open_snapshot_source(session["path"], vault, request)
+    if reopened["catalog"] != session["catalog"] || reopened["wrap"] != session["wrap"] ||
+        read_file_beneath(session["path"], "vault.json", 4000000) != envelope {
+        throw("snapshot source catalog changed")
+    }
+    let maximum := bounded_bytes(request)
+    let contents := inventory(session, maximum)
+    let transfer := stage(session, target_root, kind, envelope, maximum, resume)
+    let path := transfer["path"]
+    let plan := transfer["plan"]
+    let ledger := verify_ledger(session)
+    matching_rows(session, path, contents)
+    if read_file_beneath(session["path"], "vault.json", 4000000) != envelope {
+        throw("snapshot source catalog changed")
+    }
+    let staging_session := merge(session, {"path": path})
+    if kind == "backup" {
+        let catalog := merge(session["catalog"], {"backup_manifest_id": plan["id"]})
+        save(staging_session, catalog, wrap, true)
+        let catalog_receipt := sha256_file_beneath(path, "vault.json", 4000000)
+        let manifest := {"format": BACKUP_FORMAT, "id": plan["id"], "vault": vault, "created_ms": plan["created_ms"],
+            "vault_format": catalog["version"], "catalog": catalog_receipt, "ledger": ledger,
+            "objects": contents["inventory"], "ciphertext_bytes": contents["ciphertext_bytes"]}
+        write_sealed(session, path, MANIFEST, "manifest", manifest, true)
+    } else {
+        save(staging_session, without_backup_marker(session["catalog"]), wrap, true)
+    }
+    with_protection_lock(session["root"], func() {
+        authority_check(session)
+        return rpc("snapshot-publish " + encode_base64(target_root) + " " + kind + " " + vault)
+    })
+    return {"vault": vault, "path": destination, "snapshot_id": plan["id"],
+        "ciphertext_bytes": contents["ciphertext_bytes"]}
+}
+
+func snapshot(session, target_root, kind, request, wrap) {
+    directory(target_root, false)
+    rpc("snapshot-separate " + encode_base64(target_root) + " " + encode_base64(session["path"]))
+    let lock := file_lock(target_root + "/.citadel-transfer-" + session["vault"] + ".lock", 10000)
+    try {
+        let result := publish(session, target_root, kind, request, wrap)
+        file_unlock(lock)
+        return result
+    } except err {
+        file_unlock(lock)
+        throw(err)
+    }
 }
 
 export func backup(session, request) {
-    verify_ledger(session)
-    return snapshot(session, request["destination"], request["passphrase"])
+    return snapshot(session, request["destination"], "backup", request, session["wrap"])
 }
 
-export func recover(root, request, restore) {
+func verify_snapshot(session, request) {
+    authority_check(session)
+    let catalog := session["catalog"]
+    let path := session["path"]
+    let id := get_default(catalog, "backup_manifest_id", "")
+    if id == "" {
+        let entries := list_dir_page(path, "", 1000, ".json")
+        if entries["truncated"] || contains(entries["entries"], MANIFEST) { throw("invalid snapshot format marker") }
+        return merge(verify_contents(session), {"backup_format": "legacy-unmanifested", "health": "unversioned"})
+    }
+    need_id(id)
+    let manifest := read_sealed(session, path, MANIFEST, "manifest")
+    let contents := inventory(session, bounded_bytes(request))
+    let result := verify_contents(session)
+    let catalog_receipt := sha256_file_beneath(path, "vault.json", 4000000)
+    if !is_dict(manifest) || manifest["format"] != BACKUP_FORMAT || manifest["id"] != id ||
+        manifest["vault"] != session["vault"] || manifest["vault_format"] != catalog["version"] ||
+        manifest["catalog"] != catalog_receipt || manifest["ledger"] != result["ledger"] ||
+        manifest["objects"] != contents["inventory"] || manifest["ciphertext_bytes"] != contents["ciphertext_bytes"] ||
+        len(result["unreferenced_ciphertext"]) != 0 || len(result["retired_ciphertext_present"]) != 0 ||
+        !is_int(manifest["created_ms"]) || manifest["created_ms"] < 1 {
+        throw("snapshot manifest does not match authenticated contents")
+    }
+    let maximum_age := get_default(request, "max_age_ms", 0)
+    if !is_int(maximum_age) || maximum_age < 0 || maximum_age > 315360000000 { throw("invalid backup health age") }
+    mut health := "verified"
+    if maximum_age > 0 && current_timestamp() - manifest["created_ms"] > maximum_age { health = "stale" }
+    return merge(result, {"backup_format": BACKUP_FORMAT, "backup_id": id, "health": health,
+        "created_ms": manifest["created_ms"], "ciphertext_bytes": contents["ciphertext_bytes"]})
+}
+
+export func recover(root, request, command, epoch) {
     let vault := need_id(request["vault"])
     let source := request["source"]
     directory(source, false)
@@ -73,9 +291,32 @@ export func recover(root, request, restore) {
     directory(path + "/objects", false)
     let lock := file_lock(path + "/.lock", 10000)
     try {
-        let session := unlock(path, vault, request["passphrase"])
-        mut result := verify_contents(session)
-        if restore { result = merge(result, snapshot(session, root, request["passphrase"])) }
+        let token := get_default(request, "recovery_token", "")
+        let session := merge(open_snapshot_source(path, vault, request), {"root": root, "epoch": epoch})
+        mut result := verify_snapshot(session, request)
+        if has_key(request, "checkpoint") == 1 {
+            result = merge(result, {"anchor": verify_anchor(session, request["checkpoint"], request["trusted_public_key"])})
+        }
+        if command == "backup-restore" || command == "backup-rehearse" {
+            mut destination := root
+            if command == "backup-rehearse" {
+                destination = request["destination"]
+                directory(destination, false)
+                rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(root))
+            }
+            mut wrap := session["wrap"]
+            if token != "" {
+                if request["confirmed"] != true { throw("token restoration requires confirmation") }
+                wrap = rewrap(session, request["new_passphrase"])
+            }
+            result = merge(result, snapshot(session, destination, "restore", request, wrap))
+            if command == "backup-rehearse" {
+                mut opened := {}
+                if token != "" { opened = unlock(result["path"], vault, request["new_passphrase"]) }
+                else { opened = unlock(result["path"], vault, request["passphrase"]) }
+                result = merge(result, {"rehearsed": true, "restored_verification": verify_contents(opened)})
+            }
+        }
         file_unlock(lock)
         return result
     } except err {

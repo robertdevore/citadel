@@ -704,8 +704,8 @@ export func execute_as(request, surface, channel) {
     let epoch := state["session_epoch"]
     if command != "vault-unlock" && vault_is_locked(state, vault) { throw("vault is in lockdown") }
     if get_default(request, "required_session_epoch", epoch) != epoch { throw("vault authorization ended") }
-    if command == "backup-verify" || command == "backup-restore" {
-        let result := recover(root, request, command == "backup-restore")
+    if contains(["backup-verify", "backup-health", "backup-restore", "backup-rehearse"], command) {
+        let result := recover(root, request, command, epoch)
         require_vault_open(root, vault, epoch)
         return result
     }
@@ -723,6 +723,7 @@ export func execute_as(request, surface, channel) {
         if command == "recovery-reset" {
             if request["confirmed"] != true { throw("recovery reset requires explicit confirmation") }
             let session := unlock_recovery(path, vault, request["recovery_token"])
+            if has_key(session["catalog"], "backup_manifest_id") == 1 { throw("restore the backup before resetting credentials") }
             let wrap := rewrap(session, request["new_passphrase"])
             let catalog := append_event(session, session["catalog"], command, "", vault)
             save(session, catalog, wrap, true)
@@ -731,6 +732,7 @@ export func execute_as(request, surface, channel) {
             return {"vault": vault, "rewrapped": true, "recovery_enabled": false}
         }
         let session := merge(unlock(path, vault, request["passphrase"]), {"root": root, "epoch": epoch})
+        if has_key(session["catalog"], "backup_manifest_id") == 1 { throw("use the backup verification or restore operation") }
         if command == "vault-unlock" {
             protection_transition(root, command, merge(request, {"session_epoch": epoch}))
             require_vault_open(root, vault, epoch)
