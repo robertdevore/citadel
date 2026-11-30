@@ -4,6 +4,7 @@
 #include <libproc.h>
 #include <poll.h>
 #include <signal.h>
+#include <spawn.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -18,13 +19,22 @@ static int allowed(const struct job_spec *spec) {
     return spec->continue_running == NULL || spec->continue_running(spec->context);
 }
 
-static void launch_worker(int input, int output, const struct job_spec *spec) {
-    int descriptors = getdtablesize();
-    if (dup2(input, STDIN_FILENO) < 0 || dup2(output, STDOUT_FILENO) < 0) _exit(2);
-    close(STDERR_FILENO);
-    for (int fd = 3; fd < descriptors; ++fd) close(fd);
-    execve(spec->program, spec->argv, spec->environment);
-    _exit(2);
+static int launch_worker(pid_t *pid, int input, int output, const struct job_spec *spec) {
+    posix_spawn_file_actions_t actions;
+    posix_spawnattr_t attributes;
+    if (posix_spawn_file_actions_init(&actions) != 0) return 0;
+    if (posix_spawnattr_init(&attributes) != 0) {
+        posix_spawn_file_actions_destroy(&actions);
+        return 0;
+    }
+    int started = posix_spawnattr_setflags(&attributes, POSIX_SPAWN_CLOEXEC_DEFAULT) == 0 &&
+        posix_spawn_file_actions_adddup2(&actions, input, STDIN_FILENO) == 0 &&
+        posix_spawn_file_actions_adddup2(&actions, output, STDOUT_FILENO) == 0 &&
+        posix_spawn_file_actions_addclose(&actions, STDERR_FILENO) == 0 &&
+        posix_spawn(pid, spec->program, &actions, &attributes, spec->argv, spec->environment) == 0;
+    posix_spawn_file_actions_destroy(&actions);
+    posix_spawnattr_destroy(&attributes);
+    return started;
 }
 
 enum job_status run_job(const struct job_spec *spec, const unsigned char *data, size_t length,
@@ -38,11 +48,11 @@ enum job_status run_job(const struct job_spec *spec, const unsigned char *data, 
         close(input[1]);
         return JOB_FAILED;
     }
-    pid_t pid = fork();
-    if (pid == 0) launch_worker(input[0], result[1], spec);
+    pid_t pid;
+    int started = launch_worker(&pid, input[0], result[1], spec);
     close(input[0]);
     close(result[1]);
-    if (pid < 0) {
+    if (!started) {
         close(input[1]);
         close(result[0]);
         return JOB_FAILED;

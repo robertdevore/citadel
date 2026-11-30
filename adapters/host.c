@@ -1,6 +1,7 @@
 #include "crypto.h"
 #include "job.h"
 #include "office.h"
+#include "research.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -182,13 +183,13 @@ static int remove_snapshot_temporary(const char *directory, const char *name, FI
     return unlink_owned_file(directory, name, reply);
 }
 
-struct model_lease {
+struct protection_lease {
     const char *path;
     unsigned char expected[crypto_hash_sha256_BYTES];
 };
 
-static int model_lease_valid(void *context) {
-    const struct model_lease *lease = context;
+static int protection_lease_valid(void *context) {
+    const struct protection_lease *lease = context;
     if (interrupted) return 0;
     int fd = open(lease->path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0 && errno != ENOENT) return 0;
@@ -219,7 +220,7 @@ static int model_lease_valid(void *context) {
 
 static int model_job(const char *script, const char *protection, const char *expected,
                      const char *encoded, FILE *reply) {
-    struct model_lease lease = {.path = protection};
+    struct protection_lease lease = {.path = protection};
     if (strlen(expected) != 2 * sizeof lease.expected ||
         sodium_hex2bin(lease.expected, sizeof lease.expected, expected, strlen(expected),
                        NULL, NULL, NULL) != 0) return 0;
@@ -233,7 +234,7 @@ static int model_job(const char *script, const char *protection, const char *exp
         char *const environment[] = {"KUJO_ALLOW_PRIVATE_NETWORK_DESTINATIONS=1",
             "NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1", NULL};
         const struct job_spec job = {runtime_path, argv, environment, 122000,
-            256U * 1024U * 1024U, model_lease_valid, &lease};
+            256U * 1024U * 1024U, protection_lease_valid, &lease};
         status = run_job(&job, (const unsigned char *)data, length, output, 65536, &used);
     }
     if (status == JOB_CANCELED) fputs("OK canceled\n", reply);
@@ -243,6 +244,33 @@ static int model_job(const char *script, const char *protection, const char *exp
         fputc('\n', reply);
     }
     if (data != NULL) { sodium_memzero(data, length); free(data); }
+    if (output != NULL) { sodium_memzero(output, used); free(output); }
+    return status != JOB_FAILED;
+}
+
+static int research_job(const char *protection, const char *expected, const char *encoded, FILE *reply) {
+    struct protection_lease lease = {.path = protection};
+    if (strlen(expected) != 2 * sizeof lease.expected ||
+        sodium_hex2bin(lease.expected, sizeof lease.expected, expected, strlen(expected),
+                       NULL, NULL, NULL) != 0) return 0;
+    size_t length = 0, used = 0;
+    char *url = decode_field(encoded, RESEARCH_URL_LIMIT, &length);
+    unsigned char *output = malloc(RESEARCH_REPLY_LIMIT);
+    enum job_status status = JOB_FAILED;
+    if (url != NULL && output != NULL && strlen(url) == length && research_validate_url(url)) {
+        char *const argv[] = {(char *)program_path, "--research-worker", NULL};
+        char *const environment[] = {NULL};
+        const struct job_spec job = {program_path, argv, environment, 9500,
+            128U * 1024U * 1024U, protection_lease_valid, &lease};
+        status = run_job(&job, (const unsigned char *)url, length, output, RESEARCH_REPLY_LIMIT, &used);
+    }
+    if (status == JOB_CANCELED) fputs("OK canceled\n", reply);
+    if (status == JOB_OK) {
+        fputs("OK ", reply);
+        fwrite(output, 1, used, reply);
+        fputc('\n', reply);
+    }
+    if (url != NULL) { sodium_memzero(url, length); free(url); }
     if (output != NULL) { sodium_memzero(output, used); free(output); }
     return status != JOB_FAILED;
 }
@@ -266,9 +294,11 @@ static int rpc(char *line, FILE *reply) {
         return verify_checkpoint(fields[1], fields[2], fields[3], reply);
     }
     if (count == 2 && strcmp(op, "courier-public") == 0) return courier_public(fields[1], reply);
-    if (count == 2 && strcmp(op, "courier-binary-digest") == 0) {
+    if (count == 2 && (strcmp(op, "courier-binary-digest") == 0 ||
+                       strcmp(op, "research-binary-digest") == 0)) {
         size_t size = 0;
-        char *bytes = decode_field(fields[1], 49152, &size);
+        size_t limit = strcmp(op, "research-binary-digest") == 0 ? RESEARCH_CONTENT_LIMIT : 49152;
+        char *bytes = decode_field(fields[1], limit, &size);
         if (bytes == NULL || size == 0) { free(bytes); return 0; }
         unsigned char digest[crypto_hash_sha256_BYTES];
         char hex[2 * sizeof digest + 1];
@@ -297,6 +327,20 @@ static int rpc(char *line, FILE *reply) {
         return private_directory(fields[2], fields[1], reply);
     }
     if (count == 3 && strcmp(op, "retire-object") == 0) return retire_object(fields[1], fields[2], reply);
+    if (count == 2 && strcmp(op, "research-validate-url") == 0) {
+        size_t size = 0;
+        char *url = decode_field(fields[1], RESEARCH_URL_LIMIT, &size);
+        int ok = url != NULL && strlen(url) == size && research_validate_url(url);
+        free(url);
+        if (ok) fputs("OK valid\n", reply);
+        return ok;
+    }
+    if (count == 4 && strcmp(op, "research-job") == 0) {
+        char *control = decode_absolute_path(fields[1]);
+        int ok = control != NULL && research_job(control, fields[2], fields[3], reply);
+        free(control);
+        return ok;
+    }
     if (count == 5 && strcmp(op, "model-job") == 0) {
         char *script = decode_absolute_path(fields[1]);
         char *control = decode_absolute_path(fields[2]);
@@ -379,6 +423,9 @@ int main(int argc, char **argv) {
     program_path = argv[0];
     if (argc == 3 && strcmp(argv[1], "--office-worker") == 0) {
         return sodium_init() < 0 ? 2 : office_worker_main(argv[2]);
+    }
+    if (argc == 2 && strcmp(argv[1], "--research-worker") == 0) {
+        return sodium_init() < 0 ? 2 : research_worker();
     }
     if (argc < 3 || sodium_init() < 0) return 1;
     runtime_path = argv[1];
