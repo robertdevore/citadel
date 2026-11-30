@@ -8,3 +8,5 @@ python3 tests/integration.py
 python3 tests/workstation.py
 node --check ui/app.js
 node --check ui/dashboard.js
+node --check ui/visualization.js
+node --check ui/board.js

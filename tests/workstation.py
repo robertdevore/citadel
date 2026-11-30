@@ -260,6 +260,127 @@ class WorkstationTests(unittest.TestCase):
         call("compartment-lock", compartment=selected)
         self.assertEqual(self.post({**protected, "expected_revision": 1}, **bearer)[0], 400)
 
+    def test_visualization_data_and_board_relationship_provenance(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic board and visualization passphrase"}
+
+        def call(operation, expected=200, **fields):
+            body = {"operation": operation, **access, **fields}
+            status, _, response = self.post(body, **bearer)
+            self.assertEqual(status, expected, response)
+            return json.loads(response).get("result")
+
+        access["vault"] = call("vault-create", name="Visualization fixture")["vault"]
+        scope = call("compartment-create", name="Visualizations", classification=0)["id"]
+        other = call("compartment-create", name="Private records", classification=1)["id"]
+        first = call("import-text", compartment=scope, title="Supporting source", source="Fixture reported yes")["id"]
+        second = call("import-text", compartment=scope, title="Contradicting source", source="Fixture reported no")["id"]
+        outside = call("import-text", compartment=other, title="Excluded source", source="Outside payload")["id"]
+
+        def record(kind, title, **fields):
+            return call("record-add", compartment=scope, kind=kind, title=title, **fields)["id"]
+
+        left = record("entity", "Sample alpha")
+        right = record("entity", "Sample beta")
+        relation = record("relationship", "Sample association", refs=[left, right],
+                          details={"from": left, "to": right, "relation": "observed together"})
+        claim = record("claim", "Sample disagreement",
+                       details={"support": [first], "contradiction": [second], "confidence": "medium"})
+        event = record("event", "Sample observation", refs=[first], details={"date": "2026-11-29"})
+        mission = record("mission", "Review source checks", refs=[first, second])
+        note = record("note", "Original note")
+        revision = call("record-revise", compartment=scope, id=note, title="Amended note")["id"]
+
+        def data(dataset, **fields):
+            return call("visualization", compartment=scope, dataset=dataset, **fields)
+
+        self.assertEqual({row["id"] for row in data("relationships")["nodes"]}, {left, right})
+        self.assertEqual(data("relationships")["edges"][0]["record"]["id"], relation)
+        self.assertEqual(data("relationships", record=left)["edges"][0]["to"], right)
+        self.assertTrue(any(edge["from"] == claim and edge["to"] == first for edge in data("lineage")["edges"]))
+        self.assertTrue(any(edge["from"] == first and edge["to"] == claim for edge in data("information-flow")["edges"]))
+        self.assertEqual([(edge["from"], edge["to"]) for edge in data("versions")["edges"]], [(revision, note)])
+        [reading] = data("corroboration")["rows"]
+        self.assertEqual((reading["supporting"], reading["contradicting"], reading["shared"]), (1, 1, 0))
+        self.assertEqual(data("contradictions")["rows"][0]["id"], claim)
+        [confidence] = data("confidence")["rows"]
+        self.assertEqual((confidence["label"], confidence["value"], confidence["sources"][0]["id"]), ("medium", 1, claim))
+        [acquisition] = data("sources")["rows"]
+        self.assertEqual((acquisition["label"], acquisition["value"]), ("pasted-text", 2))
+        self.assertEqual({item["id"] for item in acquisition["sources"]}, {first, second})
+        self.assertEqual(data("documents")["rows"][0]["value"], 2)
+        self.assertEqual(data("storage")["rows"][0]["value"], len("Fixture reported yesFixture reported no"))
+        self.assertEqual(sum(row["value"] for row in data("classification")["rows"]), 10)
+        self.assertEqual(data("timeline")["rows"][0]["id"], event)
+        self.assertEqual(data("timeline")["rows"][0]["source_count"], 1)
+        self.assertEqual(data("missions")["rows"][0]["id"], mission)
+        self.assertEqual(data("missions")["rows"][0]["sources"], 2)
+        self.assertEqual(data("workflows")["rows"], [])
+        self.assertEqual(data("authorizations")["rows"], [])
+        data("lineage", record=outside, expected=400)
+        data("unexpected", expected=400)
+
+        def cli(operation, compartment=scope, **fields):
+            body = {"operation": operation, **access, "compartment": compartment, **fields}
+            response = subprocess.run([REPO / "citadel", "request"], text=True, capture_output=True,
+                                      input=json.dumps(body) + "\n",
+                                      env={**os.environ, "CITADEL_HOME": self.tmp.name})
+            self.assertEqual(response.returncode, 0, response.stdout + response.stderr)
+            return json.loads(response.stdout)["result"]
+
+        ticket = cli("export-propose", id=first, destination="local-stdout")
+        cli("export-approve", id=ticket["id"], sha256=ticket["sha256"], destination="local-stdout")
+        cli("export-propose", compartment=other, id=outside, destination="local-stdout")
+        self.assertEqual([row["label"] for row in data("authorizations")["rows"]], ["export.consume", "export.propose"])
+        job = cli("automation-create", name="Index check fixture", workflow="index-verify",
+                  interval_ms=60000, start_ms=int(time.time() * 1000), enabled=True, confirmed=True)
+        run = cli("automation-run", id=job["id"], confirmed=True)
+        execution = data("workflows")["rows"][0]
+        self.assertEqual((execution["label"], execution["detail"], execution["at_ms"]),
+                         ("Index check fixture", "completed", run["receipt"]["finished_ms"]))
+        cli("mission-brief", id=mission, title="Generated mission result")
+        self.assertEqual(data("missions")["rows"][0]["briefings"], 1)
+
+        initial = call("import-text", compartment=scope, title="Restricted parent", source="Before edit", classification=2)
+        updated = call("import-text", compartment=scope, title="Revised original", source="After edit", classification=0,
+                       previous_revision=initial["id"])
+        proof = call("inspect", compartment=scope, id=updated["id"], include_model=True)
+        self.assertEqual(proof["classification"], 2)
+        self.assertEqual(proof["model"]["revision"]["previous_version_id"], initial["id"])
+        self.assertEqual(proof["model"]["revision"]["ordinal"], 2)
+        self.assertEqual(call("inspect", compartment=scope, id=initial["id"])["body"], "Before edit")
+        self.assertEqual([(edge["from"], edge["to"]) for edge in data("versions", record=updated["id"])["edges"]],
+                         [(updated["id"], initial["id"])])
+        call("import-text", compartment=scope, title="Invalid parent", source="Outside revision",
+             previous_revision=outside, expected=400)
+
+        origin, target = "a" * 24, "b" * 24
+        cards = [{"id": origin, "kind": "claim", "record": claim, "label": "Hypothesis under review", "x": 1, "y": 2},
+                 {"id": target, "kind": "evidence", "record": first, "label": "Supporting exhibit", "x": 30, "y": 10}]
+        fields = {"compartment": scope, "action": "save", "expected_revision": 0,
+                  "name": "Scoped evidence board", "cards": cards,
+                  "links": [{"from": origin, "to": target, "label": "Reviewer comparison"}]}
+        call("board-save", **{**fields, "cards": [cards[0], {**cards[1], "record": outside}]}, expected=400)
+        call("board-save", **{**fields, "cards": [cards[0], {**cards[1], "x": 81}]}, expected=400)
+        saved = call("board-save", **fields)
+        board_id = saved["id"]
+        self.assertEqual(saved["evidence_links"], [{"from": origin, "to": target, "label": "Cites original"}])
+        self.assertEqual(saved["links"], fields["links"])
+        self.assertEqual(call("board-read", compartment=scope, id=board_id), saved)
+        self.assertEqual(call("boards", compartment=other)["boards"], [])
+        call("board-read", compartment=other, id=board_id, expected=400)
+        call("board-save", **fields, id=board_id, expected=400)
+        verified = call("board-verify-link", compartment=scope, id=board_id, **{"from": origin, "to": target})
+        self.assertTrue(verified["original_verified"])
+        call("board-verify-link", compartment=scope, id=board_id, expected=400, **{"from": target, "to": origin})
+        call("compartment-lock", compartment=scope)
+        call("board-read", compartment=scope, id=board_id, expected=400)
+        call("compartment-unlock", compartment=scope)
+        call("board-save", compartment=scope, id=board_id, action="delete", expected_revision=0, expected=400)
+        deleted = call("board-save", compartment=scope, id=board_id, action="delete", expected_revision=1)
+        self.assertEqual(deleted, {"boards": [], "revision": 2})
+        call("board-read", compartment=scope, id=board_id, expected=400)
+
     def test_terminal_rejects_shell_backup_and_cross_surface_approval(self):
         bearer = {"Authorization": "Bearer " + self.token}
         auth = {"passphrase": "synthetic terminal access passphrase"}
@@ -349,12 +470,12 @@ class WorkstationTests(unittest.TestCase):
             expect(page.get_by_role("heading", name="Recent records", exact=True)).to_be_visible()
             expect(page.get_by_text("Calibrated fixture", exact=True)).to_be_visible()
             expect(page.get_by_text("Unselected fixture", exact=True)).to_have_count(0)
-            expect(page.locator("nav button")).to_have_count(21)
+            expect(page.locator("nav button")).to_have_count(22)
             page.get_by_role("link", name="Skip to workspace").focus()
             page.keyboard.press("Enter")
             expect(page.locator("#view-title")).to_be_focused()
             for view in ("vaults", "compartments", "documents", "search", "analyst", "intelligence", "evidence",
-                         "graph", "timeline", "dossiers", "notebook", "missions", "firewall", "activity",
+                         "graph", "board", "timeline", "dossiers", "notebook", "missions", "firewall", "activity",
                          "automation", "terminal", "courier", "recovery", "diagnostics", "settings"):
                 nav = page.locator(f'nav button[data-view="{view}"]')
                 nav.focus()
@@ -381,6 +502,98 @@ class WorkstationTests(unittest.TestCase):
             for element in ("vault-title", "context-compartment", "scope", "context-provider", "results"):
                 expect(page.locator("#" + element)).to_be_empty()
             expect(page.get_by_role("link", name="Skip to workspace")).to_be_hidden()
+            browser.close()
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_visualizations_and_intelligence_board(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic visual workspace passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Board fixture")["vault"]
+        scope = call("compartment-create", name="Visual workspace", classification=0)["id"]
+        other = call("compartment-create", name="Separate workspace", classification=1)["id"]
+        source = call("import-text", compartment=scope, title="Board original", source="Original text")["id"]
+        claim = call("record-add", compartment=scope, kind="claim", title="Board claim",
+                     details={"support": [source]})["id"]
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.goto(self.url)
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.locator('nav button[data-view="graph"]').click()
+            dataset = page.get_by_label("Dataset", exact=True)
+            expect(page.get_by_text("No records for this dataset.")).to_be_visible()
+            dataset.select_option("lineage")
+            expect(page.locator(".network-picture")).to_be_visible()
+            expect(page.get_by_text("Board claim → Cited original → Board original")).to_be_visible()
+            page.get_by_label("Zoom", exact=True).select_option("1.5")
+            self.assertEqual(page.locator(".network-picture").evaluate("node => node.offsetWidth"), 1275)
+            query = page.get_by_label("Filter loaded data")
+            query.fill("No matching record")
+            expect(page.get_by_text("No loaded data matches the filter.")).to_be_visible()
+            query.fill("")
+            dataset.select_option("classification")
+            expect(page.locator(".visualization-output meter").first).to_be_visible()
+
+            page.locator('nav button[data-view="documents"]').click()
+            page.get_by_role("button", name="Board original", exact=True).click()
+            page.get_by_role("button", name="Import text version").click()
+            editor = page.locator("#editor")
+            editor.get_by_label("Title").fill("Edited original")
+            editor.get_by_label("Text", exact=True).fill("Updated document body")
+            editor.get_by_role("button", name="Save", exact=True).click()
+            expect(page.get_by_role("button", name="Edited original", exact=True)).to_be_visible()
+            page.locator('nav button[data-view="graph"]').click()
+            expect(page.get_by_text("No records for this dataset.")).to_be_visible()
+            dataset.select_option("versions")
+            page.get_by_role("button", name="Compare Edited original", exact=True).click()
+            comparison = page.locator(".revision-comparison")
+            expect(comparison.get_by_text("Original text", exact=True)).to_be_visible()
+            expect(comparison.get_by_text("Updated document body", exact=True)).to_be_visible()
+
+            page.locator('nav button[data-view="board"]').click()
+            page.get_by_label("Board name").fill("Review board")
+            page.get_by_label("Card type").select_option("claim")
+            page.get_by_label("Source record", exact=True).select_option(claim)
+            page.get_by_label("Card label").fill("Claim card")
+            page.get_by_role("button", name="Add card").click()
+            page.get_by_label("Card type").select_option("evidence")
+            page.get_by_label("Source record", exact=True).select_option(source)
+            page.get_by_label("Card label").fill("Evidence card")
+            page.get_by_role("button", name="Add card").click()
+            handle = page.get_by_role("button", name="Move Claim card", exact=True)
+            handle.focus()
+            page.keyboard.press("Shift+ArrowRight")
+            expect(handle).to_have_attribute("title", "Position 7, 4")
+            page.get_by_label("From card").select_option(label="Claim card")
+            page.get_by_label("To card").select_option(label="Evidence card")
+            page.get_by_label("Connection label").fill("Compare")
+            page.get_by_role("button", name="Connect cards").click()
+            page.get_by_role("button", name="Save board").click()
+            expect(page.get_by_text("Evidence citation", exact=True)).to_be_visible()
+            expect(page.get_by_text("Manual", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Verify cited original").click()
+            expect(page.get_by_text("Original verified", exact=True)).to_be_visible()
+            page.locator("#compartment").select_option(other)
+            selector = page.get_by_label("Saved boards")
+            expect(selector.locator("option")).to_have_count(1)
+            page.locator("#compartment").select_option(scope)
+            selector.select_option(label="Review board")
+            expect(handle).to_have_attribute("title", "Position 7, 4")
+            expect(page.get_by_text("Evidence citation", exact=True)).to_be_visible()
+            page.set_viewport_size({"width": 390, "height": 844})
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+            page.get_by_role("button", name="Lock", exact=True).click()
+            expect(page.locator("#results")).to_be_empty()
             browser.close()
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
