@@ -1,0 +1,22 @@
+{
+  "schema": "citadel-information-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "a27e0f8f3cb6b51e712e49eaab5d02cc8e749452",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "deterministic_cli_checks_passed": 40,
+  "vm_fixtures_passed": 3,
+  "local_api_checks_passed": 4,
+  "chrome_smoke": "passed",
+  "live_envelope_types_validated_against_schema": 23,
+  "immutable_revision_lineage_and_pagination": "passed",
+  "original_derived_and_interpretation_types": "passed",
+  "application_assigned_provenance_and_legacy_unknowns": "passed",
+  "scope_denial_and_administrative_field_omission": "passed",
+  "verified_backup_and_exchange_projections": "passed",
+  "prior_release_v1_catalog_projection": "passed",
+  "open": [
+    "workstation adoption of information views",
+    "independently authored artifact, source and evidence lifecycles"
+  ]
+}

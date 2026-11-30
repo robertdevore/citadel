@@ -62,6 +62,12 @@ The schema fixture rejects dangling and cross-scope references, an invalid class
 
 Physical disk quotas, automated retention, and an encrypted paged database for larger catalogs remain open. [Storage maintenance verification](../artifacts/storage-maintenance-verification.json)
 
+## Unified information model
+
+The CLI exposes all 23 versioned information types over the vault records and authenticated workflow, exchange, and backup receipts. Live synthetic examples of every type validated against the published envelope. The fixtures cover immutable lineage, provenance assigned by the writing operation, original and derived digests, scope denial, and protected administrative field omission. The compatibility script exercises the model on a vault created by the prior v1 client and verifies that missing historical metadata remains unknown.
+
+The workstation’s inspector still uses its existing views. Independently authored artifact, source, and evidence lifecycles remain open. [Information model verification](../artifacts/information-model-verification.json)
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.
