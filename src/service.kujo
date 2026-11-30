@@ -14,6 +14,7 @@ from storage_schema import check_growth, current_limits, live_usage, normalize_l
 from storage_maintenance import apply_deletion, deletion_review
 from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation
+from examination import document_examination, document_annotation, document_raster_preview
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from recovery import verify_contents, backup, recover
@@ -512,11 +513,24 @@ func scoped(session, request, command) {
     }
     if command == "inspect" {
         let record := record_for(compartment, request["id"])
+        if record["kind"] == "document" && get_default(request, "include_examination", false) == true {
+            let model := information_scoped(session, compartment, {"type": "document", "id": record["id"]}, "model-read")
+            return merge(record, {"model": model, "examination":
+                document_examination(compartment, record, model["revision"]["stable_id"])})
+        }
         if get_default(request, "include_model", false) == true {
             let fields := {"type": record["kind"], "id": record["id"]}
             return merge(record, {"model": information_scoped(session, compartment, fields, "model-read")})
         }
         return record
+    }
+    if command == "document-preview" { return document_raster_preview(session, compartment, request) }
+    if command == "document-annotate" {
+        let record := document_annotation(compartment, request)
+        return with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            return add_record(session, compartment, record)
+        })
     }
     if command == "search" {
         let budget := bounded_integer(request, "budget_ms", 4000, 100, 5000)

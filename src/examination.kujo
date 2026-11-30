@@ -1,0 +1,148 @@
+from intelligence import intelligence_record, record_for, summary
+from documents import verify_derivation
+from storage import check_object
+
+const GROUP_LIMIT := 24
+
+export func png_preview_available(document) {
+    return document["kind"] == "document" && get_default(document["details"], "document_type", "") == "png" &&
+        document["object"]["bytes"] <= 131072
+}
+
+func append_summary(groups, group, item) {
+    let items := get_default(groups, group, [])
+    if len(items) >= GROUP_LIMIT { return groups }
+    mut updated := groups
+    updated[group] = push(items, item)
+    return updated
+}
+
+func lineage_documents(records, root) {
+    mut children := {}
+    for id in sort(keys(records)) {
+        let item := records[id]
+        let parent := get_default(item, "previous_revision", "")
+        if item["kind"] == "document" && parent != "" {
+            children[parent] = push(get_default(children, parent, []), id)
+        }
+    }
+    mut queue := [root]
+    mut count := 0
+    mut seen := {}
+    while count < len(queue) && count < 121 {
+        let id := queue[count]
+        if has_key(seen, id) == 1 { throw("cyclic document versions") }
+        seen[id] = true
+        for next in get_default(children, id, []) { queue = push(queue, next) }
+        count += 1
+    }
+    let versions := slice(queue, 0, min(120, len(queue)))
+    return {"records": map(versions, func(id) {
+        return merge(summary(records[id]), {"previous": get_default(records[id], "previous_revision", "")})
+    }), "bounded": len(queue) > len(versions)}
+}
+
+func evidence_terms(body) {
+    mut claims := []
+    mut entities := []
+    mut line := 0
+    mut observed := {}
+    for raw in split(substring(body, 0, min(len(body), 16384)), "\n") {
+        line += 1
+        let value := trim(raw)
+        let normalized := lower(value)
+        if starts_with(normalized, "entity:") && len(entities) < GROUP_LIMIT && len(value) > 7 {
+            entities = push(entities, {"text": trim(substring(value, 7, min(len(value), 247))),
+                "line": line, "rule": "explicit"})
+            continue
+        }
+        if starts_with(normalized, "claim:") && len(claims) < GROUP_LIMIT && len(value) > 6 {
+            claims = push(claims, {"text": trim(substring(value, 6, min(len(value), 246))),
+                "line": line, "rule": "explicit"})
+            continue
+        }
+        if len(value) < 6 || len(value) > 240 || regex_match(value, "[<>\t]") { continue }
+        if len(claims) < GROUP_LIMIT && ends_with(value, ".") &&
+            regex_match(normalized, "\\b(reported|recorded|observed|measured|stated|found|showed|confirmed)\\b") {
+            claims = push(claims, {"text": value, "line": line, "rule": "verbatim-candidate"})
+        }
+        if len(entities) < GROUP_LIMIT {
+            for name in regex_find_all(value, "\\b\\p{Lu}\\p{L}+(?:[ ]+\\p{Lu}\\p{L}+){1,3}\\b") {
+                if len(entities) >= GROUP_LIMIT { break }
+                if has_key(observed, lower(name)) == 1 { continue }
+                observed[lower(name)] = true
+                entities = push(entities, {"text": name, "line": line, "rule": "name-candidate"})
+            }
+        }
+    }
+    let bounded := len(body) > 16384 || len(claims) == GROUP_LIMIT || len(entities) == GROUP_LIMIT
+    return {"method": "verbatim-evidence-terms/v1", "entities": entities, "claims": claims, "bounded": bounded}
+}
+
+export func document_examination(scope, document, root) {
+    verify_derivation(document)
+    let records := scope["records"]
+    let id := document["id"]
+    let digest := document["object"]["sha256"]
+    let details := document["details"]
+    mut groups := {}
+    mut cited := {}
+    for source in document["refs"] {
+        if records[source]["kind"] == "document" { cited[source] = true }
+    }
+    for item_id in sort(keys(records)) {
+        if item_id == id { continue }
+        let item := records[item_id]
+        let kind := item["kind"]
+        if kind == "document" && (item["object"]["sha256"] == digest || contains(item["refs"], id) || has_key(cited, item_id) == 1) {
+            groups = append_summary(groups, "documents", summary(item))
+        }
+        if !contains(item["refs"], id) { continue }
+        if kind == "entity" { groups = append_summary(groups, "entities", summary(item)) }
+        if contains(["claim", "hypothesis"], kind) { groups = append_summary(groups, "claims", summary(item)) }
+        if kind == "finding" { groups = append_summary(groups, "findings", summary(item)) }
+        if kind == "note" && get_default(item, "information_origin", "") == "operator-document-annotation" {
+            let location := item["details"]["annotation"]
+            groups = append_summary(groups, "annotations", merge(summary(item), {"location": location}))
+        }
+        for source in item["refs"] {
+            if source != id && records[source]["kind"] == "document" { cited[source] = true }
+        }
+    }
+    for source in sort(keys(cited)) { groups = append_summary(groups, "evidence", summary(records[source])) }
+    return {"metadata": {"format": get_default(details, "document_type", "unknown"),
+        "source_label": get_default(details, "source_label", document["title"]),
+        "acquisition": get_default(details, "acquisition", "unknown"), "tags": get_default(details, "tags", [])},
+        "groups": groups, "versions": lineage_documents(records, root), "extracted": evidence_terms(document["body"]),
+        "png_preview": png_preview_available(document)}
+}
+
+export func document_annotation(scope, request) {
+    let document := record_for(scope, request["id"])
+    if document["kind"] != "document" { throw("annotation requires a document") }
+    verify_derivation(document)
+    let body := document["body"]
+    let start := get_default(request, "start", null)
+    let end := get_default(request, "end", null)
+    let note := request["body"]
+    if !is_string(note) || trim(note) == "" || byte_length(note) > 8192 { throw("invalid annotation body") }
+    mut annotation := {"document": document["id"]}
+    if start != null || end != null {
+        if !is_int(start) || !is_int(end) || start < 0 || end <= start || end > len(body) || end - start > 1024 {
+            throw("invalid annotation selection")
+        }
+        let text := substring(body, start, end)
+        annotation = merge(annotation, {"start": start, "end": end, "quote": text, "quote_sha256": sha256(text)})
+    }
+    let record := intelligence_record(scope, {"kind": "note", "title": request["title"], "body": note,
+        "classification": document["classification"], "refs": [document["id"]], "details": {"annotation": annotation}})
+    return merge(record, {"information_origin": "operator-document-annotation"})
+}
+
+export func document_raster_preview(session, scope, request) {
+    let document := record_for(scope, request["id"])
+    if !png_preview_available(document) { throw("raster preview unavailable") }
+    let result := check_object(session, scope, document["object"], true)
+    if !starts_with(result["encoded"], "iVBORw0KGgoAAAANSUhEUg") { throw("invalid PNG preview signature") }
+    return {"type": "image/png", "encoded": result["encoded"]}
+}

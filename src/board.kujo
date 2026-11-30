@@ -1,5 +1,6 @@
 from storage import need_id, opaque_id, label
 from intelligence import record_for, summary
+from examination import png_preview_available
 
 const CARD_KINDS := {
     "document": ["document"], "note": ["note"], "evidence": ["document"],
@@ -92,6 +93,9 @@ export func board_read(scope, id) {
         mut reference := null
         if source != "" && has_key(records, source) == 1 {
             reference = summary(records[source])
+            if card["kind"] == "image" {
+                reference = merge(reference, {"png_preview": png_preview_available(records[source])})
+            }
             available[card["id"]] = records[source]
         }
         cards = push(cards, merge(card, {"source": reference}))
