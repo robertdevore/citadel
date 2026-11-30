@@ -167,13 +167,24 @@ nav button[aria-current="page"] { border-color: #5a8276; background: #182a28; co
 .view-filter { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; margin-bottom: var(--gap); }
 mark { background: var(--accent); color: #122620; border-radius: .12em; }
 .actions { display: flex; flex-wrap: wrap; gap: .45rem; justify-content: flex-end; }
-.dashboard { display: grid; gap: var(--gap); }
+.dashboard-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-bottom: var(--gap); }
+.dashboard-toolbar select { max-width: 100%; }
+.dashboard-toolbar .actions { margin-left: auto; }
+.dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--gap); }
+.dashboard-grid > [data-width="full"] { grid-column: 1 / -1; }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin: 0; }
+.metrics[data-width="half"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .metric { margin: 0; padding: calc(var(--cell-pad) + .23rem); background: var(--panel); border: 1px solid var(--border); border-radius: 5px; }
 .metric dt { overflow-wrap: anywhere; }
 .metric dd { margin: .25rem 0 0; font-size: clamp(1.25rem, 2.3vw, 2.2rem); line-height: 1.25; font-weight: 600; }
 .metric dd[data-emphasis="true"] { color: var(--signal); }
-.dashboard-detail { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: var(--gap); }
+.compare-form { margin-top: .75rem; }
+.compare-form button { justify-self: start; }
+.compare-fields, .comparison-output { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.compare-fields label, .compare-fields select { display: block; width: 100%; }
+.comparison-output article { margin-top: .75rem; padding: .6rem; background: var(--base); border-radius: 4px; }
+.comparison-output h3 { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
+.comparison-output p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .section-panel { min-width: 0; }
 .section-panel h2 { padding-bottom: .6rem; border-bottom: 1px solid var(--border); }
 .section-panel > :last-child { margin-bottom: 0; }
@@ -217,6 +228,14 @@ mark { background: var(--accent); color: #122620; border-radius: .12em; }
 }
 dialog { color: var(--ink); width: min(38rem, calc(100vw - 2rem)); }
 dialog::backdrop { background: #000b; }
+#layout-editor { width: min(44rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); }
+.layout-choices { margin: .2rem 0; padding: .35rem; list-style: none; max-height: 45dvh; overflow: auto; }
+.layout-choice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) auto auto; align-items: center; gap: .35rem; padding: .35rem 0; border-bottom: 1px solid var(--border); }
+.layout-show { display: flex; gap: .4rem; align-items: center; color: var(--ink); overflow-wrap: anywhere; }
+.layout-show input { flex: 0 0 auto; margin: 0; min-height: 0; width: 1rem; height: 1rem; accent-color: var(--accent); }
+.layout-choice button { padding-inline: .65rem; }
+.layout-error { margin: 0; color: var(--danger); }
+.layout-error:empty { margin-top: -.6rem; }
 #record-kind label, #record-kind select { display: block; width: 100%; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 body[data-motion="reduced"] nav button { transition: none; }
@@ -225,7 +244,7 @@ body[data-motion="reduced"] nav button { transition: none; }
   .context-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: .5rem; }
 }
 @media (max-width: 760px) {
-  .access, .workstation, .dashboard-detail { grid-template-columns: 1fr; }
+  .access, .workstation, .dashboard-grid { grid-template-columns: 1fr; }
   .access { padding: 2rem 1rem; min-height: auto; }
   .sidebar { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--border); }
   .nav-toggle { display: block; margin-top: var(--gap); }
@@ -242,4 +261,8 @@ body[data-motion="reduced"] nav button { transition: none; }
   .search { grid-template-columns: minmax(0, 1fr) auto; }
   .search input { grid-column: 1 / -1; }
   .terminal-review dl { grid-template-columns: 1fr; }
+  .dashboard-toolbar .actions { justify-content: flex-start; margin-left: 0; width: 100%; }
+  .compare-fields, .comparison-output { grid-template-columns: 1fr; }
+  .layout-choice { grid-template-columns: minmax(0, 1fr) minmax(0, 6rem) auto auto; }
+  .layout-choice select, .layout-choice button { padding-inline: .32rem; }
 }

@@ -16,11 +16,16 @@ Use Vaults to switch credentials and Compartments to select or lock a scope. The
 
 Settings applies compact or comfortable spacing and supports system or reduced motion. Only these display preferences persist in browser storage. Use the skip link or keyboard-activated navigation to move focus into the workspace. At narrow widths the Modules button opens navigation. Locking clears the protected panels and status text. Lock down vault is available from the top bar.
 
+Each compartment starts with the Operations workspace. The layout picker also offers Research, Analyst, Intelligence Board, Vault Management, Security, Mission Control, and Minimal. Use **Edit layout** to show or hide panels, reorder them, set half or full widths, and save a named layout. Both widths use the full available column on small screens. Each compartment can save eight layouts. **Restore default layout** selects Operations. Saved layouts remain available in the picker until deleted. Active and named layouts are stored in the encrypted vault for the selected compartment. If another client changes the layout while you edit it, reopen the command center to load the latest revision.
+
+The Analyst and Research workspaces compare extracted previews from up to six recent documents in the selected compartment. Evidence receipts link to records where you can verify the original bytes. Vault Management shows the last recorded completed backup. Use `backup-health` with the backup location to check the current media.
+
 | Operations | Arguments beyond the common fields |
 |---|---|
 | `vault-create`, `vault-list`, `vault-info`, `vault-rename`, `vault-archive`, `vault-unarchive` | `name` on create or rename. List returns opaque IDs. |
 | `vault-lockdown`, `vault-unlock`, `protection-status` | Lockdown requires `confirmed: true` and the selected vault credential in the API. Unlock requires the vault credential. Status needs only the listener bearer in the API. |
 | `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases and `model_enabled` for Public scopes. |
+| `workstation-overview`, `dashboard-save` | Request `include_dashboard: true` to load layouts and panel data. Mutations take `expected_revision` and `action` of `activate`, `save`, or `delete`. Save accepts `name`, ordered `panels` with `id` and `width`, and optional saved-layout `id`. Activate and delete take `id`. |
 | `import-file`, `import-text`, `evidence-verify` | `title`, `source` (absolute path or text), optional `classification` and `tags`. Verification accepts `id`. |
 | `import-selected-file` | `title`, `filename` (basename), `source` (standard base64 of up to 256 KiB), optional `classification` and `tags`. The listener receives file bytes from the workstation picker or drop target. |
 | `records`, `inspect`, `record-add`, `record-revise` | Optional `kind`, `offset`, `limit` on listings. Add uses `kind`, `title`, `body`, `refs`, `details`, and classification. Revise takes `id` and changed fields. |

@@ -191,6 +191,75 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(self.post(query, **bearer)[0], 400)
         self.assertEqual(self.post(query)[0], 403)
 
+    def test_dashboard_configuration_is_revisioned_and_compartment_scoped(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic dashboard isolation passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        def overview(compartment):
+            return call("workstation-overview", compartment=compartment, include_dashboard=True)
+
+        access["vault"] = call("vault-create", name="Dashboard fixture")["vault"]
+        selected = call("compartment-create", name="Dashboard owner", classification=0)["id"]
+        other = call("compartment-create", name="Another compartment", classification=3)["id"]
+        call("import-text", compartment=selected, title="Selected document", source="Selected contents")
+        call("import-text", compartment=other, title="Other document", source="Other contents")
+        dashboard = overview(selected)["compartment"]["dashboard"]
+        layout = dashboard["layout"]
+        self.assertEqual([preset["id"] for preset in layout["presets"]], [
+            "operations", "research", "analyst", "intelligence-board", "vault-management",
+            "security", "mission-control", "minimal",
+        ])
+        self.assertEqual((layout["active"], layout["revision"]), ("operations", 0))
+        self.assertEqual([item["title"] for item in dashboard["records"]["document"]], ["Selected document"])
+        self.assertNotIn("dashboard", call("workstation-overview", compartment=selected)["compartment"])
+        panels = [{"id": "notes", "width": "full"}, {"id": "documents", "width": "half"}]
+        change = {"compartment": selected, "action": "save", "expected_revision": 0,
+                  "name": "Custom scoped layout", "panels": panels}
+        changed = call("dashboard-save", **change)
+        saved_id = changed["active"]
+        self.assertEqual(changed["custom"], [{"id": saved_id, "name": change["name"], "panels": panels}])
+        self.assertEqual(changed["revision"], 1)
+        self.assertEqual(overview(selected)["compartment"]["dashboard"]["layout"], changed)
+        self.assertEqual(overview(other)["compartment"]["dashboard"]["layout"], layout)
+
+        protected = {"operation": "dashboard-save", **access, **change}
+        self.assertEqual(self.post(protected)[0], 403)
+        for invalid in [
+            {},
+            {"expected_revision": 1, "panels": [panels[0], panels[0]]},
+            {"expected_revision": 1, "panels": [{"id": "arbitrary", "width": "full"}]},
+            {"expected_revision": 1, "panels": [{"id": "notes", "width": "other"}]},
+            {"compartment": other, "action": "activate", "id": saved_id},
+            {"compartment": other, "id": saved_id},
+        ]:
+            self.assertEqual(self.post({**protected, **invalid}, **bearer)[0], 400, invalid)
+        self.assertEqual(overview(selected)["compartment"]["dashboard"]["layout"], changed)
+
+        initial = overview(selected)
+        self.assertIsNone(initial["vault"]["last_backup"])
+        target = Path(self.tmp.name) / "completed-snapshot"
+        target.mkdir(mode=0o700)
+        response = subprocess.run([REPO / "citadel", "request"], text=True, capture_output=True,
+                                  input=json.dumps({"operation": "backup-create", **access,
+                                                    "destination": str(target)}) + "\n",
+                                  env={**os.environ, "CITADEL_HOME": self.tmp.name})
+        self.assertEqual(response.returncode, 0, response.stdout + response.stderr)
+        receipt = json.loads(response.stdout)["result"]
+        self.assertTrue(receipt["status_recorded"])
+        last_backup = overview(selected)["vault"]["last_backup"]
+        self.assertEqual(last_backup["snapshot_id"], receipt["snapshot_id"])
+        self.assertEqual(last_backup["ciphertext_bytes"], receipt["ciphertext_bytes"])
+        self.assertGreater(last_backup["completed_ms"], 0)
+        self.assertEqual(set(last_backup), {"snapshot_id", "ciphertext_bytes", "completed_ms"})
+
+        call("compartment-lock", compartment=selected)
+        self.assertEqual(self.post({**protected, "expected_revision": 1}, **bearer)[0], 400)
+
     def test_terminal_rejects_shell_backup_and_cross_surface_approval(self):
         bearer = {"Authorization": "Bearer " + self.token}
         auth = {"passphrase": "synthetic terminal access passphrase"}
@@ -312,6 +381,90 @@ class WorkstationTests(unittest.TestCase):
             for element in ("vault-title", "context-compartment", "scope", "context-provider", "results"):
                 expect(page.locator("#" + element)).to_be_empty()
             expect(page.get_by_role("link", name="Skip to workspace")).to_be_hidden()
+            browser.close()
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_edit_dashboard_and_compare_documents(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic dashboard browser passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Workspace fixture")["vault"]
+        selected = call("compartment-create", name="Workspace owner", classification=0)["id"]
+        other = call("compartment-create", name="Separate scope", classification=2)["id"]
+        call("import-text", compartment=selected, title="First source", source="First comparison body")
+        call("import-text", compartment=selected, title="Second source", source="Second comparison body")
+        call("import-text", compartment=other, title="Other source", source="Excluded comparison body")
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 820})
+            page.goto(self.url)
+
+            def unlock():
+                page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+                page.get_by_role("button", name="Unlock vault").click()
+                expect(page.locator("#lock-state")).to_have_text("UNLOCKED")
+                page.locator("#compartment").select_option(selected)
+
+            unlock()
+            layout = page.get_by_label("Workspace layout", exact=True)
+            layout.select_option("analyst")
+            expect(page.get_by_role("heading", name="Document comparison")).to_be_visible()
+            expect(page.get_by_label("First document").locator("option")).to_have_count(2)
+            page.get_by_role("button", name="Compare documents").click()
+            expect(page.get_by_text("First comparison body", exact=True)).to_be_visible()
+            expect(page.get_by_text("Second comparison body", exact=True)).to_be_visible()
+            layout.select_option("minimal")
+            expect(page.locator(".dashboard-grid > [data-panel]")).to_have_count(2)
+            page.get_by_role("button", name="Edit layout").click()
+            editor = page.get_by_role("dialog", name="Edit dashboard layout")
+            editor.get_by_label("Layout name").fill("Field workspace")
+            editor.get_by_label("Notebook", exact=True).uncheck()
+            editor.get_by_label("Vault status", exact=True).check()
+            position = editor.locator(".layout-choice").evaluate_all(
+                "(rows) => rows.findIndex(row => row.dataset.panel === 'vault')")
+            for _ in range(position):
+                editor.get_by_role("button", name="Move Vault status up", exact=True).click()
+            editor.get_by_label("Vault status width").select_option("full")
+            editor.get_by_role("button", name="Save layout").click()
+            expect(editor).to_be_hidden()
+            expect(layout.locator("option:checked")).to_have_text("Field workspace")
+            panels = page.locator(".dashboard-grid > [data-panel]")
+            self.assertEqual(panels.evaluate_all(
+                "(panels) => panels.map(panel => [panel.dataset.panel, panel.dataset.width])"),
+                [["vault", "full"], ["documents", "half"]])
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.get_by_role("button", name="Edit layout").click()
+            expect(editor.get_by_label("Layout name")).to_have_value("Field workspace")
+            self.assertTrue(editor.evaluate("node => node.scrollWidth <= node.clientWidth"))
+            page.keyboard.press("Escape")
+            expect(page.locator("#layout-editor")).to_be_empty()
+            page.get_by_role("button", name="Lock", exact=True).click()
+            expect(page.locator("#results")).to_be_empty()
+            unlock()
+            expect(layout.locator("option:checked")).to_have_text("Field workspace")
+            page.locator("#compartment").select_option(other)
+            expect(layout).to_have_value("operations")
+            expect(layout.locator('option:has-text("Field workspace")')).to_have_count(0)
+            page.locator("#compartment").select_option(selected)
+            expect(layout.locator("option:checked")).to_have_text("Field workspace")
+            page.get_by_role("button", name="Restore default layout").click()
+            expect(layout).to_have_value("operations")
+            layout.select_option(label="Field workspace")
+            expect(layout.locator("option:checked")).to_have_text("Field workspace")
+            page.get_by_role("button", name="Edit layout").click()
+            page.once("dialog", lambda confirmation: confirmation.accept())
+            editor.get_by_role("button", name="Delete saved layout").click()
+            expect(layout).to_have_value("operations")
+            expect(layout.locator('option:has-text("Field workspace")')).to_have_count(0)
             browser.close()
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")

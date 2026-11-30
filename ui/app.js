@@ -127,6 +127,8 @@ function lock() {
   clearTimeout(idle);
   idleDeadline = 0;
   byId("editor").close();
+  byId("layout-editor").close();
+  byId("layout-editor").replaceChildren();
   for (const form of document.querySelectorAll("form")) form.reset();
   byId("results").replaceChildren();
   byId("compartment").replaceChildren();
@@ -637,30 +639,6 @@ function navigate(next) {
   });
 }
 
-function showOverview(target, scope) {
-  const dashboard = element("div", undefined, "dashboard");
-  const metrics = element("dl", undefined, "metrics");
-  const intelligence = ["claim", "finding", "hypothesis", "gap"].reduce((sum, kind) => sum + (scope.counts[kind] ?? 0), 0);
-  for (const [label, value] of [["Records", scope.total], ["Documents", scope.counts.document ?? 0],
-    ["Intelligence records", intelligence], ["Pending approvals", scope.pending_count]]) {
-    const pair = element("div", undefined, "metric");
-    const reading = element("dd", value.toLocaleString());
-    if (label === "Pending approvals" && value > 0) reading.dataset.emphasis = "true";
-    pair.append(element("dt", label), reading);
-    metrics.append(pair);
-  }
-  const columns = element("div", undefined, "dashboard-detail");
-  const recent = section("Recent records");
-  populateRows(recent, scope.recent.map(item => row(item, new Date(item.created_ms).toLocaleString())),
-    "This compartment has no records.");
-  const activity = section("Recent compartment activity");
-  populateRows(activity, scope.activity.map(item => row({ title: item.action, kind: "#" + item.sequence },
-    new Date(item.timestamp_ms).toLocaleString(), false, false)), "No recorded activity in this compartment.");
-  columns.append(recent, activity);
-  dashboard.append(metrics, columns);
-  target.append(dashboard);
-}
-
 function showCompartments(target, selected) {
   const pane = section("Vault compartments");
   if (!compartmentOptions.length) {
@@ -806,7 +784,7 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   }
   const results = byId("results");
   results.replaceChildren();
-  const data = await api("workstation-overview", { compartment });
+  const data = await api("workstation-overview", { compartment, include_dashboard: view === "overview" });
   if (marker !== generation) return;
   showContext(data);
   if (await administration(results, data, marker)) return;
@@ -818,7 +796,7 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
     return;
   }
   const scope = data.compartment;
-  if (view === "overview") { showOverview(results, scope); return; }
+  if (view === "overview") { showDashboard(results, data, marker); return; }
   if (view === "analyst") { showAnalyst(results, scope, marker); return; }
   if (view === "firewall") {
     const pane = section("Pending authorization reviews");
