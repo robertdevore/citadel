@@ -9,6 +9,9 @@ func secured(response) {
     result = set_header(result, "Referrer-Policy", "no-referrer")
     result = set_header(result, "X-Content-Type-Options", "nosniff")
     result = set_header(result, "X-Frame-Options", "DENY")
+    result = set_header(result, "Cross-Origin-Resource-Policy", "same-origin")
+    result = set_header(result, "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=(), display-capture=(), clipboard-read=(), clipboard-write=()")
     result = set_header(result, "Content-Security-Policy",
         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
     return result

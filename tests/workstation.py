@@ -80,6 +80,12 @@ class WorkstationTests(unittest.TestCase):
 
     def test_local_api_boundaries(self):
         bearer = {"Authorization": "Bearer " + self.token}
+        page_status, page_headers, _ = self.get("/")
+        self.assertEqual(page_status, 200)
+        self.assertEqual(header(page_headers, "cross-origin-resource-policy"), "same-origin")
+        for permission in ("camera", "microphone", "geolocation", "display-capture",
+                           "clipboard-read", "clipboard-write"):
+            self.assertIn(f"{permission}=()", header(page_headers, "permissions-policy"))
         self.assertEqual(self.get("/app.js")[0], 200)
         self.assertIn("text/css", header(self.get("/app.css")[1], "content-type"))
         self.assertEqual(self.post({"operation": "vault-list"})[0], 403)
@@ -92,6 +98,7 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(content)["result"], {"vaults": []})
         self.assertEqual(header(headers, "cache-control"), "no-store")
+        self.assertEqual(header(headers, "cross-origin-resource-policy"), "same-origin")
         self.assertIn("frame-ancestors 'none'", header(headers, "content-security-policy"))
         self.assertIsNone(header(headers, "access-control-allow-origin"))
 
