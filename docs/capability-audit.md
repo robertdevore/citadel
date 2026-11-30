@@ -23,3 +23,9 @@ Primary cryptographic references are [libsodium Argon2id key derivation](https:/
 ## Search and retrieval integration
 
 The audited Kujo RAG checkout at `befd4cb` documents optional at-rest encryption, separate per-namespace JSON indexes, deterministic incremental ingestion by content hash, and dense/lexical hybrid scoring. See its README and `src/rag_engine.kujo`. Citadel uses Kujo’s bounded text and compression primitives inside the existing vault transaction. This keeps index changes subject to compartment authentication and avoids a separately configurable store or provider for lexical queries. The RAG default hash embedding is an offline baseline and is not used as a claim of semantic search in Citadel.
+
+## Automation integration
+
+Dispatch at `18b5c737a739` documents declarative workflows, revision-bound approvals, deadline admission, and persisted state, traces, and reports. Its file-based outputs and provider adapters would need a scoped bridge before handling vault content. Citadel’s fixed local workflows run directly on Kujo, keep their authorization and receipts inside the encrypted catalog, and publish results in the same transaction.
+
+Workcell at `bc3f47afe549` documents network-disabled OCI execution with declared mounts, resource limits, and artifact receipts. It is a candidate for an external worker that receives expressly allowed inputs. Muzzle at `2d508d338537` documents trusted local execution and ordinary diagnostic files. Watchdog at `9f3005d50f12` exposes provider proxy and telemetry ingestion. The scheduler keeps run receipts local and encrypted.

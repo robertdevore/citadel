@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Credentialed foreground scheduling for fixed compartment workflows with encrypted receipts, cancellation, and policy-bound reauthorization.
 - Persistent vault lockdown and offline policy, listener and approval revocation, configurable workstation inactivity lock, and cancellation of active analyst requests.
 
 - Encrypted compartment lexical indexing, ranked exact, phrase and Boolean search, source-linked highlights, and workstation paging and cancellation.

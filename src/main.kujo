@@ -3,6 +3,8 @@ from service import execute
 from api import serve
 from registry import capabilities
 from demo import demo
+from protection import load_protection
+from storage import root_path
 
 func output(value) { print(to_json(value)) }
 
@@ -13,7 +15,11 @@ func help() {
         "citadel compartments VAULT", "citadel compartment-create VAULT LABEL LEVEL",
         "citadel import-file VAULT COMPARTMENT ABSOLUTE_PATH", "citadel search VAULT COMPARTMENT QUERY",
         "citadel lockdown VAULT|--all", "citadel vault-unlock VAULT",
-        "citadel offline on|off", "citadel protection-status", "citadel demo", "citadel serve [PORT]", "citadel analyst-request < one-line-json", "citadel doctor"]})
+        "citadel offline on|off", "citadel protection-status",
+        "citadel automation-workflows", "citadel automation-list VAULT COMPARTMENT",
+        "citadel automation-tick VAULT COMPARTMENT", "citadel automation-watch VAULT COMPARTMENT SECONDS",
+        "citadel automation-cancel VAULT COMPARTMENT ID", "citadel demo", "citadel serve [PORT]",
+        "citadel analyst-request < one-line-json", "citadel doctor"]})
 }
 
 func request_for(argv) {
@@ -26,7 +32,8 @@ func request_for(argv) {
         }
         return request
     }
-    if contains(["vault-list", "protection-status"], command) && len(argv) == 1 { return {"operation": command} }
+    if contains(["vault-list", "protection-status", "automation-workflows"], command) &&
+        len(argv) == 1 { return {"operation": command} }
     if command == "lockdown" && len(argv) == 2 {
         if argv[1] == "--all" { return {"operation": command, "all": true, "confirmed": true} }
         return {"operation": command, "vault": argv[1], "confirmed": true}
@@ -44,6 +51,14 @@ func request_for(argv) {
     if contains(["vault-info", "verify", "compartments"], command) && len(argv) == 2 {
         return {"operation": command, "vault": argv[1], "passphrase": decode_base64_utf8(rpc("prompt read"))}
     }
+    if contains(["automation-list", "automation-tick"], command) && len(argv) == 3 {
+        return {"operation": command, "vault": argv[1], "compartment": argv[2], "confirmed": true,
+            "passphrase": decode_base64_utf8(rpc("prompt read"))}
+    }
+    if command == "automation-cancel" && len(argv) == 4 {
+        return {"operation": command, "vault": argv[1], "compartment": argv[2], "id": argv[3],
+            "confirmed": true, "passphrase": decode_base64_utf8(rpc("prompt read"))}
+    }
     if command == "compartment-create" && len(argv) == 4 {
         return {"operation": command, "vault": argv[1], "name": argv[2],
             "classification": parse_int(argv[3]), "passphrase": decode_base64_utf8(rpc("prompt read"))}
@@ -56,6 +71,28 @@ func request_for(argv) {
         return merge(base, {"title": parts[len(parts) - 1], "source": argv[3]})
     }
     throw("invalid command arguments")
+}
+
+func watch_automations(argv) {
+    if len(argv) != 4 { throw("invalid automation watcher arguments") }
+    let seconds := parse_int(argv[3])
+    if seconds < 1 || seconds > 3600 { throw("watch duration must be 1 to 3600 seconds") }
+    let epoch := load_protection(root_path())["session_epoch"]
+    let request := {"operation": "automation-tick", "vault": argv[1], "compartment": argv[2],
+        "confirmed": true, "passphrase": decode_base64_utf8(rpc("prompt read")),
+        "required_session_epoch": epoch}
+    let deadline := performance_now() + seconds * 1000
+    while performance_now() < deadline {
+        let result := execute(request)
+        if result["status"] != "idle" { output({"ok": true, "result": result}) }
+        mut delay := 1000
+        if result["status"] == "idle" {
+            delay = 5000
+            if result["next_ms"] != null { delay = min(delay, max(25, result["next_ms"] - current_timestamp())) }
+        }
+        let remaining := deadline - performance_now()
+        if remaining > 0 { sleep(min(delay, remaining)) }
+    }
 }
 
 let argv := args()
@@ -78,6 +115,7 @@ if argv[0] == "doctor" {
 }
 try {
     if argv[0] == "demo" && len(argv) == 1 { output({"ok": true, "result": demo()}) }
+    else if argv[0] == "automation-watch" { watch_automations(argv) }
     else { output({"ok": true, "result": execute(request_for(argv))}) }
 } except err {
     output({"ok": false, "error": "Citadel rejected the request or could not verify the operation"})

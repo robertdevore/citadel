@@ -28,6 +28,7 @@ Browser operations cover vault creation and access, compartment creation and loc
 | `courier-propose`, `courier-create`, `courier-import` | Passphrase packages use destination `local-stdout`. Create and import use `package_passphrase`. Import receives the returned `package` object. |
 | `courier-identity`, `courier-recipient-propose`, `courier-recipient-create`, `courier-recipient-import` | Pin the recipient’s `x25519:…` destination independently. The importer pins `trusted_sender` to the sender’s Ed25519 signing key. The signed sealed-box payload is capped at 96 KiB. |
 | `analyst-sources`, `analyst-propose`, `analyst-approve` | Query, optional exact `retrieval_query`, and configured model. Approval requires the matching ticket, digest, destination, and `public_query_confirmed: true`. Use `analyst-request` for approval. |
+| `automation-workflows`, `automation-list`, `automation-create`, `automation-set-enabled`, `automation-run`, `automation-tick`, `automation-cancel` | CLI only. Workflows lists the fixed permissions. Create specifies the workflow and schedule. Set-enabled, run, and cancel take an automation `id`. State-changing operations require `confirmed: true`. |
 | `overwatch-import` | `authorized: true`, `title`, untouched bundle JSON as `source`, and separately reviewed `expected_digest`. |
 
 ## Session protection and offline operation
@@ -50,6 +51,18 @@ Local text and original-file exports and Courier packages are allowed only for l
 
 
 Notebook entries, entities, claims, events, findings, hypotheses, dossiers, missions, and other supported record kinds keep stable IDs and immutable revisions. Relationships link two existing entities. Timeline requires an explicit calendar date. Claim assessments group exact duplicates by source SHA-256 and surface operator-labeled support and disagreement. Source independence and factual truth require review. Deterministic mission briefing joins bounded verbatim excerpts with original record IDs.
+
+## Local automations
+
+Use `./citadel automation-workflows` to review the built-in workflows and their exact permissions. Use `./citadel request` with a protected stdin producer to create an automation. Alongside vault credentials and the compartment ID, supply `workflow`, `name`, `interval_ms` from one minute to 31 days, and `confirmed: true`. Optional fields are `description`, `enabled` (defaults to false), `start_ms` (defaults to now plus the interval), and `budget_ms` (100–10,000 ms, default 5,000). For `evidence-verify`, supply `input: {"id":"DOCUMENT_ID"}`. For `mission-brief`, supply `input: {"id":"MISSION_ID","title":"Dossier title"}`. The other workflows take empty input.
+
+Supported workflows rebuild or verify the lexical index, verify one document or a compartment’s originals, count exact duplicate documents, and create a mission dossier with references. A document verification is capped at 16 MiB. A compartment verification is capped at 128 originals and 32 MiB in aggregate. The execution deadline is checked between records and before publication. Native verification and encrypted catalog publication may complete an individual step after the deadline.
+
+Run `./citadel automation-tick VAULT COMPARTMENT` to execute at most one due automation. Run `./citadel automation-watch VAULT COMPARTMENT SECONDS` to process due automations in the foreground for up to an hour. It reads the passphrase from the terminal, keeps it in process memory while active, and stops on lockdown or authentication failure. The timetable advances from completion and skips missed intervals. Use a confirmed `automation-run` request to run a specific enabled automation immediately. Local scheduling works while offline.
+
+Run `./citadel automation-list VAULT COMPARTMENT` for the effective enabled state, next execution, and up to 12 recent receipts per automation. Workflows use a fixed permission set, a single compartment, and no network. A committed run stores its receipt and any catalog changes in the same encrypted publication. The response `status` distinguishes completed runs, processing failures, expired budgets, and cancellation. Configuration and committed runs appear in the authenticated ledger.
+
+Use `./citadel automation-cancel VAULT COMPARTMENT ID` to disable the definition and stop a pending result from publishing. Its owner-only cancellation marker persists independently of the ordinary vault request lock. Re-enable through a confirmed `automation-set-enabled` request with `enabled: true`. A compartment policy change or restoration into a new vault root requires explicit reauthorization. A root’s scheduling authorization is kept outside the vault backup. Pausing with `automation-set-enabled` and `enabled: false` applies after any current vault operation releases the lock.
 
 ## Document processing
 

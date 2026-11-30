@@ -77,6 +77,7 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(self.post({"operation": "vault-list"}, Origin="http://example.invalid", **bearer)[0], 403)
         self.assertEqual(self.post({"operation": "backup-create"}, **bearer)[0], 403)
         self.assertEqual(self.post({"operation": "import-file"}, **bearer)[0], 403)
+        self.assertEqual(self.post({"operation": "automation-tick"}, **bearer)[0], 403)
         status, headers, content = self.post({"operation": "vault-list"}, **bearer)
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(content)["result"], {"vaults": []})

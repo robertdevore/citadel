@@ -1,11 +1,16 @@
 """End-to-end tests against the ordinary Citadel CLI and installed Kujo VM."""
 import concurrent.futures
+import errno
+import fcntl
 import hashlib
 import http.server
 import io
 import json
 import os
 from pathlib import Path
+import pty
+import select
+import signal
 import subprocess
 import tempfile
 import threading
@@ -93,6 +98,162 @@ class CitadelTests(unittest.TestCase):
 
     def document(self, **changes):
         return self.call("import-text", **{"title": "Calibration report", "source": MARKER, **changes})
+
+    def automation(self, workflow, **changes):
+        return self.call("automation-create", **{
+            "workflow": workflow, "name": "Meridian automation",
+            "interval_ms": 60000, "enabled": True, "confirmed": True, **changes,
+        })
+
+    def test_automation_scope_concurrent_schedule_and_cancellation(self):
+        original = self.document()
+        self.document(title="Duplicate")
+        self.document(compartment=self.other, title="Other compartment's copy")
+        self.assertEqual(self.call("automation-list"), {"automations": []})
+        self.automation("arbitrary-shell", success=False)
+        self.automation("duplicate-detection", network="remote", success=False)
+        self.automation("duplicate-detection", destination="local-stdout", success=False)
+        self.automation("duplicate-detection", permissions=["records.read", "network"], success=False)
+        self.automation("duplicate-detection", confirmed=False, success=False)
+        self.automation("evidence-verify", input={"id": original["id"]}, compartment=self.other, success=False)
+        self.automation("index-verify", interval_ms=1, success=False)
+        job = self.automation("duplicate-detection", start_ms=int(time.time() * 1000))["id"]
+        self.call("automation-run", compartment=self.other, id=job, confirmed=True, success=False)
+        self.call("automation-cancel", compartment=self.other, id=job, confirmed=True, success=False)
+        self.call("offline-set", offline=True, confirmed=True)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(self.call, "automation-tick", confirmed=True) for _ in range(2)]
+            ticks = {result["status"]: result for result in (future.result() for future in futures)}
+        self.assertEqual(set(ticks), {"completed", "idle"})
+        proof = ticks["completed"]["receipt"]
+        self.assertEqual(proof["result"], {"groups": 1, "additional_copies": 1})
+        listed = self.call("automation-list")["automations"]
+        self.assertEqual(listed[0]["history"], [proof])
+        self.assertEqual(listed[0]["last_result"], proof)
+        self.assertEqual(listed[0]["next_ms"], ticks["idle"]["next_ms"])
+        self.assertNotIn(b"Meridian automation", (self.home / self.vault / "vault.json").read_bytes())
+
+        with (self.home / self.vault / ".lock").open("r+b") as active:
+            fcntl.flock(active, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertEqual(self.call("automation-cancel", id=job, confirmed=True)["state"], "canceled")
+        listed = self.call("automation-list")["automations"][0]
+        self.assertFalse(listed["enabled"])
+        self.assertIsNone(listed["next_ms"])
+        self.assertEqual(listed["state"], "canceled")
+        self.call("automation-run", id=job, confirmed=True, success=False)
+        canceled = self.home / self.vault / f".automation-{job}.cancel"
+        self.assertEqual(canceled.stat().st_mode & 0o077, 0)
+        self.assertNotIn(original["id"], canceled.read_text())
+        self.assertTrue(self.call("automation-set-enabled", id=job, enabled=True, confirmed=True)["enabled"])
+        self.call("compartment-policy", classification=2)
+        self.assertEqual(self.call("automation-list")["automations"][0]["state"], "authorization-required")
+        self.call("automation-run", id=job, confirmed=True, success=False)
+        self.call("compartment-lock")
+        self.call("automation-list", success=False)
+        self.call("compartment-unlock")
+        self.call("automation-set-enabled", id=job, enabled=True, confirmed=True)
+        self.assertEqual(self.call("automation-run", id=job, confirmed=True)["status"], "completed")
+
+    def test_automation_atomic_workflows_failure_receipts_and_restore(self):
+        original = self.document()
+        mission = self.call("record-add", kind="mission", title="Scheduled verification",
+                            body="Review synthetic evidence.", refs=[original["id"]])
+        index = self.automation("index-rebuild")["id"]
+        evidence = self.automation("evidence-verify", input={"id": original["id"]})["id"]
+        integrity = self.automation("compartment-verify")["id"]
+        briefing = self.automation("mission-brief", input={"id": mission["id"], "title": "Scheduled dossier"})["id"]
+        self.call("index-drop", confirmed=True)
+        rebuilt = self.call("automation-run", id=index, confirmed=True)
+        self.assertTrue(rebuilt["receipt"]["result"]["verified"])
+        self.assertTrue(self.call("index-verify")["enabled"])
+        self.assertEqual(self.call("automation-run", id=evidence, confirmed=True)["receipt"]["result"]["sha256"],
+                         original["object"]["sha256"])
+        receipt = self.call("automation-run", id=integrity, confirmed=True)["receipt"]["result"]
+        self.assertEqual(receipt, {"verified": True, "objects_verified": 1,
+                                   "bytes_verified": original["object"]["bytes"]})
+        created = self.call("automation-run", id=briefing, confirmed=True)
+        self.assertEqual(created["status"], "completed")
+        record = self.call("inspect", id=created["receipt"]["result"]["id"])
+        self.assertEqual(record["kind"], "dossier")
+        self.assertEqual(record["classification"], original["classification"])
+        self.assertIn(original["id"], record["refs"])
+        self.assertIn(MARKER, record["body"])
+        self.assertEqual(self.call("records", kind="dossier")["total"], 1)
+
+        source = self.home / self.vault / "objects" / original["id"]
+        ciphertext = source.read_bytes()
+        source.write_bytes(ciphertext[:-1])
+        failed = self.call("automation-run", id=evidence, confirmed=True)
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual(failed["receipt"]["result"], {})
+        source.write_bytes(ciphertext)
+        actions = [event["action"] for event in self.call("activity")["entries"]]
+        self.assertEqual(actions.count("automation.completed"), 4)
+        self.assertEqual(actions.count("automation.failed"), 1)
+
+        backup = self.location / "backup"
+        backup.mkdir(mode=0o700)
+        self.call("backup-create", destination=str(backup))
+        other_root = self.location / "restoration"
+        self.call("backup-restore", home=other_root, source=str(backup))
+        restored = self.call("automation-list", home=other_root)["automations"]
+        self.assertEqual({job["state"] for job in restored}, {"authorization-required"})
+        self.call("automation-run", home=other_root, id=index, confirmed=True, success=False)
+        self.call("automation-set-enabled", home=other_root, id=index, enabled=True, confirmed=True)
+        self.assertEqual(self.call("automation-run", home=other_root, id=index, confirmed=True)["status"],
+                         "completed")
+        self.home.rename(self.location / "previous-root")
+        self.call("backup-restore", source=str(backup))
+        restored = self.call("automation-list")["automations"]
+        self.assertEqual({job["state"] for job in restored}, {"authorization-required"})
+
+    def test_foreground_automation_watcher_exits_after_lockdown(self):
+        self.automation("duplicate-detection", start_ms=int(time.time() * 1000))
+        executable = str(REPO / "citadel")
+        pid, terminal = pty.fork()
+        if pid == 0:
+            os.execve(executable, [executable, "automation-watch", self.vault, self.scope, "20"],
+                      {**os.environ, "CITADEL_HOME": str(self.home)})
+
+        pending = bytearray()
+
+        def read_until(marker):
+            deadline = time.monotonic() + 12
+            while marker not in pending and time.monotonic() < deadline:
+                readable, _, _ = select.select([terminal], [], [], max(0, deadline - time.monotonic()))
+                if not readable:
+                    break
+                try:
+                    data = os.read(terminal, 4096)
+                except OSError as error:
+                    if error.errno != errno.EIO:
+                        raise
+                    break
+                if not data:
+                    break
+                pending.extend(data)
+            self.assertIn(marker, pending)
+
+        reaped = False
+        try:
+            read_until(b"Vault passphrase: ")
+            os.write(terminal, PASSWORD.encode() + b"\n")
+            read_until(b'"status":"completed"')
+            self.assertNotIn(PASSWORD.encode(), pending)
+            self.call("lockdown", all=True, vault="", confirmed=True)
+            read_until(b'"ok":false')
+            _, status = os.waitpid(pid, 0)
+            reaped = True
+            self.assertEqual(os.waitstatus_to_exitcode(status), 1)
+        finally:
+            if not reaped:
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                os.waitpid(pid, 0)
+            os.close(terminal)
 
     def test_storage_isolation_and_classification(self):
         original = self.document()
