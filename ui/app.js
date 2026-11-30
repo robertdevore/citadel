@@ -3,7 +3,7 @@
 const byId = id => document.getElementById(id);
 const classifications = ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED", "CITADEL"];
 const viewTitles = { records: "Records", graph: "Relationships", timeline: "Timeline", activity: "Activity" };
-const token = location.hash.slice(1);
+let token = location.hash.slice(1);
 history.replaceState(null, "", "/");
 
 let session = null;
@@ -17,6 +17,7 @@ let idleMillis = 300000;
 let lockOnHidden = false;
 let authorizationRevoked = false;
 let verifyingProtection = false;
+let sessionRequests = new AbortController();
 let activeSearch;
 
 function notice(message) {
@@ -42,7 +43,7 @@ async function api(operation, fields = {}, access = session, signal) {
   if (!token) throw new Error("Open the workstation URL printed by Citadel.");
   const response = await fetch("/api/v1/operations", {
     method: "POST",
-    signal,
+    signal: signal ?? sessionRequests.signal,
     cache: "no-store",
     credentials: "omit",
     redirect: "error",
@@ -66,7 +67,6 @@ async function run(work) {
   notice("");
   try {
     await work();
-    resetIdle();
   } catch (error) {
     if (error.status === 403) revokeWorkstation();
     else if (error.name !== "AbortError") notice(error.message);
@@ -79,6 +79,8 @@ async function run(work) {
 
 function lock() {
   generation++;
+  sessionRequests.abort();
+  sessionRequests = new AbortController();
   activeSearch?.abort();
   session = null;
   clearTimeout(idle);
@@ -103,6 +105,7 @@ window.addEventListener("pagehide", lock);
 
 function revokeWorkstation() {
   authorizationRevoked = true;
+  token = "";
   lock();
   byId("unlock").querySelector("button").disabled = true;
   byId("create-vault").querySelector("button").disabled = true;

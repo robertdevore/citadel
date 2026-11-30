@@ -220,6 +220,17 @@ class WorkstationTests(unittest.TestCase):
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill("browser fixture passphrase")
             page.get_by_role("button", name="Unlock vault", exact=True).click()
             expect(page.locator("#lock-state")).to_have_text("UNLOCKED")
+            page.evaluate("""() => {
+                const clock = Date.now;
+                Date.now = () => clock() + 301000;
+                try { window.dispatchEvent(new Event("focus")); }
+                finally { Date.now = clock; }
+            }""")
+            expect(page.locator("#lock-state")).to_have_text("LOCKED")
+            expect(page.locator("#results")).to_be_empty()
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill("browser fixture passphrase")
+            page.get_by_role("button", name="Unlock vault", exact=True).click()
+            expect(page.locator("#lock-state")).to_have_text("UNLOCKED")
             page.get_by_role("button", name="Lock down vault", exact=True).click()
             expect(page.locator("#lock-state")).to_have_text("LOCKED")
             expect(page.get_by_role("status")).to_contain_text("Vault locked down")
