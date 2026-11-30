@@ -1,0 +1,385 @@
+from intelligence import assess_claim, intelligence_record, record_for, summary
+from documents import verify_derivation
+from ledger import verify_ledger
+from protection import load_protection
+from storage import check_object, label
+from policy import level
+
+const DAY := 86400000
+const TEMPLATES := {
+    "daily": ["Daily Intelligence Briefing", 1, ["finding", "claim", "hypothesis", "gap", "document"]],
+    "weekly": ["Weekly Research Summary", 7, ["finding", "note", "claim", "gap", "document", "dossier"]],
+    "mission": ["Mission Status Report", 7, ["mission", "finding", "dossier", "gap"]],
+    "evidence": ["Evidence Review", 7, ["document", "finding", "claim"]],
+    "gaps": ["Intelligence Gap Assessment", 7, ["gap", "hypothesis", "finding"]],
+    "collection": ["Document Collection Assessment", 7, ["document"]],
+    "corroboration": ["Source Corroboration Report", 7, ["claim", "hypothesis"]],
+    "contradictions": ["Contradiction Report", 7, ["claim", "hypothesis"]],
+    "security": ["Information Security Assessment", 7, []],
+    "activity": ["Activity Ledger Report", 7, []],
+    "integrity": ["Vault Integrity Report", 7, ["document"]],
+    "overwatch": ["Overwatch Intelligence Summary", 7, ["document"]]
+}
+const STATES := {
+    "draft": ["in-review"], "in-review": ["approved", "changes-requested"],
+    "changes-requested": ["in-review"], "approved": ["in-review"]
+}
+const ACTION_LIMIT := 12
+
+export func is_report(record) { return get_default(record, "information_origin", "") == "deterministic-intelligence-report" }
+
+export func report_templates() {
+    return map(sort(keys(TEMPLATES)), func(key) {
+        let template := TEMPLATES[key]
+        return {"type": key, "title": template[0], "days": template[1]}
+    })
+}
+
+export func report_input(input) {
+    let kind := input["type"]
+    if !is_string(kind) || has_key(TEMPLATES, kind) == 0 { throw("unknown intelligence report type") }
+    let template := TEMPLATES[kind]
+    let days := get_default(input, "days", template[1])
+    if !is_int(days) || days < 1 || days > 90 { throw("invalid reporting period") }
+    return {"type": kind, "days": days, "title": label(get_default(input, "title", template[0]))}
+}
+
+func candidate_records(scope, kind, template, start, finish, check) {
+    let records := scope["records"]
+    mut groups := {}
+    mut stamps := []
+    mut counts := {}
+    mut sources := {}
+    mut digests := {}
+    mut original_bytes := 0
+    mut series := 0
+    mut eligible := 0
+    mut classification := scope["floor"]
+    for id in sort(keys(records)) {
+        check()
+        let item := records[id]
+        let time := item["created_ms"]
+        let record_kind := item["kind"]
+        if contains(["security", "activity", "integrity"], kind) {
+            classification = to_int(max(classification, item["classification"]))
+        }
+        if time < start || time > finish || !contains(template[2], record_kind) || is_report(item) { continue }
+        if kind == "overwatch" && get_default(item, "information_origin", "") != "overwatch-import" { continue }
+        if kind == "contradictions" && len(get_default(item["details"], "contradiction", [])) == 0 { continue }
+        classification = to_int(max(classification, item["classification"]))
+        let key := to_string(time)
+        if has_key(groups, key) == 0 { stamps = push(stamps, time) }
+        groups[key] = push(get_default(groups, key, []), id)
+        counts[record_kind] = get_default(counts, record_kind, 0) + 1
+        if record_kind == "document" {
+            let acquisition := get_default(item["details"], "acquisition", "unknown")
+            sources[acquisition] = get_default(sources, acquisition, 0) + 1
+            let object := item["object"]
+            original_bytes += object["bytes"]
+            digests[object["sha256"]] = true
+            if kind == "overwatch" { series += get_default(item["details"], "series", 0) }
+        }
+        eligible += 1
+    }
+    let times := sort(stamps)
+    mut cursor := len(times) - 1
+    mut picked := []
+    while cursor >= 0 && len(picked) < ACTION_LIMIT {
+        for id in groups[to_string(times[cursor])] {
+            if len(picked) >= ACTION_LIMIT { break }
+            picked = push(picked, records[id])
+        }
+        cursor -= 1
+    }
+    return {"items": picked, "eligible": eligible, "counts": counts, "sources": sources, "classification": classification,
+        "bytes": original_bytes, "distinct_originals": len(keys(digests)), "series": series}
+}
+
+func ledger_metrics(session, scope, start, finish, check) {
+    verify_ledger(session)
+    mut actions := {}
+    mut newest := []
+    let entries := session["catalog"]["ledger"]
+    mut cursor := len(entries) - 1
+    while cursor >= 0 {
+        check()
+        let event := entries[cursor]
+        if event["scope"] == scope["id"] && event["timestamp_ms"] >= start && event["timestamp_ms"] <= finish {
+            let action := event["action"]
+            actions[action] = get_default(actions, action, 0) + 1
+            if len(newest) < 8 {
+                newest = push(newest, {"action": action, "ms": event["timestamp_ms"], "sequence": event["sequence"]})
+            }
+        }
+        cursor -= 1
+    }
+    return {"verified": true, "counts": actions, "recent": newest}
+}
+
+func evidence_for(session, scope, items, verify, check) {
+    mut verified := []
+    mut bytes := 0
+    mut limited := false
+    for record in items {
+        if record["kind"] != "document" || !verify { continue }
+        let object := record["object"]
+        if bytes + object["bytes"] > 16777216 {
+            limited = true
+            continue
+        }
+        check()
+        verify_derivation(record)
+        let integrity := check_object(session, scope, object, false)
+        bytes += integrity["bytes"]
+        verified = push(verified, {"id": record["id"], "sha256": integrity["sha256"], "bytes": integrity["bytes"]})
+    }
+    return {"verified_originals": verified, "bytes": bytes, "size_limited": limited}
+}
+
+func evidence_summary(scope, items) {
+    mut items_assessed := []
+    mut findings := []
+    mut gaps := []
+    for item in items {
+        let kind := item["kind"]
+        let title := item["title"]
+        if contains(["claim", "hypothesis"], kind) {
+            let assessed := assess_claim(scope, item["id"])
+            mut confidence := get_default(item["details"], "confidence", "unrecorded")
+            if !contains(["low", "medium", "high"], confidence) { confidence = "unrecorded" }
+            items_assessed = push(items_assessed, {"id": item["id"], "supporting": len(keys(assessed["support_groups"])),
+                "contradicting": len(keys(assessed["contradiction_groups"])),
+                "overlap": len(assessed["shared_digests"]), "source_independence": "unverified", "confidence": confidence})
+        }
+        if kind == "finding" { findings = push(findings, title) }
+        if kind == "gap" { gaps = push(gaps, title) }
+    }
+    return {"assessments": items_assessed, "findings": findings, "gaps": gaps}
+}
+
+func compact_sources(items) {
+    return map(items, func(record) {
+        return {"id": record["id"], "title": record["title"], "kind": record["kind"],
+            "classification": record["classification"]}
+    })
+}
+
+func scoped_reference_ids(items, previous, draft) {
+    mut ids := []
+    if previous != "" { ids = [previous] }
+    if draft != "" && !contains(ids, draft) { ids = push(ids, draft) }
+    for record in items {
+        let id := record["id"]
+        if !contains(ids, id) { ids = push(ids, id) }
+    }
+    return ids
+}
+
+func safe_markdown(text) {
+    let inline := replace(replace(replace(text, "\r", " "), "\n", " "), "\t", " ")
+    let masked := replace(replace(replace(inline, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
+    return regex_replace(masked, "([\\\\`*_{}\\[\\]()#+.!|~])", "\\\\$1")
+}
+
+func recommendation(kind, findings) {
+    if kind == "security" || kind == "activity" { return "Review relevant activity and recheck the active compartment policy." }
+    if kind == "integrity" || kind == "evidence" { return "Verify originals outside the bounded sample as needed." }
+    if len(findings["gaps"]) > 0 { return "Assign evidence collection for the recorded gaps." }
+    if len(findings["assessments"]) > 0 { return "Review conflicting citations and confirm source independence." }
+    return "Review the selected records and record any outstanding questions."
+}
+
+func template_metrics(session, scope, kind, sample) {
+    if kind == "collection" {
+        return {"Original bytes in the period": sample["bytes"], "Distinct original digests": sample["distinct_originals"]}
+    }
+    if kind == "overwatch" {
+        return {"Aggregate measurement series from imported bundles": sample["series"]}
+    }
+    if kind == "security" {
+        let state := load_protection(session["root"])
+        return {"Classification floor": scope["floor"], "Policy revision": scope["policy_version"],
+            "Local model permitted": get_default(scope, "model_enabled", false), "Offline protection": state["offline"]}
+    }
+    if kind == "mission" {
+        mut refs := 0
+        mut generated := 0
+        for record in sample["items"] {
+            if record["kind"] == "mission" { refs += len(record["refs"]) }
+            if get_default(record, "information_origin", "") == "deterministic-mission-brief" { generated += 1 }
+        }
+        return {"Sampled mission references": refs, "Sampled generated mission briefings": generated}
+    }
+    return {}
+}
+
+func report_body(title, details) {
+    let period := details["period"]
+    let data := details["assessment"]
+    mut lines := ["# " + safe_markdown(title), "", "## Executive summary", details["summary"],
+        "", "## Scope and period", "Compartment: " + safe_markdown(details["compartment"]),
+        "Period, UTC epoch milliseconds: " + to_string(period["from_ms"]) + " through " + to_string(period["to_ms"]),
+        "Classification level: " + to_string(details["classification"]),
+        "", "## Relevant sources"]
+    for item in details["sources"] { lines = push(lines, "- " + safe_markdown(item["title"]) + " [" + item["id"] + "] · " + item["kind"]) }
+    if len(details["sources"]) == 0 { lines = push(lines, "No source records in the sampled period.") }
+    for key in sort(keys(details["counts"])) { lines = push(lines, "- " + key + " records: " + to_string(details["counts"][key])) }
+    for key in sort(keys(details["acquisitions"])) {
+        lines = push(lines, "- " + safe_markdown(key) + " documents: " + to_string(details["acquisitions"][key]))
+    }
+    for key in sort(keys(details["metrics"])) {
+        lines = push(lines, "- " + key + ": " + to_string(details["metrics"][key]))
+    }
+    lines = concat(lines, ["", "## Significant findings"])
+    for item in data["findings"] { lines = push(lines, "- " + safe_markdown(item)) }
+    if len(data["findings"]) == 0 { lines = push(lines, "No finding records in the sample.") }
+    lines = concat(lines, ["", "## Supporting evidence and confidence", "Counts group identical original digests. Source independence remains unverified."])
+    for item in data["assessments"] {
+        lines = push(lines, "- " + item["id"] + " · " + to_string(item["supporting"]) + " supporting, " +
+            to_string(item["contradicting"]) + " contradicting, " + to_string(item["overlap"]) + " shared · Recorded confidence: " +
+            item["confidence"])
+    }
+    lines = concat(lines, ["", "## Contradictions and unresolved questions"])
+    for item in data["gaps"] { lines = push(lines, "- " + safe_markdown(item)) }
+    if len(data["gaps"]) == 0 { lines = push(lines, "No recorded gaps in the sample.") }
+    if details["ledger"] != null {
+        lines = concat(lines, ["", "## Activity evidence", "Scoped action counts: " + to_json(details["ledger"]["counts"])])
+        for item in details["ledger"]["recent"] {
+            lines = push(lines, "- " + safe_markdown(item["action"]) + " · ledger sequence " + to_string(item["sequence"]))
+        }
+    }
+    let proof := details["integrity"]
+    if proof != null {
+        lines = concat(lines, ["", "## Original verification"])
+        for item in proof["verified_originals"] {
+            lines = push(lines, "- " + item["id"] + " · SHA-256 " + item["sha256"])
+        }
+        if proof["size_limited"] { lines = push(lines, "Some sampled originals exceeded the verification byte budget.") }
+    }
+    if details["draft"] != null {
+        lines = concat(lines, ["", "## AI-selected drafting evidence",
+            safe_markdown(details["draft"]["title"]) + " [" + details["draft"]["id"] + "]"])
+    }
+    return join(concat(lines, ["", "## Recommendation", details["recommendation"], "", "## Generation",
+        "citadel-report/v1 · deterministic · " + to_string(details["generated_ms"])]), "\n")
+}
+
+export func make_report(session, scope, request, check) {
+    let input := report_input(request)
+    let kind := input["type"]
+    let now := current_timestamp()
+    let finish := get_default(request, "to_ms", now)
+    if !is_int(finish) || finish < 1 || finish > now { throw("invalid report period end") }
+    let start := to_int(max(0, finish - input["days"] * DAY))
+    let sample := candidate_records(scope, kind, TEMPLATES[kind], start, finish, check)
+    let items := sample["items"]
+    let selected := compact_sources(items)
+    let previous := get_default(request, "previous", "")
+    if previous != "" {
+        let old := record_for(scope, previous)
+        if !is_report(old) || old["details"]["report"]["type"] != kind { throw("invalid report predecessor") }
+    }
+    let draft := get_default(request, "draft", "")
+    mut draft_source := null
+    if draft != "" {
+        let item := record_for(scope, draft)
+        if get_default(item, "information_origin", "") != "analyst-report-draft" { throw("record is not an approved analyst draft") }
+        draft_source = {"id": draft, "title": item["title"]}
+    }
+    let assess := evidence_summary(scope, items)
+    mut ledger := null
+    mut proof := null
+    if contains(["security", "activity", "integrity"], kind) {
+        ledger = ledger_metrics(session, scope, start, finish, check)
+    }
+    if contains(["evidence", "integrity"], kind) {
+        proof = evidence_for(session, scope, items, true, check)
+    }
+    let references := scoped_reference_ids(items, previous, draft)
+    mut classification := to_int(max(level(get_default(request, "classification", scope["floor"])), sample["classification"]))
+    for ref in references { classification = to_int(max(classification, record_for(scope, ref)["classification"])) }
+    let overview := to_string(sample["eligible"]) + " records matched the period and template. " +
+        to_string(len(selected)) + " are cited in this report."
+    let data := {"type": kind, "period": {"from_ms": start, "to_ms": finish, "days": input["days"]},
+        "generated_ms": now, "compartment": scope["name"], "classification": classification, "summary": overview,
+        "eligible": sample["eligible"], "counts": sample["counts"], "acquisitions": sample["sources"],
+        "sources": selected, "assessment": assess, "recommendation": recommendation(kind, assess),
+        "ledger": ledger, "integrity": proof, "draft": draft_source, "metrics": template_metrics(session, scope, kind, sample)}
+    let result := intelligence_record(scope, {"kind": "dossier", "title": input["title"],
+        "classification": classification, "body": report_body(input["title"], data), "refs": references, "details": {"report": data}})
+    mut record := merge(result, {"information_origin": "deterministic-intelligence-report"})
+    if previous != "" { record = merge(record, {"previous_revision": previous}) }
+    return record
+}
+
+export func report_review(scope, id) {
+    return get_default(get_default(scope, "report_reviews", {}), id,
+        {"state": "draft", "revision": 0, "changed_ms": null})
+}
+
+export func change_report_review(scope, request) {
+    if request["confirmed"] != true { throw("report review requires confirmation") }
+    let record := record_for(scope, request["id"])
+    if !is_report(record) { throw("intelligence report unavailable") }
+    let old := report_review(scope, record["id"])
+    let next := request["state"]
+    if !is_int(request["expected_revision"]) || request["expected_revision"] != old["revision"] ||
+        !contains(STATES[old["state"]], next) { throw("invalid or stale report review transition") }
+    let note := get_default(request, "note", "")
+    if !is_string(note) || byte_length(note) > 800 { throw("invalid review note") }
+    let receipt := {"state": next, "revision": old["revision"] + 1, "changed_ms": current_timestamp(), "note": note}
+    mut all := get_default(scope, "report_reviews", {})
+    all[record["id"]] = receipt
+    return {"scope": merge(scope, {"report_reviews": all}), "review": receipt}
+}
+
+export func report_listing(scope) {
+    let records := scope["records"]
+    mut reports := []
+    mut drafts := []
+    for id in sort(keys(records)) {
+        let item := records[id]
+        if is_report(item) {
+            reports = push(reports, merge(summary(item), {"type": item["details"]["report"]["type"], "review": report_review(scope, id)}))
+        }
+        if get_default(item, "information_origin", "") == "analyst-report-draft" { drafts = push(drafts, summary(item)) }
+    }
+    return {"templates": report_templates(), "reports": reports, "drafts": drafts}
+}
+
+func safe_html(text) {
+    return replace(replace(replace(replace(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"), "\"","&quot;")
+}
+
+func csv_field(value) {
+    mut text := value
+    if regex_match(trim(text), "^[=+@-]") || regex_match(text, "^[\t\r\n]") { text = "'" + text }
+    return "\"" + replace(text, "\"", "\"\"") + "\""
+}
+
+export func require_report_approval(scope, record) {
+    let review := report_review(scope, record["id"])
+    if review["state"] != "approved" { throw("export requires an approved report revision") }
+    return review["revision"]
+}
+
+export func report_export(scope, record, format) {
+    if !is_report(record) { throw("intelligence report unavailable") }
+    require_report_approval(scope, record)
+    if format == "markdown" { return record["body"] }
+    if format == "html" {
+        return "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>" + safe_html(record["title"]) +
+            "</title><body><pre>" + safe_html(record["body"]) + "</pre></body></html>"
+    }
+    let data := {"schema": "citadel-report/v1", "id": record["id"], "title": record["title"],
+        "report": record["details"]["report"], "previous_revision": get_default(record, "previous_revision", ""),
+        "review": report_review(scope, record["id"])["state"]}
+    if format == "json" { return to_json(data) }
+    if format == "csv" {
+        mut lines := ["field,value", "title," + csv_field(record["title"]), "id," + csv_field(record["id"])]
+        let report := data["report"]
+        for field in sort(keys(report)) { lines = push(lines, csv_field(field) + "," + csv_field(to_json(report[field]))) }
+        return join(lines, "\r\n") + "\r\n"
+    }
+    throw("unsupported report export format")
+}
