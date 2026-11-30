@@ -1,0 +1,19 @@
+{
+  "schema": "citadel-key-rotation-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "7a4184bf5aa7b9c9f95878b31099ebea785e91ed",
+  "legacy_baseline": "2cf9a419e48dbe24546081540a5512ff3f3a58fe",
+  "runtime": "Kujo 1.10.0 VM",
+  "platform": "Intel macOS 26.6.2",
+  "deterministic_cli_checks_passed": 18,
+  "local_api": "passed",
+  "chrome_workstation": "passed",
+  "v1_compartment_rotation_to_v2": "passed",
+  "v1_vault_rotation_to_v2": "passed",
+  "v1_client_rejects_v2": "passed",
+  "historical_checkpoint_and_courier_pin": "verified",
+  "multi_frame_original_export_after_rotation": "passed",
+  "failed_staging_keeps_active_catalog": "passed",
+  "retirement_retry_with_macos_immutable_file": "passed",
+  "identity_key_revocation": "open"
+}

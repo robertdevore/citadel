@@ -1,0 +1,72 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+workspace=$(mktemp -d)
+trap 'rm -r "$workspace"' EXIT
+legacy_commit=2cf9a419e48dbe24546081540a5512ff3f3a58fe
+mkdir -m 700 "$workspace/legacy"
+git archive --output="$workspace/legacy.tar" "$legacy_commit"
+tar -xf "$workspace/legacy.tar" -C "$workspace/legacy"
+(cd "$workspace/legacy" && ./scripts/build)
+./scripts/build
+
+CURRENT_CITADEL="$PWD/citadel" LEGACY_CITADEL="$workspace/legacy/citadel" \
+CITADEL_HOME="$workspace/vaults" python3 - <<'PY'
+import json
+import os
+from pathlib import Path
+import subprocess
+
+PASSWORD = "synthetic verification passphrase"
+
+
+def request(build, operation, **fields):
+    result = subprocess.run(
+        [os.environ[build + "_CITADEL"], "request"], text=True, capture_output=True,
+        input=json.dumps({"operation": operation, "passphrase": PASSWORD, **fields}) + "\n",
+        timeout=30,
+    )
+    reply = json.loads(result.stdout)
+    assert reply["ok"] == (result.returncode == 0), (operation, reply, result.stderr)
+    return reply
+
+
+def require(build, operation, **fields):
+    reply = request(build, operation, **fields)
+    assert reply["ok"], (operation, reply)
+    return reply["result"]
+
+
+vault = require("LEGACY", "vault-create", name="Synthetic legacy")["vault"]
+scope = require("LEGACY", "compartment-create", vault=vault, name="Evidence")["id"]
+record = require("LEGACY", "import-text", vault=vault, compartment=scope,
+                 title="Synthetic import", source="Text fixture for the v1 to v2 upgrade.")
+anchor = require("LEGACY", "ledger-checkpoint", vault=vault)
+envelope = Path(os.environ["CITADEL_HOME"]) / vault / "vault.json"
+assert json.loads(envelope.read_text())["version"] == 1
+require("CURRENT", "evidence-verify", vault=vault, compartment=scope, id=record["id"])
+rotation = require("CURRENT", "compartment-rotate-key", vault=vault, compartment=scope, confirmed=True)
+assert rotation["key_generation"] == 2 and not rotation["retirement_pending"]
+assert json.loads(envelope.read_text())["version"] == 2
+assert not request("LEGACY", "vault-info", vault=vault)["ok"]
+current = require("CURRENT", "verify", vault=vault, checkpoint=anchor,
+                  trusted_public_key=anchor["public_key"])
+assert current["anchor"]["verified"] and current["objects_verified"] == 1
+second = require("LEGACY", "vault-create", name="Synthetic legacy root rotation")["vault"]
+scope = require("LEGACY", "compartment-create", vault=second, name="Evidence")["id"]
+require("LEGACY", "import-text", vault=second, compartment=scope,
+        title="Synthetic import", source="Text fixture for v1 root rotation.")
+previous_checkpoint = require("LEGACY", "ledger-checkpoint", vault=second)
+identity = require("LEGACY", "courier-identity", vault=second)
+new_passphrase = "synthetic replacement for verification"
+rotated = require("CURRENT", "vault-rotate-key", vault=second, confirmed=True,
+                  new_passphrase=new_passphrase)
+assert rotated["key_generation"] == 2 and not rotated["retirement_pending"]
+assert not request("CURRENT", "vault-info", vault=second)["ok"]
+new_auth = {"vault": second, "passphrase": new_passphrase}
+check = require("CURRENT", "verify", **new_auth, checkpoint=previous_checkpoint,
+                trusted_public_key=previous_checkpoint["public_key"])
+assert check["anchor"]["verified"] and check["objects_verified"] == 1
+assert require("CURRENT", "courier-identity", **new_auth) == identity
+print("v1 vaults migrated by both rotation paths; historical trust verified; v1 client rejected v2")
+PY

@@ -18,7 +18,7 @@ Run `./scripts/verify` for the deterministic checks. The browser test requires P
 
 ## Storage-key rotation
 
-Focused CLI checks cover compartment and vault rotation, multi-frame, empty and text originals, stable evidence identifiers, rejection of replayed old object ciphertext, backup compatibility, preserved ledger and Courier trust, credential retirement, aborted staging, and retry after an actual macOS immutable-file unlink failure. A format upgrade probe creates a v1 vault with the prior release commit, rotates it using the current checkout, confirms the v1 program refuses further access, and verifies the historical checkpoint against the upgraded vault. This evidence does not establish secure erasure of filesystem snapshots or backups.
+Focused CLI checks cover compartment and vault rotation, multi-frame, empty and text originals, stable evidence identifiers, rejection of replayed old object ciphertext, backup compatibility, preserved ledger and Courier trust, credential retirement, aborted staging, and retry after an actual macOS immutable-file unlink failure. Run `./scripts/verify-legacy-format` from a Git checkout to create v1 vaults with the prior release commit, test both v2 upgrade paths, confirm the v1 program refuses v2, and verify historical checkpoints and peer identity. This evidence does not establish secure erasure of filesystem snapshots or backups.
 
 ## Measurements
 
