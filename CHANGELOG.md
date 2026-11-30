@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Local API capability discovery, stable error codes, request rate limits, and compartment activity replay over JSON and SSE.
 - Twelve scoped intelligence report templates, scheduled drafts, reviewed revisions, and policy-bound export.
 - Document examination with processing receipts, source-bound annotations, inert PNG previews, and text, metadata, claim, and structured comparisons.
 - Scoped intelligence visualizations, editable boards with evidence citation checks, and comparisons of immutable document versions.

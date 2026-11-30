@@ -1,0 +1,52 @@
+# Local API v1
+
+Start `./citadel serve [PORT]` and use the authority and bearer printed by the listener. The default authority is `127.0.0.1:8787`. The token is the fragment of the printed URL. Send it as `Authorization: Bearer TOKEN` for every API request. Requests must use the exact loopback Host and, when present, the matching HTTP Origin. API responses use `Cache-Control: no-store` and omit CORS permissions.
+
+The bearer expires after eight hours. Vault lockdown revokes the listener's protection epoch. Restart the listener after unlocking the vault through the CLI to obtain fresh credentials. The workstation's idle and visibility locks clear its in-memory vault credentials. Clients manage their own custody of bearer and vault credentials.
+
+## Routes
+
+| Method and route | Purpose |
+|---|---|
+| `GET /api/v1/capabilities` | Discover the current v1 route contract, operation groups, limits, and error codes. |
+| `POST /api/v1/operations` | Run one registered operation. Send an object with an `operation` string. |
+| `POST /api/v1/events` | Replay one bounded compartment activity page in server-sent event format. |
+
+`api-capabilities` through the operations route returns the same capability document as GET. Responses from these routes carry `X-Citadel-API-Version: 1`. Successful JSON responses use an `ok: true` and `result` envelope. POST accepts the exact media type `application/json` and a maximum body size of 524,288 bytes. The listener admits one concurrent state operation and limits authenticated operation traffic to a burst of 32 with a refill of eight requests per second. Protection status and emergency vault lockdown remain available outside the shared request bucket and state-operation gate.
+
+Supply `vault` and `passphrase` for operations on an existing vault. Add `compartment` for scoped operations. The capability document identifies operations that accept a bearer without existing vault credentials. Vault creation still takes a new passphrase. Keep both credentials outside shell history, process arguments, and logs.
+
+## Operation families
+
+Use capability discovery for the complete allowlist and the [operator reference](operations.md) for operation-specific inputs.
+
+- Vault and compartment management includes creation, inspection, rename of a vault, and credentialed lock and unlock.
+- Documents and evidence include pasted text and selected-file import, inspection, original verification, bounded raster preview, annotations, search, and lexical source retrieval.
+- Notes, entities, claims, relationships, findings, events, dossiers, missions, and saved conversations use typed record operations. `model-schema` describes the information model. `model-read` reads supported records and scoped policy, authorization, and workflow views. `model-list` pages supported record types.
+- Activity uses compartment-scoped replay or the existing vault-level `activity` operation. Diagnostics include listener capabilities and protection status.
+- Workflows expose scoped listing, controlled terminal planning and execution, and report scheduling. Sensitive procedures, including model execution, backup, filesystem imports, and reviewed export, use the CLI.
+
+Records use optional `offset` and `limit` of 1 to 100. Model listings allow limits of 1 to 50. Search allows 1 to 40 per page. Each operation validates its own filters and sort semantics.
+
+## Compartment activity
+
+Send the vault credentials and `compartment` with optional `after` and `limit`. `after` is an integer cursor from the same compartment, starting at zero. `limit` is 1 to 64 and defaults to 30. Supply `tail: true` instead of `after` for the latest page. The authenticated ledger is verified before the service publishes entries. Cursors number events inside the selected compartment and exclude gaps from other scopes.
+
+For JSON, use the `activity-feed` operation. The result has `events`, `next_cursor`, and `has_more`. For SSE, send the same fields directly to the events route. Each `activity` event carries its cursor as the SSE ID and includes the action, timestamp, and subject. A final `checkpoint` event carries the page cursor and `has_more`. Each response ends after one page. Reissue a credentialed POST with the checkpoint cursor to continue. Use the current cursor only within the same vault and compartment.
+
+## Errors
+
+Failures return JSON with `ok: false`, a stable `code`, and a human-readable `error`. An events request returns the same JSON errors before publishing an SSE response.
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `invalid_request` | Invalid JSON, request envelope, or credential shape. |
+| 400 | `operation_failed` | The authenticated service rejected the operation. This also covers invalid credentials or unavailable scope. |
+| 403 | `authorization_required` | Host, Origin, bearer, or protection epoch checks failed. |
+| 403 | `operation_unavailable` | The operation is outside the listener allowlist. |
+| 413 | `request_too_large` | The request exceeded the API byte limit. |
+| 415 | `unsupported_media_type` | The request requires `application/json`. |
+| 429 | `busy` | Another request holds the state-operation gate. |
+| 429 | `rate_limited` | The listener's request bucket is exhausted. |
+
+429 responses include `Retry-After: 1`. Retry a write only when its previous result is known. The listener is loopback-only. The operating system still governs other processes and browser extensions with equivalent local access.

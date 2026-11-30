@@ -30,6 +30,7 @@ CITADEL_HOME="$demo_directory" ./citadel serve
 ## Reference
 
 - [CLI, local API, policy and operator workflows](docs/operations.md)
+- [Local API v1 contract and event replay](docs/local-api.md)
 - [Vault format and key architecture](docs/vault-format.md)
 - [Threat model](docs/threat-model.md)
 - [Kujo capability audit](docs/capability-audit.md)

@@ -1,0 +1,21 @@
+{
+  "schema": "citadel-local-api-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "17b9f0be78898c5c8486af386fab1f15d1f54bd2",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "command": "CITADEL_BROWSER_TEST=1 ./scripts/verify",
+  "deterministic_cli_checks_passed": 40,
+  "vm_fixtures_passed": 3,
+  "local_api_checks_passed": 11,
+  "chrome_flows_passed": 6,
+  "optional_live_ollama_checks_skipped": 1,
+  "versioned_capability_discovery_and_error_codes": "passed",
+  "bearer_origin_and_lockdown_epoch_boundary": "passed",
+  "body_and_media_type_validation": "passed",
+  "request_rate_refill_and_busy_gate": "passed",
+  "information_model_pagination_and_scoped_reads": "passed",
+  "scoped_json_and_sse_event_replay": "passed",
+  "workstation_scoped_activity_refresh": "passed",
+  "open": ["remote access", "persistent event subscriptions"]
+}

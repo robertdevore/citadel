@@ -6,6 +6,8 @@
 
 The optional listener is `127.0.0.1:8787` by default. `POST /api/v1/operations` accepts bounded JSON with exact `Content-Type: application/json` and `Authorization: Bearer TOKEN`. Requests with an Origin must use the workstation origin. The Host must match the selected loopback authority. The token is generated for that listener and expires after eight hours. Protected operations also require the vault passphrase. The listener serves no CORS permission, marks responses `no-store`, and permits one active state operation per server. Malicious local processes and browser extensions with equivalent OS access remain outside the boundary.
 
+The [Local API v1 reference](local-api.md) covers capability discovery, stable errors, rate limits, and compartment activity replay.
+
 Browser operations cover vault creation and access, compartment creation and lock state, record creation and inspection, search, pasted text and selected-file import, source-part inspection, graph and timeline lists, retrieval, activity, and evidence verification. Backup, restoration, Courier, import by filesystem path, original export, signed checkpoints, and provider transport use explicit CLI operations.
 
 ### Command Center
@@ -66,6 +68,7 @@ Use `report-export-propose` with the approved report ID, a format of `markdown`,
 | `visualization` | Requires a `dataset`. Network and claim evidence datasets accept an optional `record` ID from the same compartment. |
 | `boards`, `board-read`, `board-save`, `board-verify-link` | Board reads take `id`. Save accepts `action` of `save` or `delete` and `expected_revision`. Saving also takes `name`, positioned `cards`, and manual `links`. Evidence-link verification takes board `id` and the `from` and `to` card IDs. |
 | `verify`, `activity`, `ledger-checkpoint`, `ledger-checkpoint-verify` | Signed verification supplies `checkpoint` and `trusted_public_key`. The standalone checkpoint verifier requires those fields and uses no vault credential. |
+| `activity-feed` | Requires a compartment. Page with an `after` cursor and `limit` of 1 to 64. Use `tail: true` for the latest page. |
 | `backup-create`, `backup-verify`, `backup-health`, `backup-restore`, `backup-rehearse` | Use private absolute source or destination parent directories. Restore publishes into `CITADEL_HOME`. Rehearsal takes a separate `destination`. JSON requests can specify `resume`, `max_bytes`, health thresholds, and recovery credentials. |
 | `storage-status`, `storage-validate`, `storage-quota`, `storage-compact` | Vault-level CLI operations. Quota configuration takes `limits`. Quota changes and compaction require `confirmed: true`. |
 | `storage-retention`, `storage-delete-plan`, `storage-delete` | Scoped CLI operations. Retention takes `age_ms` and `confirmed: true`. Review uses selected `ids` or `mode: "retention"`. Deletion requires the exact reviewed fields and confirmation. |

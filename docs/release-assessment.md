@@ -94,6 +94,12 @@ The workstation and CLI generate 12 compartment-scoped report types. Reports car
 
 PDF export, unattended scheduling, and free-form AI drafting remain open.
 
+## Local API v1
+
+The authenticated loopback API advertises its operation and route contract from its allowlist. It returns versioned errors for invalid envelopes, authorization failures, oversized bodies, throttling, and concurrent state requests. The activity API verifies the ledger and returns compartment-only pages over JSON or bounded SSE replay. The workstation uses scoped cursors to refresh activity. Tests cover bearer revocation, rate refill, error codes, scoped pagination, and replay exclusion of outside events. [Local API verification](../artifacts/local-api-verification.json)
+
+Remote access and persistent event subscriptions remain open.
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.
