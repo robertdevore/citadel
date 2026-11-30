@@ -1,0 +1,32 @@
+# Optional encrypted synchronization
+
+This is a design for Citadel Relay. The current distribution provides local vault operation, authenticated backups, and reviewed Courier bundles. Device enrollment, the network relay, and synchronized edits remain future implementation work.
+
+## Enrollment and authority
+
+- An authorized operator creates a separate signing and key-agreement identity for each device using a platform credential store. Enrollment verifies the device fingerprints over an authenticated, operator-confirmed channel. Give the operator an explicit list of the compartments and access granted to that device.
+- Each enrolled installation pins the operator or organization enrollment authority and verifies a signed, versioned membership statement before accepting new data. A membership statement names the scope, enrolled devices, privileges, current generation, and keys authorized to write. Track the highest accepted membership and per-writer sequence in the local vault and carry that authenticated state across backups.
+- Authenticate the device to the relay using proof of possession with fresh, audience-bound challenges. Independently authenticate signed data on each receiving device. Never use routing-token possession as permission to decrypt or apply changes. Keep device keys separate from Courier identities, vault storage keys, and audit signing keys.
+
+## Encrypted transport and storage
+
+- The source installation selects compartments and eligible objects after its Information Firewall review. Build a signed manifest with a format version, compartment key epoch, writer device, writer sequence, causal parents, object digests and lengths, and an operation for each immutable version or tombstone. Authenticate the full operation and its scope.
+- Encrypt each manifest and object end to end with independently derived compartment synchronization keys and unique nonces. Bind the approved scope, epoch, and object identity to the authenticated protocol context. Envelope content keys only for authorized recipients. Transfer identifiers and ciphertext length comprise the minimum relay routing and verification metadata. Names, record contents, plaintext digests, internal record IDs, access notes, and the manifest stay encrypted.
+- The relay stores opaque blobs, verifies only their transport checksum and authorized upload size, and enforces quotas. Recipients check ciphertext integrity, authenticated decryption, the writer signature, membership, approved scope, parent lineage, and plaintext digests before applying anything. Recheck enrollment and scope under the local transaction lock. Write to the same authenticated catalog boundary and append an auditable receipt.
+- Keep temporary chunks encrypted. Record a bounded, source-bound progress manifest and reopen only verified complete chunks after interruption. Install validated objects in a staged local transaction before publishing the catalog. Acknowledgments identify the accepted transaction, so replaying one successful transfer returns its receipt without creating another revision.
+
+## Conflicts, revocation, and offline behavior
+
+An identical authenticated version is idempotent. If two versions extend the same accepted parent, keep both immutable revisions and record the conflict. Provide scoped operator reconciliation that creates a new revision with both parents and preserves source provenance and the highest applicable classification. An edit concurrent with a deletion remains a conflict until reviewed. Never silently overwrite evidence or suppress a valid branch using clock timestamps. Authenticate writer sequences and parent digests to detect missing history, replay, and contradictory histories. A restored installation that lacks a trustworthy recent checkpoint must re-establish membership and its writer position before publishing new changes.
+
+A revocation raises the signed membership generation and rotates keys for every affected compartment. Remaining authorized devices receive the new key epoch over authenticated envelopes. Once a peer observes the new generation, it rejects writes authorized only by the old state and stops sending new material to revoked devices. Quarantine outstanding old-generation writes for explicit review. Previously received keys, plaintext, and screenshots may remain on a revoked device. Rotation protects new content distributed under the new keys.
+
+Local vault activity remains available offline. Queued work stays encrypted and stays in its compartment. Reconnect only after offline mode is cleared and the operator's enrollment and scope authorizations are current. Reconcile pending work with the current membership and its last accepted signed checkpoint. Loss of the relay affects availability and convergence. It must have no effect on vault unlock, local search, local edits, backup, or Courier.
+
+## Metadata and trust assumptions
+
+A relay and the network can observe account or device routing identifiers, source IPs, timing, ciphertext lengths, transfer frequency, and the set of parties sharing an endpoint. Some compartment access patterns can be inferred from traffic. Padding and batching may reduce those inferences at resource and latency cost. TLS protects the transport hop while release authorization and plaintext confidentiality depend on endpoint cryptography, authenticated membership, and safe device custody. A relay can delay, omit, fork, or replay ciphertext. Cross-device checkpoint comparison is required to detect a split view. An authorized compromised peer can disclose its legitimate plaintext and submit harmful scoped content, so receiving devices still apply local policy, schema checks, processing isolation, and human review. [Citadel threat model](threat-model.md)
+
+## Release evidence required
+
+Before adding a synchronization capability to discovery, verify two independently enrolled installations with different compartment grants. Exercise rejected unpinned identities, stolen routing tokens, malformed ciphertext or signatures, cross-compartment substitution, stale membership, replay, missing parents, divergent branches, concurrent deletion and edit, interrupted uploads and repeated resumes, key rotation, device revocation, restored-device re-enrollment, and normal local operation with the relay stopped. Inspect relay storage and representative network captures for plaintext content or manifests. Require independently reviewed protocol, key custody, and revocation behavior before production distribution.

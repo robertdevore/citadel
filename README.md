@@ -6,7 +6,7 @@ This is a **development milestone for synthetic data**. See the [release assessm
 
 ## Run on the verified Intel Mac
 
-Install Kujo **1.10.0**, a C compiler, and `pkg-config`. Make libsodium **1.0.20** and libarchive **3.8.5 or later** available through `pkg-config`. The build also recognizes Homebrew’s standard libarchive prefixes and uses installed dependencies without downloads.
+Install Kujo **1.10.0**, a C compiler, and `pkg-config`. Make libsodium **1.0.20**, libarchive **3.8.5 or later**, and libcurl **7.85.0 or later** available through `pkg-config`. The build also recognizes Homebrew’s standard libarchive prefixes and uses installed dependencies without downloads.
 
 ```sh
 ./scripts/build
@@ -17,7 +17,7 @@ Install Kujo **1.10.0**, a C compiler, and `pkg-config`. Make libsodium **1.0.20
 
 Open the exact loopback URL printed by the last command. Its fragment is an API credential. Keep it local. The native terminal prompt disables echo. The workstation locks after five minutes without local interaction. Stop its listener with Ctrl+C. The default vault directory is `~/.citadel`. Set `CITADEL_HOME` to use a different private absolute directory.
 
-Use `./citadel lockdown --all` to lock the data root and revoke its listener credentials. Unlock each needed vault with `./citadel vault-unlock VAULT`, then restart the listener for a fresh link. Use `./citadel offline on` to disable Citadel’s separate model connection while keeping local vault operations available.
+Use `./citadel lockdown --all` to lock the data root and revoke its listener credentials. Unlock each needed vault with `./citadel vault-unlock VAULT`, then restart the listener for a fresh link. Use `./citadel offline on` to disable Citadel’s model and public research network connections while keeping local vault operations available.
 
 To explore a fictional two-vault environment, use a dedicated directory and keep the printed synthetic access details local.
 
@@ -33,6 +33,8 @@ CITADEL_HOME="$demo_directory" ./citadel serve
 - [CLI command groups, protected input, and exit status](docs/cli.md)
 - [Local API v1 contract and event replay](docs/local-api.md)
 - [Overwatch authenticated exchange](docs/overwatch.md)
+- [Public-source research](docs/research.md)
+- [Extension architecture](docs/extension-architecture.md) and [synchronization design](docs/synchronization.md)
 - [Vault format and key architecture](docs/vault-format.md)
 - [Threat model](docs/threat-model.md)
 - [Kujo capability audit](docs/capability-audit.md)

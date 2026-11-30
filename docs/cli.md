@@ -1,12 +1,12 @@
 # Citadel CLI
 
-Use `citadel --help` for available groups and `citadel help GROUP` for command arguments. `citadel --json help GROUP` returns the same command descriptors in JSON. Named commands cover vaults, compartments, documents, search, the notebook, evidence, Analyst, intelligence, the graph and timeline, dossiers, missions, policy, the firewall, activity, workflows, Courier, backups, and keys.
+Use `citadel --help` for available groups and `citadel help GROUP` for command arguments. `citadel --json help GROUP` returns the same command descriptors in JSON. Named commands cover vaults, compartments, documents, search, the notebook, evidence, Analyst, intelligence, the graph and timeline, dossiers, missions, policy, the firewall, activity, workflows, Courier, public research, backups, and keys.
 
 ## Lifecycle
 
 - `citadel init` prepares the private data directory. It uses `CITADEL_HOME` or the default `~/.citadel`.
 - `citadel version` prints the application and required runtime versions. `citadel doctor` retains its JSON capability report. `citadel --human doctor` prints a short build summary.
-- `citadel status` reports model transport and the default vault protection state.
+- `citadel status` reports the Information Firewall and default vault protection state.
 - `citadel start [PORT]` runs the loopback listener in the foreground. It prints a workstation link containing that listener's bearer. Use Ctrl+C in the launching terminal to stop it. Prefix the command with `--json` for a readiness envelope containing `result.url`.
 
 ## Commands and output
@@ -28,6 +28,8 @@ For noninteractive use, supply `--stdin` in place of all positional arguments an
 Commands listed with `--confirm` require explicit confirmation before an interactive prompt. In protected input mode, use `"confirmed": true` in the object. Commands marked `--stdin` in help require that input path. Key rotation, reviewed deletion, Courier and report export, report review, and model execution preserve the underlying policy and approval requirements.
 
 Analyst providers and models show the configured allowlist without contacting the provider. Use `citadel --json analyst propose --stdin` to review a request and `citadel --json analyst query --stdin` for the matching approval. `citadel request` keeps the existing separate `analyst-request` approval entry point. Policy simulation evaluates the classification floor and destination rules without issuing an authorization. Use the existing firewall and Courier workflows for approved external transfers.
+
+To enable public document collection from a separate Public compartment, review the URL and schedule through the Information Firewall. [Public-source research](research.md)
 
 ## Exit status
 
