@@ -298,8 +298,10 @@ export func make_report(session, scope, request, check) {
     let references := scoped_reference_ids(items, previous, draft)
     mut classification := to_int(max(level(get_default(request, "classification", scope["floor"])), sample["classification"]))
     for ref in references { classification = to_int(max(classification, record_for(scope, ref)["classification"])) }
-    let overview := to_string(sample["eligible"]) + " records matched the period and template. " +
-        to_string(len(selected)) + " are cited in this report."
+    let eligible := sample["eligible"]
+    let cited := len(selected)
+    mut overview := to_string(eligible) + " records matched the period and template. The report cites " + to_string(cited) + " of them."
+    if eligible == 1 { overview = "One record matched the period and template and is cited here." }
     let data := {"type": kind, "period": {"from_ms": start, "to_ms": finish, "days": input["days"]},
         "generated_ms": now, "compartment": scope["name"], "classification": classification, "summary": overview,
         "eligible": sample["eligible"], "counts": sample["counts"], "acquisitions": sample["sources"],
