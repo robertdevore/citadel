@@ -81,14 +81,14 @@ class CitadelTests(unittest.TestCase):
         self.scope = self.call("compartment-create", name="Lab", classification=1)["id"]
         self.other = self.call("compartment-create", name="Private lab", classification=3)["id"]
 
-    def call(self, operation, *, success=True, home=None, entry="request", **fields):
+    def call(self, operation, *, success=True, home=None, entry="request", executable=REPO / "citadel", **fields):
         payload = {"operation": operation, "passphrase": PASSWORD, **fields}
         if hasattr(self, "vault"):
             payload.setdefault("vault", self.vault)
         if hasattr(self, "scope"):
             payload.setdefault("compartment", self.scope)
         process = subprocess.run(
-            [REPO / "citadel", entry], input=json.dumps(payload, ensure_ascii=False) + "\n",
+            [executable, entry], input=json.dumps(payload, ensure_ascii=False) + "\n",
             capture_output=True, text=True, timeout=140,
             env={**os.environ, "CITADEL_HOME": str(home or self.home)},
         )

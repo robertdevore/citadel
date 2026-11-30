@@ -1,7 +1,9 @@
 """Score annotated synthetic evidence through the ordinary Citadel request commands."""
 import argparse
+from functools import partial
 import hashlib
 import json
+from pathlib import Path
 import sys
 
 from integration import CitadelTests, MODEL, REPO
@@ -72,6 +74,7 @@ def evaluate_retrieval(call, scope, questions, originals, documents, model):
         row = {
             "id": question["id"],
             "candidates": sorted(observed_candidates),
+            "candidate_order": [aliases.get(identifier, "unknown") for identifier in candidates],
             "candidate_set_matches": observed_candidates == set(question["candidates"]),
             "invalid_candidate_excerpts": invalid_excerpts,
             "retrieval": rates(score(expected, observed_candidates)),
@@ -210,11 +213,22 @@ def evaluate_records(call, originals, scope, other):
     }
 
 
+def model_passed(rows):
+    return all(row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
+               and row["invalid_citations"] == 0 and row["selection"]["false_positive"] == 0
+               and row["selection"]["false_negative"] == 0
+               and row["expected_abstention"] == row["observed_abstention"] for row in rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=MODELS, help="score selection with an already running local-only Ollama")
     parser.add_argument("--dataset", choices=DATASETS, default="north-pier")
+    parser.add_argument("--compare-with", type=Path, metavar="CITADEL",
+                        help="also run a baseline checkout's launcher on the same disposable vault")
     args = parser.parse_args()
+    if args.compare_with and not args.model:
+        parser.error("--compare-with requires --model")
     data = json.loads(DATASETS[args.dataset].read_text(encoding="utf-8"))
     harness = CitadelTests()
     try:
@@ -231,10 +245,16 @@ def main():
                      for row in questions)
         if args.model:
             result["model"] = args.model
-            passed &= all(row["invalid_citations"] == 0
-                          and row["selection"]["false_positive"] == 0
-                          and row["selection"]["false_negative"] == 0
-                          and row["expected_abstention"] == row["observed_abstention"] for row in questions)
+            passed &= model_passed(questions)
+            if args.compare_with:
+                baseline = evaluate_retrieval(
+                    partial(harness.call, executable=args.compare_with.resolve()),
+                    scope, data["questions"], originals, data["documents"], args.model)
+                orders_match = all(left["candidate_order"] == right["candidate_order"]
+                                   for left, right in zip(questions, baseline))
+                result["comparison"] = {"baseline_passed": model_passed(baseline),
+                                        "candidate_orders_match": orders_match, "questions": baseline}
+                passed &= orders_match
         elif args.dataset == "north-pier":
             documents, extraction = measure_documents(
                 harness.call, data["documents"], originals, scope, harness.other)
