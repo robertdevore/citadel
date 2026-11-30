@@ -4,6 +4,7 @@ import concurrent.futures
 import errno
 import fcntl
 import hashlib
+import hmac
 import http.server
 import io
 import json
@@ -1124,6 +1125,130 @@ class CitadelTests(unittest.TestCase):
         report = self.call("inspect", id=brief["id"])["details"]["report"]
         self.assertEqual([item["id"] for item in report["sources"]], [result["id"]])
         self.assertEqual(report["metrics"]["Aggregate measurement series from imported bundles"], 1)
+
+    def test_overwatch_signed_exchange_evidence_and_projections(self):
+        key = "11" * 32
+        domain = b"overwatch-citadel/v1/"
+
+        def mac(data):
+            return hmac.new(key.encode("ascii"), domain + data, hashlib.sha256).hexdigest()
+
+        def normalized(data):
+            return json.dumps(data, sort_keys=True, separators=(",", ":"))
+
+        def sign(payload, encoded=None):
+            payload_json = normalized(payload) if encoded is None else encoded
+            digest = hashlib.sha256(payload_json.encode()).hexdigest()
+            return normalized({"schema": "overwatch.citadel-exchange/v1", "digest_algorithm": "sha256", "digest": digest,
+                               "mac_algorithm": "hmac-sha256", "mac": mac(b"envelope/" + digest.encode()),
+                               "payload_json": payload_json})
+
+        def fields(source, title="Authorized infrastructure exchange"):
+            return {"authorized": True, "title": title, "source": source, "share_key": key,
+                    "expected_digest": json.loads(source)["digest"], "classification": 0}
+
+        fixture = (REPO / "tests/fixtures/overwatch-signed-summary.json").read_text()
+        before = self.call("storage-status")["usage"]
+        review = self.call("overwatch-review", **{**fields(fixture), "authorized": False})
+        self.assertTrue(review["authenticated"])
+        self.assertFalse(review["already_imported"])
+        self.assertEqual(review["classification"], 2)
+        self.assertIn("wifi signal", review["preview"])
+        self.assertEqual(self.call("storage-status")["usage"], before)
+        imported = self.call("overwatch-import", **fields(fixture))
+        document = imported["id"]
+        self.assertEqual(imported["classification"], 2)
+        self.assertEqual(imported["object"]["sha256"], hashlib.sha256(fixture.encode()).hexdigest())
+        self.assertEqual([item["kind"] for item in imported["registered"]], ["dossier"])
+        self.assertEqual(self.call("overwatch-import", **fields(fixture)), {"duplicate": True, "id": document})
+        self.assertTrue(self.call("overwatch-review", **fields(fixture))["already_imported"])
+        outside = self.call("overwatch-import", **fields(fixture), compartment=self.other)
+        self.assertNotEqual(outside["id"], document)
+        self.assertEqual(outside["classification"], 3)
+        provenance = self.model("document", document)["provenance"]
+        self.assertEqual(provenance["exchange_schema"], "overwatch.citadel-exchange/v1")
+        self.assertTrue(self.call("evidence-verify", id=document)["verified"])
+
+        start, end = 1780000000, 1780000700
+        at = ((start + 200) // 60) * 60
+        reference = "7" * 64
+        aggregate = {"module": "network", "metric": "gateway_latency", "unit": "ms",
+                     "samples": 5, "low": 1, "mean": 3, "high": 5}
+        common = {"producer": "overwatch", "version": "0.1.0", "generated_at": end,
+                  "key_id": mac(b"key-id"), "source": "synthetic", "profile": "coarse",
+                  "since": start, "until": end, "report_kind": "", "report_findings": 0,
+                  "omitted": 0, "truncated": False}
+        rows = {
+            "reports": [{**aggregate, "window": "measurements"}],
+            "events": [{"module": "network", "at": at, "event": "operational", "ref": ""}],
+            "findings": [{"module": "network", "at": at, "severity": "elevated", "confidence": "limited",
+                          "method": "threshold-rule-v1", "state": "open", "ref": reference}],
+            "assets": [{"category": "router", "at": at, "ref": ""}],
+            "health": [{"module": module, "samples": int(module == "network"), "good": int(module == "network"),
+                        "last_observed": at if module == "network" else None}
+                       for module in ["wifi", "bluetooth", "network", "radio"]],
+            "evidence": [{"module": "network", "metric": "gateway_latency", "unit": "ms",
+                          "value": value, "at": observed, "role": role, "quality": "good", "ref": ref}
+                         for role, value, observed, ref in [
+                             ("primary", 8, at, reference), ("baseline", 3, at - 240, "8" * 64)
+                         ]],
+        }
+        checked = {}
+        for kind, entries in rows.items():
+            data = {**common, "kind": kind, "records": entries}
+            if kind in ("findings", "evidence"):
+                data["profile"] = "linked"
+            if kind == "assets":
+                data["source"] = "local"
+            if kind == "reports":
+                data.update(report_kind="monthly-network", report_findings=2)
+            checked[kind] = self.call("overwatch-import", **fields(sign(data), "Imported " + kind))
+            self.assertEqual(checked[kind]["details"]["exchange_kind"], kind)
+            self.assertNotIn(key, json.dumps(checked[kind]))
+            projected = self.call("inspect", id=checked[kind]["id"])
+            self.assertNotIn(reference, projected["body"])
+            self.assertNotIn("payload_json", projected["body"])
+        for kind, record_kind in [("events", "event"), ("findings", "finding"), ("assets", "entity")]:
+            registered = checked[kind]["registered"]
+            self.assertEqual({row["kind"] for row in registered}, {record_kind, "dossier"})
+            child = next(row for row in registered if row["kind"] == record_kind)
+            child_record = self.model(record_kind, child["id"])
+            self.assertEqual(child_record["provenance"]["source_document"], checked[kind]["id"])
+            self.assertEqual(child_record["attributes"]["refs"], [checked[kind]["id"]])
+            self.assertEqual(child["classification"], 2)
+        matching = self.call("search", query="gateway_latency")["hits"]
+        self.assertIn(checked["reports"]["id"], {item["id"] for item in matching})
+        timeline = self.call("timeline")["events"]
+        event = next(item for item in timeline if item["refs"] == [checked["events"]["id"]])
+        self.assertEqual(event["date"], time.strftime("%Y-%m-%d", time.gmtime(at)))
+        finding = next(item["id"] for item in checked["findings"]["registered"] if item["kind"] == "finding")
+        evidence = self.call("overwatch-evidence", id=finding)
+        self.assertEqual([item["id"] for item in evidence["evidence"]], [checked["evidence"]["id"]])
+        self.assertEqual(self.call("inspect", id=finding, include_examination=True)["overwatch_evidence"], evidence)
+        self.assertNotEqual(self.call("inspect", id=finding)["details"]["exchange_evidence_link"], reference)
+        self.call("overwatch-evidence", compartment=self.other, id=finding, success=False)
+        self.call("compartment-rotate-key", confirmed=True)
+        self.assertEqual(self.call("overwatch-evidence", id=finding), evidence)
+        self.call("storage-validate")
+
+        baseline = self.call("storage-status")["usage"]
+        objects = self.home / self.vault / "objects"
+        originals = {path.name for path in objects.iterdir()}
+        base = json.loads(json.loads(fixture)["payload_json"])
+        invalid_row = {**base, "records": [{**base["records"][0], "device": "private.example.invalid"}]}
+        duplicate_series = {**base, "records": base["records"] * 2}
+        malformed = json.loads(fixture)
+        malformed["mac"] = "0" * 64
+        repeated_field = normalized(base).replace('"samples":3', '"samples":2,"samples":3')
+        for source in [sign(invalid_row), sign(duplicate_series), normalized(malformed), sign(base, repeated_field)]:
+            self.call("overwatch-import", **fields(source), success=False)
+        self.call("overwatch-import", **{**fields(fixture), "share_key": "22" * 32}, success=False)
+        self.call("overwatch-import", **{**fields(fixture), "authorized": False}, success=False)
+        overflow = sign({**base, "records": [{**base["records"][0], "samples": 4}]})
+        self.call("storage-quota", limits={"records": baseline["records"] + 1}, confirmed=True)
+        self.call("overwatch-import", **fields(overflow), success=False)
+        self.assertEqual(self.call("storage-status")["usage"], baseline)
+        self.assertEqual({path.name for path in objects.iterdir()}, originals)
 
     def test_compartment_rotation_preserves_evidence_and_invalidates_old_tickets(self):
         original = self.document()
