@@ -56,6 +56,12 @@ The recovery fixtures verify the encrypted manifest, ciphertext byte budget, sna
 
 The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. Incremental snapshot chains, compartment-only restore, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
 
+## Catalog validation and maintenance
+
+The schema fixture rejects dangling and cross-scope references, an invalid classification, a corrupt object digest, and an object listed as both live and retired. CLI fixtures verify record and original-byte quotas across text, selected files, native streaming files, and Courier imports. The deletion fixture checks stale and cross-scope approval rejection, lexical index pruning, and compaction limited to authenticated retirement entries. Retention protects transitive references and rechecks new dependencies before applying a reviewed batch. The legacy compatibility script validates a real prior-release v1 catalog.
+
+Physical disk quotas, automated retention, and an encrypted paged database for larger catalogs remain open. [Storage maintenance verification](../artifacts/storage-maintenance-verification.json)
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.

@@ -1,0 +1,24 @@
+{
+  "schema": "citadel-storage-maintenance-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "6f1a6b072dd0f7af6c105fe9d767fdf4bde9f997",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "deterministic_cli_checks_passed": 38,
+  "vm_fixtures_passed": 3,
+  "local_api_checks_passed": 4,
+  "chrome_smoke": "passed",
+  "prior_release_v1_schema_validation": "passed",
+  "catalog_schema_and_reference_rejection": "passed",
+  "record_and_streamed_original_quota_enforcement": "passed",
+  "multi_record_courier_preflight": "passed",
+  "deletion_approval_and_dependency_recheck": "passed",
+  "age_retention_without_removing_transitive_evidence": "passed",
+  "lexical_index_pruning": "passed",
+  "authenticated_compaction_preserved_unknown_files": "passed",
+  "open": [
+    "physical disk quotas",
+    "automated retention",
+    "larger paged encrypted storage"
+  ]
+}
