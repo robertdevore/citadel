@@ -26,7 +26,7 @@ git archive --format=tar --prefix=citadel/ "$revision" | gzip -n > "citadel-$rev
 shasum -a 256 "citadel-$revision.tar.gz"
 ```
 
-On the destination, extract the archive into a private working directory and follow the source installation commands. Use `./citadel offline on` to disable Citadel's model and research connections. Use a dedicated empty directory for the two-vault demo. Two archives of the same commit compared byte for byte on the Intel verification host. The unpacked checkout built using its preinstalled dependencies, initialized a private root, entered offline mode, and populated and listed both synthetic vaults. This exercise used application offline mode on the same host. Physical network isolation and installation on a clean disconnected machine remain verification gates.
+On the destination, extract the archive into a private working directory and follow the source installation commands. Use `./citadel offline on` to disable Citadel's model and research connections. Use a dedicated empty directory for the two-vault demo. Two archives of the same commit compared byte for byte on the Intel verification host. The unpacked checkout built using its preinstalled dependencies, initialized a private root, entered offline mode, and populated and listed both synthetic vaults. This exercise used application offline mode on the same host. Physical network isolation and installation on a clean disconnected machine remain verification gates. [Source installation receipt](../artifacts/source-install-verification.json)
 
 ## Upgrade and removal
 

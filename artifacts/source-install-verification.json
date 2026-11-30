@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-30",
+  "candidate_commit": "47e4dff9c75373c97a87a79a81833cc120c34b54",
+  "platform": "Intel x86_64 macOS 26.6.2 (25G83)",
+  "runtime": "kujo 1.10.0",
+  "archive_sha256": "4e6af00de78db85653967c18148dd505950a63f031fc1029a4269645626132dd",
+  "verified": {
+    "two_source_archives_match": true,
+    "archive_contains_only_tracked_project_files": true,
+    "unpacked_checkout_builds_with_preinstalled_native_dependencies": true,
+    "doctor_version_and_private_root_initialization": true,
+    "application_offline_mode_remains_active": true,
+    "demo_vaults": 2,
+    "demo_backup_originals_verified": 4
+  },
+  "open": ["Clean disconnected host installation", "Packaged desktop application", "Apple Silicon verification"]
+}
