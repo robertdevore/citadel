@@ -1,0 +1,43 @@
+{
+  "schema": "citadel-security-privacy-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "6e091d4b86fa4a1a7df50f25b7382880aa074ec4",
+  "threat_model_commit": "5311457",
+  "platform": "Intel macOS 26.6.2 (25G83)",
+  "runtime": "Kujo 1.10.0 VM",
+  "verification": {
+    "command": "CITADEL_BROWSER_TEST=1 ./scripts/verify",
+    "cli_passed": 45,
+    "vm_passed": 5,
+    "local_api_passed": 11,
+    "chrome_flows_passed": 6,
+    "research_transport_and_snapshot_passed": 2,
+    "optional_live_ollama_skipped": 1
+  },
+  "protected_storage_canaries": [
+    "title",
+    "document body",
+    "annotation",
+    "passphrase",
+    "indexed term"
+  ],
+  "local_api_controls": [
+    "no-store",
+    "same-origin resource policy",
+    "permissions policy"
+  ],
+  "provider_checks": [
+    "separated source data",
+    "Public-only context",
+    "strict response envelope",
+    "exact approved worker sources",
+    "rejected action-shaped response creates no records"
+  ],
+  "installed_dependency_comparison": {
+    "locally_observed_manifest": "matched",
+    "modified_runtime_hash": "rejected",
+    "missing_third_party_dependencies": "rejected",
+    "third_party_libraries_observed": 6,
+    "independent_distribution_provenance_verified": false
+  }
+}
