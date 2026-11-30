@@ -39,6 +39,7 @@ CITADEL_HOME="$demo_directory" ./citadel serve
 - [Vault format and key architecture](docs/vault-format.md)
 - [Threat model](docs/threat-model.md) and [plaintext exposure audit](docs/privacy-audit.md)
 - [Kujo capability audit](docs/capability-audit.md)
+- [Installation and packaging](docs/installation.md)
 - [Verification, performance and release assessment](docs/release-assessment.md)
 - [Security reporting and recovery guidance](SECURITY.md)
 
