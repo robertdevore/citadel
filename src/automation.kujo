@@ -1,0 +1,333 @@
+from documents import verify_derivation
+from intelligence import record_for, mission_brief_record
+from ledger import append_event
+from protection import require_vault_open, with_protection_lock
+from search import rebuild_index_checked, verify_index_checked, index_insert
+from storage import active_compartment, check_object, label, need_id, opaque_id, save
+
+const WORKFLOWS := {
+    "index-verify": ["index.read"],
+    "index-rebuild": ["index.read", "index.write"],
+    "evidence-verify": ["records.read", "originals.verify"],
+    "compartment-verify": ["records.read", "originals.verify"],
+    "duplicate-detection": ["records.read"],
+    "mission-brief": ["records.read", "dossiers.create"]
+}
+const OPERATIONS := ["automation-create", "automation-list", "automation-set-enabled",
+    "automation-run", "automation-tick"]
+const ROOT_BINDING := ".automation-root.control"
+
+export func automation_operation(command) { return contains(OPERATIONS, command) }
+
+export func automation_workflows() {
+    return {"version": 1, "workflows": WORKFLOWS, "network": "none",
+        "destination": "same-compartment", "minimum_interval_ms": 60000,
+        "maximum_interval_ms": 2678400000, "maximum_budget_ms": 10000}
+}
+
+func integer(value, minimum, maximum) {
+    if !is_int(value) || value < minimum || value > maximum { throw("invalid automation bound") }
+    return value
+}
+
+func jobs(compartment) { return get_default(compartment, "automations", {}) }
+
+func job_for(compartment, id) {
+    let available := jobs(compartment)
+    if has_key(available, need_id(id)) == 0 { throw("automation unavailable in compartment") }
+    return available[id]
+}
+
+func control_file(id) { return ".automation-" + need_id(id) + ".cancel" }
+
+func read_control(path, name, suffix) {
+    if !file_exists(path + "/" + name) {
+        let page := list_dir_page(path, "", 1000, suffix)
+        if page["truncated"] || contains(page["entries"], name) { throw("automation control unavailable") }
+        return ""
+    }
+    return need_id(read_file_beneath(path, name, 24))
+}
+
+func cancellation(session, id) { return read_control(session["path"], control_file(id), ".cancel") }
+
+func root_binding(session) { return read_control(session["root"], ROOT_BINDING, ".control") }
+
+func ensure_root_binding(session) {
+    let current := root_binding(session)
+    if current != "" { return current }
+    let binding := opaque_id()
+    let root := session["root"]
+    if !write_file_atomic_beneath(root, ROOT_BINDING, binding, false) {
+        throw("automation root authorization could not be created")
+    }
+    sync_directory_beneath(root, ".")
+    return binding
+}
+
+export func cancel_automation(session, request, epoch) {
+    if request["confirmed"] != true { throw("automation cancellation requires confirmation") }
+    let scope := active_compartment(session, request["compartment"])
+    let id := job_for(scope, request["id"])["id"]
+    return with_protection_lock(session["root"], func() {
+        require_vault_open(session["root"], session["vault"], epoch)
+        if !write_file_atomic_beneath(session["path"], control_file(id), opaque_id(), true) {
+            throw("automation cancellation could not be published")
+        }
+        sync_directory_beneath(session["path"], ".")
+        return {"id": id, "enabled": false, "state": "canceled"}
+    })
+}
+
+func admission(session, compartment, job) {
+    if job["root_binding"] != root_binding(session) { return "authorization-required" }
+    if job["cancel_generation"] != cancellation(session, job["id"]) { return "canceled" }
+    if !job["enabled"] { return "disabled" }
+    if job["policy_version"] != compartment["policy_version"] ||
+        job["workflow_version"] != 1 || job["permissions"] != WORKFLOWS[job["workflow"]] ||
+        job["scope"] != compartment["id"] || job["network"] != "none" ||
+        job["destination"] != "same-compartment" { return "authorization-required" }
+    return "enabled"
+}
+
+func public_job(session, compartment, job) {
+    let state := admission(session, compartment, job)
+    mut result := {}
+    for k in keys(job) {
+        if !contains(["cancel_generation", "root_binding"], k) { result[k] = job[k] }
+    }
+    let enabled := state == "enabled"
+    mut next := null
+    if enabled { next = job["next_ms"] }
+    return merge(result, {"state": state, "enabled": enabled, "next_ms": next})
+}
+
+func input_for(compartment, workflow, input) {
+    if !is_dict(input) { throw("invalid automation input") }
+    if workflow == "evidence-verify" && len(keys(input)) == 1 {
+        let record := record_for(compartment, input["id"])
+        if record["kind"] != "document" || record["object"]["bytes"] > 16777216 {
+            throw("scheduled verification requires a document within 16 MiB")
+        }
+        return {"id": record["id"]}
+    }
+    if workflow == "mission-brief" && len(keys(input)) == 2 {
+        let mission := record_for(compartment, input["id"])
+        if mission["kind"] != "mission" || len(mission["refs"]) == 0 {
+            throw("mission requires evidence references")
+        }
+        return {"id": mission["id"], "title": label(input["title"])}
+    }
+    if (workflow == "evidence-verify" || workflow == "mission-brief") || len(keys(input)) != 0 {
+        throw("unexpected automation input")
+    }
+    return {}
+}
+
+func create_job(session, compartment, request, now) {
+    let workflow := request["workflow"]
+    if !is_string(workflow) || has_key(WORKFLOWS, workflow) == 0 {
+        throw("unavailable automation workflow")
+    }
+    let description := get_default(request, "description", "")
+    if !is_string(description) || byte_length(description) > 500 { throw("invalid automation description") }
+    let enabled := get_default(request, "enabled", false)
+    if !is_bool(enabled) { throw("invalid automation enabled status") }
+    let interval := integer(request["interval_ms"], 60000, 2678400000)
+    let start := integer(get_default(request, "start_ms", now + interval), now - 30000, now + 31536000000)
+    let budget := integer(get_default(request, "budget_ms", 5000), 100, 10000)
+    if get_default(request, "network", "none") != "none" ||
+        get_default(request, "destination", "same-compartment") != "same-compartment" ||
+        get_default(request, "permissions", WORKFLOWS[workflow]) != WORKFLOWS[workflow] {
+        throw("automation exceeds the reviewed workflow permissions")
+    }
+    let id := opaque_id()
+    return {"id": id, "name": label(request["name"]), "description": description,
+        "workflow": workflow, "workflow_version": 1, "permissions": WORKFLOWS[workflow],
+        "scope": compartment["id"], "policy_version": compartment["policy_version"],
+        "root_binding": ensure_root_binding(session),
+        "input": input_for(compartment, workflow, get_default(request, "input", {})),
+        "destination": "same-compartment", "network": "none", "budget_ms": budget,
+        "trigger": {"type": "interval", "interval_ms": interval}, "next_ms": start,
+        "enabled": enabled, "cancel_generation": cancellation(session, id), "history": [], "last_result": null}
+}
+
+func persist(session, compartment, job, action) {
+    mut definitions := jobs(compartment)
+    definitions[job["id"]] = job
+    mut scopes := session["catalog"]["compartments"]
+    let id := compartment["id"]
+    scopes[id] = merge(compartment, {"automations": definitions})
+    let catalog := merge(session["catalog"], {"compartments": scopes})
+    let updated := append_event(session, catalog, action, id, job["id"])
+    save(session, updated, session["wrap"], true)
+}
+
+func check_run(session, job, epoch, deadline) {
+    require_vault_open(session["root"], session["vault"], epoch)
+    if cancellation(session, job["id"]) != job["cancel_generation"] ||
+        root_binding(session) != job["root_binding"] { throw("automation canceled") }
+    if performance_now() >= deadline { throw("automation deadline exceeded") }
+}
+
+func duplicates(compartment, check) {
+    mut seen := {}
+    mut count := 0
+    mut copies := 0
+    for id in sort(keys(compartment["records"])) {
+        check()
+        let record := compartment["records"][id]
+        if record["kind"] == "document" {
+            let digest := record["object"]["sha256"]
+            let previous := get_default(seen, digest, 0)
+            if previous == 1 { count += 1 }
+            if previous > 0 { copies += 1 }
+            seen[digest] = previous + 1
+        }
+    }
+    return {"groups": count, "additional_copies": copies}
+}
+
+func verify_compartment(session, compartment, check) {
+    mut files := 0
+    mut bytes := 0
+    for id in sort(keys(compartment["records"])) {
+        check()
+        let record := compartment["records"][id]
+        if record["kind"] == "document" {
+            let object := record["object"]
+            files += 1
+            bytes += object["bytes"]
+            if files > 128 || bytes > 33554432 { throw("compartment verification exceeds its input bound") }
+            verify_derivation(record)
+            check_object(session, compartment, object, false)
+        }
+    }
+    return {"verified": true, "objects_verified": files, "bytes_verified": bytes}
+}
+
+func calculate(session, compartment, job, deadline, check) {
+    let workflow := job["workflow"]
+    let input := job["input"]
+    if workflow == "index-rebuild" {
+        let updated := rebuild_index_checked(compartment, deadline, check)
+        return {"scope": updated, "result": verify_index_checked(updated, deadline, check)}
+    }
+    if workflow == "index-verify" {
+        return {"scope": compartment, "result": verify_index_checked(compartment, deadline, check)}
+    }
+    if workflow == "evidence-verify" {
+        let record := record_for(compartment, input["id"])
+        verify_derivation(record)
+        let evidence := check_object(session, compartment, record["object"], false)
+        return {"scope": compartment, "result": {"id": record["id"], "verified": true,
+            "bytes": evidence["bytes"], "sha256": evidence["sha256"]}}
+    }
+    if workflow == "duplicate-detection" {
+        return {"scope": compartment, "result": duplicates(compartment, check)}
+    }
+    if workflow == "compartment-verify" {
+        return {"scope": compartment, "result": verify_compartment(session, compartment, check)}
+    }
+    if workflow != "mission-brief" { throw("automation workflow unavailable") }
+    let draft := mission_brief_record(compartment, input["id"], input["title"])
+    mut records := compartment["records"]
+    records[draft["id"]] = draft
+    let updated := index_insert(merge(compartment, {"records": records}), draft)
+    return {"scope": updated, "result": {"id": draft["id"], "kind": "dossier"}}
+}
+
+func run_job(session, compartment, job, epoch) {
+    let state := admission(session, compartment, job)
+    if state != "enabled" { throw("automation is not enabled for the current policy") }
+    let start := current_timestamp()
+    let deadline := performance_now() + job["budget_ms"]
+    let check := func() { check_run(session, job, epoch, deadline) }
+    mut prepared := {"scope": compartment, "result": {}}
+    mut status := "completed"
+    try {
+        check()
+        prepared = calculate(session, compartment, job, deadline, check)
+    } except err {
+        status = "failed"
+    }
+    let computed := prepared
+    let outcome := status
+    return with_protection_lock(session["root"], func() {
+        require_vault_open(session["root"], session["vault"], epoch)
+        if cancellation(session, job["id"]) != job["cancel_generation"] ||
+            root_binding(session) != job["root_binding"] {
+            return {"id": job["id"], "status": "canceled", "committed": false}
+        }
+        mut final_status := outcome
+        mut final := computed
+        if performance_now() >= deadline {
+            final_status = "deadline-exceeded"
+            final = {"scope": compartment, "result": {}}
+        }
+        let now := current_timestamp()
+        let receipt := {"id": opaque_id(), "started_ms": start, "finished_ms": now,
+            "status": final_status, "result": final["result"]}
+        let history := push(job["history"], receipt)
+        let next := merge(job, {"history": slice(history, max(0, len(history) - 12), len(history)),
+            "last_result": receipt, "next_ms": now + job["trigger"]["interval_ms"]})
+        persist(session, final["scope"], next, "automation." + final_status)
+        return {"id": job["id"], "status": final_status, "committed": true,
+            "receipt": receipt, "next_ms": next["next_ms"]}
+    })
+}
+
+func tick(session, compartment, epoch, now) {
+    let definitions := jobs(compartment)
+    mut candidate := null
+    mut next := null
+    for id in sort(keys(definitions)) {
+        let job := definitions[id]
+        if admission(session, compartment, job) == "enabled" {
+            let at := job["next_ms"]
+            if next == null || at < next {
+                next = at
+                candidate = job
+            }
+        }
+    }
+    if next == null || next > now { return {"status": "idle", "next_ms": next} }
+    return run_job(session, compartment, candidate, epoch)
+}
+
+export func operate_automation(session, compartment, request, command) {
+    if command == "automation-list" {
+        let definitions := jobs(compartment)
+        return {"automations": map(sort(keys(definitions)),
+            func(id) { return public_job(session, compartment, definitions[id]) })}
+    }
+    if request["confirmed"] != true { throw("automation action requires confirmation") }
+    let epoch := session["epoch"]
+    let now := current_timestamp()
+    if command == "automation-tick" { return tick(session, compartment, epoch, now) }
+    if command == "automation-run" { return run_job(session, compartment, job_for(compartment, request["id"]), epoch) }
+    return with_protection_lock(session["root"], func() {
+        require_vault_open(session["root"], session["vault"], epoch)
+        if command == "automation-create" {
+            if len(keys(jobs(compartment))) >= 16 { throw("compartment automation limit reached") }
+            let job := create_job(session, compartment, request, now)
+            persist(session, compartment, job, "automation.create")
+            return public_job(session, compartment, job)
+        }
+        let job := job_for(compartment, request["id"])
+        let enabled := request["enabled"]
+        if !is_bool(enabled) { throw("invalid automation enabled status") }
+        mut next := merge(job, {"enabled": enabled})
+        if enabled {
+            if job["workflow_version"] != 1 || job["permissions"] != WORKFLOWS[job["workflow"]] {
+                throw("review and create a new automation for the changed workflow")
+            }
+            input_for(compartment, job["workflow"], job["input"])
+            next = merge(next, {"cancel_generation": cancellation(session, job["id"]),
+                "root_binding": ensure_root_binding(session),
+                "policy_version": compartment["policy_version"], "next_ms": now + job["trigger"]["interval_ms"]})
+        }
+        persist(session, compartment, next, "automation.configure")
+        return public_job(session, compartment, next)
+    })
+}

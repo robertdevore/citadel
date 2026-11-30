@@ -121,15 +121,19 @@ func mutate(root, command, fields) {
     return {"locked": true, "all": all, "vault": vault}
 }
 
-export func protection_transition(root, command, fields) {
-    if fields["confirmed"] != true { throw("protection change requires confirmation") }
+export func with_protection_lock(root, action) {
     let handle := file_lock(root + "/.protection.lock", 5000)
     try {
-        let result := mutate(root, command, fields)
+        let result := action()
         file_unlock(handle)
         return result
     } except err {
         file_unlock(handle)
         throw(err)
     }
+}
+
+export func protection_transition(root, command, fields) {
+    if fields["confirmed"] != true { throw("protection change requires confirmation") }
+    return with_protection_lock(root, func() { return mutate(root, command, fields) })
 }

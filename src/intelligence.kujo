@@ -7,6 +7,20 @@ export func record_for(compartment, identifier) {
     return compartment["records"][identifier]
 }
 
+export func mission_brief_record(compartment, id, title) {
+    let mission := record_for(compartment, id)
+    if mission["kind"] != "mission" || len(mission["refs"]) == 0 { throw("mission requires evidence references") }
+    mut sections := ["Scope", mission["body"], "", "Evidence"]
+    for ref in mission["refs"] {
+        let evidence := record_for(compartment, ref)
+        sections = concat(sections, ["", evidence["title"] + " [" + ref + "]",
+            substring(evidence["body"], 0, min(len(evidence["body"]), 500))])
+    }
+    return intelligence_record(compartment, {"kind": "dossier", "title": label(title),
+        "body": join(sections, "\n"), "classification": mission["classification"],
+        "refs": push(mission["refs"], mission["id"]), "details": {"method": "deterministic-mission-brief/v1"}})
+}
+
 func valid_date(date) {
     if !is_string(date) || !regex_match(date, "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$") {
         return false

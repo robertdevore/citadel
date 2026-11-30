@@ -1,4 +1,5 @@
 from host import directory
+from automation import automation_operation, automation_workflows, cancel_automation, operate_automation
 from protection import load_protection, protection_status, protection_transition, require_vault_open, vault_is_locked
 from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from policy import authorized, destination_allowed, effective, level
@@ -11,7 +12,7 @@ from courier import courier_payload, courier_seal, courier_open, courier_identit
 from overwatch import inspect_overwatch
 from original_export import original_ticket, original_plan, publish_original
 from search import index_insert, rebuild_index, drop_index, verify_index, query_records, search_records
-from intelligence import graph, intelligence_record, list_records, record_for, summary, timeline, assess_claim, revise_record
+from intelligence import graph, intelligence_record, list_records, record_for, summary, timeline, assess_claim, revise_record, mission_brief_record
 
 func bounded_integer(request, key, fallback, minimum, maximum) {
     let value := get_default(request, key, fallback)
@@ -290,6 +291,7 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if automation_operation(command) { return operate_automation(session, compartment, request, command) }
     if command == "compartment-rotate-key" || command == "compartment-retire-ciphertext" {
         return compartment_rotation(session, compartment, request, command)
     }
@@ -370,18 +372,7 @@ func scoped(session, request, command) {
         return import_document(session, compartment, imported, "pasted-text", provenance)
     }
     if command == "mission-brief" {
-        let mission := record_for(compartment, request["id"])
-        if mission["kind"] != "mission" || len(mission["refs"]) == 0 { throw("mission requires evidence references") }
-        mut sections := ["Scope", mission["body"], "", "Evidence"]
-        for id in mission["refs"] {
-            let evidence := record_for(compartment, id)
-            sections = concat(sections, ["", evidence["title"] + " [" + id + "]",
-                substring(evidence["body"], 0, min(len(evidence["body"]), 500))])
-        }
-        let draft := intelligence_record(compartment, {"kind": "dossier", "title": label(request["title"]),
-            "body": join(sections, "\n"), "classification": mission["classification"],
-            "refs": push(mission["refs"], mission["id"]), "details": {"method": "deterministic-mission-brief/v1"}})
-        return add_record(session, compartment, draft)
+        return add_record(session, compartment, mission_brief_record(compartment, request["id"], request["title"]))
     }
     if command == "analyst-propose" || command == "analyst-approve" {
         return model_operation(session, compartment, request, command)
@@ -512,6 +503,7 @@ func authenticated(session, request, command) {
 export func execute(request) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
+    if command == "automation-workflows" { return automation_workflows() }
     if command == "ledger-checkpoint-verify" {
         return check_checkpoint(request["checkpoint"], request["trusted_public_key"])
     }
@@ -546,6 +538,7 @@ export func execute(request) {
     let state := load_protection(root)
     let epoch := state["session_epoch"]
     if command != "vault-unlock" && vault_is_locked(state, vault) { throw("vault is in lockdown") }
+    if get_default(request, "required_session_epoch", epoch) != epoch { throw("vault authorization ended") }
     if command == "backup-verify" || command == "backup-restore" {
         let result := recover(root, request, command == "backup-restore")
         require_vault_open(root, vault, epoch)
@@ -553,6 +546,11 @@ export func execute(request) {
     }
     let path := root + "/" + vault
     directory(path, false)
+    if command == "automation-cancel" {
+        # Cancellation must be able to reach a job holding the usual vault lock.
+        let session := merge(unlock(path, vault, request["passphrase"]), {"root": root})
+        return cancel_automation(session, request, epoch)
+    }
     directory(path + "/objects", false)
     let handle := file_lock(path + "/.lock", 10000)
     try {
@@ -567,7 +565,7 @@ export func execute(request) {
             file_unlock(handle)
             return {"vault": vault, "rewrapped": true, "recovery_enabled": false}
         }
-        let session := merge(unlock(path, vault, request["passphrase"]), {"root": root})
+        let session := merge(unlock(path, vault, request["passphrase"]), {"root": root, "epoch": epoch})
         if command == "vault-unlock" {
             protection_transition(root, command, merge(request, {"session_epoch": epoch}))
             require_vault_open(root, vault, epoch)

@@ -93,10 +93,15 @@ func deadline_check(deadline) {
 }
 
 export func rebuild_index(compartment, deadline) {
+    return rebuild_index_checked(compartment, deadline, null)
+}
+
+export func rebuild_index_checked(compartment, deadline, check) {
     let records := compartment["records"]
     mut index := blank_index(true)
     for id in sort(keys(records)) {
         deadline_check(deadline)
+        if check != null { check() }
         index = include(index, records[id])
     }
     deadline_check(deadline)
@@ -108,6 +113,10 @@ export func drop_index(compartment) {
 }
 
 export func verify_index(compartment, deadline) {
+    return verify_index_checked(compartment, deadline, null)
+}
+
+export func verify_index_checked(compartment, deadline, check) {
     let index := index_state(compartment)
     let records := compartment["records"]
     let entries := index["entries"]
@@ -117,6 +126,7 @@ export func verify_index(compartment, deadline) {
     if !index["enabled"] && indexed != 0 { throw("disabled search index contains entries") }
     for id in keys(entries) {
         deadline_check(deadline)
+        if check != null { check() }
         if has_key(records, id) == 0 { throw("search index references an unavailable record") }
         let record := records[id]
         let entry := entries[id]
