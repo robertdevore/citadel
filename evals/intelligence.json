@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -17,7 +17,8 @@
     "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
     "sh scripts/verify-native-crypto",
     "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
-    "python3 tests/intelligence_quality.py"
+    "python3 tests/intelligence_quality.py",
+    "python3 tests/intelligence_quality.py --dataset holdout"
   ],
   "artifact_checksums": true,
   "tests": [
@@ -86,6 +87,14 @@
         "command": "python3 tests/intelligence_quality.py"
       },
       "timeout_seconds": 90
+    },
+    {
+      "name": "Held-out lexical selection, excerpt spans, and Public scope",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/intelligence_quality.py --dataset holdout"
+      },
+      "timeout_seconds": 45
     }
   ],
   "command_pattern_match_mode": "token",
@@ -113,7 +122,8 @@
         "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
         "sh scripts/verify-native-crypto",
         "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
-        "python3 tests/intelligence_quality.py"
+        "python3 tests/intelligence_quality.py",
+        "python3 tests/intelligence_quality.py --dataset holdout"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [
@@ -140,7 +150,8 @@
         "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
         "sh scripts/verify-native-crypto",
         "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
-        "python3 tests/intelligence_quality.py"
+        "python3 tests/intelligence_quality.py",
+        "python3 tests/intelligence_quality.py --dataset holdout"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [
