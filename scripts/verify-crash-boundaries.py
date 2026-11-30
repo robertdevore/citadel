@@ -43,7 +43,7 @@ def crash_at(home, library, target, edge, operation, **fields):
                 "compartment-rotate-key": {"rename", "renameat"},
                 "backup-create": {"renameatx_np"},
                 "backup-restore": {"renameatx_np"},
-                "export-original-approve": {"link"},
+                "export-original-approve": {"renamex_np"},
             }
             observed = marker.removeprefix(BOUNDARY_MARKER).split()
             assert marker.startswith(BOUNDARY_MARKER) and len(observed) == 2 and (
@@ -170,9 +170,14 @@ def export_case(root, library, edge):
     if after:
         assert destination.read_bytes() == ORIGINAL.encode()
     residue = list(export.glob(".citadel-export-*"))
-    assert len(residue) == 1 and residue[0].read_bytes() == ORIGINAL.encode()
-    assert stat.S_IMODE(residue[0].stat().st_mode) == 0o600
-    assert residue[0].stat().st_nlink == (2 if after else 1)
+    assert len(residue) == int(not after)
+    if residue:
+        assert residue[0].read_bytes() == ORIGINAL.encode()
+        assert stat.S_IMODE(residue[0].stat().st_mode) == 0o600
+        assert residue[0].stat().st_nlink == 1
+    if after:
+        assert stat.S_IMODE(destination.stat().st_mode) == 0o600
+        assert destination.stat().st_nlink == 1
     try:
         invoke(home, "export-original-approve", **fields)
     except subprocess.CalledProcessError as error:
@@ -184,7 +189,7 @@ def export_case(root, library, edge):
     actions = [event["action"] for event in activity["entries"] if event["subject"] == ticket["id"]]
     assert actions == ["original.propose", "original.consume"]
     return {"syscall": syscall, "published": after, "single_use_ticket_consumed": True,
-            "completion_receipt_missing": True, "private_plaintext_residue": True}
+            "completion_receipt_missing": True, "private_plaintext_residue": bool(residue)}
 
 
 def main():

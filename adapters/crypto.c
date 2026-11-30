@@ -431,9 +431,9 @@ int extract_object(const char *encoded_key, const char *context, const char *sou
     crypto_hash_sha256_final(&digest, hash);
     sodium_bin2hex(hex, sizeof hex, hash, sizeof hash);
     int synced = complete && strcmp(hex, expected_digest) == 0 && fflush(output) == 0 && fsync(fd) == 0;
-    if (fclose(output) == 0 && synced && link(stage, destination) == 0) ok = 1;
+    if (fclose(output) == 0 && synced && renamex_np(stage, destination, RENAME_EXCL) == 0) ok = 1;
 done:
-    if (created) unlink(stage);
+    if (created && !ok) unlink(stage);
     free(stage);
     if (source != NULL) fclose(source);
     if (ok) fprintf(reply, "OK %llu:%s:\n", total, hex);

@@ -56,11 +56,11 @@ static int intercepted_renameatx(int source_dir, const char *source,
     return result;
 }
 
-static int intercepted_link(const char *source, const char *target) {
+static int intercepted_renamex(const char *source, const char *target, unsigned int flags) {
     bool matched = matches("synthetic-export.bin", ".citadel-export-", source, target);
-    stop_at(matched, "before", "link");
-    int result = link(source, target);
-    stop_at(matched && result == 0, "after", "link");
+    stop_at(matched, "before", "renamex_np");
+    int result = renamex_np(source, target, flags);
+    stop_at(matched && result == 0, "after", "renamex_np");
     return result;
 }
 
@@ -73,4 +73,4 @@ static int intercepted_link(const char *source, const char *target) {
 INTERPOSE(intercepted_rename, rename);
 INTERPOSE(intercepted_renameat, renameat);
 INTERPOSE(intercepted_renameatx, renameatx_np);
-INTERPOSE(intercepted_link, link);
+INTERPOSE(intercepted_renamex, renamex_np);

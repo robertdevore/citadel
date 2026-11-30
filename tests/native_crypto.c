@@ -63,11 +63,34 @@ static void stream_context(void) {
     fclose(receipt);
 }
 
+static void export_no_replace(void) {
+    FILE *receipt = tmpfile();
+    assert(receipt != NULL);
+    const unsigned char original[] = "synthetic";
+    unsigned char hash[crypto_hash_sha256_BYTES];
+    char digest[2 * sizeof hash + 1];
+    assert(crypto_hash_sha256(hash, original, sizeof original - 1) == 0);
+    assert(sodium_bin2hex(digest, sizeof digest, hash, sizeof hash) != NULL);
+    FILE *collision = fopen("export-result", "wx");
+    assert(collision != NULL && fputs("existing", collision) >= 0 && fclose(collision) == 0);
+    assert(!extract_object(seed, "test-context", "sealed-second", "./export-result", digest, receipt));
+    unsigned char preserved[8];
+    inspect_header("export-result", preserved, sizeof preserved);
+    assert(memcmp(preserved, "existing", sizeof preserved) == 0);
+    assert(unlink("export-result") == 0);
+    assert(extract_object(seed, "test-context", "sealed-second", "./export-result", digest, receipt));
+    unsigned char exported[sizeof original - 1];
+    inspect_header("export-result", exported, sizeof exported);
+    assert(memcmp(exported, original, sizeof exported) == 0);
+    fclose(receipt);
+}
+
 int main(int argc, char **argv) {
     assert(argc == 2 && chdir(argv[1]) == 0);
     assert(sodium_init() >= 0);
     checkpoint_vector();
     stream_context();
+    export_no_replace();
     puts("native RFC 8032 vector and authenticated stream checks passed");
     return 0;
 }
