@@ -7,8 +7,9 @@ from protection import load_protection, protection_path, require_vault_open
 from search import verify_index
 from storage import check_object
 from storage_schema import current_limits, live_usage
+from worker_pool import worker_status
 
-const OPERATIONS := ["diagnostics-status", "diagnostics-check", "diagnostics-history", "diagnostics-support", "diagnostics-provider-probe"]
+const OPERATIONS := ["diagnostics-status", "diagnostics-check", "diagnostics-history", "diagnostics-support", "diagnostics-provider-probe", "diagnostics-watchdog"]
 
 export func diagnostics_operation(command) { return contains(OPERATIONS, command) }
 
@@ -26,10 +27,13 @@ func resources() {
     return {"available": false}
 }
 
-export func diagnostic_provider_probe(session, scope, state) {
+export func require_provider_probe(scope, state) {
     if state["offline"] || scope["floor"] != 0 || !get_default(scope, "model_enabled", false) {
         throw("local provider diagnostic is disabled by policy")
     }
+}
+
+export func diagnostic_provider_probe(session, scope, state) {
     let script := env("CITADEL_INSTALL") + "/src/model_probe.kujo"
     let reply := rpc("model-job " + encode_base64(script) + " " + encode_base64(protection_path(session["root"])) +
         " " + state["digest"] + " " + encode_base64("probe"))
@@ -139,11 +143,14 @@ export func diagnostic_status(session, scope, check) {
     }
     mut backup := {"state": "unrecorded"}
     if stored_backup != null { backup = {"state": "recorded", "completed_ms": stored_backup["completed_ms"]} }
+    mut pool := {"available": false}
+    try { pool = merge(worker_status(session["root"]), {"available": true}) }
+    except err {}
     let report := {"schema": "citadel-diagnostics/v1", "timestamp_ms": now, "catalog": {"state": "authenticated",
         "format": catalog["version"]}, "api": {"binding": "loopback"}, "provider": provider, "backup": backup,
         "policy": {"state": "active", "version": scope["policy_version"]},
         "storage": {"vault_usage": live_usage(catalog), "vault_limits": current_limits(catalog)},
-        "checks": checks, "workflows": workflow_counts, "resources": resources(), "recorded_checks": len(history)}
+        "checks": checks, "workflows": workflow_counts, "worker_pool": pool, "resources": resources(), "recorded_checks": len(history)}
     return merge(report, {"recommendations": recommendations(report)})
 }
 
@@ -152,7 +159,31 @@ export func diagnostic_support(scope) {
     mut checks := {}
     if len(history) > 0 {
         let recent := history[len(history) - 1]
-        for name in ["index", "evidence", "ledger"] { checks[name] = recent["checks"][name]["state"] }
+        for name in ["index", "evidence", "ledger"] {
+            let state := recent["checks"][name]["state"]
+            if contains(["verified", "attention", "unchecked"], state) { checks[name] = state }
+        }
     }
     return {"schema": "citadel-support/v1", "runtime": "Kujo 1.10.0", "transport": "local-loopback", "checks": checks}
+}
+
+export func diagnostic_watchdog_batch(scope) {
+    let checks := diagnostic_support(scope)["checks"]
+    if len(keys(checks)) != 3 { throw("a recorded diagnostic check is required") }
+    let trace := substring(sha256(reveal(secure_random_token(32))), 0, 32)
+    let now := format_date(current_timestamp() / 1000.0, "YYYY-MM-DDTHH:mm:ss") + "Z"
+    mut status := "ok"
+    if contains(values(checks), "unchecked") { status = "unset" }
+    if contains(values(checks), "attention") { status = "error" }
+    mut fields := {}
+    for name in keys(checks) { fields["citadel.check." + name] = checks[name] }
+    let record := {"record_id": "trace:citadel:" + trace, "record_type": "trace", "trace_id": trace,
+        "span_id": null, "parent_span_id": null, "observed_at": now, "started_at": now, "ended_at": now,
+        "name": "Citadel diagnostic check", "kind": null, "status": status, "source": {"producer": "citadel"},
+        "references": [], "attributes": fields, "usage": null, "costs": [], "error": null, "content": [],
+        "privacy": {"content_mode": "off", "policy_version": "watchdog.privacy.v1", "transformations": []}}
+    return {"schema_version": "watchdog.telemetry.v2", "batch_id": "citadel:" + trace, "sent_at": now,
+        "producer": {"name": "citadel", "version": "0.1.0-dev", "adapter_id": "citadel.diagnostics",
+            "adapter_version": "watchdog.ingestion-adapter.v1", "original_schema": "citadel-support/v1"},
+        "records": [record]}
 }

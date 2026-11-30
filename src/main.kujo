@@ -168,13 +168,14 @@ func watch_schedules(argv, json, operation) {
     let deadline := performance_now() + seconds * 1000
     while performance_now() < deadline {
         let result := execute(request)
-        if !contains(["idle", "rate-limited"], result["status"]) {
+        if !contains(["idle", "rate-limited", "worker-busy"], result["status"]) {
             success(result, json, "Scheduled operation finished.")
         }
         mut delay := 1000
-        if contains(["idle", "rate-limited"], result["status"]) {
+        if contains(["idle", "rate-limited", "worker-busy"], result["status"]) {
             delay = 5000
-            if result["next_ms"] != null { delay = min(delay, max(25, result["next_ms"] - current_timestamp())) }
+            let next := get_default(result, "next_ms", null)
+            if next != null { delay = min(delay, max(25, next - current_timestamp())) }
         }
         let remaining := deadline - performance_now()
         if remaining > 0 { sleep(min(delay, remaining)) }

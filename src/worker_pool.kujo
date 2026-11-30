@@ -1,0 +1,139 @@
+from protection import load_protection
+
+const POLICY := "worker-policy.json"
+const DEFAULTS := {"concurrency": 1, "queue_capacity": 2, "wait_ms": 2500}
+const MAX_ACTIVE := 4
+const MAX_QUEUED := 8
+
+func validate(settings) {
+    if !is_dict(settings) || sort(keys(settings)) != ["concurrency", "queue_capacity", "wait_ms"] {
+        throw("invalid worker limits")
+    }
+    let active := settings["concurrency"]
+    let pending := settings["queue_capacity"]
+    let wait := settings["wait_ms"]
+    if !is_int(active) || active < 1 || active > MAX_ACTIVE || !is_int(pending) || pending < 0 ||
+        pending > MAX_QUEUED || !is_int(wait) || wait < 100 || wait > 5000 { throw("invalid worker limits") }
+    return settings
+}
+
+func settings(root) {
+    if !file_exists(root + "/" + POLICY) {
+        let listing := list_dir_page(root, "", 1000, ".json")
+        if listing["truncated"] || contains(listing["entries"], POLICY) { throw("worker policy unavailable") }
+        return DEFAULTS
+    }
+    return validate(parse_json(read_file_beneath(root, POLICY, 512)))
+}
+
+func guarded(root, action) {
+    let gate := file_lock(root + "/.worker-admission.lock", 250)
+    try {
+        let result := action()
+        file_unlock(gate)
+        return result
+    } except err {
+        file_unlock(gate)
+        throw(err)
+    }
+}
+
+func try_slot(root, kind, index) {
+    try { return file_lock(root + "/.worker-" + kind + "-" + to_string(index) + ".lock", 0) }
+    except err { return null }
+}
+
+func first_free(root, kind, maximum) {
+    for id in range(maximum) {
+        let handle := try_slot(root, kind, id)
+        if handle != null { return handle }
+    }
+    return null
+}
+
+func occupied(root, kind, maximum) {
+    mut busy := 0
+    for id in range(maximum) {
+        let handle := try_slot(root, kind, id)
+        if handle == null { busy += 1 }
+        else { file_unlock(handle) }
+    }
+    return busy
+}
+
+export func worker_status(root) {
+    return guarded(root, func() {
+        let limits := settings(root)
+        return {"limits": limits, "active": occupied(root, "run", limits["concurrency"]),
+            "waiting": occupied(root, "wait", limits["queue_capacity"])}
+    })
+}
+
+export func configure_workers(root, request) {
+    if get_default(request, "confirmed", false) != true { throw("worker policy change requires confirmation") }
+    let policy := validate(request["limits"])
+    return guarded(root, func() {
+        if occupied(root, "run", MAX_ACTIVE) + occupied(root, "wait", MAX_QUEUED) > 0 {
+            throw("worker policy changes require an idle pool")
+        }
+        if !write_file_atomic_beneath(root, POLICY, to_json(policy), true) { throw("could not save worker policy") }
+        sync_directory_beneath(root, ".")
+        return {"limits": policy}
+    })
+}
+
+func permission_current(root, state) {
+    let latest := load_protection(root)
+    return !latest["offline"] && latest["digest"] == state["digest"]
+}
+
+func admit(root, state) {
+    return guarded(root, func() {
+        if !permission_current(root, state) { return {"status": "canceled", "code": "protection_changed"} }
+        let limits := settings(root)
+        if occupied(root, "wait", limits["queue_capacity"]) == 0 {
+            let worker := first_free(root, "run", limits["concurrency"])
+            if worker != null { return {"status": "ready", "handle": worker} }
+        }
+        let waiting := first_free(root, "wait", limits["queue_capacity"])
+        if waiting == null { return {"status": "worker-busy", "code": "worker_queue_full"} }
+        return {"status": "waiting", "handle": waiting, "limits": limits}
+    })
+}
+
+func wait_for_worker(root, state, limits) {
+    let deadline := performance_now() + limits["wait_ms"]
+    while performance_now() < deadline {
+        let result := guarded(root, func() {
+            if !permission_current(root, state) { return {"status": "canceled", "code": "protection_changed"} }
+            if performance_now() >= deadline { return {"status": "worker-busy", "code": "worker_queue_timeout"} }
+            let worker := first_free(root, "run", limits["concurrency"])
+            if worker != null { return {"status": "ready", "handle": worker} }
+            return null
+        })
+        if result != null { return result }
+        sleep(50)
+    }
+    return {"status": "worker-busy", "code": "worker_queue_timeout"}
+}
+
+export func with_network_worker(root, state, action) {
+    mut admission := admit(root, state)
+    if admission["status"] == "waiting" {
+        let waiting := admission["handle"]
+        try { admission = wait_for_worker(root, state, admission["limits"]) }
+        except err { file_unlock(waiting); throw(err) }
+        file_unlock(waiting)
+    }
+    if admission["status"] != "ready" { return admission }
+    let active := admission["handle"]
+    try {
+        mut result := {"status": "canceled", "code": "protection_changed"}
+        if permission_current(root, state) { result = action() }
+        file_unlock(active)
+        return result
+    } except err {
+        file_unlock(active)
+        throw(err)
+    }
+}

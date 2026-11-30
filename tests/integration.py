@@ -877,6 +877,104 @@ class CitadelTests(unittest.TestCase):
                     self.assertNotIn(plaintext.encode(), data, path.name)
                     self.assertNotIn(plaintext, path.name)
 
+    def test_network_worker_capacity_waiting_timeout_and_offline(self):
+        self.assertEqual(self.call("worker-status"), {
+            "active": 0, "waiting": 0, "limits": {"concurrency": 1, "queue_capacity": 2, "wait_ms": 2500}
+        })
+        limits = {"concurrency": 2, "queue_capacity": 1, "wait_ms": 5000}
+        self.call("worker-configure", limits=limits, success=False)
+        self.call("worker-configure", limits={**limits, "concurrency": 5}, confirmed=True, success=False)
+        self.call("worker-configure", limits=limits, confirmed=True)
+
+        release = threading.Event()
+        arrived = threading.Condition()
+        arrivals = []
+
+        class Inventory(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                with arrived:
+                    arrivals.append(self.path)
+                    arrived.notify_all()
+                release.wait(10)
+                payload = b'{"models":[]}'
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                except OSError:
+                    pass
+
+        try:
+            provider = http.server.ThreadingHTTPServer(("127.0.0.1", 11435), Inventory)
+        except OSError:
+            self.skipTest("the local provider fixture port is already in use")
+        worker = threading.Thread(target=provider.serve_forever, daemon=True)
+        worker.start()
+
+        def enroll(number):
+            vault = self.call("vault-create", name=f"Synthetic worker vault {number}")["vault"]
+            scope = self.call("compartment-create", vault=vault, name="Public worker", classification=0)["id"]
+            self.call("compartment-policy", vault=vault, compartment=scope, model_enabled=True)
+            return {"vault": vault, "compartment": scope, "confirmed": True}
+
+        def probe(fields):
+            return self.call("diagnostics-provider-probe", **fields)
+
+        def wait_for_pool(active, waiting):
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                status = self.call("worker-status")
+                if (status["active"], status["waiting"]) == (active, waiting):
+                    return
+                time.sleep(0.02)
+            self.fail(f"worker slots did not reach {active} running and {waiting} waiting")
+
+        try:
+            requests = [enroll(number) for number in range(4)]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+                try:
+                    active = [executor.submit(probe, fields) for fields in requests[:2]]
+                    with arrived:
+                        self.assertTrue(arrived.wait_for(lambda: len(arrivals) == 2, timeout=5))
+                    queued = executor.submit(probe, requests[2])
+                    wait_for_pool(2, 1)
+                    self.assertEqual(probe(requests[3]), {"status": "worker-busy", "code": "worker_queue_full"})
+                    self.call("worker-configure", limits=limits, confirmed=True, success=False)
+                    self.assertEqual(arrivals, ["/api/tags"] * 2)
+                    release.set()
+                    self.assertTrue(all(result.result(5)["endpoint_status"] == "reachable" for result in active))
+                    self.assertEqual(queued.result(5)["endpoint_status"], "reachable")
+                    self.assertEqual(arrivals, ["/api/tags"] * 3)
+                finally:
+                    release.set()
+            wait_for_pool(0, 0)
+            self.call("worker-configure", limits={"concurrency": 1, "queue_capacity": 1, "wait_ms": 300},
+                      confirmed=True)
+            with (self.home / ".worker-run-0.lock").open("a+b") as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                self.assertEqual(probe(requests[0]), {"status": "worker-busy", "code": "worker_queue_timeout"})
+            self.call("worker-configure", limits={"concurrency": 1, "queue_capacity": 1, "wait_ms": 5000},
+                      confirmed=True)
+            with (self.home / ".worker-run-0.lock").open("a+b") as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                    queued = executor.submit(probe, requests[0])
+                    wait_for_pool(1, 1)
+                    self.call("offline-set", offline=True, confirmed=True)
+                    self.assertEqual(queued.result(5), {"status": "canceled", "code": "protection_changed"})
+            self.assertEqual(arrivals, ["/api/tags"] * 3)
+            wait_for_pool(0, 0)
+        finally:
+            release.set()
+            provider.shutdown()
+            provider.server_close()
+            worker.join(timeout=2)
+
     def test_diagnostics_provider_probes_only_local_model_inventory(self):
         scope = self.call("compartment-create", name="Public model health", classification=0)["id"]
         arrivals = []
@@ -1872,6 +1970,13 @@ class CitadelTests(unittest.TestCase):
         self.assertNotIn("private copy", ticket["payload"])
         approver = {**proposer, "id": ticket["id"], "sha256": ticket["sha256"],
                     "destination": ticket["destination"], "public_query_confirmed": True}
+        self.call("worker-configure", confirmed=True, limits={"concurrency": 1, "queue_capacity": 0, "wait_ms": 100})
+        with (self.home / ".worker-run-0.lock").open("a+b") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            queued = self.call("analyst-approve", **approver, entry="analyst-request")
+            self.assertEqual(queued, {"status": "worker-busy", "code": "worker_queue_full"})
+        pending = self.call("firewall-pending", compartment=scope)
+        self.assertIn(ticket["id"], [item["id"] for item in pending["authorizations"]])
         self.call("analyst-approve", **approver, success=False)
         self.call("analyst-approve", **{**approver, "query": "Modified question"},
                   entry="analyst-request", success=False)

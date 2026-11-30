@@ -1,4 +1,5 @@
 """Verify a synthetic collection through the CLI, Firewall, native lease and storage."""
+import fcntl
 import hashlib
 import json
 import os
@@ -33,6 +34,14 @@ def verify(executable, root, live):
                      interval_ms=900000)
     source = request("research-enable", **scope, id=review["id"], destination=url, sha256=review["sha256"],
                      confirmed=True)
+    if not live:
+        request("worker-configure", confirmed=True, limits={"concurrency": 1, "queue_capacity": 0, "wait_ms": 100})
+        with (Path(root) / ".worker-run-0.lock").open("a+b") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            assert request("research-tick", **scope, confirmed=True) == {
+                "status": "worker-busy", "code": "worker_queue_full"
+            }
+        assert request("research-list", **scope)["sources"][0]["history"] == []
     collected = request("research-tick", **scope, confirmed=True)
     assert collected["status"] == "changed", collected
     digest = collected["sha256"]

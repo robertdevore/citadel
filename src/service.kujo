@@ -9,7 +9,8 @@ from research import research_operation, research_plan, reserve_research, fetch_
 from information import information_contract, information_vault, information_scoped, information_package, information_backup
 from workstation import workstation_overview, firewall_pending
 from dashboard import dashboard_state, dashboard_update
-from diagnostics import diagnostics_operation, diagnostics_history, diagnostic_status, diagnostic_support, diagnostic_provider_probe
+from worker_pool import with_network_worker, worker_status, configure_workers
+from diagnostics import diagnostics_operation, diagnostics_history, diagnostic_status, diagnostic_support, diagnostic_provider_probe, require_provider_probe, diagnostic_watchdog_batch
 from visualization import visualization
 from board import board_index, board_read, board_update, board_original
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
@@ -508,6 +509,18 @@ func model_operation(session, compartment, request, command) {
         request["public_query_confirmed"] != true {
         throw("local model consent does not match the payload")
     }
+    let result := with_network_worker(session["root"], state, func() {
+        if current_timestamp() >= ticket["expires_ms"] { throw("local model consent expired while waiting") }
+        return run_approved_model(session, compartment, proposal, draft, id, ticket, state)
+    })
+    if result["status"] == "canceled" && has_key(result, "sources") == 0 {
+        return merge(result, {"sources": []})
+    }
+    return result
+}
+
+func run_approved_model(session, compartment, proposal, draft, id, ticket, state) {
+    mut approvals := compartment["approvals"]
     approvals[id] = merge(ticket, {"state": "consumed"})
     let catalog := with_compartment(session, merge(compartment, {"approvals": approvals}))
     let started := append_event(session, catalog, "analyst.approve", compartment["id"], id)
@@ -586,7 +599,13 @@ func operate_research(session, compartment, request, command) {
         return plan["result"]
     }
     if has_key(plan, "source") == 0 { return plan["result"] }
-    let source := plan["source"]
+    return with_network_worker(root, state, func() {
+        return collect_research(session, compartment, plan["source"], state, current_timestamp())
+    })
+}
+
+func collect_research(session, compartment, source, state, now) {
+    let root := session["root"]
     let next := reserve_research(session, state, now)
     if next > 0 { return {"status": "rate-limited", "next_ms": next} }
     let reserved := research_update(compartment, source, now, {"status": "attempted"})
@@ -631,10 +650,15 @@ func operate_diagnostics(session, scope, request, command) {
     if command == "diagnostics-support" { return diagnostic_support(scope) }
     if command == "diagnostics-status" { return diagnostic_status(session, scope, false) }
     if get_default(request, "confirmed", false) != true { throw("diagnostic check requires confirmation") }
+    if command == "diagnostics-watchdog" { return diagnostic_watchdog_batch(scope) }
     if command == "diagnostics-provider-probe" {
         let root := session["root"]
         let state := load_protection(root)
-        let result := diagnostic_provider_probe(session, scope, state)
+        require_provider_probe(scope, state)
+        let result := with_network_worker(root, state, func() {
+            return diagnostic_provider_probe(session, scope, state)
+        })
+        if has_key(result, "endpoint_status") == 0 { return result }
         let updated := merge(scope, {"diagnostics_provider": {"epoch": state["provider_epoch"],
             "policy_version": scope["policy_version"], "result": result}})
         with_protection_lock(root, func() {
@@ -1118,7 +1142,7 @@ export func execute(request) { return execute_as(request, "cli", "local") }
 export func execute_as(request, surface, channel) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
-    if research_operation(command) && surface != "cli" { throw("public research is available only from the local CLI") }
+    if (research_operation(command) || command == "diagnostics-watchdog") && surface != "cli" { throw("operation requires the local CLI") }
     if command == "model-schema" { return information_contract() }
     if command == "automation-workflows" { return automation_workflows() }
     if command == "analyst-profile" { return analyst_profile() }
@@ -1128,6 +1152,11 @@ export func execute_as(request, surface, channel) {
     }
     let root := root_path()
     if command == "protection-status" { return protection_status(root) }
+    if command == "worker-status" || command == "worker-configure" {
+        if surface != "cli" { throw("worker controls require the local CLI") }
+        if command == "worker-status" { return worker_status(root) }
+        return configure_workers(root, request)
+    }
     if command == "lockdown" || command == "offline-set" {
         return protection_transition(root, command, request)
     }

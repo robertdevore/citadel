@@ -92,10 +92,13 @@ func catalog() {
         command("storage delete", "storage-delete", [], "Apply a reviewed record deletion.", {}, ["stdin", "confirm"]),
         command("workflows list", "automation-list", scope, "List compartment workflow schedules.", {}, []),
         command("workflows run", "automation-run", record, "Run an authorized workflow.", {}, ["confirm"]),
+        command("workers status", "worker-status", [], "Inspect local worker capacity and occupancy.", {}, []),
+        command("workers configure", "worker-configure", [], "Change local worker capacity and wait limits.", {}, ["stdin", "confirm"]),
         command("diagnostics status", "diagnostics-status", scope, "Inspect scoped local operational health.", {}, []),
         command("diagnostics check", "diagnostics-check", scope, "Verify scoped index and evidence and save a health check.", {}, ["confirm"]),
         command("diagnostics history", "diagnostics-history", scope, "Show recent scoped health checks.", {}, []),
         command("diagnostics provider", "diagnostics-provider-probe", scope, "Check the approved local provider and available models.", {}, ["confirm"]),
+        command("diagnostics watchdog", "diagnostics-watchdog", scope, "Prepare a content-free Watchdog telemetry batch.", {}, ["json", "confirm"]),
         command("diagnostics support", "diagnostics-support", scope, "Export a limited support summary.", {}, ["json"]),
         command("terminal commands", "terminal-commands", scope, "Discover controlled terminal operations.", {}, [])
     ]

@@ -12,7 +12,7 @@ const viewTitles = {
 const preferences = { density: ["comfortable", "compact"], motion: ["system", "reduced"] };
 const scopedFields = ["vault-title", "context-compartment", "scope", "context-provider",
   "context-jobs", "context-approvals", "context-storage"];
-let token = location.hash.slice(1);
+let token = location.hash.slice(1).replace(/^token=/, "");
 history.replaceState(null, "", "/");
 
 let session = null;
@@ -811,6 +811,9 @@ async function administration(target, data, marker) {
             ["Due workflows", String(info.workflows.due)],
             ["Recorded checks", String(info.recorded_checks)],
           ];
+          const pool = info.worker_pool;
+          if (pool?.available) latest.push(["Active network workers", String(pool.active)],
+            ["Waiting network workers", String(pool.waiting)]);
           if (process.available) latest.push(["Runtime memory footprint", sizeLabel(process.runtime_footprint_bytes)]);
           for (const [kind, check] of Object.entries(info.checks)) latest.push([caption(kind), caption(check.state)]);
           details.replaceChildren(facts(latest));
