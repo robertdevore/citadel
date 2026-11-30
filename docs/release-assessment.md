@@ -72,7 +72,9 @@ The workstation inspector uses the information model for provenance and revision
 
 The command center presents recent records, compartment activity, storage usage, classification, due workflows, and current approvals from authenticated data. The API fixture verifies a real due workflow and pending approval and checks that another compartment’s content stays outside the projection. The workstation tests cover 21 module destinations, keyboard navigation and focus, persisted display preferences, narrow-screen navigation, and protected context removal on lock. Chrome renders were inspected at 1440 and 390 pixels.
 
-Provider process telemetry, workstation Courier exchange and backup workflows, and customizable dashboard layouts remain open. [Command center verification](../artifacts/command-center-verification.json)
+Eight built-in workspaces support scoped panel selection, ordering, half or full widths, saved layouts, and restoration of the default workspace. Layout state lives in the encrypted compartment catalog and revision checks reject stale edits. The Analyst and Research workspaces compare extracted previews of recent documents in scope. The Vault Management workspace reports the latest recorded completed backup. [Command center verification](../artifacts/command-center-verification.json), [Workspace layout verification](../artifacts/workspace-layout-verification.json)
+
+Provider process telemetry, workstation Courier exchange and backup workflows, live backup-media health, and assignment and completion tracking for mission tasks remain open.
 
 ## Measurements
 

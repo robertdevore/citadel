@@ -1,0 +1,25 @@
+{
+  "schema": "citadel-workspace-layout-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "1ab85ab38a68a04597eb5c9f422deb40355f5dd2",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "command": "CITADEL_BROWSER_TEST=1 ./scripts/verify",
+  "deterministic_cli_checks_passed": 40,
+  "vm_fixtures_passed": 3,
+  "local_api_checks_passed": 6,
+  "chrome_flows_passed": 3,
+  "optional_local_ollama_checks_skipped": 1,
+  "built_in_workspaces": 8,
+  "compartment_isolation_and_stale_edit_rejection": "passed",
+  "panel_selection_order_width_and_saved_layout_reopening": "passed",
+  "restoration_of_default_and_saved_layout_deletion": "passed",
+  "compartment_scoped_document_preview_comparison": "passed",
+  "recorded_completed_backup_receipt": "passed",
+  "inspected_render_widths_px": [1440, 390],
+  "open": [
+    "live provider process telemetry",
+    "live backup-media health and workstation backup workflows",
+    "assignment and completion tracking for mission tasks"
+  ]
+}
