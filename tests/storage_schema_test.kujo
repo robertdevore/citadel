@@ -1,0 +1,39 @@
+from src.storage_schema import verify_catalog_schema
+
+const VAULT := "aaaaaaaaaaaaaaaaaaaaaaaa"
+const SCOPE := "bbbbbbbbbbbbbbbbbbbbbbbb"
+const DOCUMENT := "cccccccccccccccccccccccc"
+const MISSING := "dddddddddddddddddddddddd"
+
+let document := {"version": 1, "id": DOCUMENT, "scope": SCOPE, "kind": "document",
+    "title": "Synthetic evidence", "body": "", "created_ms": 100, "refs": [], "details": {},
+    "classification": 1, "object": {"id": DOCUMENT, "bytes": 0, "sha256": sha256("")}}
+
+func catalog(record, retired) {
+    mut records := {}
+    records[DOCUMENT] = record
+    let scope := {"id": SCOPE, "name": "Fixture", "floor": 1, "locked": false, "policy_version": 1,
+        "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "records": records, "approvals": {},
+        "retired_objects": retired}
+    mut compartments := {}
+    compartments[SCOPE] = scope
+    return {"version": 1, "name": "Fixture", "vault": VAULT, "archived": false, "created_ms": 100,
+        "ledger": [], "compartments": compartments}
+}
+
+func rejected(record, retired) {
+    try {
+        verify_catalog_schema(catalog(record, retired), VAULT)
+        return false
+    } except err {
+        return true
+    }
+}
+
+assert(verify_catalog_schema(catalog(document, []), VAULT)["usage"]["originals"] == 1)
+assert(rejected(merge(document, {"refs": [MISSING]}), []))
+assert(rejected(merge(document, {"scope": MISSING}), []))
+assert(rejected(merge(document, {"classification": 0}), []))
+assert(rejected(merge(document, {"object": merge(document["object"], {"sha256": "wrong"})}), []))
+assert(rejected(document, [DOCUMENT]))
+print("catalog schema and original inventory assertions passed")

@@ -101,6 +101,90 @@ class CitadelTests(unittest.TestCase):
     def document(self, **changes):
         return self.call("import-text", **{"title": "Calibration report", "source": MARKER, **changes})
 
+    def test_storage_quota_enforces_original_bytes_before_publication(self):
+        self.call("storage-quota", limits={"records": 2, "original_bytes": 12}, confirmed=False, success=False)
+        limits = self.call("storage-quota", limits={"records": 2, "original_bytes": 12}, confirmed=True)
+        self.assertEqual(limits["usage"], {"records": 0, "original_bytes": 0, "originals": 0})
+        self.document(source="ééé")
+        data = self.location / "quota-input.bin"
+        data.write_bytes(b"x" * 7)
+        self.call("import-file", source=str(data), title="Exceeds byte quota", success=False)
+        self.call("import-selected-file", filename="quota.bin", title="Exceeds byte quota",
+                  source=base64.b64encode(data.read_bytes()).decode(), success=False)
+        self.document(source="1234567", success=False)
+        objects = self.home / self.vault / "objects"
+        self.assertEqual(len(list(objects.iterdir())), 1)
+        data.write_bytes(b"\x00" * 6)
+        self.call("import-file", source=str(data), title="Exactly fits")
+        self.call("record-add", kind="note", title="Exceeds record quota", success=False)
+        state = self.call("storage-status")
+        self.assertEqual(state["usage"], {"records": 2, "original_bytes": 12, "originals": 2})
+        self.call("storage-quota", limits={"records": 1}, confirmed=True, success=False)
+        self.assertEqual(self.call("storage-status")["limits"], state["limits"])
+        validated = self.call("storage-validate")
+        self.assertEqual(validated["schema"]["usage"], state["usage"])
+        self.assertEqual(validated["indexes_checked"], 2)
+        self.assertEqual(validated["unreferenced_ciphertext"], [])
+        self.call("storage-quota", limits={}, confirmed=True)
+        self.call("record-add", kind="note", title="Caps explicitly cleared")
+
+    def test_reviewed_deletion_prunes_index_and_compacts_only_retired_original(self):
+        original = self.document(title="Purgeable", source="Transient calibration")
+        dependent = self.call("record-add", kind="finding", title="Purgeable finding", refs=[original["id"]])
+        survivor = self.document(title="Keep this one", source="Distinct scope material")
+        self.call("storage-delete-plan", ids=[original["id"]], success=False)
+        chosen = [dependent["id"], original["id"]]
+        plan = self.call("storage-delete-plan", ids=chosen)
+        evidence = {key: plan[key] for key in ("ids", "mode", "expires_ms", "approval")}
+        self.call("storage-delete", compartment=self.other, **evidence, confirmed=True, success=False)
+        self.call("storage-delete", **{**evidence, "approval": "0" * 64}, confirmed=True, success=False)
+        self.call("compartment-policy", classification=2)
+        self.call("storage-delete", **evidence, confirmed=True, success=False)
+        plan = self.call("storage-delete-plan", ids=chosen)
+        evidence = {key: plan[key] for key in ("ids", "mode", "expires_ms", "approval")}
+        removed = self.call("storage-delete", **evidence, confirmed=True)
+        self.assertEqual(set(removed["deleted"]), set(chosen))
+        self.assertEqual(removed["pending_ciphertext"], 1)
+        self.call("storage-delete", **evidence, confirmed=True, success=False)
+        self.assertEqual(self.call("search", query="Transient calibration")["hits"], [])
+        self.assertEqual(self.call("index-verify")["indexed"], 1)
+        directory = self.home / self.vault / "objects"
+        still_present = directory / original["id"]
+        orphan = directory / "operator-fixture"
+        orphan.write_bytes(b"untouched by authenticated retirement")
+        self.assertTrue(still_present.is_file())
+        self.call("storage-compact", confirmed=False, success=False)
+        result = self.call("storage-compact", confirmed=True)
+        self.assertEqual(result["retired"], 1)
+        self.assertFalse(still_present.exists())
+        self.assertTrue(orphan.is_file())
+        self.assertTrue((directory / survivor["id"]).is_file())
+        validation = self.call("storage-validate")
+        self.assertEqual(validation["objects_verified"], 1)
+        self.assertEqual(validation["unreferenced_ciphertext"], ["operator-fixture"])
+
+    def test_retention_protects_transitive_evidence_and_rechecks_at_confirmation(self):
+        original = self.document()
+        claim = self.call("record-add", kind="claim", title="Evidence claim", details={"support": [original["id"]]})
+        expired = self.call("record-add", kind="note", title="Independent expired note")
+        eligible = self.call("record-add", kind="note", title="Another expired note")
+        self.call("storage-delete-plan", mode="retention", success=False)
+        self.call("storage-retention", age_ms=4000, confirmed=True)
+        time.sleep(4.05)
+        recent = self.call("record-add", kind="note", title="Recent relevant information", refs=[claim["id"]])
+        review = self.call("storage-delete-plan", mode="retention")
+        self.assertEqual(set(review["ids"]), {expired["id"], eligible["id"]})
+        self.assertEqual(set(review["blocked_ids"]), {original["id"], claim["id"]})
+        fields = {key: review[key] for key in ("ids", "mode", "expires_ms", "approval")}
+        self.call("record-add", kind="note", title="New hold", refs=[expired["id"]])
+        self.call("storage-delete", **fields, confirmed=True, success=False)
+        review = self.call("storage-delete-plan", mode="retention")
+        self.assertEqual(review["ids"], [eligible["id"]])
+        fields = {key: review[key] for key in ("ids", "mode", "expires_ms", "approval")}
+        self.assertEqual(self.call("storage-delete", **fields, confirmed=True)["deleted"], [eligible["id"]])
+        self.assertEqual(self.call("inspect", id=recent["id"])["refs"], [claim["id"]])
+        self.assertEqual(self.call("storage-validate")["objects_verified"], 1)
+
     def courier_review_fields(self, review):
         return {name: review[name] for name in ("sha256", "target_compartment", "target_policy_version",
                                                  "reviewed_ms", "review_token")}
@@ -136,6 +220,11 @@ class CitadelTests(unittest.TestCase):
         review = self.call("courier-bundle-review", **receive)
         self.assertEqual(review["target_classifications"], [3, 3, 3])
         self.assertEqual(self.call("records", compartment=self.other)["total"], 1)
+        present = set((self.home / self.vault / "objects").iterdir())
+        self.call("storage-quota", limits={"records": self.call("storage-status")["usage"]["records"] + 2}, confirmed=True)
+        self.call("courier-bundle-import", **receive, **self.courier_review_fields(review), confirmed=True, success=False)
+        self.assertEqual(set((self.home / self.vault / "objects").iterdir()), present)
+        self.call("storage-quota", limits={}, confirmed=True)
         self.call("courier-bundle-import", **receive, **{**self.courier_review_fields(review), "review_token": "0" * 64},
                   confirmed=True, success=False)
         self.call("lockdown", confirmed=True)

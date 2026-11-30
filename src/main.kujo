@@ -23,6 +23,7 @@ func help() {
         "citadel courier-identity VAULT", "citadel request < courier-bundle-operation-json",
         "citadel backup create VAULT DESTINATION", "citadel backup verify|health|restore VAULT SOURCE",
         "citadel backup rehearse VAULT SOURCE DESTINATION",
+        "citadel storage-status VAULT", "citadel storage-validate VAULT", "citadel request < storage-maintenance-json",
         "citadel analyst-request < one-line-json", "citadel doctor"]})
 }
 
@@ -62,7 +63,8 @@ func request_for(argv) {
         return merge(fields, {"operation": "backup-" + action, "vault": argv[2],
             "passphrase": decode_base64_utf8(rpc("prompt read"))})
     }
-    if contains(["vault-info", "verify", "compartments", "courier-identity"], command) && len(argv) == 2 {
+    if contains(["vault-info", "verify", "compartments", "courier-identity", "storage-status", "storage-validate"],
+        command) && len(argv) == 2 {
         return {"operation": command, "vault": argv[1], "passphrase": decode_base64_utf8(rpc("prompt read"))}
     }
     if contains(["automation-list", "automation-tick", "terminal-commands"], command) && len(argv) == 3 {

@@ -30,6 +30,12 @@ The storage format uses an encrypted catalog and streaming objects. The app read
 
 During rotation, original streams are authenticated and re-encrypted in one bounded-memory pass. Each replacement is verified against its original digest and byte count before the catalog points to it. The old storage IDs remain authoritative until the new catalog is durable. The new catalog records the superseded storage IDs until retirement succeeds. Pre-activation interruption can leave unreferenced encrypted files. Post-activation interruption is recoverable by repeating retirement under the active credentials.
 
+## Catalog maintenance
+
+Optional vault quotas and compartment retention intervals live in authenticated catalog fields. Existing catalogs use unset quotas and disabled age retention. The app checks quotas before sealing an original, enforces the byte allowance inside the native stream, and checks live usage again before publishing a catalog. A multi-record Courier import checks its complete planned growth before creating objects.
+
+A reviewed deletion performs one catalog replacement for records, index entries, policy revision, approvals, and the retirement inventory. Compaction only unlinks ciphertext named by that inventory after checking for live references and synchronizing the catalog directory. An interruption between unlinks leaves a repeatable authenticated inventory.
+
 ## Backup manifest v1
 
 Versioned backups encrypt a `citadel-backup/v1` manifest under a domain-separated vault key. It records the snapshot ID and timestamp, vault format, exact encrypted catalog digest and byte count, ledger head and length, and original object identities with ciphertext and plaintext checksums and sizes. The backed-up encrypted catalog binds the snapshot ID and requires the manifest. Restore removes that marker when creating the live catalog.

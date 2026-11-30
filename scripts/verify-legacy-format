@@ -48,6 +48,7 @@ anchor = require("LEGACY", "ledger-checkpoint", vault=vault)
 envelope = Path(os.environ["CITADEL_HOME"]) / vault / "vault.json"
 assert json.loads(envelope.read_text())["version"] == 1
 require("CURRENT", "evidence-verify", vault=vault, compartment=scope, id=record["id"])
+assert require("CURRENT", "storage-validate", vault=vault)["schema"]["schema_version"] == 1
 archive = envelope.parent.parent.parent / "backup"
 archive.mkdir(mode=0o700)
 require("CURRENT", "backup-create", vault=vault, destination=str(archive))
