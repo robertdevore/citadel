@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Citadel information model v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "type", "id", "compartment", "created_ms", "modified_ms", "classification",
+    "content_class", "provenance", "revision", "integrity", "access_policy", "retention_policy", "attributes"
+  ],
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{24}$" },
+    "nullableId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+    "timestamp": { "type": ["integer", "null"], "minimum": 1 },
+    "retention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["age_ms"],
+      "properties": { "age_ms": { "type": "integer", "minimum": 0, "maximum": 315360000000 } }
+    }
+  },
+  "properties": {
+    "schema": { "const": "citadel-information/v1" },
+    "type": {
+      "enum": [
+        "vault", "compartment", "artifact", "source", "evidence", "policy", "authorization", "workflow",
+        "activity-record", "document", "entity", "claim", "relationship", "event", "finding", "hypothesis",
+        "gap", "note", "conversation", "dossier", "mission", "export-package", "backup"
+      ]
+    },
+    "id": { "oneOf": [
+      { "$ref": "#/$defs/id" }, { "type": "integer", "minimum": 1 }, { "type": "null" }
+    ] },
+    "compartment": { "$ref": "#/$defs/nullableId" },
+    "created_ms": { "$ref": "#/$defs/timestamp" },
+    "modified_ms": { "$ref": "#/$defs/timestamp" },
+    "classification": { "type": ["integer", "null"], "minimum": 0, "maximum": 4 },
+    "content_class": {
+      "enum": ["original", "derived", "operator-assertion", "interpretation", "administrative", "legacy-unspecified"]
+    },
+    "provenance": { "type": ["object", "null"] },
+    "revision": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["stable_id", "version_id", "previous_version_id", "ordinal"],
+      "properties": {
+        "stable_id": { "$ref": "#/$defs/id" },
+        "version_id": { "$ref": "#/$defs/nullableId" },
+        "previous_version_id": { "$ref": "#/$defs/nullableId" },
+        "ordinal": { "type": "integer", "minimum": 1 },
+        "created_ms": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": { "type": ["string", "null"], "pattern": "^(genesis|[0-9a-f]{64})$" }
+    },
+    "access_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope"],
+      "properties": {
+        "scope": { "enum": ["vault", "compartment"] },
+        "policy_version": { "type": "integer", "minimum": 1 },
+        "classification_floor": { "type": "integer", "minimum": 0, "maximum": 4 }
+      }
+    },
+    "retention_policy": { "oneOf": [{ "$ref": "#/$defs/retention" }, { "type": "null" }] },
+    "attributes": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "activity-record" } } },
+      "then": { "properties": { "id": { "type": "integer", "minimum": 1 } } },
+      "else": {
+        "if": { "properties": { "type": { "const": "backup" } } },
+        "then": { "properties": { "id": { "$ref": "#/$defs/nullableId" } } },
+        "else": { "properties": { "id": { "$ref": "#/$defs/id" } } }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "enum": ["vault", "backup"] } } },
+      "then": { "properties": {
+        "compartment": { "type": "null" }, "retention_policy": { "type": "null" },
+        "access_policy": { "properties": { "scope": { "const": "vault" } } }
+      } },
+      "else": { "properties": {
+        "compartment": { "$ref": "#/$defs/id" }, "retention_policy": { "$ref": "#/$defs/retention" },
+        "access_policy": {
+          "required": ["policy_version", "classification_floor"],
+          "properties": { "scope": { "const": "compartment" } }
+        }
+      } }
+    }
+  ]
+}

@@ -101,6 +101,104 @@ class CitadelTests(unittest.TestCase):
     def document(self, **changes):
         return self.call("import-text", **{"title": "Calibration report", "source": MARKER, **changes})
 
+    def model(self, kind, identifier=None, **changes):
+        fields = {"type": kind, **changes}
+        if identifier is not None:
+            fields["id"] = identifier
+        return self.call("model-read", **fields)
+
+    def test_information_model_views_lineage_scope_and_provenance(self):
+        contract = self.call("model-schema", passphrase="not needed")
+        expected = {"vault", "compartment", "document", "artifact", "source", "evidence", "entity", "claim",
+                    "relationship", "event", "finding", "hypothesis", "gap", "note", "conversation", "dossier",
+                    "mission", "policy", "authorization", "workflow", "activity-record", "export-package", "backup"}
+        self.assertEqual(set(contract["objects"]), expected)
+        vault = self.model("vault")
+        self.assertEqual(set(vault), set(contract["fields"]))
+        self.assertEqual(vault["id"], self.vault)
+        self.assertIsNone(vault["compartment"])
+        self.call("vault-rename", name="Recorded modification")
+        self.assertGreaterEqual(self.model("vault")["modified_ms"], vault["created_ms"])
+        compartment = self.model("compartment")
+        self.assertEqual(compartment["id"], self.scope)
+        self.assertEqual(compartment["access_policy"]["classification_floor"], 1)
+
+        original = self.document()
+        private = self.document(compartment=self.other)
+        document = self.model("document", original["id"])
+        artifact = self.model("artifact", original["id"])
+        source = self.model("source", original["id"])
+        evidence = self.model("evidence", original["id"])
+        self.assertEqual(document["content_class"], "derived")
+        self.assertEqual(artifact["content_class"], "original")
+        self.assertEqual(artifact["id"], document["attributes"]["artifact_id"])
+        self.assertEqual(artifact["attributes"]["bytes"], len(MARKER.encode()))
+        self.assertEqual(artifact["integrity"]["original_sha256"], original["object"]["sha256"])
+        self.assertEqual(source["provenance"]["origin"], "operator-import")
+        self.assertEqual(source["attributes"]["acquisition"], "pasted-text")
+        self.assertEqual(evidence["attributes"]["state"], "recorded")
+        self.assertEqual(evidence["integrity"]["derived_sha256"], hashlib.sha256(MARKER.encode()).hexdigest())
+        self.assertNotIn("storage_id", json.dumps(artifact))
+        self.model("document", private["id"], success=False)
+        self.model("note", original["id"], success=False)
+        self.call("compartment-lock")
+        self.model("evidence", original["id"], success=False)
+        self.call("compartment-unlock")
+
+        first = self.call("record-add", kind="note", title="Initial assertion",
+                          details={"information_origin": "courier-import"})
+        revised = self.call("record-revise", id=first["id"], title="Reviewed assertion", body="Updated note")
+        now = self.model("note", revised["id"])
+        self.assertEqual(now["provenance"]["origin"], "operator-entry")
+        self.assertEqual(now["revision"]["stable_id"], first["id"])
+        self.assertEqual(now["revision"]["version_id"], revised["id"])
+        self.assertEqual(now["revision"]["previous_version_id"], first["id"])
+        self.assertEqual(now["revision"]["ordinal"], 2)
+        self.assertEqual(now["created_ms"], first["created_ms"])
+        self.assertEqual(now["modified_ms"], revised["created_ms"])
+        self.assertEqual(self.model("note", first["id"])["attributes"]["title"], "Initial assertion")
+        page = self.call("model-list", type="note", limit=1, offset=1)
+        self.assertEqual(page["total"], 2)
+        self.assertNotIn("body", page["items"][0]["attributes"])
+        self.call("model-list", type="note", limit=51, success=False)
+
+        mission = self.call("record-add", kind="mission", title="Investigate", refs=[original["id"]])
+        generated = self.call("mission-brief", id=mission["id"], title="Evidence dossier")
+        dossier = self.model("dossier", generated["id"])
+        self.assertEqual(dossier["content_class"], "interpretation")
+        self.assertEqual(dossier["provenance"]["origin"], "deterministic-mission-brief")
+        entry = next(item for item in self.call("activity")["entries"] if item["subject"] == generated["id"])
+        activity = self.model("activity-record", entry["sequence"])
+        self.assertEqual(activity["integrity"]["hmac_sha256"], entry["tag"])
+        self.model("activity-record", entry["sequence"], compartment=self.other, success=False)
+        self.assertEqual(self.call("storage-validate")["objects_verified"], 2)
+
+    def test_information_model_administrative_projection(self):
+        original = self.document()
+        ticket = self.call("export-propose", id=original["id"], destination="local-stdout")
+        proof = self.model("authorization", ticket["id"])
+        self.assertTrue(proof["attributes"]["current"])
+        self.assertEqual(proof["integrity"]["bound_sha256"], ticket["sha256"])
+        self.assertNotIn("preview", proof["attributes"])
+        job = self.automation("index-verify")
+        workflow = self.model("workflow", job["id"])
+        self.assertEqual(workflow["attributes"]["workflow_version"], 1)
+        self.assertIsInstance(workflow["created_ms"], int)
+        self.assertNotIn("root_binding", json.dumps(workflow))
+        self.call("storage-retention", age_ms=86400000, confirmed=True)
+        policy = self.model("policy")
+        self.assertEqual(policy["retention_policy"]["age_ms"], 86400000)
+        self.assertEqual(policy["revision"]["ordinal"], policy["access_policy"]["policy_version"])
+        self.assertFalse(self.model("authorization", ticket["id"])["attributes"]["current"])
+        target = self.location / "model-backup"
+        target.mkdir(mode=0o700)
+        receipt = self.call("backup-create", destination=str(target))
+        backup = self.call("backup-verify", source=str(target), include_model=True)["model"]
+        self.assertEqual(backup["type"], "backup")
+        self.assertEqual(backup["id"], receipt["snapshot_id"])
+        self.assertEqual(backup["attributes"]["originals_verified"], 1)
+        self.assertNotIn(str(target), json.dumps(backup))
+
     def test_storage_quota_enforces_original_bytes_before_publication(self):
         self.call("storage-quota", limits={"records": 2, "original_bytes": 12}, confirmed=False, success=False)
         limits = self.call("storage-quota", limits={"records": 2, "original_bytes": 12}, confirmed=True)
@@ -259,8 +357,11 @@ class CitadelTests(unittest.TestCase):
         incoming = {"vault": recipient, "compartment": target, "trusted_sender": sender}
         self.call("courier-bundle-review", **{**incoming, "trusted_sender": "0" * 64}, package=package, success=False)
         self.call("courier-bundle-review", **incoming, package={**package, "signature": "0" * 128}, success=False)
-        review = self.call("courier-bundle-review", **incoming, package=package)
+        review = self.call("courier-bundle-review", **incoming, package=package, include_model=True)
         self.assertEqual(review["sender_signing_key"], sender)
+        self.assertEqual(review["model"]["type"], "export-package")
+        self.assertEqual(review["model"]["integrity"]["manifest_sha256"], plan["sha256"])
+        self.assertEqual(review["model"]["provenance"]["origin"], "pinned-sender")
         received = self.call("courier-bundle-import", **incoming, package=package, confirmed=True,
                              **self.courier_review_fields(review))["records"][0]
         checked = self.call("evidence-verify", vault=recipient, compartment=target, id=received["id"])
@@ -268,6 +369,8 @@ class CitadelTests(unittest.TestCase):
         inspected = self.call("inspect", vault=recipient, compartment=target, id=received["id"])
         self.assertEqual(inspected["body"], "Portable Office evidence")
         self.assertEqual(inspected["details"]["courier"]["sender_signing_key"], sender)
+        copied = self.model("document", received["id"], **{k: v for k, v in incoming.items() if k != "trusted_sender"})
+        self.assertEqual(copied["provenance"]["origin"], "courier-import")
 
     def automation(self, workflow, **changes):
         return self.call("automation-create", **{

@@ -33,6 +33,7 @@ func rejected(record, retired) {
 assert(verify_catalog_schema(catalog(document, []), VAULT)["usage"]["originals"] == 1)
 assert(rejected(merge(document, {"refs": [MISSING]}), []))
 assert(rejected(merge(document, {"scope": MISSING}), []))
+assert(rejected(merge(document, {"information_origin": "operator-entry"}), []))
 assert(rejected(merge(document, {"classification": 0}), []))
 assert(rejected(merge(document, {"object": merge(document["object"], {"sha256": "wrong"})}), []))
 assert(rejected(document, [DOCUMENT]))
