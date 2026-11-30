@@ -122,6 +122,14 @@ Larger snapshots, independent native containment review, and platform packaging 
 
 The extension architecture defines dependencies and future product interfaces without advertising unimplemented modules. The synchronization design defines scope, membership, authentication, encrypted manifests, reconciliation, revocation, and metadata leakage. Device enrollment and the relay require protocol implementation and independent verification before release. [Extension boundaries](extension-architecture.md), [Relay design](synchronization.md)
 
+## Threat and privacy review
+
+The formal threat model traces the loopback and CLI interfaces, scoped catalog and objects, worker delegation, transfers, and backups. The accompanying privacy audit identifies the durable and transient exposure points and the controls available to operators. Synthetic canaries verified that live vault and backup files contained no matching plaintext titles, passphrases, document bodies, annotations, or indexed terms. Local responses set `no-store`, same-origin resource policy, and a browser permissions policy that denies programmatic clipboard access and hardware capture. [Threat model](threat-model.md), [privacy audit](privacy-audit.md)
+
+The Analyst fixture verifies role separation, Public-only retrieval, rejection of action-shaped provider output, fabricated citation indices, and altered sources. The supervised loopback fixture also verifies that rejected output produces no draft or other record. The validation constrains which evidence crosses the worker boundary. An approved model can misjudge the relevance or trustworthiness of an allowed excerpt. Independent review and broader adversarial evaluation remain release gates. [Analyst security fixture](../tests/analyst_security_test.kujo)
+
+An optional Intel macOS check verifies installed executable and library digests against a trusted manifest and checks the platform volume seal. Tests used a generated inventory to check exact matching and rejection of modified or missing digests. Provenance for distributable dependencies and signed release artifacts remains open. [Verification procedure](operations.md#verify-installed-executable-dependencies)
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.

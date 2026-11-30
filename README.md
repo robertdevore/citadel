@@ -36,7 +36,7 @@ CITADEL_HOME="$demo_directory" ./citadel serve
 - [Public-source research](docs/research.md)
 - [Extension architecture](docs/extension-architecture.md) and [synchronization design](docs/synchronization.md)
 - [Vault format and key architecture](docs/vault-format.md)
-- [Threat model](docs/threat-model.md)
+- [Threat model](docs/threat-model.md) and [plaintext exposure audit](docs/privacy-audit.md)
 - [Kujo capability audit](docs/capability-audit.md)
 - [Verification, performance and release assessment](docs/release-assessment.md)
 - [Security reporting and recovery guidance](SECURITY.md)

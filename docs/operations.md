@@ -201,3 +201,9 @@ Verify the Ollama startup message confirms that cloud features are disabled. App
 ## Overwatch
 
 The [Overwatch exchange reference](overwatch.md) covers authenticated local transfer, protected review, evidence registration, and the legacy aggregate format.
+
+## Verify installed executable dependencies
+
+On the verified Intel macOS build, run `./scripts/verify-dependencies --inventory` after building. The receipt identifies the current macOS build and absolute permitted install names. It hashes the Kujo executable, the Citadel native adapter, and the recursively referenced third-party libraries. The verifier rejects unrecognized relative linkage and requires a sealed, read-only system volume with authenticated root enabled before it trusts the platform libraries. Python 3.9 or later and the installed developer tools are required for this check. [Apple signed system volume](https://support.apple.com/guide/security/signed-system-volume-security-secd698747c9/web)
+
+Keep an independently authenticated manifest with the trusted build's provenance. Run `./scripts/verify-dependencies --manifest /absolute/path/to/approved.json` on the installation and investigate any reported difference before use. Collecting an inventory from the same installation is useful for consistency tests. It cannot authenticate the origin of those bytes. Refresh approval after platform, runtime, or dependency changes. This check covers the static linked dependency graph on a trusted host. Signed distribution, toolchain provenance, dynamically loaded code, and protection against changes after verification remain separate controls.

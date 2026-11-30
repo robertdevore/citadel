@@ -1,6 +1,6 @@
 # Security
 
-Use synthetic data in the current development milestone. Sensitive use awaits independent review of key custody, protection against rollback, application and worker isolation, crash behavior, and plaintext leakage.
+Use synthetic data in the current development milestone. Sensitive use awaits independent review of key custody, protection against rollback, application and worker isolation, crash behavior, and plaintext leakage. [Threat model](docs/threat-model.md), [plaintext exposure audit](docs/privacy-audit.md)
 
 Report security issues privately to the repository owner. Include the Citadel commit, Kujo version, platform, affected operation, and a synthetic reproduction. Keep passwords, recovery tokens, API tokens, vault contents, and genuine evidence out of reports.
 
