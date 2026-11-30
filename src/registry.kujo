@@ -17,6 +17,7 @@ export func capabilities() {
             {"name": "Intelligence reporting", "contract": 1, "state": "scoped drafts and reviewed export", "mandatory": false},
             {"name": "Courier and information firewall", "contract": 1, "bundle_format": 2,
                 "state": "on-demand CLI", "mandatory": false},
+            {"name": "Public-source research", "contract": 1, "state": "per-source Firewall opt-in CLI", "mandatory": false},
             {"name": "Overwatch exchange", "contract": 1, "state": "on-demand CLI", "mandatory": false},
             {"name": "Lockdown and offline operation", "contract": 1, "state": "active", "mandatory": true},
             {"name": "Scoped local automations", "contract": 1, "state": "credentialed CLI", "mandatory": false},

@@ -1,0 +1,21 @@
+from src.research import research_revision, research_update
+
+let first := sha256("first")
+let next := sha256("next")
+let foreign := sha256("foreign")
+let source := {"id": "source", "interval_ms": 900000, "enabled": true,
+    "last_snapshot_sha256": first, "history": []}
+func snapshot(source_id, digest) {
+    return {"information_origin": "public-research", "object": {"sha256": digest},
+        "details": {"research_source": {"id": source_id}}}
+}
+let scope := {"records": {"one": snapshot("source", first), "two": snapshot("source", next),
+    "three": snapshot("another-source", foreign)}, "research_sources": {"source": source}}
+assert(research_revision(scope, source, first) == {"status": "unchanged", "id": "one", "sha256": first})
+assert(research_revision(scope, source, next) == {"status": "changed-existing", "id": "two", "sha256": next})
+assert(research_revision(scope, source, foreign) == {"status": "changed", "id": "", "sha256": foreign})
+let after := research_update(scope, source, 1000, {"status": "http-429"})["research_sources"]["source"]
+assert(!after["enabled"])
+assert(after["next_ms"] == 901000)
+assert(after["last_snapshot_sha256"] == first)
+print("research revision, change detection and cooldown assertions passed")

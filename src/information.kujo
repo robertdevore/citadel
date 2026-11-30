@@ -85,6 +85,9 @@ func record_origin(record) {
                 "exchange_key_id": details["exchange_key_id"], "exchange_kind": details["exchange_kind"]})
         }
     }
+    if known == "public-research" {
+        provenance = merge(provenance, {"research_source": record["details"]["research_source"]})
+    }
     if known == "overwatch-projection" {
         let details := record["details"]
         provenance = merge(provenance, {"exchange_sha256": details["exchange_digest"],

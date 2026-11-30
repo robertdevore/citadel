@@ -1126,6 +1126,49 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in report["sources"]], [result["id"]])
         self.assertEqual(report["metrics"]["Aggregate measurement series from imported bundles"], 1)
 
+    def test_research_firewall_registration_consent_and_revocation(self):
+        public = self.call("compartment-create", name="Public standards", classification=0)["id"]
+        fields = dict(compartment=public, url="https://example.com/specs/release.txt", category="specification",
+                      reliability="primary", terms_note="Local reference allowed", terms_reviewed=True,
+                      title="Synthetic published specification", interval_ms=900000)
+        self.assertEqual(self.call("research-list", compartment=public), {"sources": []})
+        self.assertEqual(self.call("research-tick", compartment=public, confirmed=True),
+                         {"status": "idle", "next_ms": None})
+        self.call("research-review", **{**fields, "compartment": self.scope}, success=False)
+        self.call("research-review", **{**fields, "terms_reviewed": False}, success=False)
+        self.call("research-review", **{**fields, "interval_ms": 899999}, success=False)
+        for forbidden in (
+            "http://example.com/", "https://127.0.0.1/a", "https://foo.internal/a",
+            "https://example.com:443/a", "https://user@example.com/a", "https://example.com/a?token=xyz",
+            "https://example.com/a/../b", "https://example.com/%2f", "https://example.com/a#section",
+        ):
+            self.call("research-review", **{**fields, "url": forbidden}, success=False)
+        def enable_fields(review):
+            return dict(compartment=public, id=review["id"], destination=review["destination"],
+                        sha256=review["sha256"], confirmed=True)
+        stale = self.call("research-review", **fields)
+        reviewed = self.call("research-review", **fields)
+        self.assertEqual(self.call("firewall-pending", compartment=public)["count"], 1)
+        self.call("research-enable", **enable_fields(stale), success=False)
+        self.call("research-enable", **{**enable_fields(reviewed), "sha256": "0" * 64}, success=False)
+        self.call("research-enable", **{**enable_fields(reviewed), "confirmed": False}, success=False)
+        approved = self.call("research-enable", **enable_fields(reviewed))
+        self.assertTrue(approved["authorized"])
+        self.assertEqual(approved["history"], [])
+        self.call("research-enable", **enable_fields(reviewed), success=False)
+        self.assertEqual(self.call("firewall-pending", compartment=public)["count"], 0)
+        self.call("offline-set", offline=True, confirmed=True)
+        self.assertFalse(self.call("research-list", compartment=public)["sources"][0]["authorized"])
+        self.call("research-collect", compartment=public, id=approved["id"], confirmed=True, success=False)
+        self.call("offline-set", offline=False, confirmed=True)
+        self.assertFalse(self.call("research-list", compartment=public)["sources"][0]["authorized"])
+        refreshed = self.call("research-review", **{**fields, "reliability": "secondary"})
+        self.assertEqual(self.call("research-enable", **enable_fields(refreshed))["id"], approved["id"])
+        self.call("research-disable", compartment=public, id=approved["id"], confirmed=True)
+        self.assertFalse(self.call("research-list", compartment=public)["sources"][0]["authorized"])
+        self.call("research-collect", compartment=public, id=approved["id"], confirmed=True, success=False)
+        self.assertEqual(self.call("storage-validate")["objects_verified"], 0)
+
     def test_overwatch_signed_exchange_evidence_and_projections(self):
         key = "11" * 32
         domain = b"overwatch-citadel/v1/"

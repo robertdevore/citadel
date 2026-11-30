@@ -1,0 +1,254 @@
+from automation import ensure_root_binding, root_binding
+from host import rpc
+from protection import load_protection, protection_path, require_vault_open, with_protection_lock
+from storage import label, need_id, opaque_id
+
+const MIN_INTERVAL := 900000
+const MAX_INTERVAL := 2678400000
+const RATE_FILE := ".research-rate.control"
+const CATEGORIES := ["documentation", "paper", "company", "repository", "product", "regulatory", "specification", "other"]
+const OPERATIONS := ["research-review", "research-enable", "research-disable", "research-list", "research-collect", "research-tick"]
+
+export func research_operation(command) { return contains(OPERATIONS, command) }
+
+func definitions(scope) { return get_default(scope, "research_sources", {}) }
+
+func source_for(scope, id) {
+    let items := definitions(scope)
+    if has_key(items, need_id(id)) == 0 { throw("research source unavailable in compartment") }
+    return items[id]
+}
+
+export func require_research_lease(session, state) {
+    require_vault_open(session["root"], session["vault"], session["epoch"])
+    if state["offline"] || load_protection(session["root"])["digest"] != state["digest"] {
+        throw("research authorization was interrupted by the Information Firewall")
+    }
+}
+
+func admit(session, scope, state) {
+    if scope["floor"] != 0 || state["offline"] {
+        throw("Information Firewall denies public research in this scope")
+    }
+    require_research_lease(session, state)
+}
+
+func grant_current(session, scope, state, source) {
+    return source["enabled"] && scope["floor"] == 0 && !state["offline"] &&
+        source["policy_version"] == scope["policy_version"] &&
+        source["provider_epoch"] == state["provider_epoch"] &&
+        source["session_epoch"] == state["session_epoch"] &&
+        source["root_binding"] == root_binding(session)
+}
+
+func public_source(session, scope, state, source) {
+    let usable := grant_current(session, scope, state, source)
+    mut response := {}
+    for key in keys(source) {
+        if !contains(["root_binding", "provider_epoch", "session_epoch"], key) { response[key] = source[key] }
+    }
+    return merge(response, {"authorized": usable})
+}
+
+func review(session, scope, state, request, now) {
+    admit(session, scope, state)
+    let url := request["url"]
+    if !is_string(url) || byte_length(url) > 1024 || !starts_with(url, "https://") {
+        throw("research requires a canonical public HTTPS source URL")
+    }
+    rpc("research-validate-url " + encode_base64(url))
+    let category := request["category"]
+    let reliability := request["reliability"]
+    let terms := label(request["terms_note"])
+    if !contains(CATEGORIES, category) || !contains(["primary", "secondary", "unverified"], reliability) ||
+        request["terms_reviewed"] != true {
+        throw("research requires an approved category, reliability annotation and reviewed source terms")
+    }
+    let interval := request["interval_ms"]
+    if !is_int(interval) || interval < MIN_INTERVAL || interval > MAX_INTERVAL {
+        throw("research interval must be 15 minutes to 31 days")
+    }
+    let current := definitions(scope)
+    mut existing := ""
+    for source in values(current) {
+        if source["url"] == url { existing = source["id"] }
+    }
+    if existing == "" && len(keys(current)) >= 16 { throw("research source limit reached for this compartment") }
+    mut approvals := {}
+    for ticket in values(scope["approvals"]) {
+        if ticket["operation"] != "research" { approvals[ticket["id"]] = ticket }
+    }
+    let id := opaque_id()
+    let manifest := {"url": url, "category": category, "reliability": reliability,
+        "terms_note": terms, "title": label(request["title"]), "interval_ms": interval}
+    let ticket := {"id": id, "operation": "research", "state": "pending", "scope": scope["id"],
+        "destination": url, "classification": 0, "sha256": sha256(to_json(manifest)),
+        "policy_version": scope["policy_version"], "provider_epoch": state["provider_epoch"],
+        "session_epoch": state["session_epoch"], "expires_ms": now + 300000,
+        "manifest": manifest, "existing": existing}
+    approvals[id] = ticket
+    return {"scope": merge(scope, {"approvals": approvals}), "action": "research.propose", "id": id, "result": ticket}
+}
+
+func enable(session, scope, state, request, now) {
+    admit(session, scope, state)
+    let id := need_id(request["id"])
+    mut approvals := scope["approvals"]
+    if has_key(approvals, id) == 0 { throw("research authorization unavailable") }
+    let ticket := approvals[id]
+    if ticket["operation"] != "research" || ticket["state"] != "pending" ||
+        ticket["scope"] != scope["id"] || ticket["policy_version"] != scope["policy_version"] ||
+        ticket["provider_epoch"] != state["provider_epoch"] || ticket["session_epoch"] != state["session_epoch"] ||
+        now >= ticket["expires_ms"] || request["confirmed"] != true ||
+        request["destination"] != ticket["destination"] || request["sha256"] != ticket["sha256"] {
+        throw("research consent does not match the reviewed source and schedule")
+    }
+    let prior := get_default(definitions(scope), ticket["existing"], {})
+    let source_id := get_default(prior, "id", opaque_id())
+    let binding := with_protection_lock(session["root"], func() {
+        require_research_lease(session, state)
+        return ensure_root_binding(session)
+    })
+    mut next := get_default(prior, "next_ms", now)
+    if next < now { next = now }
+    let source := merge(merge(prior, ticket["manifest"]), {"id": source_id, "enabled": true,
+        "policy_version": scope["policy_version"], "provider_epoch": state["provider_epoch"],
+        "session_epoch": state["session_epoch"], "root_binding": binding, "approved_ms": now,
+        "next_ms": next, "history": get_default(prior, "history", [])})
+    mut sources := definitions(scope)
+    sources[source_id] = source
+    approvals[id] = merge(ticket, {"state": "consumed"})
+    return {"scope": merge(scope, {"research_sources": sources, "approvals": approvals}),
+        "action": "research.enable", "id": source_id, "result": public_source(session, scope, state, source)}
+}
+
+func next_source(session, scope, state, now) {
+    mut selected := null
+    mut earliest := null
+    for id in sort(keys(definitions(scope))) {
+        let source := source_for(scope, id)
+        if grant_current(session, scope, state, source) && (earliest == null || source["next_ms"] < earliest) {
+            earliest = source["next_ms"]
+            selected = source
+        }
+    }
+    if earliest == null || earliest > now { selected = null }
+    return {"source": selected, "next_ms": earliest}
+}
+
+export func research_plan(session, scope, request, command, state, now) {
+    if command == "research-list" {
+        let items := definitions(scope)
+        let rows := map(sort(keys(items)), func(id) { return public_source(session, scope, state, items[id]) })
+        return {"result": {"sources": rows}}
+    }
+    if command == "research-review" { return review(session, scope, state, request, now) }
+    if command == "research-enable" { return enable(session, scope, state, request, now) }
+    if request["confirmed"] != true { throw("research operation requires confirmation") }
+    if command == "research-disable" {
+        let source := source_for(scope, request["id"])
+        mut sources := definitions(scope)
+        sources[source["id"]] = merge(source, {"enabled": false})
+        mut approvals := {}
+        for ticket in values(scope["approvals"]) {
+            if ticket["operation"] != "research" || ticket["destination"] != source["url"] {
+                approvals[ticket["id"]] = ticket
+            }
+        }
+        return {"scope": merge(scope, {"research_sources": sources, "approvals": approvals}), "action": "research.disable",
+            "id": source["id"], "result": {"id": source["id"], "enabled": false}}
+    }
+    admit(session, scope, state)
+    if command == "research-tick" {
+        let next := next_source(session, scope, state, now)
+        if next["source"] == null { return {"result": {"status": "idle", "next_ms": next["next_ms"]}} }
+        return next
+    }
+    let source := source_for(scope, request["id"])
+    if !grant_current(session, scope, state, source) { throw("research source requires current Firewall authorization") }
+    if source["next_ms"] > now { return {"result": {"status": "rate-limited", "next_ms": source["next_ms"]}} }
+    return {"source": source}
+}
+
+export func reserve_research(session, state, now) {
+    return with_protection_lock(session["root"], func() {
+        require_research_lease(session, state)
+        let root := session["root"]
+        let page := list_dir_page(root, "", 1000, ".control")
+        if page["truncated"] { throw("research rate state unavailable") }
+        if contains(page["entries"], RATE_FILE) {
+            let text := read_file_beneath(root, RATE_FILE, 16)
+            if !regex_match(text, "^[0-9]{1,16}$") { throw("invalid research rate state") }
+            let next := parse_int(text)
+            if next > now { return next }
+        }
+        if !write_file_atomic_beneath(root, RATE_FILE, to_string(now + 60000), true) {
+            throw("research rate authorization could not be recorded")
+        }
+        sync_directory_beneath(root, ".")
+        return 0
+    })
+}
+
+export func research_update(scope, source, now, observation) {
+    let receipt := merge(observation, {"timestamp_ms": now})
+    let entries := push(source["history"], receipt)
+    let history := slice(entries, max(0, len(entries) - 16), len(entries))
+    mut updated := merge(source, {"next_ms": now + source["interval_ms"], "history": history})
+    if has_key(observation, "sha256") == 1 { updated["last_snapshot_sha256"] = observation["sha256"] }
+    if contains(["http-401", "http-403", "http-429"], receipt["status"]) {
+        updated = merge(updated, {"enabled": false})
+    }
+    mut sources := definitions(scope)
+    sources[source["id"]] = updated
+    return merge(scope, {"research_sources": sources})
+}
+
+export func fetch_research(session, source, state) {
+    let url := source["url"]
+    let control := protection_path(session["root"])
+    mut response := ""
+    try { response = rpc("research-job " + encode_base64(control) + " " + state["digest"] + " " + encode_base64(url)) }
+    except err { return {"status": "worker-failed"} }
+    if !starts_with(response, "snapshot:") {
+        if regex_match(response, "^(http-[1-5][0-9]{2}|robots-denied|transfer-failed|unsupported-content|canceled)$") {
+            return {"status": response}
+        }
+        return {"status": "worker-failed"}
+    }
+    let parts := split(response, ":")
+    if len(parts) != 3 || !contains(["txt", "html", "md", "pdf", "json", "xml", "csv"], parts[1]) ||
+        !regex_match(parts[2], "^[A-Za-z0-9+/]+={0,2}$") || byte_length(parts[2]) > 349528 {
+        return {"status": "worker-failed"}
+    }
+    let binary := split(rpc("research-binary-digest " + parts[2]), ":")
+    return {"status": "snapshot", "extension": parts[1], "encoded": parts[2], "sha256": binary[1]}
+}
+
+func research_duplicate(scope, source, digest) {
+    for id in sort(keys(scope["records"])) {
+        let record := scope["records"][id]
+        if get_default(record, "information_origin", "") == "public-research" &&
+            record["details"]["research_source"]["id"] == source["id"] && record["object"]["sha256"] == digest {
+            return id
+        }
+    }
+    return ""
+}
+
+export func research_revision(scope, source, digest) {
+    let id := research_duplicate(scope, source, digest)
+    mut status := "changed"
+    if id != "" {
+        status = "changed-existing"
+        if digest == get_default(source, "last_snapshot_sha256", "") { status = "unchanged" }
+    }
+    return {"status": status, "id": id, "sha256": digest}
+}
+
+export func research_source_provenance(source, observation, now) {
+    return {"id": source["id"], "url": source["url"], "category": source["category"],
+        "reliability": source["reliability"], "terms_note": source["terms_note"],
+        "approved_ms": source["approved_ms"], "collected_ms": now, "sha256": observation["sha256"],
+        "transport": "https-verified", "http_status": 200}
+}

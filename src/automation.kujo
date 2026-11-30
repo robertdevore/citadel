@@ -53,9 +53,9 @@ func read_control(path, name, suffix) {
 
 func cancellation(session, id) { return read_control(session["path"], control_file(id), ".cancel") }
 
-func root_binding(session) { return read_control(session["root"], ROOT_BINDING, ".control") }
+export func root_binding(session) { return read_control(session["root"], ROOT_BINDING, ".control") }
 
-func ensure_root_binding(session) {
+export func ensure_root_binding(session) {
     let current := root_binding(session)
     if current != "" { return current }
     let binding := opaque_id()

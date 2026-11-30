@@ -4,6 +4,8 @@ from protection import load_protection, protection_status, protection_transition
 from terminal import terminal_operation, terminal_commands, prepare_terminal, consume_terminal, simulate_terminal_policy,
     terminal_receipt, verify_terminal_receipt
 from registry import capabilities
+from research import research_operation, research_plan, reserve_research, fetch_research, require_research_lease,
+    research_revision, research_source_provenance, research_update
 from information import information_contract, information_vault, information_scoped, information_package, information_backup
 from workstation import workstation_overview, firewall_pending
 from dashboard import dashboard_state, dashboard_update
@@ -137,6 +139,7 @@ func prepare_document(session, compartment, request, acquisition, provenance, pr
     mut origin := "operator-import"
     if has_key(provenance, "exchange_digest") == 1 { origin = "overwatch-import" }
     else if get_default(provenance, "acquisition", "") == "courier-package" { origin = "courier-import" }
+    else if has_key(provenance, "research_source") == 1 { origin = "public-research" }
     mut record := {"version": 1, "id": id, "kind": "document", "title": title,
         "classification": classification, "body": derived["body"], "created_ms": current_timestamp(),
         "scope": compartment["id"], "object": object, "status": "preserved",
@@ -568,6 +571,60 @@ func compartment_rotation(session, compartment, request, command) {
     }
 }
 
+func operate_research(session, compartment, request, command) {
+    let root := session["root"]
+    let state := load_protection(root)
+    let now := current_timestamp()
+    let plan := research_plan(session, compartment, request, command, state, now)
+    if has_key(plan, "scope") == 1 {
+        with_protection_lock(root, func() {
+            require_vault_open(root, session["vault"], session["epoch"])
+            if command != "research-disable" { require_research_lease(session, state) }
+            commit(session, with_compartment(session, plan["scope"]), plan["action"], compartment["id"], plan["id"])
+        })
+        return plan["result"]
+    }
+    if has_key(plan, "source") == 0 { return plan["result"] }
+    let source := plan["source"]
+    let next := reserve_research(session, state, now)
+    if next > 0 { return {"status": "rate-limited", "next_ms": next} }
+    let reserved := research_update(compartment, source, now, {"status": "attempted"})
+    let attempt := with_protection_lock(root, func() {
+        require_research_lease(session, state)
+        let catalog := append_event(session, with_compartment(session, reserved), "research.attempt", compartment["id"], source["id"])
+        save(session, catalog, session["wrap"], true)
+        return catalog
+    })
+    let observed := fetch_research(session, source, state)
+    let working := merge(session, {"catalog": attempt})
+    if observed["status"] == "canceled" || load_protection(root)["digest"] != state["digest"] {
+        return {"status": "canceled", "next_ms": reserved["research_sources"][source["id"]]["next_ms"]}
+    }
+    mut result := observed
+    mut records := []
+    if observed["status"] == "snapshot" {
+        let digest := observed["sha256"]
+        result = research_revision(compartment, source, digest)
+        if result["id"] == "" {
+            let fields := {"source": observed["encoded"], "title": source["title"],
+                "filename": "snapshot." + observed["extension"], "classification": 0}
+            let provenance := research_source_provenance(source, observed, now)
+            let document := prepare_document(working, compartment, fields, "selected-file",
+                {"acquisition": "public-research", "research_source": provenance}, null)
+            if document["object"]["sha256"] != digest { throw("research snapshot digest changed before storage") }
+            result = merge(result, {"id": document["id"]})
+            records = [document]
+        }
+    }
+    let updated := research_update(compartment, source, now, result)
+    return with_protection_lock(root, func() {
+        require_research_lease(session, state)
+        let catalog := stage_records(working, updated, records)
+        commit(working, catalog, "research.complete", compartment["id"], source["id"])
+        return merge(result, {"source_id": source["id"], "next_ms": updated["research_sources"][source["id"]]["next_ms"]})
+    })
+}
+
 func scoped(session, request, command) {
     let id := need_id(request["compartment"])
     let compartments := session["catalog"]["compartments"]
@@ -598,6 +655,7 @@ func scoped(session, request, command) {
     }
     let compartment := active_compartment(session, id)
     if command == "firewall-pending" { return firewall_pending(session, compartment) }
+    if research_operation(command) { return operate_research(session, compartment, request, command) }
     if command == "policy-simulate" {
         let kind := request["intent"]
         if !contains(["export-text", "courier", "courier-recipient", "report-export"], kind) {
@@ -1028,6 +1086,7 @@ export func execute(request) { return execute_as(request, "cli", "local") }
 export func execute_as(request, surface, channel) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
+    if research_operation(command) && surface != "cli" { throw("public research is available only from the local CLI") }
     if command == "model-schema" { return information_contract() }
     if command == "automation-workflows" { return automation_workflows() }
     if command == "analyst-profile" { return analyst_profile() }

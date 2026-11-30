@@ -22,7 +22,8 @@ func legacy_help() {
         "citadel offline on|off", "citadel protection-status",
         "citadel automation-workflows", "citadel automation-list VAULT COMPARTMENT",
         "citadel automation-tick VAULT COMPARTMENT", "citadel automation-watch VAULT COMPARTMENT SECONDS",
-        "citadel automation-cancel VAULT COMPARTMENT ID", "citadel demo", "citadel serve [PORT]",
+        "citadel automation-cancel VAULT COMPARTMENT ID",
+        "citadel research-watch VAULT COMPARTMENT SECONDS", "citadel demo", "citadel serve [PORT]",
         "citadel terminal-commands VAULT COMPARTMENT", "citadel request < terminal-operation-json",
         "citadel courier-identity VAULT", "citadel request < courier-bundle-operation-json",
         "citadel backup create VAULT DESTINATION", "citadel backup verify|health|restore VAULT SOURCE",
@@ -156,20 +157,22 @@ func request_for(argv) {
     throw("invalid command arguments")
 }
 
-func watch_automations(argv, json) {
-    if len(argv) != 4 { throw("invalid automation watcher arguments") }
+func watch_schedules(argv, json, operation) {
+    if len(argv) != 4 { throw("invalid schedule watcher arguments") }
     let seconds := parse_int(argv[3])
     if seconds < 1 || seconds > 3600 { throw("watch duration must be 1 to 3600 seconds") }
     let epoch := load_protection(root_path())["session_epoch"]
-    let request := {"operation": "automation-tick", "vault": argv[1], "compartment": argv[2],
+    let request := {"operation": operation, "vault": argv[1], "compartment": argv[2],
         "confirmed": true, "passphrase": decode_base64_utf8(rpc("prompt read")),
         "required_session_epoch": epoch}
     let deadline := performance_now() + seconds * 1000
     while performance_now() < deadline {
         let result := execute(request)
-        if result["status"] != "idle" { success(result, json, "Workflow run finished.") }
+        if !contains(["idle", "rate-limited"], result["status"]) {
+            success(result, json, "Scheduled operation finished.")
+        }
         mut delay := 1000
-        if result["status"] == "idle" {
+        if contains(["idle", "rate-limited"], result["status"]) {
             delay = 5000
             if result["next_ms"] != null { delay = min(delay, max(25, result["next_ms"] - current_timestamp())) }
         }
@@ -222,8 +225,8 @@ if command == "init" && len(argv) == 1 {
 if command == "status" && len(argv) == 1 {
     try {
         let result := execute({"operation": "protection-status"})
-        mut message := "Model transport permits policy-approved local requests."
-        if result["offline"] { message = "Model transport is offline." }
+        mut message := "The Information Firewall permits individually approved network requests."
+        if result["offline"] { message = "The Information Firewall is offline." }
         if result["all_vaults_default_locked"] { message = message + " Vaults are locked by default." }
         success(result, named_json, message)
     } except err {
@@ -265,7 +268,7 @@ if cli_group(command) && !(command == "search" && len(argv) == 4) {
 if contains(["init", "status", "version", "doctor"], command) {
     failure(2, "usage", "This command takes no arguments.", named_json)
 }
-if !contains(["demo", "automation-watch", "vault-list", "vault-create", "vault-info", "verify", "compartments",
+if !contains(["demo", "automation-watch", "research-watch", "vault-list", "vault-create", "vault-info", "verify", "compartments",
     "compartment-create", "import-file", "search", "lockdown", "vault-unlock", "offline", "protection-status",
     "automation-workflows", "automation-list", "automation-tick", "automation-cancel", "terminal-commands",
     "courier-identity", "storage-status", "storage-validate", "model-schema", "request", "analyst-request"], command) {
@@ -282,7 +285,8 @@ if contains(["request", "analyst-request"], command) {
 }
 try {
     if command == "demo" && len(argv) == 1 { success(demo(), legacy_json, "The synthetic demonstration is ready.") }
-    else if command == "automation-watch" { watch_automations(argv, legacy_json) }
+    else if command == "automation-watch" { watch_schedules(argv, legacy_json, "automation-tick") }
+    else if command == "research-watch" { watch_schedules(argv, legacy_json, "research-tick") }
     else { success(execute(request_for(argv)), legacy_json, "Operation completed. Use --json for its result.") }
 } except err {
     failure(1, "operation_failed", "Citadel rejected the request or could not verify the operation", legacy_json)

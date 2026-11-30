@@ -15,6 +15,10 @@ func pending_authorizations(session, scope, state, now) {
         if ticket["operation"] == "analyst" {
             current = !state["offline"] && get_default(ticket, "provider_epoch", "initial") == state["provider_epoch"]
         }
+        if ticket["operation"] == "research" {
+            current = current && !state["offline"] && scope["floor"] == 0 &&
+                ticket["provider_epoch"] == state["provider_epoch"]
+        }
         let reviews := get_default(scope, "report_reviews", {})
         mut approved := get_default(ticket, "report_revisions", {})
         if has_key(ticket, "review_revision") == 1 { approved[ticket["record"]] = ticket["review_revision"] }
