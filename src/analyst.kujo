@@ -60,6 +60,40 @@ export func validate_selection(selected, sources) {
     return {"method": "ollama-extractive-selection", "status": status, "sources": accepted}
 }
 
+export func provider_selection(body, candidates) {
+    let message := parse_json(body)
+    if !is_dict(message) || get_default(message, "done", false) != true {
+        throw("incomplete local model response")
+    }
+    let output := get_default(message, "message", null)
+    if !is_dict(output) || !is_string(get_default(output, "content", null)) {
+        throw("invalid local model response")
+    }
+    return validate_selection(parse_json(output["content"]), candidates)
+}
+
+export func verified_worker_selection(result, candidates) {
+    if !is_dict(result) || len(keys(result)) != 3 ||
+        get_default(result, "method", "") != "ollama-extractive-selection" ||
+        !is_array(get_default(result, "sources", null)) || len(result["sources"]) > len(candidates) {
+        throw("invalid local model worker result")
+    }
+    mut choices := []
+    for source in result["sources"] {
+        mut number := 0
+        mut index := 0
+        for candidate in candidates {
+            index += 1
+            if candidate == source { number = index }
+        }
+        if number == 0 { throw("model worker source differs from approved context") }
+        choices = push(choices, number)
+    }
+    let verified := validate_selection({"choices": choices}, candidates)
+    if verified != result { throw("model worker selection differs from approved context") }
+    return verified
+}
+
 export func invoke(plan) {
     let candidates := plan["sources"]
     if len(candidates) == 0 { return validate_selection({"choices": []}, candidates) }
@@ -69,9 +103,7 @@ export func invoke(plan) {
     match result {
         case Ok(response): {
             if response["_status"] != 200 { throw("local model rejected request") }
-            let content := parse_json(response["_body"])
-            if !content["done"] { throw("incomplete local model response") }
-            return validate_selection(parse_json(content["message"]["content"]), candidates)
+            return provider_selection(response["_body"], candidates)
         }
         case Err(reason): { throw("cannot reach the configured local model service") }
     }
@@ -84,8 +116,5 @@ export func invoke_guarded(proposal, root, digest) {
     if reply == "canceled" { return {"canceled": true} }
     if !starts_with(reply, "result:") { throw("invalid local model worker response") }
     let content := parse_json(decode_base64_utf8(substring(reply, 7, len(reply))))
-    if !is_dict(content) || !contains(["sources-selected", "insufficient-evidence"], content["status"]) {
-        throw("invalid local model worker result")
-    }
-    return {"canceled": false, "result": content}
+    return {"canceled": false, "result": verified_worker_selection(content, proposal["sources"])}
 }
