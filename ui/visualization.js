@@ -115,6 +115,13 @@ function drawNetwork(output, data, matches, scale, comparison) {
 }
 
 async function compareRevision(output, edge, compartment, marker) {
+  if (edge.record.kind === "document") {
+    const comparison = element("div", undefined, "revision-comparison");
+    output.querySelector(".revision-comparison")?.remove();
+    output.prepend(comparison);
+    await showDocumentPair(comparison, compartment, edge.to, edge.from, marker);
+    return;
+  }
   const from = await api("inspect", {compartment, id: edge.to, include_model: true});
   if (marker !== generation) return;
   const to = await api("inspect", {compartment, id: edge.from, include_model: true});

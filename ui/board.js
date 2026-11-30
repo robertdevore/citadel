@@ -6,15 +6,6 @@ const boardTypes = {
   timeline: ["event", ""], "research-question": ["note", "gap", ""], image: ["document"], "dossier-section": ["dossier"],
 };
 
-function boardField(labelText, control, id) {
-  const field = element("div");
-  const label = element("label", labelText);
-  label.htmlFor = id;
-  control.id = id;
-  field.append(label, control);
-  return field;
-}
-
 function boardOption(label, value) {
   const option = element("option", label);
   option.value = value;
@@ -29,7 +20,7 @@ async function showBoard(target, compartment, marker) {
   const pane = section("Compartment boards");
   const picker = element("select");
   const pickerArea = element("div", undefined, "visualization-controls");
-  pickerArea.append(boardField("Saved boards", picker, "saved-board"));
+  pickerArea.append(labeledField("Saved boards", picker, "saved-board"));
   const workspace = element("div", undefined, "board-workspace");
   pane.append(pickerArea, workspace);
   target.append(pane);
@@ -68,8 +59,8 @@ async function showBoard(target, compartment, marker) {
     const addLink = element("button", "Connect cards", "quiet");
     addLink.type = "submit";
     connectionLabel.required = true;
-    linkForm.append(boardField("From card", from, "board-link-from"), boardField("To card", to, "board-link-to"),
-      boardField("Connection label", connectionLabel, "board-link-label"), addLink);
+    linkForm.append(labeledField("From card", from, "board-link-from"), labeledField("To card", to, "board-link-to"),
+      labeledField("Connection label", connectionLabel, "board-link-label"), addLink);
     const kind = element("select");
     for (const key of Object.keys(boardTypes)) kind.append(boardOption(caption(key), key));
     const source = element("select");
@@ -82,8 +73,8 @@ async function showBoard(target, compartment, marker) {
     const cardForm = element("form", undefined, "board-controls");
     const addCard = element("button", "Add card", "quiet");
     addCard.type = "submit";
-    cardForm.append(boardField("Card type", kind, "board-card-kind"), boardField("Source record", source, "board-card-source"),
-      boardField("Source record ID", sourceId, "board-card-source-id"), boardField("Card label", label, "board-card-label"), addCard);
+    cardForm.append(labeledField("Card type", kind, "board-card-kind"), labeledField("Source record", source, "board-card-source"),
+      labeledField("Source record ID", sourceId, "board-card-source-id"), labeledField("Card label", label, "board-card-label"), addCard);
     function refreshSources() {
       source.replaceChildren(boardOption("Choose a record", ""), ...records
         .filter(item => boardTypes[kind.value].includes(item.kind))
@@ -108,7 +99,7 @@ async function showBoard(target, compartment, marker) {
       }));
     }
     const heading = element("div", undefined, "board-heading");
-    heading.append(boardField("Board name", title, "board-name"), actions);
+    heading.append(labeledField("Board name", title, "board-name"), actions);
     workspace.replaceChildren(heading, status, cardForm, scroll,
       linkForm, element("h2", "Connections"), connectionList);
 
@@ -196,6 +187,10 @@ async function showBoard(target, compartment, marker) {
         if (card.record && (card.source || records.some(item => item.id === card.record))) {
           tile.append(action("Open source", () => run(() => inspect(card.record))));
         } else if (card.record && state.id) tile.append(element("span", "Source unavailable", "muted"));
+        if (card.source?.png_preview) {
+          const preview = element("div", undefined, "board-preview");
+          tile.append(action("Preview PNG", () => run(() => drawDocumentRaster(preview, compartment, card.record, marker))), preview);
+        }
         const remove = action("Remove", () => {
           state.cards = state.cards.filter(item => item.id !== card.id);
           state.links = state.links.filter(edge => edge.from !== card.id && edge.to !== card.id);

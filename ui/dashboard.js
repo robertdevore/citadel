@@ -24,7 +24,7 @@ function chooseDocuments(pane, scope, marker) {
   }
   const form = element("form", undefined, "compare-form");
   const fields = element("div", undefined, "compare-fields");
-  const output = element("div", undefined, "comparison-output");
+  const output = element("div");
   output.setAttribute("aria-live", "polite");
   const inputs = ["First document", "Second document"].map((label, index) => {
     const field = element("div");
@@ -48,19 +48,7 @@ function chooseDocuments(pane, scope, marker) {
   form.append(fields, submit);
   form.addEventListener("submit", event => {
     event.preventDefault();
-    run(async () => {
-      if (inputs[0].value === inputs[1].value) throw new Error("Choose two different documents.");
-      const previews = [];
-      for (const input of inputs) {
-        const document = await api("inspect", { compartment: scope.id, id: input.value });
-        if (marker !== generation) return;
-        const column = element("article");
-        const excerpt = Array.from(document.body ?? "").slice(0, 1200).join("");
-        column.append(element("h3", document.title), element("p", excerpt || "No extracted text is available."));
-        previews.push(column);
-      }
-      output.replaceChildren(...previews);
-    });
+    run(() => showDocumentPair(output, scope.id, inputs[0].value, inputs[1].value, marker));
   });
   pane.append(form, output);
 }

@@ -46,6 +46,15 @@ function element(tag, text, className) {
   return node;
 }
 
+function labeledField(labelText, control, id) {
+  const field = element("div");
+  const label = element("label", labelText);
+  label.htmlFor = id;
+  control.id = id;
+  field.append(label, control);
+  return field;
+}
+
 function setPreference(key, value, save) {
   if (!preferences[key].includes(value)) value = preferences[key][0];
   document.body.dataset[key] = value;
@@ -351,9 +360,10 @@ function row(item, description = "", clickable = true, classification = true) {
   return line;
 }
 
-async function inspect(id) {
+async function inspect(id, initial) {
   const marker = generation;
-  const item = await api("inspect", { compartment: byId("compartment").value, id, include_model: true });
+  const compartment = byId("compartment").value;
+  const item = await api("inspect", { compartment, id, include_model: true, include_examination: true });
   if (marker !== generation) return;
   const article = element("article", undefined, "record-view");
   const heading = element("h2", item.title);
@@ -366,41 +376,21 @@ async function inspect(id) {
     if (revision) meta.append(element("span", "Revision " + revision.ordinal));
     article.append(meta);
   }
-  article.append(element("p", item.body || "No text available."));
-  if (item.object) {
-    article.append(element("p", "SHA-256 " + item.object.sha256, "mono"));
-    const processing = item.details?.processing;
-    if (processing) {
-      const captions = {
-        extracted: "Text extracted",
-        "office-rejected": "Original preserved. Office text extraction was rejected.",
-        "office-size-limit": "Original preserved. The document exceeds the Office processing limit.",
-      };
-      article.append(element("p", captions[processing.status] || "Original preserved without extracted text."));
-      if (processing.segments.some(segment => segment.part !== "original")) {
-        const details = element("details");
-        details.append(element("summary", "Source parts"));
-        const list = element("ul");
-        for (const segment of processing.segments) {
-          list.append(element("li", segment.part, "mono"));
-        }
-        details.append(list);
-        article.append(details);
-      }
-    }
+  if (item.examination) {
     const verify = element("button", "Verify original", "quiet");
     verify.type = "button";
     verify.addEventListener("click", () => run(async () => {
-      await api("evidence-verify", { compartment: byId("compartment").value, id });
+      await api("evidence-verify", { compartment, id });
       if (marker === generation) notice("Original verified.");
     }));
     const controls = element("div", undefined, "actions record-actions");
     controls.append(verify, action("Import text version", () => openEditor("text", item)),
       action("Import file version", () => openEditor("file", item)));
-    article.append(controls);
-  }
+    article.append(controls, renderDocumentExamination(item, compartment, marker, initial));
+  } else article.append(element("p", item.body || "No text available."));
   byId("results").querySelector(".record-view")?.remove();
   byId("results").prepend(article);
+  if (initial) heading.focus();
 }
 
 async function retrieveSearch(query, compartment, mode, offset) {
