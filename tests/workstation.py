@@ -135,6 +135,7 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_role("searchbox").fill("42 units")
             page.get_by_role("button", name="Search", exact=True).click()
             expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_be_visible()
+            expect(page.locator("mark").first).to_have_text("42 units")
             page.get_by_role("button", name="Meridian calibration").click()
             expect(page.get_by_role("button", name="Verify original")).to_be_visible()
             page.get_by_role("button", name="Verify original").click()
@@ -154,6 +155,28 @@ class WorkstationTests(unittest.TestCase):
             expect(page.get_by_text("Extracted upload marker", exact=True)).to_be_visible()
             page.get_by_text("Source parts", exact=True).click()
             expect(page.get_by_text("word/document.xml", exact=True)).to_be_visible()
+            waiting = []
+            def hold_search(route):
+                if route.request.post_data_json["operation"] == "search":
+                    waiting.append(route)
+                else:
+                    route.continue_()
+            page.route("**/api/v1/operations", hold_search)
+            page.get_by_label("Search mode").select_option("phrase")
+            page.get_by_role("searchbox").fill("upload marker")
+            page.get_by_role("button", name="Search", exact=True).click()
+            cancel = page.get_by_role("button", name="Cancel search")
+            expect(cancel).to_be_visible()
+            cancel.click()
+            expect(cancel).to_be_hidden()
+            self.assertEqual(len(waiting), 1)
+            waiting[0].abort("aborted")
+            page.unroute("**/api/v1/operations", hold_search)
+            with page.expect_response(lambda response: response.url.endswith("/api/v1/operations") and
+                                      response.request.post_data_json["operation"] == "search") as search:
+                page.get_by_role("button", name="Search", exact=True).click()
+            self.assertEqual(search.value.status, 200, search.value.text())
+            expect(page.locator("mark").first).to_have_text("upload marker")
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#lock-state")).to_have_text("LOCKED")
             expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_have_count(0)

@@ -12,6 +12,7 @@ let generation = 0;
 let editorMode = "record";
 let pending = false;
 let idle;
+let activeSearch;
 
 function notice(message) {
   byId("notice").textContent = message;
@@ -31,10 +32,11 @@ function resetIdle() {
   idle = setTimeout(lock, 5 * 60 * 1000);
 }
 
-async function api(operation, fields = {}, access = session) {
+async function api(operation, fields = {}, access = session, signal) {
   if (!token) throw new Error("Open the workstation URL printed by Citadel.");
   const response = await fetch("/api/v1/operations", {
     method: "POST",
+    signal,
     cache: "no-store",
     credentials: "omit",
     redirect: "error",
@@ -58,7 +60,7 @@ async function run(work) {
     await work();
     resetIdle();
   } catch (error) {
-    notice(error.message);
+    if (error.name !== "AbortError") notice(error.message);
   } finally {
     accessPanel.inert = false;
     workstation.inert = false;
@@ -68,6 +70,7 @@ async function run(work) {
 
 function lock() {
   generation++;
+  activeSearch?.abort();
   session = null;
   clearTimeout(idle);
   byId("editor").close();
@@ -84,6 +87,7 @@ function lock() {
   notice("");
 }
 byId("lock").addEventListener("click", lock);
+byId("cancel-search").addEventListener("click", () => activeSearch?.abort());
 window.addEventListener("pagehide", lock);
 for (const event of ["pointerdown", "keydown"]) document.addEventListener(event, resetIdle);
 
@@ -179,16 +183,37 @@ byId("create-compartment").addEventListener("submit", event => {
   });
 });
 
+function renderMarks(target, text, ranges = [], shift = 0) {
+  const characters = Array.from(text);
+  let position = 0;
+  for (const range of ranges) {
+    const start = range.start + shift;
+    const end = range.end + shift;
+    if (!Number.isInteger(start) || !Number.isInteger(end) ||
+        start < position || end <= start || end > characters.length) continue;
+    target.append(document.createTextNode(characters.slice(position, start).join("")));
+    target.append(element("mark", characters.slice(start, end).join("")));
+    position = end;
+  }
+  target.append(document.createTextNode(characters.slice(position).join("")));
+}
+
 function row(item, description = "", clickable = true, classification = true) {
   const line = element("div", undefined, "row");
-  const title = element(clickable ? "button" : "strong", item.title);
+  const title = element(clickable ? "button" : "strong");
+  if (item.field === "title") renderMarks(title, item.title, item.highlights, item.offset);
+  else title.textContent = item.title;
   if (clickable) {
     title.type = "button";
     title.addEventListener("click", () => run(() => inspect(item.id)));
   }
   const tag = classification ? classifications[item.classification] + " · " + item.kind : item.kind;
   line.append(title, element("span", tag, "tag"));
-  if (description) line.append(element("p", description));
+  if (description && item.field !== "title") {
+    const excerpt = element("p");
+    renderMarks(excerpt, description, item.highlights);
+    line.append(excerpt);
+  }
   return line;
 }
 
@@ -231,7 +256,34 @@ async function inspect(id) {
   byId("results").prepend(article);
 }
 
-async function render(query) {
+async function retrieveSearch(query, compartment, mode, offset) {
+  const controller = new AbortController();
+  activeSearch = controller;
+  byId("cancel-search").hidden = false;
+  try {
+    return await api("search", { compartment, query, mode, offset }, session, controller.signal);
+  } finally {
+    activeSearch = undefined;
+    byId("cancel-search").hidden = true;
+  }
+}
+
+function searchPaging(result, query, mode) {
+  const pages = element("div", undefined, "search-pages");
+  const previous = element("button", "Previous", "quiet");
+  const next = element("button", "Next", "quiet");
+  previous.type = "button";
+  next.type = "button";
+  previous.disabled = result.offset === 0;
+  next.disabled = result.offset + result.limit >= result.total;
+  previous.addEventListener("click", () => run(() => render(query, result.offset - result.limit, mode)));
+  next.addEventListener("click", () => run(() => render(query, result.offset + result.limit, mode)));
+  pages.append(previous, element("span",
+    `${result.offset + 1}–${Math.min(result.offset + result.limit, result.total)} of ${result.total}`), next);
+  return pages;
+}
+
+async function render(query, offset = 0, mode = byId("search-mode").value) {
   if (!session) return;
   const marker = ++generation;
   const current = byId("compartment");
@@ -262,7 +314,7 @@ async function render(query) {
       output.push(row({ title: entry.action, kind: "#" + entry.sequence }, stamp, false, false));
     }
   } else if (query) {
-    result = await api("search", { compartment, query });
+    result = await retrieveSearch(query, compartment, mode, offset);
     for (const item of result.hits) output.push(row(item, item.excerpt));
   } else if (view === "graph") {
     result = await api("graph", { compartment });
@@ -281,6 +333,7 @@ async function render(query) {
   }
   if (marker !== generation) return;
   results.replaceChildren(...(output.length ? output : [element("p", "No matching records.")]));
+  if (query && result.total > result.limit) results.append(searchPaging(result, query, mode));
 }
 
 byId("compartment").addEventListener("change", () => run(() => render()));

@@ -11,6 +11,7 @@
   <header class="topbar">
     <a href="/" class="brand"><span class="mark" aria-hidden="true"></span>CITADEL</a>
     <div class="status"><span id="network">LOCAL</span><span id="lock-state">LOCKED</span></div>
+    <button id="cancel-search" class="quiet" type="button" hidden>Cancel search</button>
     <button id="lock" type="button" class="quiet" disabled>Lock</button>
   </header>
   <main>
@@ -79,7 +80,13 @@
         </header>
         <form id="search" class="search">
           <label class="visually-hidden" for="query">Search this compartment</label>
-          <input id="query" type="search" placeholder="Search this compartment">
+          <input id="query" type="search" placeholder="Search this compartment" maxlength="300">
+          <label class="visually-hidden" for="search-mode">Search mode</label>
+          <select id="search-mode">
+            <option value="exact">Exact</option>
+            <option value="phrase">Phrase</option>
+            <option value="full-text">All words</option>
+          </select>
           <button type="submit">Search</button>
         </form>
         <div id="results" aria-live="polite"></div>

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Encrypted compartment lexical indexing, ranked exact, phrase and Boolean search, source-linked highlights, and workstation paging and cancellation.
+
 - Isolated DOCX, XLSX and PPTX text extraction with authenticated source-part receipts and workstation file selection.
 
 - Compartment and vault storage-key rotation with streaming re-encryption, format v2 migration and retryable retirement.

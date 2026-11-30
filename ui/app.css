@@ -66,7 +66,10 @@ nav button[aria-current="page"] { border-color: var(--border); color: var(--acce
 .workspace h1 { margin: .15rem 0 0; font-size: clamp(2rem, 4vw, 3.4rem); letter-spacing: -.04em; }
 .mono, .tag { font-size: .73rem; color: var(--accent); }
 .mono { margin: 0; }
-.search { grid-template-columns: 1fr auto; margin-bottom: 1rem; }
+.search { grid-template-columns: minmax(0, 1fr) auto auto; margin-bottom: 1rem; }
+.search-pages { display: flex; align-items: center; gap: .6rem; margin-top: 1rem; }
+.search-pages span { color: var(--muted); }
+mark { background: var(--accent); color: #151814; border-radius: .12em; }
 .actions { display: flex; flex-wrap: wrap; gap: .55rem; justify-content: flex-end; }
 .row {
   display: grid; grid-template-columns: minmax(8rem, 1fr) auto; align-items: baseline;
