@@ -36,12 +36,26 @@ Annotations are compartment notes attached to one immutable document version. Se
 
 PNG previews are available on request in the document inspector and on saved image cards. The service verifies the original digest before returning the bytes. The browser draws PNGs up to 2,048 pixels per side and 128 KiB in memory. Extracted text is displayed literally. Preview data is cleared from the interface on lock and excluded from browser storage and HTTP caches.
 
+### Intelligence reporting
+
+Open **Dossiers** and select a report template and a reporting period of 1 to 90 days. Reports cite up to 12 records from the selected compartment. Counts and classifications account for all qualifying records in the period. The Activity Ledger and Vault Integrity templates authenticate the vault ledger and report scoped data. Evidence and integrity reports verify sampled originals within a 16 MiB budget. Corroboration groups identical original digests. Confidence labels come from stored records and remain distinct from integrity and source independence.
+
+New reports and revisions start in Draft. Move a revision through In Review to Approved or Changes Requested. Review decisions are recorded against the immutable version. Creating a revision preserves the previous record and its review history.
+
+Choose a daily or weekly repeat interval and authorize the schedule. The existing foreground `automation-watch` command runs due schedules with vault credentials. You can also use the confirmed `automation-run` operation. Each run creates a fresh draft in the same compartment.
+
+To attach AI-selected excerpts, use the existing approved Analyst CLI workflow. Supply the same optional `report_draft_title` in the proposal and approval. A successful selection saves an evidence note. Attach the note by ID using `draft` or select it in the Dossiers report form. Generated reports remain deterministic.
+
+Use `report-export-propose` with the approved report ID, a format of `markdown`, `json`, `csv`, or `html`, and destination `local-stdout`. Verify the preview and use `report-export-approve` with its ID, SHA-256, format, and destination. Local export follows the existing classification policy. The authorization binds the current review and can be used once. Use the existing encrypted Courier operations for packages. A Courier evidence bundle must select all records it references and remain within the bundle's size and record limits.
+
 | Operations | Arguments beyond the common fields |
 |---|---|
 | `vault-create`, `vault-list`, `vault-info`, `vault-rename`, `vault-archive`, `vault-unarchive` | `name` on create or rename. List returns opaque IDs. |
 | `vault-lockdown`, `vault-unlock`, `protection-status` | Lockdown requires `confirmed: true` and the selected vault credential in the API. Unlock requires the vault credential. Status needs only the listener bearer in the API. |
 | `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases and `model_enabled` for Public scopes. |
 | `workstation-overview`, `dashboard-save` | Request `include_dashboard: true` to load layouts and panel data. Mutations take `expected_revision` and `action` of `activate`, `save`, or `delete`. Save accepts `name`, ordered `panels` with `id` and `width`, and optional saved-layout `id`. Activate and delete take `id`. |
+| `reports`, `report-create`, `report-review`, `report-schedule` | Listing returns template and report IDs. Manual creation takes `type` plus optional `days`, `title`, `to_ms`, `classification`, `previous`, and `draft`. Review requires `id`, `state`, `expected_revision`, and `confirmed: true`. Schedule takes automation timing and a template `input` with `type`, optional `days` and `title`. |
+| `report-export-propose`, `report-export-approve` | Use the CLI. Propose with report `id`, `format`, and `destination`. Approve with returned authorization `id`, exact `sha256`, `format`, and `destination`. |
 | `import-file`, `import-text`, `evidence-verify` | `title`, `source` (absolute path or text), optional `classification`, `tags`, and `previous_revision` for importing a new document version. Verification accepts `id`. |
 | `import-selected-file` | `title`, `filename` (basename), `source` (standard base64 of up to 256 KiB), optional `classification`, `tags`, and `previous_revision`. The listener receives file bytes from the workstation picker or drop target. |
 | `records`, `inspect`, `record-add`, `record-revise` | Optional `kind`, `offset`, `limit` on listings. Add uses `kind`, `title`, `body`, `refs`, `details`, and classification. Revise takes `id` and changed fields. |

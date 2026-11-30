@@ -1,0 +1,21 @@
+{
+  "schema": "citadel-reporting-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "cab20e7905d640f2a427203430f6fcdaca47904c",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "command": "CITADEL_BROWSER_TEST=1 ./scripts/verify",
+  "deterministic_cli_checks_passed": 40,
+  "vm_fixtures_passed": 3,
+  "local_api_checks_passed": 9,
+  "chrome_flows_passed": 6,
+  "optional_live_ollama_checks_skipped": 1,
+  "templates_exercised": 12,
+  "scoped_ledger_originals_and_overwatch_provenance": "passed",
+  "review_transitions_revision_history_and_stale_ticket_denial": "passed",
+  "single_use_markdown_json_csv_html_and_encrypted_courier_exports": "passed",
+  "compartment_owned_schedule_and_generation_receipt": "passed",
+  "approved_analyst_excerpts_loopback_fixture": "passed",
+  "inspected_render_widths_px": [1440, 390],
+  "open": ["PDF export", "unattended scheduling", "free-form AI drafting"]
+}

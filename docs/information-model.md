@@ -27,4 +27,6 @@ Original artifact views carry byte counts and digests. Document bodies and evide
 
 Notes created with `document-annotate` have `operator-document-annotation` provenance and reference a single immutable document version. When the operator selects a text range, the record carries the server-derived quote and SHA-256 in `details.annotation`.
 
+Generated dossiers carry `deterministic-intelligence-report` provenance and scoped report data in `details.report`. Review status lives alongside the immutable record. Approved Analyst excerpt notes carry `analyst-report-draft` provenance.
+
 Record SHA-256 covers the stored record at projection time. Key rotation and policy updates can change that catalog digest; the immutable version ID and original-byte digest remain the relevant continuity references. Activity HMACs, Courier manifest digests, and backup ledger heads retain the semantics of their owning interfaces. Authorization and workflow projections omit credentials, internal capability state, and plaintext previews.

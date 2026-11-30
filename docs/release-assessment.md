@@ -88,6 +88,12 @@ The document inspector presents processing receipts and source-part text, metada
 
 PDF rendering, OCR, and broader entity and claim extraction remain open.
 
+## Intelligence reporting
+
+The workstation and CLI generate 12 compartment-scoped report types. Reports carry immutable revisions, bounded citations, explicit reporting periods, and recorded review decisions. Policy-bound foreground schedules generate drafts in the same compartment. The existing Analyst approval flow can contribute source excerpts to a deterministic report. Approved revisions export through single-use format and digest authorizations or reviewed Courier packaging. [Reporting verification](../artifacts/reporting-verification.json)
+
+PDF export, unattended scheduling, and free-form AI drafting remain open.
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. There is no large-corpus, disk-exhaustion, sustained memory/CPU, or long-running stability baseline.
