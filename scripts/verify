@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 ./scripts/build
+./scripts/verify-native-crypto
 ./scripts/verify-research-transport
 ./scripts/verify-research-snapshot
 for source in src/*.kujo; do kujo check --quiet "$source"; done
