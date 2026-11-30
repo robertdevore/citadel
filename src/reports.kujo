@@ -6,6 +6,11 @@ from storage import check_object, label
 from policy import level
 
 const DAY := 86400000
+const EVIDENCE_GAPS := {
+    "insufficient-evidence": "No supporting or contradicting originals are linked. Collect evidence before assessing the claim.",
+    "conflicting-evidence": "Supporting and contradicting originals are linked. Review the disagreement before resolving the claim.",
+    "contradiction-reported": "Only contradicting originals are linked. Review the counterevidence and seek any supporting source."
+}
 const TEMPLATES := {
     "daily": ["Daily Intelligence Briefing", 1, ["finding", "claim", "hypothesis", "gap", "document"]],
     "weekly": ["Weekly Research Summary", 7, ["finding", "note", "claim", "gap", "document", "dossier"]],
@@ -147,7 +152,8 @@ func evidence_summary(scope, items) {
             let assessed := assess_claim(scope, item["id"])
             mut confidence := get_default(item["details"], "confidence", "unrecorded")
             if !contains(["low", "medium", "high"], confidence) { confidence = "unrecorded" }
-            items_assessed = push(items_assessed, {"id": item["id"], "supporting": len(keys(assessed["support_groups"])),
+            items_assessed = push(items_assessed, {"id": item["id"], "status": assessed["status"],
+                "supporting": len(keys(assessed["support_groups"])),
                 "contradicting": len(keys(assessed["contradiction_groups"])),
                 "overlap": len(assessed["shared_digests"]), "source_independence": "unverified", "confidence": confidence})
         }
@@ -241,7 +247,17 @@ func report_body(title, details) {
     }
     lines = concat(lines, ["", "## Contradictions and unresolved questions"])
     for item in data["gaps"] { lines = push(lines, "- " + safe_markdown(item)) }
-    if len(data["gaps"]) == 0 { lines = push(lines, "No recorded gaps in the sample.") }
+    mut has_open_assessment := false
+    for item in data["assessments"] {
+        let guidance := get_default(EVIDENCE_GAPS, item["status"], "")
+        if guidance != "" {
+            has_open_assessment = true
+            lines = push(lines, "- [" + item["id"] + "] " + guidance)
+        }
+    }
+    if len(data["gaps"]) == 0 && !has_open_assessment {
+        lines = push(lines, "No recorded gaps or unresolved claim assessments in the sample.")
+    }
     if details["ledger"] != null {
         lines = concat(lines, ["", "## Activity evidence", "Scoped action counts: " + to_json(details["ledger"]["counts"])])
         for item in details["ledger"]["recent"] {

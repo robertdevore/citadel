@@ -201,6 +201,11 @@ def evaluate_records(call, originals, scope, other):
         and assessments[hypothesis["id"]]["confidence"] == "low",
         "curated_information_gap": content["assessment"]["gaps"] == [gap["title"]]
         and gap["title"] in report["body"],
+        "derived_evidence_gaps": assessments[unsupported["id"]]["status"] == "insufficient-evidence"
+        and assessments[conflict["id"]]["status"] == "conflicting-evidence"
+        and assessments[supported["id"]]["status"] == "support-reported"
+        and f"[{unsupported['id']}] No supporting or contradicting originals are linked." in report["body"]
+        and f"[{conflict['id']}] Supporting and contradicting originals are linked." in report["body"],
         "report_completeness": retrieved == sources
         and headings <= {line[3:] for line in report["body"].splitlines() if line.startswith("## ")},
         "unsupported_claim_labeled": unsupported_proof["status"] == "insufficient-evidence"
