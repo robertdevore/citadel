@@ -1,0 +1,25 @@
+{
+  "schema": "citadel-graph-and-diagnostics-verification/v1",
+  "date": "2026-11-30",
+  "platform": "Intel macOS 26.6.2",
+  "graph_implementation": "aff5658",
+  "diagnostics_implementation": "65cad5e",
+  "suite": {
+    "command": "CITADEL_BROWSER_TEST=1 ./scripts/verify",
+    "cli_passed": 45,
+    "vm_passed": 5,
+    "local_api_passed": 11,
+    "chrome_flows_passed": 7,
+    "research_transport_and_snapshot_passed": 2,
+    "optional_live_ollama_skipped": 1
+  },
+  "supplemental_cli": [
+    "CitadelTests.test_diagnostics_checks_are_scoped_and_support_is_redacted",
+    "CitadelTests.test_diagnostics_provider_probes_only_local_model_inventory"
+  ],
+  "supplemental_runtime_checks": [
+    "65 MiB evidence exceeds interactive verification while full vault verification succeeds",
+    "local API enforces bearer authentication, confirmation, and CLI-only provider probe",
+    "support bundle contains only fixed labels and check states"
+  ]
+}
