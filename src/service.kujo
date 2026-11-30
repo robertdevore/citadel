@@ -1,6 +1,9 @@
 from host import directory
 from automation import automation_operation, automation_workflows, cancel_automation, operate_automation
-from protection import load_protection, protection_status, protection_transition, require_vault_open, vault_is_locked
+from protection import load_protection, protection_status, protection_transition, require_vault_open, vault_is_locked, with_protection_lock
+from terminal import terminal_operation, terminal_commands, prepare_terminal, consume_terminal, simulate_terminal_policy,
+    terminal_receipt, verify_terminal_receipt
+from registry import capabilities
 from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation
@@ -439,6 +442,57 @@ func vault_information(session) {
         "key_generation": get_default(catalog, "key_generation", 1)}
 }
 
+func terminal_command(session, compartment, request, plan, arguments) {
+    let action := plan["command"]
+    let fields := merge(arguments, {"compartment": compartment["id"], "confirmed": true})
+    if action == "vault-info" { return vault_information(session) }
+    if action == "record-inspect" { return scoped(session, fields, "inspect") }
+    if action == "mission-list" { return scoped(session, merge(fields, {"kind": "mission"}), "records") }
+    if action == "policy-simulate" { return simulate_terminal_policy(compartment, arguments) }
+    if action == "diagnostics" {
+        return {"runtime": "Kujo 1.10.0", "capabilities": capabilities(),
+            "protection": protection_status(session["root"])}
+    }
+    if action == "backup-create" {
+        return backup(session, merge(fields, {"passphrase": request["passphrase"]}))
+    }
+    return scoped(session, fields, action)
+}
+
+func terminal_action(session, request, operation, surface, channel) {
+    let compartment := active_compartment(session, request["compartment"])
+    if operation == "terminal-commands" { return terminal_commands(surface) }
+    let root := session["root"]
+    let transition := with_protection_lock(root, func() {
+        require_vault_open(root, session["vault"], session["epoch"])
+        if operation == "terminal-plan" {
+            let prepared := prepare_terminal(session, compartment, request, surface, channel)
+            save(session, with_compartment(session, prepared["scope"]), session["wrap"], true)
+            return prepared
+        }
+        let approved := consume_terminal(session, compartment, request, surface, channel)
+        let catalog := append_event(session, with_compartment(session, approved["scope"]),
+            "terminal.admitted", compartment["id"], approved["plan"]["id"])
+        save(session, catalog, session["wrap"], true)
+        return merge(approved, {"catalog": catalog})
+    })
+    let plan := transition["plan"]
+    if operation == "terminal-plan" { return plan }
+    let updated := merge(session, {"catalog": transition["catalog"]})
+    let started := current_timestamp()
+    mut result := null
+    mut status := "completed"
+    try {
+        require_vault_open(root, session["vault"], session["epoch"])
+        result = terminal_command(updated, transition["scope"], request, plan, transition["arguments"])
+        if plan["command"] == "automation-run" { status = result["status"] }
+    } except err {
+        status = "failed"
+    }
+    return {"status": status, "output": result,
+        "receipt": terminal_receipt(updated, compartment, plan, result, status, started)}
+}
+
 func authenticated(session, request, command) {
     if command == "vault-info" { return vault_information(session) }
     if command == "verify" {
@@ -500,10 +554,13 @@ func authenticated(session, request, command) {
     return scoped(session, request, command)
 }
 
-export func execute(request) {
+export func execute(request) { return execute_as(request, "cli", "local") }
+
+export func execute_as(request, surface, channel) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
     if command == "automation-workflows" { return automation_workflows() }
+    if command == "terminal-receipt-verify" { return verify_terminal_receipt(request) }
     if command == "ledger-checkpoint-verify" {
         return check_checkpoint(request["checkpoint"], request["trusted_public_key"])
     }
@@ -573,7 +630,11 @@ export func execute(request) {
             return merge(vault_information(session), {"locked": false})
         }
         require_vault_open(root, vault, epoch)
-        let result := authenticated(session, request, command)
+        mut result := null
+        if terminal_operation(command) {
+            if session["catalog"]["archived"] { throw("vault archived") }
+            result = terminal_action(session, request, command, surface, channel)
+        } else { result = authenticated(session, request, command) }
         require_vault_open(root, vault, epoch)
         file_unlock(handle)
         return result

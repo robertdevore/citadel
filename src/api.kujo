@@ -1,4 +1,4 @@
-from service import execute
+from service import execute_as
 from storage import root_path
 from protection import load_protection, protection_status
 
@@ -65,7 +65,7 @@ func browser_operation(req, authority, token_digest, key, gate, policy) {
     }
     if operation == "vault-lockdown" {
         try {
-            let result := execute(merge(request, {"expected_epoch": policy["session_epoch"]}))
+            let result := execute_as(merge(request, {"expected_epoch": policy["session_epoch"]}), "workstation", token_digest)
             return secured(json_response(200, {"ok": true, "result": result}))
         } except err {
             if !authorization_valid(policy) { return revoked_response() }
@@ -74,7 +74,8 @@ func browser_operation(req, authority, token_digest, key, gate, policy) {
     }
     if !contains(["vault-unlock", "vault-list", "vault-create", "vault-info", "compartments", "compartment-create",
         "compartment-lock", "compartment-unlock", "records", "inspect", "search", "import-text", "import-selected-file",
-        "record-add", "record-revise", "claim-assess", "graph", "timeline", "analyst-sources", "activity", "evidence-verify"], operation) {
+        "record-add", "record-revise", "claim-assess", "graph", "timeline", "analyst-sources", "activity", "evidence-verify",
+        "terminal-commands", "terminal-plan", "terminal-run"], operation) {
         return secured(json_response(403, {"error": "Operation is unavailable through the local API"}))
     }
     mut handle := 0
@@ -88,7 +89,8 @@ func browser_operation(req, authority, token_digest, key, gate, policy) {
             file_unlock(handle)
             return revoked_response()
         }
-        let result := execute(request)
+        let result := execute_as(merge(request, {"required_session_epoch": policy["session_epoch"]}),
+            "workstation", token_digest)
         file_unlock(handle)
         if !authorization_valid(policy) { return revoked_response() }
         return secured(json_response(200, {"ok": true, "result": result}))

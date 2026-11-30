@@ -15,6 +15,7 @@ export func capabilities() {
             {"name": "Overwatch exchange", "contract": 1, "state": "on-demand CLI", "mandatory": false},
             {"name": "Lockdown and offline operation", "contract": 1, "state": "active", "mandatory": true},
             {"name": "Scoped local automations", "contract": 1, "state": "credentialed CLI", "mandatory": false},
+            {"name": "Controlled terminal", "contract": 1, "state": "approved commands and workflows", "mandatory": false},
             {"name": "Workstation API", "contract": 1, "state": "opt-in loopback listener", "mandatory": false}
         ]}
 }

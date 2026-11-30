@@ -1,4 +1,5 @@
 """End-to-end tests against the ordinary Citadel CLI and installed Kujo VM."""
+import base64
 import concurrent.futures
 import errno
 import fcntl
@@ -104,6 +105,106 @@ class CitadelTests(unittest.TestCase):
             "workflow": workflow, "name": "Meridian automation",
             "interval_ms": 60000, "enabled": True, "confirmed": True, **changes,
         })
+
+    def terminal(self, action, arguments=None, **changes):
+        data = {"action": action, "arguments": arguments or {}, **changes}
+        plan = self.call("terminal-plan", **data)
+        return data, plan
+
+    def terminal_run(self, data, plan, **changes):
+        return self.call("terminal-run", **{"confirmed": True, **data,
+                         "plan_id": plan["id"], "plan_sha256": plan["sha256"], **changes})
+
+    def test_terminal_exact_approval_scope_and_signed_result(self):
+        original = self.document()
+        unrelated = self.document(compartment=self.other)
+        key = self.call("ledger-checkpoint")["public_key"]
+        self.call("terminal-plan", action="shell", arguments={"command": "pwd"}, success=False)
+        self.call("terminal-plan", action="record-inspect", arguments={"id": unrelated["id"]}, success=False)
+        self.call("terminal-plan", action="search", arguments={"query": "Meridian", "url": "http://example.invalid"},
+                  success=False)
+        data, plan = self.terminal("search", {"query": "Meridian"}, origin="agent-proposal")
+        self.assertEqual(plan["network"], "none")
+        self.assertEqual(plan["origin"], "agent-proposal")
+        self.assertEqual(plan["permissions"], ["records.read"])
+        self.assertTrue(plan["working_directory"].endswith(self.scope))
+        self.terminal_run(data, plan, confirmed=False, success=False)
+        self.terminal_run(data, plan, arguments={"query": "Changed"}, success=False)
+        self.terminal_run(data, plan, compartment=self.other, success=False)
+        self.terminal_run(data, plan, origin="operator", success=False)
+        self.terminal_run(data, plan, plan_sha256="0" * 64, success=False)
+        response = self.terminal_run(data, plan)
+        self.assertEqual(response["status"], "completed")
+        self.assertEqual([hit["id"] for hit in response["output"]["hits"]], [original["id"]])
+        self.terminal_run(data, plan, success=False)
+        receipt = response["receipt"]
+        self.assertEqual(receipt["plan_sha256"], plan["sha256"])
+        self.assertEqual(receipt["exit_code"], 0)
+        self.assertTrue(self.call("terminal-receipt-verify", receipt=receipt, trusted_public_key=key,
+                                  result=response["output"])["result_verified"])
+        self.call("terminal-receipt-verify", receipt=receipt, trusted_public_key=key,
+                  result={"hits": []}, success=False)
+        self.call("terminal-receipt-verify", receipt={**receipt, "exit_code": 1}, trusted_public_key=key,
+                  success=False)
+        self.call("terminal-receipt-verify", receipt={**receipt, "network": "external"}, trusted_public_key=key,
+                  success=False)
+        pending, old_plan = self.terminal("vault-info")
+        self.call("compartment-policy", classification=2)
+        self.terminal_run(pending, old_plan, success=False)
+        pending, old_plan = self.terminal("vault-info")
+        self.call("lockdown", confirmed=True)
+        self.call("vault-unlock", confirmed=True)
+        self.terminal_run(pending, old_plan, success=False)
+
+    def test_terminal_document_workflow_policy_and_backup(self):
+        data, plan = self.terminal("import-text", {"title": "Terminal document", "source": MARKER,
+                                                  "classification": 0})
+        self.assertEqual(plan["arguments"]["source"], {
+            "encoding": "utf-8", "encoded_bytes": len(MARKER.encode()),
+            "encoded_sha256": hashlib.sha256(MARKER.encode()).hexdigest(),
+        })
+        self.assertNotIn(MARKER, json.dumps(plan))
+        result = self.terminal_run(data, plan)
+        self.assertEqual(result["status"], "completed")
+        document = result["output"]["id"]
+        self.assertEqual(result["output"]["classification"], 1)
+        verification = self.terminal_run(*self.terminal("evidence-verify", {"id": document}))
+        self.assertTrue(verification["output"]["verified"])
+        office = office_bundle("docx", [("word/document.xml", word_document("Terminal Office fixture"))])
+        selected = {"title": "Terminal Office", "filename": "sample.docx", "classification": 1,
+                    "source": base64.b64encode(office).decode()}
+        self.call("terminal-plan", action="import-selected-file",
+                  arguments={**selected, "filename": "../sample.docx"}, success=False)
+        result = self.terminal_run(*self.terminal("import-selected-file", selected))
+        self.assertEqual(result["output"]["details"]["extraction"], "ooxml-docx/v1")
+        self.assertEqual(self.call("inspect", id=result["output"]["id"])["body"], "Terminal Office fixture")
+        mission = self.call("record-add", kind="mission", title="Meridian review", refs=[document])
+        result = self.terminal_run(*self.terminal("mission-brief", {"id": mission["id"], "title": "Terminal dossier"}))
+        self.assertEqual(result["output"]["kind"], "dossier")
+        sim = self.terminal_run(*self.terminal("policy-simulate", {"classification": 4, "reference": document}))
+        self.assertEqual(sim["output"]["effective_classification"], 4)
+        self.assertFalse(sim["output"]["local_text_export_allowed"])
+        automation = self.automation("index-verify")["id"]
+        data, plan = self.terminal("automation-run", {"id": automation})
+        self.assertEqual(plan["permissions"], ["automations.run", "index.read"])
+        self.assertEqual(plan["arguments"]["workflow"]["kind"], "index-verify")
+        result = self.terminal_run(data, plan)
+        self.assertEqual(result["status"], "completed")
+        diagnostics = self.terminal_run(*self.terminal("diagnostics"))
+        self.assertEqual(diagnostics["output"]["runtime"], "Kujo 1.10.0")
+        destination = self.location / "terminal-backups"
+        destination.mkdir(mode=0o700)
+        self.call("terminal-plan", action="backup-create", origin="agent-proposal",
+                  arguments={"destination": str(destination)}, success=False)
+        data, plan = self.terminal("backup-create", {"destination": str(destination)})
+        self.assertIn("vault.backup", plan["permissions"])
+        self.assertEqual(plan["working_directory"], "vault/" + self.vault)
+        self.assertEqual(self.terminal_run(data, plan)["status"], "completed")
+        self.assertTrue((destination / self.vault / "vault.json").is_file())
+        collision = self.terminal_run(*self.terminal("backup-create", {"destination": str(destination)}))
+        self.assertEqual(collision["status"], "failed")
+        self.assertEqual(collision["receipt"]["exit_code"], 1)
+        self.assertIsNone(collision["output"])
 
     def test_automation_scope_concurrent_schedule_and_cancellation(self):
         original = self.document()

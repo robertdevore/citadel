@@ -1,0 +1,256 @@
+from host import rpc
+from storage import identity_key, label, need_id, opaque_id, valid_id
+from intelligence import record_for
+from policy import destination_allowed, effective, level
+
+const EXPIRY_MS := 120000
+const REQUESTS := ["terminal-commands", "terminal-plan", "terminal-run"]
+const RECEIPT := "citadel-terminal-receipt/v1"
+
+func field(name, caption, type) { return {"name": name, "label": caption, "type": type} }
+
+func command(id, name, kind, permission, access, output, fields) {
+    return {"id": id, "label": name, "kind": kind, "permissions": permission,
+        "accessible_files": access, "expected_output": output, "fields": fields}
+}
+
+func commands(surface) {
+    let catalog := "Selected encrypted compartment catalog"
+    let original := "Selected record’s encrypted original"
+    let reference := field("id", "Record ID", "id")
+    let title := field("title", "Title", "title")
+    let classification := field("classification", "Classification", "classification")
+    let application := "application-command"
+    let workflow := "approved-workflow"
+    mut items := [
+        command("vault-info", "Inspect vault", application, ["vault.metadata.read"],
+            ["Vault metadata"], "Vault metadata and compartment count", []),
+        command("record-inspect", "Inspect record", application, ["records.read"],
+            [catalog], "One record from the selected compartment", [reference]),
+        command("search", "Search records", application, ["records.read"],
+            [catalog], "Up to 20 matched excerpts", [field("query", "Search query", "query")]),
+        command("import-text", "Process text document", application, ["originals.write", "records.write"],
+            [catalog, "Submitted UTF-8 text"], "Encrypted original and derived text receipt",
+            [title, field("source", "Document text", "text"), classification]),
+        command("import-selected-file", "Process selected document", application, ["originals.write", "records.write"],
+            [catalog, "Selected file bytes"], "Encrypted original and derived text receipt",
+            [title, field("filename", "Selected file name", "filename"), field("source", "Document file", "file-bytes"),
+                classification]),
+        command("evidence-verify", "Verify document evidence", application, ["records.read", "originals.verify"],
+            [catalog, original], "Verification result for an original of at most 16 MiB", [reference]),
+        command("mission-list", "List missions", application, ["records.read"],
+            [catalog], "Up to 40 missions", []),
+        command("mission-brief", "Generate mission dossier", workflow, ["records.read", "dossiers.create"],
+            [catalog], "New dossier with linked evidence", [field("id", "Mission ID", "id"), title]),
+        command("automation-list", "List automations", workflow, ["automations.read"],
+            [catalog], "Definitions and recent receipts for this compartment", []),
+        command("automation-run", "Run approved automation", workflow, ["automations.run"],
+            [catalog, "Only originals granted to the selected automation"],
+            "Scoped automation result and receipt", [field("id", "Automation ID", "id")]),
+        command("index-verify", "Verify lexical index", workflow, ["index.read"],
+            [catalog], "Kujo lexical index integrity and coverage", []),
+        command("diagnostics", "Kujo and Citadel diagnostics", application, ["runtime.status.read"],
+            [], "Runtime version, capabilities, and protection status", []),
+        command("policy-simulate", "Simulate classification policy", application, ["policy.read", "records.read"],
+            [catalog], "Effective classification and local export decision",
+            [classification, field("reference", "Reference record ID (optional)", "optional-id")])
+    ]
+    if surface == "cli" {
+        items = push(items, command("backup-create", "Create encrypted vault backup", application,
+            ["vault.backup"], ["All vault compartments as encrypted backup data", "Explicit private destination directory"],
+            "Encrypted vault snapshot", [field("destination", "Private absolute destination", "absolute-path")]))
+    }
+    return items
+}
+
+export func terminal_operation(operation) { return contains(REQUESTS, operation) }
+
+export func terminal_commands(surface) {
+    return {"commands": commands(surface), "network": "none",
+        "agent_proposals": "operator-confirmation-required", "local_shell": "system-terminal"}
+}
+
+func definition(surface, id) {
+    for item in commands(surface) {
+        if item["id"] == id { return item }
+    }
+    throw("command unavailable on this terminal")
+}
+
+func field_value(value, field_type) {
+    if field_type == "classification" { return level(value) }
+    if field_type == "id" { return need_id(value) }
+    if field_type == "optional-id" {
+        if value == "" { return "" }
+        return need_id(value)
+    }
+    if field_type == "title" { return label(value) }
+    if !is_string(value) || trim(value) == "" { throw("missing terminal input") }
+    let size := byte_length(value)
+    if field_type == "query" && size <= 300 { return value }
+    if field_type == "text" && size <= 8192 { return value }
+    if field_type == "filename" && size <= 240 && contains(value, "/") == 0 && contains(value, "\\") == 0 &&
+        !regex_match(value, "[\\x00-\\x1F]") { return value }
+    if field_type == "file-bytes" && size <= 349528 &&
+        regex_match(value, "^[A-Za-z0-9+/]+={0,2}$") { return value }
+    if field_type == "absolute-path" && size <= 4096 && starts_with(value, "/") &&
+        !regex_match(value, "[\\x00-\\x1F]") { return value }
+    throw("invalid terminal input")
+}
+
+func normalize(compartment, spec, raw) {
+    if !is_dict(raw) { throw("terminal arguments must be an object") }
+    mut args := {}
+    for item in spec["fields"] {
+        let name := item["name"]
+        if item["type"] == "optional-id" && has_key(raw, name) == 0 {
+            continue
+        }
+        args[name] = field_value(raw[name], item["type"])
+    }
+    if len(keys(args)) != len(keys(raw)) { throw("unexpected terminal argument") }
+    let action := spec["id"]
+    if contains(["record-inspect", "evidence-verify", "mission-brief"], action) {
+        let record := record_for(compartment, args["id"])
+        if action == "evidence-verify" &&
+            (record["kind"] != "document" || record["object"]["bytes"] > 16777216) {
+            throw("terminal evidence verification requires a document within 16 MiB")
+        }
+        if action == "mission-brief" && (record["kind"] != "mission" || len(record["refs"]) == 0) {
+            throw("terminal briefing requires a mission with evidence")
+        }
+    }
+    if action == "automation-run" && has_key(get_default(compartment, "automations", {}), args["id"]) == 0 {
+        throw("automation unavailable in compartment")
+    }
+    let ref := get_default(args, "reference", "")
+    if ref != "" { record_for(compartment, ref) }
+    return args
+}
+
+func now_pending(compartment, now) {
+    let all := get_default(compartment, "terminal_pending", {})
+    mut active := {}
+    for id in keys(all) {
+        if all[id]["expires_ms"] > now { active[id] = all[id] }
+    }
+    return active
+}
+
+func reviewed_plan(session, compartment, surface, channel, request, ticket) {
+    let spec := definition(surface, request["action"])
+    let origin := get_default(request, "origin", "operator")
+    if !contains(["operator", "agent-proposal"], origin) ||
+        (origin == "agent-proposal" && (spec["id"] == "backup-create" || spec["id"] == "automation-run")) {
+        throw("terminal proposal exceeds its authority")
+    }
+    let args := normalize(compartment, spec, get_default(request, "arguments", {}))
+    mut workflow := null
+    mut permissions := spec["permissions"]
+    if spec["id"] == "automation-run" {
+        let job := compartment["automations"][args["id"]]
+        permissions = concat(permissions, job["permissions"])
+        workflow = {"kind": job["workflow"], "version": job["workflow_version"],
+            "input": job["input"], "policy_version": job["policy_version"], "budget_ms": job["budget_ms"],
+            "permissions": job["permissions"], "network": job["network"], "destination": job["destination"]}
+    }
+    let digest := sha256(to_json(["citadel-terminal-plan/v1", ticket["id"], ticket["expires_ms"],
+        surface, channel, session["root"], session["vault"], session["epoch"], compartment["id"],
+        compartment["policy_version"], spec, origin, args, workflow]))
+    mut manifest := args
+    if has_key(args, "source") == 1 {
+        mut encoding := "utf-8"
+        if spec["id"] == "import-selected-file" { encoding = "base64" }
+        manifest = merge(args, {"source": {"encoding": encoding,
+            "encoded_bytes": byte_length(args["source"]), "encoded_sha256": sha256(args["source"])}})
+    }
+    if workflow != null { manifest = merge(manifest, {"workflow": workflow}) }
+    mut workspace := "vault/" + session["vault"] + "/compartment/" + compartment["id"]
+    if spec["id"] == "backup-create" { workspace = "vault/" + session["vault"] }
+    let review := {"id": ticket["id"], "expires_ms": ticket["expires_ms"], "sha256": digest,
+        "command": spec["id"], "category": spec["kind"], "origin": origin, "working_directory": workspace,
+        "permissions": permissions, "accessible_files": spec["accessible_files"],
+        "expected_output": spec["expected_output"], "network": "none", "arguments": manifest}
+    return {"review": review, "arguments": args}
+}
+
+export func prepare_terminal(session, compartment, request, surface, channel) {
+    let now := current_timestamp()
+    mut active := now_pending(compartment, now)
+    if len(keys(active)) >= 24 { throw("terminal proposal capacity reached") }
+    let plan := reviewed_plan(session, compartment, surface, channel, request,
+        {"id": opaque_id(), "expires_ms": now + EXPIRY_MS})["review"]
+    active[plan["id"]] = {"id": plan["id"], "expires_ms": plan["expires_ms"], "sha256": plan["sha256"]}
+    return {"plan": plan, "scope": merge(compartment, {"terminal_pending": active})}
+}
+
+export func consume_terminal(session, compartment, request, surface, channel) {
+    if request["confirmed"] != true { throw("terminal execution requires confirmation") }
+    let id := need_id(request["plan_id"])
+    let active := now_pending(compartment, current_timestamp())
+    if has_key(active, id) == 0 { throw("terminal proposal expired or already used") }
+    let ticket := active[id]
+    let plan := reviewed_plan(session, compartment, surface, channel, request, ticket)
+    let review := plan["review"]
+    if review["sha256"] != ticket["sha256"] || review["sha256"] != request["plan_sha256"] {
+        throw("terminal approval does not match proposal")
+    }
+    mut remaining := {}
+    for other in keys(active) {
+        if other != id { remaining[other] = active[other] }
+    }
+    return {"plan": review, "arguments": plan["arguments"],
+        "scope": merge(compartment, {"terminal_pending": remaining})}
+}
+
+export func simulate_terminal_policy(compartment, args) {
+    let ref := get_default(args, "reference", "")
+    mut references := []
+    if ref != "" { references = [record_for(compartment, ref)] }
+    let classification := effective(args["classification"], compartment["floor"], references)
+    return {"effective_classification": classification, "compartment_floor": compartment["floor"],
+        "local_text_export_allowed": destination_allowed(classification, "local-stdout", "export-text"),
+        "network": "none"}
+}
+
+func statement(receipt) {
+    return to_json([RECEIPT, receipt["id"], receipt["vault"], receipt["compartment"],
+        receipt["action"], receipt["origin"], receipt["plan_sha256"], receipt["result_sha256"],
+        receipt["status"], receipt["exit_code"], receipt["started_ms"], receipt["finished_ms"]])
+}
+
+export func terminal_receipt(session, compartment, plan, result, status, started) {
+    mut exit_code := 0
+    if status != "completed" { exit_code = 1 }
+    let data := {"schema": RECEIPT, "id": plan["id"], "vault": session["vault"],
+        "compartment": compartment["id"], "action": plan["command"], "origin": plan["origin"],
+        "plan_sha256": plan["sha256"], "result_sha256": sha256(to_json(result)), "status": status,
+        "exit_code": exit_code, "started_ms": started, "finished_ms": current_timestamp()}
+    let key := identity_key(session, "ledger-signing/ed25519")
+    let signed := split(rpc("sign-checkpoint " + key + " " + encode_base64(statement(data))), ":")
+    return merge(data, {"public_key": signed[0], "signature": signed[1]})
+}
+
+export func verify_terminal_receipt(request) {
+    let data := request["receipt"]
+    let key := request["trusted_public_key"]
+    if !is_dict(data) || len(keys(data)) != 14 || data["schema"] != RECEIPT ||
+        !valid_id(data["id"]) || !valid_id(data["vault"]) || !valid_id(data["compartment"]) ||
+        !is_string(data["action"]) || byte_length(data["action"]) > 48 ||
+        !contains(["operator", "agent-proposal"], data["origin"]) ||
+        !contains(["completed", "failed", "deadline-exceeded", "canceled"], data["status"]) ||
+        !is_int(data["exit_code"]) || !is_int(data["started_ms"]) || !is_int(data["finished_ms"]) ||
+        !is_string(data["plan_sha256"]) || !regex_match(data["plan_sha256"], "^[0-9a-f]{64}$") ||
+        !is_string(data["result_sha256"]) || !regex_match(data["result_sha256"], "^[0-9a-f]{64}$") ||
+        !is_string(key) ||
+        !regex_match(key, "^[0-9a-f]{64}$") || data["public_key"] != key ||
+        !is_string(data["signature"]) || !regex_match(data["signature"], "^[0-9a-f]{128}$") {
+        throw("terminal receipt rejected")
+    }
+    rpc("verify-checkpoint " + key + " " + data["signature"] + " " + encode_base64(statement(data)))
+    let covers_result := has_key(request, "result") == 1
+    if covers_result && data["result_sha256"] != sha256(to_json(request["result"])) {
+        throw("terminal result digest mismatch")
+    }
+    return {"verified": true, "id": data["id"], "result_verified": covers_result}
+}
