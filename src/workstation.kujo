@@ -1,4 +1,5 @@
 from automation import operate_automation
+from dashboard import dashboard_state
 from intelligence import summary
 from protection import load_protection
 from storage import active_compartment
@@ -38,7 +39,39 @@ func scoped_activity(catalog, id) {
     return result
 }
 
-func describe_scope(session, scope) {
+func dashboard_records(scope, groups, ordered) {
+    let supported := ["document", "mission", "finding", "gap", "note", "conversation", "event", "claim", "hypothesis", "dossier"]
+    let records := scope["records"]
+    mut panels := {}
+    mut briefings := []
+    mut cursor := len(ordered) - 1
+    while cursor >= 0 {
+        for id in groups[to_string(ordered[cursor])] {
+            let record := records[id]
+            let kind := record["kind"]
+            if contains(supported, kind) {
+                let entries := get_default(panels, kind, [])
+                if len(entries) < 6 {
+                    mut row := summary(record)
+                    if kind == "document" {
+                        let processing := get_default(record["details"], "processing", {})
+                        row = merge(row, {"processing": get_default(processing, "status", null)})
+                    }
+                    if kind == "event" { row = merge(row, {"date": record["details"]["date"]}) }
+                    panels[kind] = push(entries, row)
+                }
+                if kind == "dossier" && len(briefings) < 4 &&
+                    get_default(record, "information_origin", "") == "deterministic-mission-brief" {
+                    briefings = push(briefings, summary(record))
+                }
+            }
+        }
+        cursor -= 1
+    }
+    return {"records": panels, "briefings": briefings, "layout": dashboard_state(scope)}
+}
+
+func describe_scope(session, scope, dashboard) {
     let now := current_timestamp()
     mut kinds := {}
     mut bytes := 0
@@ -81,11 +114,14 @@ func describe_scope(session, scope) {
     mut analyst := "disabled-by-policy"
     if state["offline"] { analyst = "offline" }
     else if enabled { analyst = "local-provider-permitted" }
-    return {"id": scope["id"], "name": scope["name"], "classification": scope["floor"],
+    let result := {"id": scope["id"], "name": scope["name"], "classification": scope["floor"],
         "policy_version": scope["policy_version"], "analyst": analyst, "model_enabled": enabled, "total": len(keys(records)),
+        "key_generation": get_default(scope, "key_generation", 1),
         "original_bytes": bytes, "counts": kinds, "recent": recent,
         "pending_count": len(pending), "pending": slice(pending, 0, min(25, len(pending))),
         "workflows": workflows, "workflows_due": due, "activity": scoped_activity(session["catalog"], scope["id"])}
+    if dashboard { return merge(result, {"dashboard": dashboard_records(scope, groups, sorted)}) }
+    return result
 }
 
 export func workstation_overview(session, request) {
@@ -93,11 +129,12 @@ export func workstation_overview(session, request) {
     let selected := get_default(request, "compartment", "")
     let scope := {"id": session["vault"], "name": catalog["name"], "storage_format": catalog["version"],
         "archived": catalog["archived"], "recovery_enabled": get_default(session["wrap"], "recovery", "") != "",
-        "storage_limits": current_limits(catalog)}
+        "key_generation": get_default(catalog, "key_generation", 1),
+        "storage_limits": current_limits(catalog), "last_backup": get_default(catalog, "last_completed_backup", null)}
     mut data := null
     if selected != "" {
         if catalog["archived"] { throw("vault archived") }
-        data = describe_scope(session, active_compartment(session, selected))
+        data = describe_scope(session, active_compartment(session, selected), get_default(request, "include_dashboard", false) == true)
     }
     return {"vault": scope, "compartment": data}
 }

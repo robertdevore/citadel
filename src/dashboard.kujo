@@ -1,0 +1,126 @@
+from storage import need_id, opaque_id
+
+const PANELS := {
+    "metrics": "Summary metrics", "recent": "Recent records", "activity": "Recent compartment activity",
+    "vault": "Vault status", "compartment": "Compartment status", "documents": "Recent documents",
+    "missions": "Missions", "findings": "Recent findings", "gaps": "Intelligence gaps",
+    "authorizations": "Pending authorizations", "evidence": "Evidence receipts", "model": "Local model policy",
+    "storage": "Storage utilization", "backup": "Backup status", "automation": "Upcoming automations",
+    "briefing": "Intelligence briefing", "notes": "Notebook", "conversations": "Recorded conversations",
+    "comparison": "Document comparison", "graph": "Relationship graph", "timeline": "Timeline",
+    "claims": "Claims and hypotheses", "deliverables": "Dossiers and deliverables", "keys": "Key status"
+}
+
+func preset(id, name, configuration) {
+    mut panels := []
+    for entry in configuration {
+        let pieces := split(entry, ":")
+        mut width := "half"
+        if len(pieces) == 2 { width = pieces[1] }
+        panels = push(panels, {"id": pieces[0], "width": width})
+    }
+    return {"id": id, "name": name, "panels": panels}
+}
+
+func presets() {
+    return [
+        preset("operations", "Operations", ["metrics:full", "recent", "activity", "missions", "automation"]),
+        preset("research", "Research", ["documents", "notes", "evidence", "findings", "comparison:full"]),
+        preset("analyst", "Analyst", ["conversations", "evidence", "model", "comparison:full"]),
+        preset("intelligence-board", "Intelligence Board", ["graph", "timeline", "claims", "gaps", "briefing"]),
+        preset("vault-management", "Vault Management", ["vault", "compartment", "storage", "keys", "backup"]),
+        preset("security", "Security", ["authorizations", "activity", "keys", "compartment", "model"]),
+        preset("mission-control", "Mission Control", ["missions", "automation", "deliverables", "briefing"]),
+        preset("minimal", "Minimal", ["documents", "notes"])
+    ]
+}
+
+func normalized_panels(list) {
+    if !is_array(list) || len(list) > len(keys(PANELS)) { throw("invalid dashboard panel list") }
+    mut seen := {}
+    mut result := []
+    for panel in list {
+        if !is_dict(panel) || len(keys(panel)) != 2 { throw("invalid dashboard panel") }
+        let id := panel["id"]
+        let width := panel["width"]
+        if !is_string(id) || has_key(PANELS, id) == 0 || has_key(seen, id) == 1 ||
+            !contains(["half", "full"], width) { throw("invalid dashboard panel configuration") }
+        seen[id] = true
+        result = push(result, {"id": id, "width": width})
+    }
+    return result
+}
+
+func layout_name(name) {
+    if !is_string(name) || trim(name) == "" || byte_length(name) > 80 ||
+        regex_match(name, "[\\x00-\\x1f\\x7f]") { throw("invalid dashboard layout name") }
+    return trim(name)
+}
+
+func active_exists(state, id) {
+    for layout in concat(presets(), state["custom"]) {
+        if layout["id"] == id { return true }
+    }
+    return false
+}
+
+func stored_layouts(scope) {
+    let state := get_default(scope, "workspaces", {"version": 1, "revision": 0, "active": "operations", "custom": []})
+    if !is_dict(state) || state["version"] != 1 || !is_int(state["revision"]) ||
+        state["revision"] < 0 || state["revision"] >= 2147483647 ||
+        !is_array(state["custom"]) || len(state["custom"]) > 8 || !active_exists(state, state["active"]) {
+        throw("invalid stored dashboard layout")
+    }
+    mut ids := {}
+    for layout in state["custom"] {
+        let id := need_id(layout["id"])
+        if has_key(ids, id) == 1 { throw("duplicate dashboard layout ID") }
+        ids[id] = true
+        layout_name(layout["name"])
+        normalized_panels(layout["panels"])
+    }
+    return state
+}
+
+export func dashboard_state(scope) {
+    return merge(stored_layouts(scope), {"presets": presets(), "panel_names": PANELS})
+}
+
+export func dashboard_update(scope, request) {
+    let state := stored_layouts(scope)
+    if !is_int(request["expected_revision"]) || request["expected_revision"] != state["revision"] {
+        throw("dashboard layout revision changed")
+    }
+    mut next := merge(state, {"revision": state["revision"] + 1})
+    let action := request["action"]
+    if action == "activate" {
+        if !active_exists(state, request["id"]) { throw("dashboard layout unavailable") }
+        next = merge(next, {"active": request["id"]})
+    } else if action == "save" {
+        let requested := get_default(request, "id", "")
+        let panels := normalized_panels(request["panels"])
+        let name := layout_name(request["name"])
+        mut id := requested
+        mut custom := []
+        if requested == "" {
+            if len(state["custom"]) >= 8 { throw("saved dashboard layout limit reached") }
+            id = opaque_id()
+            custom = push(state["custom"], {"id": id, "name": name, "panels": panels})
+        } else {
+            need_id(requested)
+            if !active_exists(state, requested) { throw("saved dashboard layout unavailable") }
+            for layout in state["custom"] {
+                if layout["id"] == requested { custom = push(custom, {"id": id, "name": name, "panels": panels}) }
+                else { custom = push(custom, layout) }
+            }
+        }
+        next = merge(next, {"active": id, "custom": custom})
+    } else if action == "delete" {
+        let id := need_id(request["id"])
+        if !active_exists(state, id) { throw("saved dashboard layout unavailable") }
+        let custom := filter(state["custom"], func(layout) { return layout["id"] != id })
+        next = merge(next, {"custom": custom})
+        if state["active"] == id { next = merge(next, {"active": "operations"}) }
+    } else { throw("unknown dashboard layout action") }
+    return merge(scope, {"workspaces": next})
+}

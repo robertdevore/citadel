@@ -6,6 +6,7 @@ from terminal import terminal_operation, terminal_commands, prepare_terminal, co
 from registry import capabilities
 from information import information_contract, information_vault, information_scoped, information_package, information_backup
 from workstation import workstation_overview
+from dashboard import dashboard_state, dashboard_update
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
 from storage_maintenance import apply_deletion, deletion_review
@@ -425,6 +426,14 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if command == "dashboard-save" {
+        let changed := dashboard_update(compartment, request)
+        with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            commit(session, with_compartment(session, changed), "dashboard.configure", id, changed["workspaces"]["active"])
+        })
+        return dashboard_state(changed)
+    }
     if command == "model-read" || command == "model-list" {
         return information_scoped(session, compartment, request, command)
     }
@@ -605,6 +614,24 @@ func vault_information(session) {
         "key_generation": get_default(catalog, "key_generation", 1)}
 }
 
+func backup_with_status(session, request) {
+    let receipt := backup(session, request)
+    let root := session["root"]
+    let vault := session["vault"]
+    let history := {"snapshot_id": receipt["snapshot_id"], "ciphertext_bytes": receipt["ciphertext_bytes"],
+        "completed_ms": current_timestamp()}
+    try {
+        with_protection_lock(root, func() {
+            require_vault_open(root, vault, session["epoch"])
+            let catalog := merge(session["catalog"], {"last_completed_backup": history})
+            commit(session, catalog, "backup.complete", "", history["snapshot_id"])
+        })
+        return merge(receipt, {"status_recorded": true})
+    } except err {
+        return merge(receipt, {"status_recorded": false})
+    }
+}
+
 func terminal_command(session, compartment, request, plan, arguments) {
     let action := plan["command"]
     let fields := merge(arguments, {"compartment": compartment["id"], "confirmed": true})
@@ -617,7 +644,7 @@ func terminal_command(session, compartment, request, plan, arguments) {
             "protection": protection_status(session["root"])}
     }
     if action == "backup-create" {
-        return backup(session, merge(fields, {"passphrase": request["passphrase"]}))
+        return backup_with_status(session, merge(fields, {"passphrase": request["passphrase"]}))
     }
     return scoped(session, fields, action)
 }
@@ -699,7 +726,7 @@ func authenticated(session, request, command) {
     }
     if command == "ledger-checkpoint" { return checkpoint(session) }
     if command == "courier-identity" { return courier_identity(session) }
-    if command == "backup-create" { return backup(session, request) }
+    if command == "backup-create" { return backup_with_status(session, request) }
     if command == "activity" {
         let receipt := verify_ledger(session)
         let entries := session["catalog"]["ledger"]
