@@ -1,0 +1,22 @@
+{
+  "schema": "citadel-command-center-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "7c3d1df28de1d928e2a2dc636a3dc6eb1a3b887a",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "deterministic_cli_checks_passed": 40,
+  "vm_fixtures_passed": 3,
+  "local_api_checks_passed": 5,
+  "chrome_flows_passed": 2,
+  "keyboard_navigable_module_destinations": 21,
+  "scoped_data_isolation_and_real_status_projection": "passed",
+  "record_model_provenance_in_inspector": "passed",
+  "density_and_reduced_motion_preferences": "passed",
+  "mobile_navigation_and_lock_cleanup": "passed",
+  "inspected_render_widths_px": [1440, 390],
+  "open": [
+    "live provider process telemetry",
+    "workstation Courier exchange and backup workflows",
+    "customizable dashboard layouts"
+  ]
+}

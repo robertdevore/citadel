@@ -344,6 +344,8 @@ class WorkstationTests(unittest.TestCase):
             expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_be_visible()
             expect(page.locator("mark").first).to_have_text("42 units")
             page.get_by_role("button", name="Meridian calibration").click()
+            expect(page.locator(".record-model")).to_contain_text("Operator import")
+            expect(page.locator(".record-view h2")).to_be_focused()
             expect(page.get_by_role("button", name="Verify original")).to_be_visible()
             page.get_by_role("button", name="Verify original").click()
             expect(page.get_by_role("status")).to_have_text("Original verified.")

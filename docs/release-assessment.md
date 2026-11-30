@@ -66,7 +66,13 @@ Physical disk quotas, automated retention, and an encrypted paged database for l
 
 The CLI exposes all 23 versioned information types over the vault records and authenticated workflow, exchange, and backup receipts. Live synthetic examples of every type validated against the published envelope. The fixtures cover immutable lineage, provenance assigned by the writing operation, original and derived digests, scope denial, and protected administrative field omission. The compatibility script exercises the model on a vault created by the prior v1 client and verifies that missing historical metadata remains unknown.
 
-The workstation’s inspector still uses its existing views. Independently authored artifact, source, and evidence lifecycles remain open. [Information model verification](../artifacts/information-model-verification.json)
+The workstation inspector uses the information model for provenance and revision labels. Independently authored artifact, source, and evidence lifecycles remain open. [Information model verification](../artifacts/information-model-verification.json)
+
+## Workstation command center
+
+The command center presents recent records, compartment activity, storage usage, classification, due workflows, and current approvals from authenticated data. The API fixture verifies a real due workflow and pending approval and checks that another compartment’s content stays outside the projection. The workstation tests cover 21 module destinations, keyboard navigation and focus, persisted display preferences, narrow-screen navigation, and protected context removal on lock. Chrome renders were inspected at 1440 and 390 pixels.
+
+Provider process telemetry, workstation Courier exchange and backup workflows, and customizable dashboard layouts remain open. [Command center verification](../artifacts/command-center-verification.json)
 
 ## Measurements
 
