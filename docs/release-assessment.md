@@ -6,7 +6,7 @@ Current maturity is a development milestone on Intel macOS. Production release g
 
 | Area | Evidence |
 |---|---|
-| Runtime and dependencies | Kujo 1.10.0 default VM with isolated imports and explicit capabilities. Apple Clang 17 builds the C adapter against libsodium 1.0.20 and libarchive 3.8.5 with compiler warnings treated as errors. |
+| Runtime and dependencies | Kujo 1.10.0 default VM with isolated imports and explicit capabilities. Apple Clang 17 builds the C adapter against libsodium 1.0.20, libarchive 3.8.5, and libcurl 8.7.1 with compiler warnings treated as errors. |
 | Cryptography and isolation | Tests exercise wrong passphrases, tampering, truncation, trailing bytes, object context mismatch, missing originals, passphrase rewrap, one-time recovery, signed checkpoints, recipient exchange, key pinning, and cross-compartment requests. |
 | Storage and recovery | Synthetic multi-frame binary import, duplicate receipts, mode-0600 storage, encrypted backup with restoration into a new root, two serialized concurrent imports, and orphan detection. Checkpoint exercise includes complete rollback with and without the external anchor. |
 | Policy and egress | Tests bind approvals to the payload, destination, scope, operation, policy version, and expiry. APIs reject a missing bearer, wrong authority or origin, and operations that require local filesystem or provider access. |
@@ -111,6 +111,16 @@ Managed background startup and cross-terminal service stop remain open.
 Citadel verifies authenticated Overwatch 0.1.0 exports, preserves the approved envelope as encrypted evidence, and registers searchable aggregate text, dossiers, findings, timeline events, and category-based asset observations. Linked findings resolve matching primary evidence packets within their compartment. Import tests cover the producer's fixture, independent packet verification, class inheritance, duplicate detection, and failure before publication when the record quota is too small. [Overwatch verification](../artifacts/overwatch-exchange-verification.json)
 
 Scheduled imports and automatic producer-to-recipient retention propagation remain open.
+
+## Public-source research
+
+Each source requires a Public compartment, reviewed terms, and confirmation of the exact URL and schedule through the Information Firewall. Collection preserves response bytes as encrypted evidence with provenance, content digest, history, and change detection. Automated verification covers the transport rules, consent and revocation, and a deterministic worker-to-vault fixture. A live Intel macOS smoke downloaded the public text of RFC 9309 and verified the stored original. The live smoke runs only when explicitly requested with `python3 tests/research_snapshot.py ./citadel --live`. [Research verification](../artifacts/research-verification.json)
+
+Larger snapshots, independent native containment review, and platform packaging remain open.
+
+## Extension interfaces and synchronization
+
+The extension architecture defines dependencies and future product interfaces without advertising unimplemented modules. The synchronization design defines scope, membership, authentication, encrypted manifests, reconciliation, revocation, and metadata leakage. Device enrollment and the relay require protocol implementation and independent verification before release. [Extension boundaries](extension-architecture.md), [Relay design](synchronization.md)
 
 ## Measurements
 

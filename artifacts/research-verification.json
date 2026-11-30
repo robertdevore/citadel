@@ -1,0 +1,34 @@
+{
+  "schema": "citadel-public-research-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "b6f8e17e1576804a2eb6da70d3af4786ea647049",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "libcurl": "8.7.1",
+  "suite": {
+    "command": "CITADEL_BROWSER_TEST=1 ./scripts/verify",
+    "cli_passed": 44,
+    "local_api_passed": 11,
+    "chrome_flows_passed": 6,
+    "native_transport_policy": "passed",
+    "synthetic_worker_to_vault": "passed",
+    "live_ollama_skipped": 1
+  },
+  "focused_verification": {
+    "command": "kujo test --runtime vm",
+    "fixtures_passed": 4,
+    "new_fixture": "research change detection, same-source snapshot reuse and cooldown"
+  },
+  "live_public_source": {
+    "command": "python3 tests/research_snapshot.py ./citadel --live",
+    "url": "https://www.rfc-editor.org/rfc/rfc9309.txt",
+    "bytes": 25265,
+    "sha256": "f633915daaa15b943cae56545d333bcf3ba4d156599e4555499686d6699fb207",
+    "original_and_vault_verified": true
+  },
+  "open": [
+    "independent native worker containment review",
+    "larger snapshot support",
+    "additional platform packaging"
+  ]
+}
