@@ -1,0 +1,76 @@
+/* Test-only interposer. Stop the disposable fixture at a named publication syscall. */
+#include <signal.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+static const char *basename_of(const char *path) {
+    const char *last = strrchr(path, '/');
+    return last == NULL ? path : last + 1;
+}
+
+static bool matches(const char *expected, const char *prefix, const char *source, const char *target) {
+    const char *configured = getenv("CITADEL_TEST_CRASH_TARGET");
+    return configured != NULL && strcmp(configured, expected) == 0 &&
+        strcmp(basename_of(target), expected) == 0 &&
+        strncmp(basename_of(source), prefix, strlen(prefix)) == 0;
+}
+
+static void stop_at(bool applicable, const char *boundary, const char *operation) {
+    const char *configured = getenv("CITADEL_TEST_CRASH_EDGE");
+    if (!applicable || configured == NULL || strcmp(configured, boundary) != 0) return;
+    char marker[80];
+    int length = snprintf(marker, sizeof(marker), "citadel crash boundary reached %s %s\n", operation, boundary);
+    if (length < 1 || (size_t)length >= sizeof(marker) ||
+        write(STDERR_FILENO, marker, (size_t)length) != length) _exit(126);
+    raise(SIGSTOP);
+    _exit(125);
+}
+
+static int intercepted_rename(const char *source, const char *target) {
+    bool matched = matches("vault.json", ".kujo-beneath-", source, target);
+    stop_at(matched, "before", "rename");
+    int result = rename(source, target);
+    stop_at(matched && result == 0, "after", "rename");
+    return result;
+}
+
+static int intercepted_renameat(int source_dir, const char *source, int target_dir, const char *target) {
+    bool matched = matches("vault.json", ".kujo-beneath-", source, target);
+    stop_at(matched, "before", "renameat");
+    int result = renameat(source_dir, source, target_dir, target);
+    stop_at(matched && result == 0, "after", "renameat");
+    return result;
+}
+
+static int intercepted_renameatx(int source_dir, const char *source,
+                                int target_dir, const char *target, unsigned int flags) {
+    const char *slot = getenv("CITADEL_TEST_CRASH_TARGET");
+    bool matched = slot != NULL && (matches(slot, ".citadel-backup-", source, target) ||
+                                   matches(slot, ".citadel-restore-", source, target));
+    stop_at(matched, "before", "renameatx_np");
+    int result = renameatx_np(source_dir, source, target_dir, target, flags);
+    stop_at(matched && result == 0, "after", "renameatx_np");
+    return result;
+}
+
+static int intercepted_link(const char *source, const char *target) {
+    bool matched = matches("synthetic-export.bin", ".citadel-export-", source, target);
+    stop_at(matched, "before", "link");
+    int result = link(source, target);
+    stop_at(matched && result == 0, "after", "link");
+    return result;
+}
+
+#define INTERPOSE(replacement, original) \
+    __attribute__((used)) static const struct { const void *replacement_address; const void *original_address; } \
+    interpose_##original __attribute__((section("__DATA,__interpose"))) = { \
+        (const void *)(replacement), (const void *)(original) \
+    }
+
+INTERPOSE(intercepted_rename, rename);
+INTERPOSE(intercepted_renameat, renameat);
+INTERPOSE(intercepted_renameatx, renameatx_np);
+INTERPOSE(intercepted_link, link);

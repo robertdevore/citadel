@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Terminate disposable Citadel processes at real macOS publication calls."""
+import json
+import os
+from pathlib import Path
+import platform
+import select
+import shutil
+import signal
+import stat
+import subprocess
+import tempfile
+
+from benchmark import PASSWORD, REPO, invoke
+
+ORIGINAL = "Synthetic crash-check original xh7"
+INTERRUPTED = "Synthetic interrupted original qw5"
+BOUNDARY_MARKER = "citadel crash boundary reached "
+
+
+def crash_at(home, library, target, edge, operation, **fields):
+    runtime = shutil.which("kujo")
+    if not runtime or subprocess.check_output([runtime, "--version"], text=True).strip() != "kujo 1.10.0":
+        raise RuntimeError("Kujo 1.10.0 is required")
+    # The system shell strips DYLD_* on macOS. Invoke the same native launcher and VM directly.
+    command = [REPO / ".build/citadel-host", runtime, "run", "--isolated-imports", "--untrusted",
+               "--allow-fs-read", "--allow-fs-write", "--allow-fs-delete", "--allow-env-read",
+               "--allow-clock", "--allow-random", "--scheduler-no-timeout", REPO / "src/main.kujo",
+               "--", "request"]
+    request = {"operation": operation, "passphrase": PASSWORD, **fields}
+    env = {**os.environ, "CITADEL_HOME": str(home), "CITADEL_INSTALL": str(REPO),
+           "DYLD_INSERT_LIBRARIES": str(library), "CITADEL_TEST_CRASH_TARGET": target,
+           "CITADEL_TEST_CRASH_EDGE": edge}
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          start_new_session=True, env=env) as child:
+        try:
+            child.stdin.write((json.dumps(request) + "\n").encode())
+            child.stdin.close()
+            ready, _, _ = select.select([child.stderr], [], [], 35)
+            marker = child.stderr.readline().decode(errors="replace").rstrip() if ready else ""
+            syscalls = {
+                "import-text": {"rename", "renameat"},
+                "compartment-rotate-key": {"rename", "renameat"},
+                "backup-create": {"renameatx_np"},
+                "backup-restore": {"renameatx_np"},
+                "export-original-approve": {"link"},
+            }
+            observed = marker.removeprefix(BOUNDARY_MARKER).split()
+            assert marker.startswith(BOUNDARY_MARKER) and len(observed) == 2 and (
+                observed[0] in syscalls[operation] and observed[1] == edge
+            ), (operation, edge, "missing syscall observation", marker)
+        finally:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait(timeout=8)
+        assert child.returncode == -signal.SIGKILL and child.stdout.read() == b""
+        return observed[0]
+
+
+def fixture(root):
+    home = root / "vaults"
+    _, vault = invoke(home, "vault-create", name="Fictional crash matrix")
+    _, scope = invoke(home, "compartment-create", **vault, name="Fictional originals", classification=0)
+    access = {**vault, "compartment": scope["id"]}
+    _, record = invoke(home, "import-text", **access, title="Prior original", source=ORIGINAL)
+    return home, access, record["id"]
+
+
+def verify_vault(home, access, originals, orphan_count=0):
+    _, result = invoke(home, "verify", **access)
+    assert result["objects_verified"] == originals, result
+    assert len(result["unreferenced_ciphertext"]) == orphan_count, result
+    return result
+
+
+def import_case(root, library, edge):
+    home, access, original = fixture(root)
+    fields = {**access, "title": "Interrupted entry", "source": INTERRUPTED}
+    catalog = home / access["vault"] / "vault.json"
+    previous_catalog = catalog.read_bytes()
+    syscall = crash_at(home, library, "vault.json", edge, "import-text", **fields)
+    after = edge == "after"
+    assert (catalog.read_bytes() != previous_catalog) == after
+    info = verify_vault(home, access, 2 if after else 1, 0 if after else 1)
+    _, prior = invoke(home, "evidence-verify", **access, id=original)
+    assert prior["verified"]
+    _, found = invoke(home, "search", **access, query=INTERRUPTED)
+    assert len(found["hits"]) == int(after)
+    if not after:
+        orphan = home / access["vault"] / "objects" / info["unreferenced_ciphertext"][0]
+        assert INTERRUPTED.encode() not in orphan.read_bytes()
+        invoke(home, "import-text", **fields)
+        verify_vault(home, access, 2, 1)
+    return {"syscall": syscall, "published": after, "orphan_ciphertext": len(info["unreferenced_ciphertext"]),
+            "previous_evidence_verified": True, "retry_verified": not after}
+
+
+def rotation_case(root, library, edge):
+    home, access, original = fixture(root)
+    _, prior = invoke(home, "inspect", **access, id=original)
+    syscall = crash_at(home, library, "vault.json", edge, "compartment-rotate-key", **access, confirmed=True)
+    after = edge == "after"
+    info = verify_vault(home, access, 1, 0 if after else 1)
+    _, current = invoke(home, "inspect", **access, id=original)
+    assert current["object"]["sha256"] == prior["object"]["sha256"]
+    assert (current["object"] != prior["object"]) == after
+    assert len(info["retired_ciphertext_present"]) == int(after)
+    recovery = "compartment-retire-ciphertext" if after else "compartment-rotate-key"
+    _, resumed = invoke(home, recovery, **access, confirmed=True)
+    assert resumed["key_generation"] == 2 and not resumed["retirement_pending"]
+    verified = verify_vault(home, access, 1, 0 if after else 1)
+    assert verified["retired_ciphertext_present"] == []
+    _, preserved = invoke(home, "evidence-verify", **access, id=original)
+    assert preserved["verified"]
+    return {"syscall": syscall, "new_generation_visible": after, "original_id_and_digest_preserved": True,
+            "orphan_ciphertext": len(verified["unreferenced_ciphertext"]),
+            "key_generation_after_recovery": 2, "retirement_complete": True}
+
+
+def snapshot_case(root, library, edge, kind):
+    home, access, _ = fixture(root)
+    backup = root / "backup"
+    backup.mkdir(mode=0o700)
+    operation = "backup-create"
+    fields = {**access, "destination": str(backup)}
+    target_home = home
+    target = backup
+    if kind == "restore":
+        invoke(home, operation, **fields)
+        target = root / "restore"
+        target.mkdir(mode=0o700)
+        target_home = target
+        operation = "backup-restore"
+        fields = {**access, "source": str(backup)}
+    vault = access["vault"]
+    syscall = crash_at(target_home, library, vault, edge, operation, **fields)
+    after = edge == "after"
+    assert (target / vault).is_dir() == after
+    assert (target / (".citadel-" + kind + "-" + vault)).is_dir() != after
+    if not after:
+        invoke(target_home, operation, **fields, resume=True)
+    else:
+        try:
+            invoke(target_home, operation, **fields)
+        except subprocess.CalledProcessError as error:
+            assert json.loads(error.stdout)["ok"] is False
+        else:
+            raise AssertionError("existing snapshot was replaced")
+    _, backup_receipt = invoke(home, "backup-verify", **access, source=str(backup))
+    assert backup_receipt["health"] == "verified" and backup_receipt["objects_verified"] == 1
+    verify_vault(home, access, 1)
+    if kind == "restore":
+        verify_vault(target, access, 1)
+    return {"syscall": syscall, "published_before_termination": after, "resumed": not after,
+            "verified_backup_originals": 1, "existing_destination_rejected": after}
+
+
+def export_case(root, library, edge):
+    home, access, original = fixture(root)
+    export = root / "export"
+    export.mkdir(mode=0o700)
+    destination = export / "synthetic-export.bin"
+    _, ticket = invoke(home, "export-original-propose", **access, id=original, destination=str(destination))
+    fields = {**access, "id": ticket["id"], "destination": str(destination), "sha256": ticket["sha256"]}
+    syscall = crash_at(home, library, destination.name, edge, "export-original-approve", **fields)
+    after = edge == "after"
+    assert destination.is_file() == after
+    if after:
+        assert destination.read_bytes() == ORIGINAL.encode()
+    residue = list(export.glob(".citadel-export-*"))
+    assert len(residue) == 1 and residue[0].read_bytes() == ORIGINAL.encode()
+    assert stat.S_IMODE(residue[0].stat().st_mode) == 0o600
+    assert residue[0].stat().st_nlink == (2 if after else 1)
+    try:
+        invoke(home, "export-original-approve", **fields)
+    except subprocess.CalledProcessError as error:
+        assert json.loads(error.stdout)["ok"] is False
+    else:
+        raise AssertionError("interrupted approval was reusable")
+    verify_vault(home, access, 1)
+    _, activity = invoke(home, "activity", **access)
+    actions = [event["action"] for event in activity["entries"] if event["subject"] == ticket["id"]]
+    assert actions == ["original.propose", "original.consume"]
+    return {"syscall": syscall, "published": after, "single_use_ticket_consumed": True,
+            "completion_receipt_missing": True, "private_plaintext_residue": True}
+
+
+def main():
+    if not __debug__:
+        raise SystemExit("Run the crash matrix with Python assertions enabled.")
+    if platform.system() != "Darwin":
+        raise SystemExit("The process-crash matrix requires the macOS publication adapter.")
+    with tempfile.TemporaryDirectory(prefix="citadel-crash-") as workspace:
+        work = Path(workspace).resolve()
+        library = work / "crash-boundaries.dylib"
+        subprocess.run(["cc", "-std=c11", "-D_DARWIN_C_SOURCE", "-dynamiclib", "-Wall", "-Wextra", "-Werror",
+                        REPO / "tests/crash_boundaries.c", "-o", library], check=True, timeout=30)
+        checks = []
+        for operation in ("import", "rotation", "backup", "restore", "export"):
+            for edge in ("before", "after"):
+                root = work / (operation + "-" + edge)
+                root.mkdir(mode=0o700)
+                if operation == "import":
+                    result = import_case(root, library, edge)
+                elif operation == "rotation":
+                    result = rotation_case(root, library, edge)
+                elif operation == "export":
+                    result = export_case(root, library, edge)
+                else:
+                    result = snapshot_case(root, library, edge, operation)
+                checks.append({"operation": operation, "edge": edge, **result})
+        print(json.dumps({"platform": platform.platform(), "termination": "SIGKILL process group", "cases_passed": len(checks),
+                          "cases": checks}, indent=2))
+
+
+if __name__ == "__main__":
+    main()
