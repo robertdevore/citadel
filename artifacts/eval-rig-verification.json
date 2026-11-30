@@ -14,5 +14,6 @@
   "skipped": 0,
   "artifact_manifest_sha256": "855b3cd07f46e768afc9d5115f285248b0e3f5ed54c6d6ca0304186bfcc10c75",
   "verified_artifacts": 8,
-  "local_execution_artifacts": ".state/citadel-verification-2026-11-30-workers"
+  "local_execution_artifacts": ".state/citadel-verification-2026-11-30-workers",
+  "local_eval_outputs": ".state/citadel-eval-verified"
 }
