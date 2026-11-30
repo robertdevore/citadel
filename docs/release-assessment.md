@@ -80,7 +80,13 @@ Provider process telemetry, workstation Courier exchange and backup workflows, l
 
 Graph and Timeline offer 15 datasets drawn from authenticated records, workflow receipts, and the activity ledger. The workstation supports source inspection, filtering, zoom for network drawings, and keyboard-accessible records and connections. Sources are scoped to the active compartment. The board editor persists user-defined positions and manual links in the encrypted compartment catalog. Evidence citations come from stored references, with on-demand verification of cited originals. Document version imports preserve the original record and inherit the predecessor's classification. The graph view compares recorded versions side by side. [Visualization verification](../artifacts/visualization-verification.json)
 
-Image and graph-fragment cards link to their source records. Inline image thumbnails, embedded subgraphs, detailed document diffs, and larger-corpus visualization performance measurements remain open.
+Image cards offer verified PNG previews on request. Embedding subgraphs, rendering additional image formats, and larger-corpus visualization performance measurements remain open.
+
+## Document examination
+
+The document inspector presents processing receipts and source-part text, metadata, digests, classification, related evidence, linked intelligence records, and extracted candidates. Notes can reference the whole document or a verified character range in one immutable version. The inspector, Graph, and dashboard share text, metadata, claim, and structured-data comparisons. Browser validation covered literal markup, authenticated PNG rendering, and clearing protected views on lock. [Document examination verification](../artifacts/document-examination-verification.json)
+
+PDF rendering, OCR, and broader entity and claim extraction remain open.
 
 ## Measurements
 

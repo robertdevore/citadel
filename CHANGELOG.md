@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document examination with processing receipts, source-bound annotations, inert PNG previews, and text, metadata, claim, and structured comparisons.
 - Scoped intelligence visualizations, editable boards with evidence citation checks, and comparisons of immutable document versions.
 - Eight built-in dashboard workspaces with encrypted compartment layouts, adjustable panels, and document preview comparison.
 - Desktop-oriented command center with scoped status, 21 module views, and accessible display preferences.

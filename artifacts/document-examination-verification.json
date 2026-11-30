@@ -1,0 +1,22 @@
+{
+  "schema": "citadel-document-examination-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "1c180f079a459476cfd3b189ae5a816c8eb02ac7",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "command": "CITADEL_BROWSER_TEST=1 ./scripts/verify",
+  "deterministic_cli_checks_passed": 40,
+  "vm_fixtures_passed": 3,
+  "local_api_checks_passed": 8,
+  "chrome_flows_passed": 5,
+  "optional_local_ollama_checks_skipped": 1,
+  "scoped_document_metadata_receipt_and_revision_family": "passed",
+  "verbatim_entity_and_claim_candidates": "passed",
+  "unicode_annotation_anchor_and_inherited_classification": "passed",
+  "inert_text_preview_no_external_requests_and_no_store": "passed",
+  "verified_png_canvas_and_board_thumbnail": "passed",
+  "text_metadata_claim_and_csv_comparisons": "passed",
+  "structured_mapping_fixtures": ["TSV", "JSON", "XLSX"],
+  "inspected_render_widths_px": [1440, 390],
+  "open": ["PDF rendering", "OCR", "broader entity and claim extraction"]
+}

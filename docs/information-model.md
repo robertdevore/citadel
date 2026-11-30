@@ -25,4 +25,6 @@ Record `created_ms` refers to the first version and `modified_ms` to the selecte
 
 Original artifact views carry byte counts and digests. Document bodies and evidence metadata describe the derived representation. The evidence view labels its receipt as recorded and identifies `evidence-verify` as the operation that checks the current original. Claims, findings, hypotheses, gaps, and deterministic mission dossiers are interpretations. New operator assertions and imports carry application-assigned provenance. Legacy records with no provenance are labeled `legacy-unspecified`. Free-form record details cannot assign a trusted origin.
 
+Notes created with `document-annotate` have `operator-document-annotation` provenance and reference a single immutable document version. When the operator selects a text range, the record carries the server-derived quote and SHA-256 in `details.annotation`.
+
 Record SHA-256 covers the stored record at projection time. Key rotation and policy updates can change that catalog digest; the immutable version ID and original-byte digest remain the relevant continuity references. Activity HMACs, Courier manifest digests, and backup ledger heads retain the semantics of their owning interfaces. Authorization and workflow projections omit credentials, internal capability state, and plaintext previews.
