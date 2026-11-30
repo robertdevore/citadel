@@ -1,0 +1,17 @@
+from src.host import rpc, seal_stream, stream_receipt
+
+let options := args()
+let source := options[0]
+let destination := options[1]
+let bytes := parse_int(options[2])
+let key := sha256(reveal(secure_random_token(32)))
+let context := "citadel-development-encryption-benchmark"
+let started := performance_now()
+let sealed := seal_stream("seal", key, context, source, destination, bytes)
+let seal_ms := performance_now() - started
+let before_verify := performance_now()
+let checked := stream_receipt(rpc("verify " + key + " " + context + " " + encode_base64(destination)))
+let verify_ms := performance_now() - before_verify
+assert(sealed["bytes"] == bytes)
+assert(checked == sealed)
+print(to_json({"bytes": bytes, "sha256": sealed["sha256"], "seal_ms": seal_ms, "verify_ms": verify_ms}))

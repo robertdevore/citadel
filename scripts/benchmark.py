@@ -6,6 +6,7 @@ import os
 import platform
 from pathlib import Path
 import resource
+import shutil
 from statistics import median
 import subprocess
 import tempfile
@@ -40,6 +41,36 @@ def millisecond_series(values):
     }
 
 
+def write_fixture(source, size_mib):
+    with source.open("wb") as target:
+        block = bytes(range(256)) * 4096
+        for _ in range(size_mib):
+            target.write(block)
+
+
+def measure_native_stream(directory, size_mib, repetitions):
+    source = directory / "synthetic-stream.bin"
+    output = directory / "sealed-stream"
+    write_fixture(source, size_mib)
+    runtime = shutil.which("kujo")
+    if not runtime:
+        raise RuntimeError("Kujo is required")
+    seal, verify = [], []
+    for _ in range(repetitions):
+        try:
+            command = [REPO / ".build/citadel-host", Path(runtime).resolve(), "run",
+                       "--untrusted", "--allow-clock", "--allow-random", REPO / "scripts/encryption-benchmark.kujo",
+                       "--", source, output, str(size_mib * (1 << 20))]
+            result = json.loads(subprocess.check_output(command, text=True, timeout=60, cwd=REPO))
+            seal.append(result["seal_ms"] / 1000)
+            verify.append(result["verify_ms"] / 1000)
+        finally:
+            output.unlink(missing_ok=True)
+    return {"binary_fixture_mib": size_mib, "seal": millisecond_series(seal), "verify": millisecond_series(verify),
+            "median_seal_mib_per_second": round(size_mib / median(seal), 3),
+            "median_verify_mib_per_second": round(size_mib / median(verify), 3)}
+
+
 def measure(home, size_mib=8, documents=16, repetitions=5, soak_rounds=12):
     samples = {}
     started = perf_counter()
@@ -61,10 +92,7 @@ def measure(home, size_mib=8, documents=16, repetitions=5, soak_rounds=12):
     samples["index_rebuild_seconds"], _ = invoke(home, "index-rebuild", confirmed=True, **query_scope)
     samples["index_rebuild_text_records_per_second"] = documents / samples["index_rebuild_seconds"]
     source = home.parent / "sample.bin"
-    with source.open("wb") as target:
-        block = bytes(range(256)) * 4096
-        for _ in range(size_mib):
-            target.write(block)
+    write_fixture(source, size_mib)
     duration, _ = invoke(home, "import-file", title="Binary fixture", source=str(source), **query_scope)
     samples["binary_import_mib_per_second"] = size_mib / duration
     searches = millisecond_series([invoke(home, "search", query="calibration", **query_scope)[0]
@@ -125,7 +153,12 @@ if __name__ == "__main__":
     parser.add_argument("--documents", type=bounded_integer(1, 128), default=16)
     parser.add_argument("--repetitions", type=bounded_integer(3, 30), default=5)
     parser.add_argument("--soak-rounds", type=bounded_integer(1, 120), default=12)
+    parser.add_argument("--native-stream-only", action="store_true", help="measure adapter encryption and verify")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="citadel-bench-") as directory:
-        print(json.dumps(measure(Path(directory) / "vaults", args.binary_mib, args.documents,
-                                 args.repetitions, args.soak_rounds), indent=2))
+        root = Path(directory)
+        if args.native_stream_only:
+            result = measure_native_stream(root, args.binary_mib, args.repetitions)
+        else:
+            result = measure(root / "vaults", args.binary_mib, args.documents, args.repetitions, args.soak_rounds)
+        print(json.dumps(result, indent=2))
