@@ -1,4 +1,5 @@
 #include "crypto.h"
+#include "job.h"
 #include "office.h"
 
 #include <errno.h>
@@ -17,9 +18,12 @@
 #define RPC "CITADEL_RPC "
 
 static const char *program_path;
+static const char *runtime_path;
+static volatile sig_atomic_t interrupted;
 static volatile sig_atomic_t child_process;
 
 static void forward_signal(int signal_number) {
+    interrupted = 1;
     if (child_process > 0) kill((pid_t)child_process, signal_number);
 }
 
@@ -115,6 +119,71 @@ static int retire_object(const char *encoded_directory, const char *name, FILE *
     return ok;
 }
 
+struct model_lease {
+    const char *path;
+    unsigned char expected[crypto_hash_sha256_BYTES];
+};
+
+static int model_lease_valid(void *context) {
+    const struct model_lease *lease = context;
+    if (interrupted) return 0;
+    int fd = open(lease->path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0 && errno != ENOENT) return 0;
+    crypto_hash_sha256_state digest;
+    crypto_hash_sha256_init(&digest);
+    if (fd >= 0) {
+        struct stat st;
+        int valid = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == geteuid() &&
+            (st.st_mode & 077) == 0;
+        unsigned char buffer[4096];
+        size_t total = 0;
+        while (valid) {
+            ssize_t count = read(fd, buffer, sizeof buffer);
+            if (count < 0 && errno == EINTR) continue;
+            if (count < 0) valid = 0;
+            if (count <= 0) break;
+            total += (size_t)count;
+            if (total > 98304) { valid = 0; break; }
+            crypto_hash_sha256_update(&digest, buffer, (size_t)count);
+        }
+        close(fd);
+        if (!valid) return 0;
+    }
+    unsigned char actual[crypto_hash_sha256_BYTES];
+    crypto_hash_sha256_final(&digest, actual);
+    return sodium_memcmp(actual, lease->expected, sizeof actual) == 0;
+}
+
+static int model_job(const char *script, const char *protection, const char *expected,
+                     const char *encoded, FILE *reply) {
+    struct model_lease lease = {.path = protection};
+    if (strlen(expected) != 2 * sizeof lease.expected ||
+        sodium_hex2bin(lease.expected, sizeof lease.expected, expected, strlen(expected),
+                       NULL, NULL, NULL) != 0) return 0;
+    size_t length = 0, used = 0;
+    char *data = decode_field(encoded, 65536, &length);
+    unsigned char *output = malloc(65536);
+    enum job_status status = JOB_FAILED;
+    if (data != NULL && output != NULL && length > 0) {
+        char *const argv[] = {(char *)runtime_path, "run", "--isolated-imports", "--untrusted",
+            "--allow-net-client", "--scheduler-no-timeout", (char *)script, NULL};
+        char *const environment[] = {"KUJO_ALLOW_PRIVATE_NETWORK_DESTINATIONS=1",
+            "NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1", NULL};
+        const struct job_spec job = {runtime_path, argv, environment, 122000,
+            256U * 1024U * 1024U, model_lease_valid, &lease};
+        status = run_job(&job, (const unsigned char *)data, length, output, 65536, &used);
+    }
+    if (status == JOB_CANCELED) fputs("OK canceled\n", reply);
+    if (status == JOB_OK) {
+        fputs("OK result:", reply);
+        print_encoded(reply, output, used);
+        fputc('\n', reply);
+    }
+    if (data != NULL) { sodium_memzero(data, length); free(data); }
+    if (output != NULL) { sodium_memzero(output, used); free(output); }
+    return status != JOB_FAILED;
+}
+
 static int rpc(char *line, FILE *reply) {
     char *fields[7];
     size_t count = 0;
@@ -150,6 +219,14 @@ static int rpc(char *line, FILE *reply) {
         return private_directory(fields[2], fields[1], reply);
     }
     if (count == 3 && strcmp(op, "retire-object") == 0) return retire_object(fields[1], fields[2], reply);
+    if (count == 5 && strcmp(op, "model-job") == 0) {
+        char *script = decode_absolute_path(fields[1]);
+        char *control = decode_absolute_path(fields[2]);
+        int ok = script != NULL && control != NULL && model_job(script, control, fields[3], fields[4], reply);
+        free(script);
+        free(control);
+        return ok;
+    }
     if (count == 5 && strcmp(op, "office-parts") == 0) {
         char *source = decode_absolute_path(fields[4]);
         int ok = source != NULL && office_parts(program_path, fields[1], fields[2], fields[3], source, reply);
@@ -219,6 +296,7 @@ int main(int argc, char **argv) {
         return sodium_init() < 0 ? 2 : office_worker_main(argv[2]);
     }
     if (argc < 3 || sodium_init() < 0) return 1;
+    runtime_path = argv[1];
     umask(077);
     struct rlimit core = {0, 0};
     if (setrlimit(RLIMIT_CORE, &core) != 0) return 1;

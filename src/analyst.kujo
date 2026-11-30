@@ -1,4 +1,6 @@
 from search import search_records
+from host import rpc
+from protection import protection_path
 
 const DESTINATION := "http://127.0.0.1:11435/api/chat"
 
@@ -67,4 +69,17 @@ export func invoke(plan) {
         }
         case Err(reason): { throw("cannot reach the configured local model service") }
     }
+}
+
+export func invoke_guarded(proposal, root, digest) {
+    let script := env("CITADEL_INSTALL") + "/src/model_worker.kujo"
+    let reply := rpc("model-job " + encode_base64(script) + " " + encode_base64(protection_path(root)) +
+        " " + digest + " " + encode_base64(to_json(proposal)))
+    if reply == "canceled" { return {"canceled": true} }
+    if !starts_with(reply, "result:") { throw("invalid local model worker response") }
+    let content := parse_json(decode_base64_utf8(substring(reply, 7, len(reply))))
+    if !is_dict(content) || !contains(["sources-selected", "insufficient-evidence"], content["status"]) {
+        throw("invalid local model worker result")
+    }
+    return {"canceled": false, "result": content}
 }

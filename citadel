@@ -15,12 +15,6 @@ export CITADEL_INSTALL="$root"
 network_flag=""
 case "${1:-}" in
     serve) network_flag="--allow-net-server" ;;
-    analyst-request)
-        network_flag="--allow-net-client"
-        unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
-        export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
-        export KUJO_ALLOW_PRIVATE_NETWORK_DESTINATIONS=1
-        ;;
 esac
 # network_flag is empty or one fixed Kujo capability flag.
 exec "$root/.build/citadel-host" "$runtime" run --isolated-imports --untrusted \

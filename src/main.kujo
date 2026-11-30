@@ -12,7 +12,8 @@ func help() {
         "citadel vault-create LABEL", "citadel vault-info VAULT", "citadel verify VAULT",
         "citadel compartments VAULT", "citadel compartment-create VAULT LABEL LEVEL",
         "citadel import-file VAULT COMPARTMENT ABSOLUTE_PATH", "citadel search VAULT COMPARTMENT QUERY",
-        "citadel demo", "citadel serve [PORT]", "citadel analyst-request < one-line-json", "citadel doctor"]})
+        "citadel lockdown VAULT|--all", "citadel vault-unlock VAULT",
+        "citadel offline on|off", "citadel protection-status", "citadel demo", "citadel serve [PORT]", "citadel analyst-request < one-line-json", "citadel doctor"]})
 }
 
 func request_for(argv) {
@@ -25,7 +26,18 @@ func request_for(argv) {
         }
         return request
     }
-    if command == "vault-list" && len(argv) == 1 { return {"operation": command} }
+    if contains(["vault-list", "protection-status"], command) && len(argv) == 1 { return {"operation": command} }
+    if command == "lockdown" && len(argv) == 2 {
+        if argv[1] == "--all" { return {"operation": command, "all": true, "confirmed": true} }
+        return {"operation": command, "vault": argv[1], "confirmed": true}
+    }
+    if command == "offline" && len(argv) == 2 && contains(["on", "off"], argv[1]) {
+        return {"operation": "offline-set", "offline": argv[1] == "on", "confirmed": true}
+    }
+    if command == "vault-unlock" && len(argv) == 2 {
+        return {"operation": command, "vault": argv[1], "confirmed": true,
+            "passphrase": decode_base64_utf8(rpc("prompt read"))}
+    }
     if command == "vault-create" && len(argv) == 2 {
         return {"operation": command, "name": argv[1], "passphrase": decode_base64_utf8(rpc("prompt confirm"))}
     }

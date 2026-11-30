@@ -1,12 +1,15 @@
 """End-to-end tests against the ordinary Citadel CLI and installed Kujo VM."""
 import concurrent.futures
 import hashlib
+import http.server
 import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 import warnings
 import zipfile
@@ -651,6 +654,127 @@ class CitadelTests(unittest.TestCase):
         self.call("index-rebuild", confirmed=True, success=False)
         self.call("search", query="Chromatograph", success=False)
         self.assertEqual(self.call("index-verify", compartment=self.other)["indexed"], 0)
+
+    def test_lockdown_revokes_approvals_and_requires_fresh_vault_credentials(self):
+        item = self.document(title="Private fixture", source="Protected material")
+        ticket = self.call("export-propose", id=item["id"], destination="local-stdout")
+        other = self.call("vault-create", name="Second synthetic vault")["vault"]
+        self.call("lockdown", confirmed=False, success=False)
+        self.assertTrue(self.call("lockdown", confirmed=True)["locked"])
+        self.call("vault-info", success=False)
+        self.call("inspect", id=item["id"], success=False)
+        self.call("compartment-unlock", success=False)
+        self.call("vault-unlock", confirmed=True, passphrase=NEW_PASSWORD, success=False)
+        self.assertEqual(self.call("vault-info", vault=other)["vault"], other)
+        self.assertFalse(self.call("vault-unlock", confirmed=True)["locked"])
+        self.call("export-approve", id=ticket["id"], sha256=ticket["sha256"],
+                  destination=ticket["destination"], success=False)
+        self.assertEqual(self.call("inspect", id=item["id"])["body"], "Protected material")
+        self.assertTrue(self.call("lockdown", vault="", all=True, confirmed=True)["all"])
+        self.call("vault-info", success=False)
+        self.call("vault-info", vault=other, success=False)
+        self.call("vault-unlock", confirmed=True)
+        self.assertEqual(self.call("vault-info")["vault"], self.vault)
+        self.call("vault-info", vault=other, success=False)
+
+    def test_malformed_or_dangling_protection_state_fails_closed(self):
+        control = self.home / "protection.json"
+        control.write_text("{")
+        self.call("vault-info", success=False)
+        self.call("protection-status", success=False)
+        control.unlink()
+        control.symlink_to(self.location / "missing")
+        self.call("vault-info", success=False)
+        self.call("protection-status", success=False)
+
+    def test_controller_cancels_active_model_and_offline_invalidates_consent(self):
+        scope = self.call("compartment-create", name="Synthetic Public", classification=0)["id"]
+        self.document(compartment=scope, classification=0)
+        request = {"compartment": scope, "query": "Meridian", "model": MODEL}
+        self.call("compartment-policy", compartment=scope, model_enabled=True)
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.server.arrived.set()
+                if not self.server.release.wait(10):
+                    return
+                result = json.dumps({"done": True, "message": {
+                    "content": json.dumps({"choices": [1]})
+                }}).encode()
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(result)))
+                    self.end_headers()
+                    self.wfile.write(result)
+                except OSError:
+                    pass
+
+        try:
+            listener = http.server.ThreadingHTTPServer(("127.0.0.1", 11435), Handler)
+        except OSError:
+            self.skipTest("the local model fixture port is already in use")
+        listener.arrived = threading.Event()
+        listener.release = threading.Event()
+        connection = threading.Thread(target=listener.serve_forever, daemon=True)
+        connection.start()
+
+        def approve(ticket):
+            body = {"operation": "analyst-approve", "vault": self.vault, "passphrase": PASSWORD,
+                    **request, "id": ticket["id"], "destination": ticket["destination"],
+                    "sha256": ticket["sha256"], "public_query_confirmed": True}
+            process = subprocess.Popen([REPO / "citadel", "analyst-request"], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                       env={**os.environ, "CITADEL_HOME": str(self.home)})
+            self.addCleanup(process.kill)
+            process.stdin.write(json.dumps(body) + "\n")
+            process.stdin.close()
+            process.stdin = None
+            return process
+
+        try:
+            listener.release.set()
+            ticket = self.call("analyst-propose", **request)
+            normal = approve(ticket)
+            output, error = normal.communicate(timeout=10)
+            self.assertEqual(normal.returncode, 0, (output, error))
+            self.assertEqual(json.loads(output)["result"]["status"], "sources-selected")
+
+            listener.release.clear()
+            listener.arrived.clear()
+            stale = self.call("analyst-propose", **request)
+            active = approve(self.call("analyst-propose", **request))
+            self.assertTrue(listener.arrived.wait(5), "the authorized fixture model did not receive a request")
+            started = time.monotonic()
+            self.assertTrue(self.call("offline-set", offline=True, confirmed=True)["offline"])
+            output, error = active.communicate(timeout=3)
+            self.assertEqual(active.returncode, 0, (output, error))
+            self.assertEqual(json.loads(output)["result"], {"status": "canceled", "sources": []})
+            self.assertLess(time.monotonic() - started, 3)
+            self.call("analyst-propose", success=False, **request)
+            self.call("offline-set", offline=False, confirmed=True)
+            old = approve(stale)
+            output, _ = old.communicate(timeout=3)
+            self.assertFalse(json.loads(output)["ok"])
+
+            listener.arrived.clear()
+            active = approve(self.call("analyst-propose", **request))
+            self.assertTrue(listener.arrived.wait(5))
+            self.call("lockdown", confirmed=True)
+            output, _ = active.communicate(timeout=3)
+            self.assertFalse(json.loads(output)["ok"])
+            self.call("vault-unlock", confirmed=True)
+            actions = [event["action"] for event in self.call("activity")["entries"]]
+            self.assertEqual(actions.count("analyst.canceled"), 2)
+        finally:
+            listener.release.set()
+            listener.shutdown()
+            listener.server_close()
+            connection.join(timeout=2)
 
     def test_model_approval_and_source_guards(self):
         scope = self.call("compartment-create", name="Public sources", classification=0)["id"]

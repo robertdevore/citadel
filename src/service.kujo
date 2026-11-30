@@ -1,11 +1,12 @@
 from host import directory
+from protection import load_protection, protection_status, protection_transition, require_vault_open, vault_is_locked
 from storage import active_compartment, check_object, create, label, need_id, opaque_id, rewrap, root_path, save, seal, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from recovery import verify_contents, backup, recover
-from analyst import plan, invoke
+from analyst import plan, invoke_guarded
 from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open
 from overwatch import inspect_overwatch
 from original_export import original_ticket, original_plan, publish_original
@@ -111,6 +112,10 @@ func preview_export(record, operation) {
     return record["body"]
 }
 
+func current_session_epoch(session) {
+    return load_protection(session["root"])["session_epoch"]
+}
+
 func propose_export(session, compartment, request, operation) {
     let record := record_for(compartment, request["id"])
     let destination := request["destination"]
@@ -120,7 +125,7 @@ func propose_export(session, compartment, request, operation) {
     let ticket := {"id": id, "scope": compartment["id"], "record": record["id"], "operation": operation,
         "destination": destination, "classification": record["classification"], "state": "pending",
         "sha256": sha256(payload), "expires_ms": current_timestamp() + 300000,
-        "policy_version": compartment["policy_version"]}
+        "policy_version": compartment["policy_version"], "session_epoch": current_session_epoch(session)}
     mut approvals := compartment["approvals"]
     approvals[id] = ticket
     commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
@@ -134,7 +139,8 @@ func consume_export(session, compartment, request, operation) {
     let ticket := compartment["approvals"][id]
     let record := record_for(compartment, ticket["record"])
     let payload := preview_export(record, operation)
-    if ticket["destination"] != request["destination"] ||
+    if get_default(ticket, "session_epoch", "initial") != current_session_epoch(session) ||
+        ticket["destination"] != request["destination"] ||
         ticket["sha256"] != request["sha256"] || ticket["classification"] != record["classification"] ||
         !authorized(ticket, operation, compartment["id"], sha256(payload), compartment["policy_version"], current_timestamp()) {
         throw("authorization denied")
@@ -153,7 +159,7 @@ func consume_export(session, compartment, request, operation) {
 func original_operation(session, compartment, request, command) {
     mut approvals := compartment["approvals"]
     if command == "export-original-propose" {
-        let ticket := original_ticket(compartment, request)
+        let ticket := merge(original_ticket(compartment, request), {"session_epoch": current_session_epoch(session)})
         approvals[ticket["id"]] = ticket
         commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
             "original.propose", compartment["id"], ticket["id"])
@@ -162,6 +168,9 @@ func original_operation(session, compartment, request, command) {
     let id := need_id(request["id"])
     if has_key(approvals, id) == 0 { throw("authorization unavailable") }
     let ticket := approvals[id]
+    if get_default(ticket, "session_epoch", "initial") != current_session_epoch(session) {
+        throw("original approval was revoked by lockdown")
+    }
     let plan := original_plan(compartment, request, ticket)
     approvals[id] = merge(ticket, {"state": "consumed"})
     let catalog := with_compartment(session, merge(compartment, {"approvals": approvals}))
@@ -178,6 +187,8 @@ func original_operation(session, compartment, request, command) {
 }
 
 func model_operation(session, compartment, request, command) {
+    let state := load_protection(session["root"])
+    if state["offline"] { throw("model processing disabled by offline mode") }
     if !get_default(compartment, "model_enabled", false) { throw("model processing disabled by policy") }
     let proposal := plan(compartment, request["query"], get_default(request, "retrieval_query", request["query"]),
         request["model"])
@@ -186,7 +197,8 @@ func model_operation(session, compartment, request, command) {
         let id := opaque_id()
         let ticket := {"id": id, "operation": "analyst", "state": "pending", "scope": compartment["id"],
             "destination": proposal["destination"], "sha256": proposal["sha256"],
-            "expires_ms": current_timestamp() + 300000, "policy_version": compartment["policy_version"]}
+            "expires_ms": current_timestamp() + 300000, "policy_version": compartment["policy_version"],
+            "provider_epoch": state["provider_epoch"]}
         approvals[id] = ticket
         commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
             "analyst.propose", compartment["id"], id)
@@ -197,6 +209,7 @@ func model_operation(session, compartment, request, command) {
     let ticket := approvals[id]
     if ticket["operation"] != "analyst" || ticket["state"] != "pending" ||
         ticket["scope"] != compartment["id"] || ticket["policy_version"] != compartment["policy_version"] ||
+        get_default(ticket, "provider_epoch", "initial") != state["provider_epoch"] ||
         current_timestamp() >= ticket["expires_ms"] || request["destination"] != ticket["destination"] ||
         request["sha256"] != ticket["sha256"] || proposal["sha256"] != ticket["sha256"] ||
         request["public_query_confirmed"] != true {
@@ -207,9 +220,14 @@ func model_operation(session, compartment, request, command) {
     let started := append_event(session, catalog, "analyst.approve", compartment["id"], id)
     save(session, started, session["wrap"], true)
     try {
-        let result := invoke(proposal)
+        let job := invoke_guarded(proposal, session["root"], state["digest"])
+        let current := load_protection(session["root"])
+        if job["canceled"] || current["digest"] != state["digest"] {
+            commit(session, started, "analyst.canceled", compartment["id"], id)
+            return {"status": "canceled", "sources": []}
+        }
         commit(session, started, "analyst.complete", compartment["id"], id)
-        return result
+        return job["result"]
     } except err {
         commit(session, started, "analyst.failed", compartment["id"], id)
         throw("local model operation failed")
@@ -423,13 +441,15 @@ func vault_rotation(session, request, command) {
     }
 }
 
+func vault_information(session) {
+    let catalog := session["catalog"]
+    return {"vault": session["vault"], "name": catalog["name"], "archived": catalog["archived"],
+        "created_ms": catalog["created_ms"], "compartments": len(catalog["compartments"]),
+        "key_generation": get_default(catalog, "key_generation", 1)}
+}
+
 func authenticated(session, request, command) {
-    if command == "vault-info" {
-        let catalog := session["catalog"]
-        return {"vault": session["vault"], "name": catalog["name"], "archived": catalog["archived"],
-            "created_ms": catalog["created_ms"], "compartments": len(catalog["compartments"]),
-            "key_generation": get_default(catalog, "key_generation", 1)}
-    }
+    if command == "vault-info" { return vault_information(session) }
     if command == "verify" {
         let result := verify_contents(session)
         if has_key(request, "checkpoint") == 1 {
@@ -496,6 +516,20 @@ export func execute(request) {
         return check_checkpoint(request["checkpoint"], request["trusted_public_key"])
     }
     let root := root_path()
+    if command == "protection-status" { return protection_status(root) }
+    if command == "lockdown" || command == "offline-set" {
+        return protection_transition(root, command, request)
+    }
+    if command == "vault-lockdown" {
+        let vault := need_id(request["vault"])
+        let state := load_protection(root)
+        let path := root + "/" + vault
+        directory(path, false)
+        # An emergency lock must not wait on a vault operation's exclusive lock.
+        unlock(path, vault, request["passphrase"])
+        return protection_transition(root, "lockdown", {"confirmed": request["confirmed"], "vault": vault,
+            "expected_epoch": get_default(request, "expected_epoch", state["session_epoch"])})
+    }
     if command == "vault-list" {
         let page := list_dir_page(root, "", 1000, "")
         mut result := []
@@ -508,26 +542,41 @@ export func execute(request) {
         return {"vaults": result}
     }
     if command == "vault-create" { return {"vault": create(root, request["name"], request["passphrase"])} }
-    if command == "backup-verify" || command == "backup-restore" {
-        return recover(root, request, command == "backup-restore")
-    }
     let vault := need_id(request["vault"])
+    let state := load_protection(root)
+    let epoch := state["session_epoch"]
+    if command != "vault-unlock" && vault_is_locked(state, vault) { throw("vault is in lockdown") }
+    if command == "backup-verify" || command == "backup-restore" {
+        let result := recover(root, request, command == "backup-restore")
+        require_vault_open(root, vault, epoch)
+        return result
+    }
     let path := root + "/" + vault
     directory(path, false)
     directory(path + "/objects", false)
     let handle := file_lock(path + "/.lock", 10000)
     try {
+        if command != "vault-unlock" { require_vault_open(root, vault, epoch) }
         if command == "recovery-reset" {
             if request["confirmed"] != true { throw("recovery reset requires explicit confirmation") }
             let session := unlock_recovery(path, vault, request["recovery_token"])
             let wrap := rewrap(session, request["new_passphrase"])
             let catalog := append_event(session, session["catalog"], command, "", vault)
             save(session, catalog, wrap, true)
+            require_vault_open(root, vault, epoch)
             file_unlock(handle)
             return {"vault": vault, "rewrapped": true, "recovery_enabled": false}
         }
-        let session := unlock(path, vault, request["passphrase"])
+        let session := merge(unlock(path, vault, request["passphrase"]), {"root": root})
+        if command == "vault-unlock" {
+            protection_transition(root, command, merge(request, {"session_epoch": epoch}))
+            require_vault_open(root, vault, epoch)
+            file_unlock(handle)
+            return merge(vault_information(session), {"locked": false})
+        }
+        require_vault_open(root, vault, epoch)
         let result := authenticated(session, request, command)
+        require_vault_open(root, vault, epoch)
         file_unlock(handle)
         return result
     } except err {

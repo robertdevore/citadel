@@ -13,6 +13,7 @@ export func capabilities() {
             {"name": "Notebook, dossiers and mission brief", "contract": 1, "state": "active", "mandatory": false},
             {"name": "Courier and information firewall", "contract": 1, "state": "on-demand CLI", "mandatory": false},
             {"name": "Overwatch exchange", "contract": 1, "state": "on-demand CLI", "mandatory": false},
+            {"name": "Lockdown and offline operation", "contract": 1, "state": "active", "mandatory": true},
             {"name": "Workstation API", "contract": 1, "state": "opt-in loopback listener", "mandatory": false}
         ]}
 }

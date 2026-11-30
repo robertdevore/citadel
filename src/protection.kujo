@@ -1,0 +1,135 @@
+const STATE_FILE := "protection.json"
+
+export func protection_path(root) { return root + "/" + STATE_FILE }
+
+func valid_identifier(value) {
+    return is_string(value) && regex_match(value, "^[A-Za-z0-9_-]{24}$")
+}
+
+func valid_epoch(value) { return value == "initial" || valid_identifier(value) }
+
+func identifier() { return reveal(secure_random_token(18)) }
+
+export func load_protection(root) {
+    let path := protection_path(root)
+    if !file_exists(path) {
+        # A dangling link is present even though file_exists follows it.
+        let listing := list_dir_page(root, "", 1000, ".json")
+        if listing["truncated"] || contains(listing["entries"], STATE_FILE) {
+            throw("root protection state unavailable")
+        }
+        return {"version": 1, "offline": false, "all": false, "overrides": {},
+            "session_epoch": "initial", "provider_epoch": "initial", "digest": sha256("")}
+    }
+    let raw := read_file_beneath(root, STATE_FILE, 98304)
+    let state := parse_json(raw)
+    if !is_dict(state) || state["version"] != 1 || !is_bool(state["offline"]) ||
+        !is_bool(state["all"]) || !is_dict(state["overrides"]) ||
+        !valid_epoch(state["session_epoch"]) || !valid_epoch(state["provider_epoch"]) ||
+        len(keys(state["overrides"])) > 1000 {
+        throw("invalid root protection state")
+    }
+    for id in keys(state["overrides"]) {
+        if !valid_identifier(id) || !is_bool(state["overrides"][id]) {
+            throw("invalid vault protection override")
+        }
+    }
+    return merge(state, {"digest": sha256(raw)})
+}
+
+export func vault_is_locked(state, vault) {
+    return get_default(state["overrides"], vault, state["all"])
+}
+
+export func require_vault_open(root, vault, epoch) {
+    let state := load_protection(root)
+    if vault_is_locked(state, vault) || state["session_epoch"] != epoch {
+        throw("vault access was interrupted by lockdown")
+    }
+}
+
+export func protection_status(root) {
+    let state := load_protection(root)
+    return {"offline": state["offline"], "all_vaults_default_locked": state["all"]}
+}
+
+func persist(root, state) {
+    let stored := {"version": 1, "offline": state["offline"], "all": state["all"],
+        "overrides": state["overrides"], "session_epoch": state["session_epoch"],
+        "provider_epoch": state["provider_epoch"]}
+    if !write_file_atomic_beneath(root, STATE_FILE, to_json(stored), true) {
+        throw("could not publish protection state")
+    }
+    sync_directory_beneath(root, ".")
+}
+
+func set_lock(state, vault, locked) {
+    mut overrides := state["overrides"]
+    if state["all"] == locked {
+        mut remaining := {}
+        for id in keys(overrides) {
+            if id != vault { remaining[id] = overrides[id] }
+        }
+        overrides = remaining
+    } else { overrides[vault] = locked }
+    if len(keys(overrides)) > 1000 { throw("too many vault protection overrides") }
+    return merge(state, {"overrides": overrides})
+}
+
+func valid_vault(root, vault) {
+    if !valid_identifier(vault) || !file_exists(root + "/" + vault + "/vault.json") {
+        throw("vault unavailable for protection")
+    }
+}
+
+func mutate(root, command, fields) {
+    let state := load_protection(root)
+    if command == "offline-set" {
+        let value := fields["offline"]
+        if !is_bool(value) { throw("offline state must be Boolean") }
+        if state["offline"] != value {
+            persist(root, merge(state, {"offline": value, "provider_epoch": identifier()}))
+        }
+        return {"offline": value}
+    }
+    if command == "vault-unlock" {
+        let vault := fields["vault"]
+        if state["session_epoch"] != fields["session_epoch"] {
+            throw("lockdown changed during authentication")
+        }
+        if vault_is_locked(state, vault) { persist(root, set_lock(state, vault, false)) }
+        return {"vault": vault, "locked": false}
+    }
+    if command != "lockdown" { throw("unsupported protection transition") }
+    let expected_epoch := get_default(fields, "expected_epoch", "")
+    if expected_epoch != "" && expected_epoch != state["session_epoch"] {
+        throw("lockdown changed during authentication")
+    }
+    let all := get_default(fields, "all", false)
+    if !is_bool(all) { throw("lockdown scope must be Boolean") }
+    let vault := get_default(fields, "vault", "")
+    mut next := state
+    if all {
+        if vault != "" { throw("choose either all vaults or one vault") }
+        next = merge(state, {"all": true, "overrides": {}})
+    } else {
+        valid_vault(root, vault)
+        next = set_lock(state, vault, true)
+    }
+    next = merge(next, {"session_epoch": identifier(), "provider_epoch": identifier()})
+    persist(root, next)
+    return {"locked": true, "all": all, "vault": vault}
+}
+
+export func protection_transition(root, command, fields) {
+    if fields["confirmed"] != true { throw("protection change requires confirmation") }
+    let handle := file_lock(root + "/.protection.lock", 5000)
+    try {
+        let result := mutate(root, command, fields)
+        file_unlock(handle)
+        return result
+    } except err {
+        file_unlock(handle)
+        throw(err)
+    }
+}
