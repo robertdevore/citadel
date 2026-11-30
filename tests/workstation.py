@@ -7,15 +7,26 @@ import os
 from pathlib import Path
 import select
 import socket
+import struct
 import subprocess
 import tempfile
 import time
 import unittest
+import zlib
 
 from integration import office_bundle, word_document
 
 REPO = Path(__file__).resolve().parents[1]
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+
+
+def raster_fixture():
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    pixels = bytes([0] + [30, 130, 95] * 48) * 28
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 48, 28, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
 
 class WorkstationTests(unittest.TestCase):
@@ -259,6 +270,71 @@ class WorkstationTests(unittest.TestCase):
 
         call("compartment-lock", compartment=selected)
         self.assertEqual(self.post({**protected, "expected_revision": 1}, **bearer)[0], 400)
+
+    def test_document_examination_annotations_and_raster_are_scoped(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic examination fixture passphrase"}
+
+        def call(operation, expected=200, **fields):
+            status, headers, response = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, expected, response)
+            self.assertEqual(header(headers, "cache-control"), "no-store")
+            return json.loads(response).get("result")
+
+        access["vault"] = call("vault-create", name="Examination fixture")["vault"]
+        scope = call("compartment-create", name="Document review", classification=0)["id"]
+        other = call("compartment-create", name="Separate sources", classification=2)["id"]
+        source = "😀 signal\nEntity: Harbor Valve\nClaim: The valve was open.\nRiver Station measured 42 units."
+        root = call("import-text", compartment=scope, title="Observed valve", source=source, classification=2)["id"]
+        sibling = call("import-text", compartment=scope, title="Companion evidence", source="Second observation")["id"]
+        claim = call("record-add", compartment=scope, kind="claim", title="Linked claim",
+                     refs=[root, sibling])["id"]
+        claim_record = call("inspect", compartment=scope, id=claim, include_examination=True)
+        self.assertNotIn("examination", claim_record)
+        call("record-add", compartment=scope, kind="note", title="Ordinary note", refs=[root],
+             details={"annotation": {"document": root, "quote": "untrusted marker"}})
+        future = call("import-text", compartment=scope, title="Valve revision", source="Entity: Harbor Valve",
+                      previous_revision=root)["id"]
+        annotation = call("document-annotate", compartment=scope, id=root, title="Initial symbol",
+                          body="Check the signal marker.", start=0, end=1)
+        self.assertEqual(annotation["classification"], 2)
+        for invalid in [{"start": 0}, {"start": -1, "end": 1}, {"start": 5, "end": 4}]:
+            call("document-annotate", compartment=scope, id=root, title="Bad selection", body="Rejected",
+                 expected=400, **invalid)
+        call("document-annotate", compartment=other, id=root, title="Outside scope", body="Rejected", expected=400)
+        call("inspect", compartment=other, id=root, include_examination=True, expected=400)
+        self.assertNotIn("examination", call("inspect", compartment=scope, id=root))
+        examined = call("inspect", compartment=scope, id=root, include_examination=True)
+        evidence = examined["examination"]
+        self.assertEqual(evidence["extracted"]["entities"], [
+            {"text": "Harbor Valve", "line": 2, "rule": "explicit"},
+            {"text": "River Station", "line": 4, "rule": "name-candidate"},
+        ])
+        self.assertEqual(evidence["extracted"]["claims"], [
+            {"text": "The valve was open.", "line": 3, "rule": "explicit"},
+            {"text": "River Station measured 42 units.", "line": 4, "rule": "verbatim-candidate"},
+        ])
+        self.assertEqual(evidence["groups"]["annotations"][0]["id"], annotation["id"])
+        self.assertEqual(evidence["groups"]["annotations"][0]["location"]["quote"], "😀")
+        self.assertEqual(evidence["groups"]["claims"][0]["id"], claim)
+        self.assertEqual(evidence["groups"]["evidence"][0]["id"], sibling)
+        self.assertEqual([item["id"] for item in evidence["versions"]["records"]], [root, future])
+        self.assertEqual(examined["details"]["processing"]["source_sha256"], examined["object"]["sha256"])
+        self.assertEqual(call("inspect", compartment=scope, id=annotation["id"], include_model=True)
+                         ["model"]["provenance"]["origin"], "operator-document-annotation")
+        self.assertNotIn("annotations", call("inspect", compartment=scope, id=future,
+                                             include_examination=True)["examination"]["groups"])
+        image = base64.b64encode(raster_fixture()).decode("ascii")
+        pixels = call("import-selected-file", compartment=scope, title="Raster exhibit",
+                      filename="raster.png", source=image)["id"]
+        self.assertEqual(call("document-preview", compartment=scope, id=pixels), {"type": "image/png", "encoded": image})
+        call("document-preview", compartment=other, id=pixels, expected=400)
+        self.assertEqual(self.post({"operation": "document-preview", **access, "compartment": scope, "id": pixels})[0], 403)
+        mislabeled = call("import-selected-file", compartment=scope, title="Mislabeled markup",
+                          filename="invalid.png", source=base64.b64encode(b"<svg/>").decode("ascii"))["id"]
+        call("document-preview", compartment=scope, id=mislabeled, expected=400)
+        call("compartment-lock", compartment=scope)
+        call("document-preview", compartment=scope, id=pixels, expected=400)
 
     def test_visualization_data_and_board_relationship_provenance(self):
         bearer = {"Authorization": "Bearer " + self.token}
@@ -592,6 +668,120 @@ class WorkstationTests(unittest.TestCase):
             expect(page.get_by_text("Evidence citation", exact=True)).to_be_visible()
             page.set_viewport_size({"width": 390, "height": 844})
             self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+            page.get_by_role("button", name="Lock", exact=True).click()
+            expect(page.locator("#results")).to_be_empty()
+            browser.close()
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_document_examination_counts_and_inert_previews(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic document workstation passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Document fixture")["vault"]
+        scope = call("compartment-create", name="Read documents", classification=0)["id"]
+        primary = "port,reading\nAlpha,42\nEntity: Harbor Valve\nClaim: The report recorded 42.\n"
+        secondary = 'port,reading\nAlpha,"45, estimated"\nClaim: The reading changed.\n'
+        for name, text in [("Reference", primary), ("New reading", secondary)]:
+            call("import-selected-file", compartment=scope, title=name, filename="reading.csv",
+                 source=base64.b64encode(text.encode()).decode("ascii"))
+        previous = call("import-text", compartment=scope, title="Plain source",
+                        source='<img src="https://example.invalid/examination-pixel">')["id"]
+        call("import-text", compartment=scope, title="Plain successor", source="Revised literal",
+             previous_revision=previous)
+        raster = call("import-selected-file", compartment=scope, title="Raster", filename="raster.png",
+                      source=base64.b64encode(raster_fixture()).decode("ascii"))["id"]
+        board = call("board-save", compartment=scope, action="save", expected_revision=0, name="Raster board",
+                     cards=[{"id": "f" * 24, "kind": "image", "record": raster,
+                             "label": "Raster evidence", "x": 5, "y": 5}], links=[])["id"]
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            requests = []
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(self.url)
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.locator('nav button[data-view="documents"]').click()
+            page.get_by_role("button", name="Reference", exact=True).click()
+            inspector = page.locator(".record-view")
+            inspector.get_by_role("button", name="Metadata", exact=True).click()
+            expect(inspector.get_by_text("Original SHA-256", exact=True)).to_be_visible()
+            inspector.get_by_role("button", name="Processing", exact=True).click()
+            expect(inspector.get_by_text("citadel-document-processor/v1")).to_be_visible()
+            inspector.get_by_role("button", name="Related records", exact=True).click()
+            expect(inspector.get_by_text("Harbor Valve · Line 3", exact=True)).to_be_visible()
+            inspector.get_by_role("button", name="Annotations", exact=True).click()
+            inspector.locator(".document-text").evaluate("""element => {
+                const range = document.createRange();
+                range.setStart(element.firstChild, 0);
+                range.setEnd(element.firstChild, 4);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }""")
+            inspector.get_by_role("button", name="Use selected text").click()
+            inspector.get_by_label("Annotation title").fill("Check first field")
+            inspector.get_by_label("Annotation text").fill("Review the field name.")
+            inspector.get_by_role("button", name="Save annotation").click()
+            expect(inspector.get_by_role("button", name="Check first field", exact=True)).to_be_visible()
+            expect(inspector.get_by_text("port", exact=True)).to_be_visible()
+
+            page.get_by_role("button", name="Plain source", exact=True).click()
+            expect(inspector.get_by_text('<img src="https://example.invalid/examination-pixel">', exact=True)).to_be_visible()
+            expect(inspector.locator("img")).to_have_count(0)
+            inspector.get_by_role("button", name="Versions", exact=True).click()
+            inspector.get_by_role("button", name="Compare with Plain successor").click()
+            expect(inspector.get_by_text("Revised literal", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Raster", exact=True).click()
+            inspector.get_by_role("button", name="Show verified PNG").click()
+            image = inspector.get_by_role("img", name="Verified original PNG")
+            expect(image).to_be_visible()
+            self.assertEqual(image.evaluate("node => node.getContext('2d').getImageData(10, 10, 1, 1).data[1]"), 130)
+
+            page.locator('nav button[data-view="overview"]').click()
+            page.get_by_label("Workspace layout", exact=True).select_option("research")
+            first, second = page.get_by_label("First document"), page.get_by_label("Second document")
+            first.select_option(label="Reference")
+            second.select_option(label="New reading")
+            page.get_by_role("button", name="Compare documents").click()
+            expect(page.locator('.change-line[data-change="added"]').first).to_be_visible()
+            page.get_by_role("button", name="Metadata changes").click()
+            expect(page.locator('.document-table tr[data-change="changed"]').first).to_be_visible()
+            page.get_by_role("button", name="Extracted claims", exact=True).click()
+            expect(page.get_by_text("Extracted · The reading changed.", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Structured data").click()
+            expect(page.get_by_role("cell", name="45, estimated", exact=True)).to_be_visible()
+            tables = page.evaluate(r"""() => {
+                const fixture = (format, body, segments = []) =>
+                    ({examination:{metadata:{format}}, body, details:{processing:{segments}}});
+                const cells = 'Worksheet 1\u000aA1 Label\u0009B1 45';
+                return [
+                    [...structuredEntries(fixture("tsv", "Label\u0009Value\u000aAlpha\u000945"))],
+                    [...structuredEntries(fixture("json", '{"row":{"units":45,"ok":true}}'))],
+                    [...structuredEntries(fixture("xlsx", cells,
+                        [{part:"xl/worksheets/sheet1.xml", start:0, end:cells.length}]))],
+                ];
+            }""")
+            self.assertIn(["Row 2 · Column 2", "45"], tables[0])
+            self.assertIn(["$/row/units", "45"], tables[1])
+            self.assertIn(["xl/worksheets/sheet1.xml · B1", "45"], tables[2])
+            page.set_viewport_size({"width": 390, "height": 844})
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+            self.assertTrue(all("example.invalid" not in url for url in requests))
+            page.get_by_role("button", name="Modules", exact=True).click()
+            page.locator('nav button[data-view="board"]').click()
+            page.get_by_label("Saved boards").select_option(board)
+            page.get_by_role("button", name="Preview PNG").click()
+            expect(page.locator(".board-card").get_by_role("img", name="Verified original PNG")).to_be_visible()
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#results")).to_be_empty()
             browser.close()
