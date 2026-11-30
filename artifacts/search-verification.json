@@ -1,0 +1,15 @@
+{
+  "schema": "citadel-private-search-evidence/v1",
+  "date": "2026-11-30",
+  "implementation_commit": "0a539b202e5224700828b5e649a5ea39cc0747d5",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "deterministic_cli_checks_passed": 23,
+  "vm_fixtures_passed": 2,
+  "local_api_checks_passed": 2,
+  "chrome_excerpts_and_client_cancel": "passed",
+  "source_and_index_payload_integrity": "passed",
+  "compartment_and_index_lifecycle": "passed",
+  "semantic_and_hybrid_retrieval": "open",
+  "benchmark_receipt": "artifacts/search-benchmark.json"
+}

@@ -1,0 +1,37 @@
+{
+  "cases": [
+    {
+      "index_build_ms": 42.10794,
+      "indexed_query": {
+        "max_ms": 63.13360200000011,
+        "median_ms": 58.294929000000025
+      },
+      "indexed_records": 64,
+      "records": 64,
+      "repeated_sentences_per_record": 12,
+      "scan_query": {
+        "max_ms": 80.41614899999996,
+        "median_ms": 76.59523999999999
+      }
+    },
+    {
+      "index_build_ms": 723.0469420000001,
+      "indexed_query": {
+        "max_ms": 293.32917199999974,
+        "median_ms": 273.27221999999983
+      },
+      "indexed_records": 256,
+      "records": 256,
+      "repeated_sentences_per_record": 84,
+      "scan_query": {
+        "max_ms": 681.1367879999998,
+        "median_ms": 593.7793070000002
+      }
+    }
+  ],
+  "schema": "citadel-search-benchmark/v1",
+  "platform": "Intel macOS 26.6.2",
+  "runtime": "Kujo 1.10.0 VM",
+  "samples_per_case": 5,
+  "includes_vault_unlock": false
+}

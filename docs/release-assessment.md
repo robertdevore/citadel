@@ -28,7 +28,7 @@ The integration suite exercised Office content types, declared worksheet and sli
 
 ## Private lexical retrieval
 
-Fixtures cover literal punctuation, Unicode offsets, overlapping phrases, ranked Boolean filtering, duplicates, entity and date filtering, provenance, paging, and locked compartment isolation. Index tests cover legacy scan parity, incrementally indexing immutable revisions, confirmation, deletion with fallback, rebuild, source and payload corruption rejection, and finite query budgets. The workstation exercises marked excerpts and canceling a pending search. A representative large-corpus benchmark and semantic/hybrid relevance evaluation remain open.
+Fixtures cover literal punctuation, Unicode offsets, overlapping phrases, ranked Boolean filtering, duplicates, entity and date filtering, provenance, paging, and locked compartment isolation. Index tests cover legacy scan parity, incrementally indexing immutable revisions, confirmation, deletion with fallback, rebuild, source and payload corruption rejection, and finite query budgets. The workstation exercises marked excerpts and canceling a pending search. The [search benchmark](../artifacts/search-benchmark.json) measures five in-memory query runs each on 64 and 256 synthetic records with and without the lexical index. Reproduce it with `kujo run scripts/search-benchmark.kujo`. Larger diverse corpora, end-to-end search latency, and semantic/hybrid relevance evaluation remain open.
 
 ## Measurements
 

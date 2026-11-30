@@ -1,0 +1,41 @@
+from src.search import rebuild_index, query_records, verify_index
+
+func fixtures(count, repetition) {
+    mut records := {}
+    let chunk := "Méridien station readings measured periodic temperature, pressure and wind. "
+    for i in range(count) {
+        let id := "fixture-" + to_string(i)
+        let body := repeat(chunk, repetition) + "Assigned instrument " + to_string(i) + "."
+        records[id] = {"id": id, "title": "Synthetic sensor " + to_string(i), "body": body,
+            "kind": "note", "classification": 1, "created_ms": 1000 + i,
+            "status": "asserted", "details": {}}
+    }
+    return {"records": records}
+}
+
+func measure(scope, request, expected) {
+    mut samples := []
+    for i in range(5) {
+        let started := performance_now()
+        let result := query_records(scope, request, 20, 0, started + 5000)
+        samples = push(samples, performance_now() - started)
+        assert(result["total"] == expected)
+    }
+    let ordered := sort(samples)
+    return {"median_ms": ordered[2], "max_ms": ordered[4]}
+}
+
+func sample(count, repetition) {
+    let scope := fixtures(count, repetition)
+    let query := {"mode": "full-text", "query": "station pressure"}
+    let begin := performance_now()
+    let indexed := rebuild_index(scope, begin + 20000)
+    let build_ms := performance_now() - begin
+    let status := verify_index(indexed, performance_now() + 20000)
+    return {"records": count, "repeated_sentences_per_record": repetition,
+        "indexed_records": status["indexed"], "index_build_ms": build_ms,
+        "scan_query": measure(scope, query, count), "indexed_query": measure(indexed, query, count)}
+}
+
+print(to_json({"schema": "citadel-search-benchmark/v1",
+    "cases": [sample(64, 12), sample(256, 84)]}))
