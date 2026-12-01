@@ -2910,6 +2910,9 @@ class CitadelTests(unittest.TestCase):
             self.assertEqual(result["hits"][0]["id"], related["id"], result)
             self.assertEqual(result["hits"][0]["source"]["original_sha256"], related["object"]["sha256"])
             self.assertEqual(result["hits"][0]["source"]["part"], "Page 2")
+            self.assertIs(type(result["hits"][0]["offset"]), int)
+            self.assertIs(type(result["hits"][0]["source"]["part_start"]), int)
+            self.assertIs(type(result["hits"][0]["source"]["part_end"]), int)
             self.assertNotIn(decoy["id"], json.dumps(result))
             self.assertNotIn("vector", result["hits"][0])
         self.assertEqual(self.call("search", mode="semantic", query=query, tag="unmatched")["total"], 0)
@@ -2932,6 +2935,8 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(self.call("semantic-drop", confirmed=True)["indexed"], 0)
         self.assertEqual(self.call("semantic-verify", compartment=self.other)["indexed"], 1)
         self.assertEqual(self.call("search", query="comet")["total"], 1)
+        self.assertEqual(self.call("search", mode="hybrid", query="a distant star")["total"], 1)
+        self.assertEqual(self.call("search", mode="hybrid", query="what is the price of the star projector")["total"], 0)
 
     def test_ranked_and_boolean_search_preserves_scope_filters_and_source_spans(self):
         original_text = "☀️ Calibration alpha, alpha alpha beta. Literal [detail]."

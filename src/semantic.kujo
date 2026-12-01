@@ -5,6 +5,7 @@ const DIMENSIONS := 512
 const MAX_BYTES := 192000
 const EXCERPT := 240
 const BATCH := 16
+const MINIMUM_SIMILARITY_MILLI := 400
 
 func deadline_check(deadline) {
     if performance_now() >= deadline { throw("semantic search deadline exceeded") }
@@ -32,11 +33,11 @@ func next_excerpt(record, previous) {
     if previous != null { start = previous["end"] }
     for part in segments {
         if part["end"] <= start { continue }
-        let begin := max(start, part["start"])
-        return {"field": "body", "start": begin, "end": min(begin + EXCERPT, part["end"])}
+        let begin := to_int(max(start, part["start"]))
+        return {"field": "body", "start": begin, "end": to_int(min(begin + EXCERPT, part["end"]))}
     }
     if len(segments) > 0 || start >= len(body) { return null }
-    return {"field": "body", "start": start, "end": min(len(body), start + EXCERPT)}
+    return {"field": "body", "start": start, "end": to_int(min(len(body), start + EXCERPT))}
 }
 
 func read_vector(chunk) {
@@ -80,7 +81,8 @@ export func semantic_status(compartment) {
     }
     return {"model": MODEL, "indexed": len(keys(entries)), "complete": complete,
         "records": len(keys(records)), "excerpts": excerpts, "maximum_batch": BATCH,
-        "excerpt_characters": EXCERPT, "index_byte_limit": MAX_BYTES}
+        "excerpt_characters": EXCERPT, "index_byte_limit": MAX_BYTES,
+        "minimum_similarity_milli": MINIMUM_SIMILARITY_MILLI}
 }
 
 export func semantic_refresh(compartment, limit, deadline) {
@@ -183,7 +185,7 @@ export func semantic_matches(compartment, text, eligible, deadline) {
         deadline_check(deadline)
         let entry := entries[id]
         validate_entry(entry, records[id], deadline, false)
-        mut best := 349
+        mut best := MINIMUM_SIMILARITY_MILLI - 1
         for chunk in entry["chunks"] {
             deadline_check(deadline)
             mut dot := 0
@@ -195,7 +197,8 @@ export func semantic_matches(compartment, text, eligible, deadline) {
             let score := to_int(dot / 1073676)
             if score > best {
                 best = score
-                ranks[id] = {"score": score, "field": chunk["field"], "start": chunk["start"], "end": chunk["end"]}
+                ranks[id] = {"score": score, "field": chunk["field"],
+                    "start": to_int(chunk["start"]), "end": to_int(chunk["end"])}
             }
         }
     }

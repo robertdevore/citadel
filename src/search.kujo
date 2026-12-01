@@ -12,6 +12,7 @@ const QUESTION_STOP_WORDS := ["a", "an", "and", "are", "as", "at", "be", "by", "
     "from", "had", "has", "have", "how", "in", "is", "it", "of", "on", "or", "record", "records", "says",
     "show", "source", "sources", "that", "the", "their", "this", "to", "was", "were", "what", "when",
     "where", "which", "who", "why", "with"]
+const HYBRID_FILLER_WORDS := ["can", "he", "her", "his", "i", "it", "my", "our", "she", "we", "you", "your"]
 
 func words(text) {
     return regex_find_all(lower(text), TOKEN)
@@ -240,7 +241,10 @@ func make_query(request) {
     if len(sequence) == 0 || len(sequence) > 24 { throw("search token limit exceeded") }
     let terms := unique(sequence)
     if mode == "hybrid" {
-        return {"mode": mode, "text": query, "terms": terms, "all": [], "any": terms, "exclude": []}
+        let anchors := filter(terms, func(term) {
+            return !contains(QUESTION_STOP_WORDS, term) && !contains(HYBRID_FILLER_WORDS, term)
+        })
+        return {"mode": mode, "text": query, "terms": anchors, "all": [], "any": [], "exclude": []}
     }
     return {"mode": mode, "all": terms, "any": [], "exclude": [], "terms": terms, "sequence": sequence}
 }
@@ -296,10 +300,16 @@ func score_record(record, index, query, requested) {
         return 0
     }
     mut score := 0
+    mut matched := 0
     for term in query["terms"] {
         let title := get_default(counts["title"], term, 0)
         let body := get_default(counts["body"], term, 0)
+        if title + body > 0 { matched += 1 }
         score += to_int(5 * min(8, title) + min(8, body))
+    }
+    if query["mode"] == "hybrid" {
+        let terms := len(query["terms"])
+        if (terms > 1 && matched < 2) || matched * 2 < terms { return 0 }
     }
     return score
 }
@@ -468,13 +478,19 @@ func hit(record, query, requested, score) {
         "source": source_reference(record, body)})
 }
 
-func semantic_hit(record, similar, score) {
+func semantic_hit(record, similar, score, query, requested) {
     let field := similar["field"]
     mut position := null
     if field == "body" { position = {"start": similar["start"], "end": similar["end"]} }
+    let excerpt := substring(record[field], similar["start"], similar["end"])
+    mut highlights := []
+    if query["mode"] == "hybrid" {
+        let anchor := match_span(excerpt, query, requested)
+        if anchor != null { highlights = [anchor] }
+    }
     return merge(summary(record), {"score": score, "semantic_score_milli": similar["score"],
-        "excerpt": substring(record[field], similar["start"], similar["end"]), "offset": similar["start"],
-        "field": field, "highlights": [], "source": source_reference(record, position)})
+        "excerpt": excerpt, "offset": similar["start"], "field": field, "highlights": highlights,
+        "source": source_reference(record, position)})
 }
 
 export func query_records(compartment, request, limit, offset, deadline) {
@@ -501,14 +517,12 @@ export func query_records(compartment, request, limit, offset, deadline) {
         }
         semantic = semantic_matches(compartment, query["text"], eligible, deadline)
     }
-    mut lexical := {}
     for id in eligible {
         deadline_check(deadline)
         if !use_semantic && !matches_filters(records[id], options) { continue }
         mut score := 0
         if query["mode"] != "semantic" { score = score_record(records[id], index, query, requested) }
         if query["mode"] == "hybrid" && score > 0 {
-            lexical[id] = true
             score = to_int(min(score, 25)) * 20
         }
         if has_key(semantic, id) == 1 { score += semantic[id]["score"] }
@@ -531,8 +545,8 @@ export func query_records(compartment, request, limit, offset, deadline) {
                 seen[digest] = true
             }
             if total >= offset && len(results) < limit {
-                if has_key(semantic, id) == 1 && has_key(lexical, id) == 0 {
-                    results = push(results, semantic_hit(record, semantic[id], score))
+                if has_key(semantic, id) == 1 {
+                    results = push(results, semantic_hit(record, semantic[id], score, query, requested))
                 } else {
                     results = push(results, hit(record, query, requested, score))
                 }

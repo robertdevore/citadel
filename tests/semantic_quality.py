@@ -39,25 +39,33 @@ def evaluate(mode, split, fixture_path, data):
                 elapsed = round((monotonic() - started) * 1000, 3)
                 observed = []
                 scores = []
+                non_integer_offsets = 0
                 for hit in reply["hits"]:
                     name, body, record = originals[hit["id"]]
                     if data["documents"][name].get("different_compartment"):
                         raise RuntimeError("search returned a protected fixture from another compartment")
                     offset, excerpt = hit["offset"], hit["excerpt"]
                     field = record["title"] if hit["field"] == "title" else body
-                    if not excerpt or excerpt != field[offset:offset + len(excerpt)]:
+                    integer_offset = int(offset)
+                    if (integer_offset != offset or integer_offset < 0 or not excerpt or
+                            excerpt != field[integer_offset:integer_offset + len(excerpt)]):
                         raise RuntimeError("invalid source excerpt")
-                    if hit["source"]["record"] != record["id"] or hit["source"]["original_sha256"] != record["object"]["sha256"]:
+                    non_integer_offsets += type(offset) is not int
+                    if (hit["source"]["record"] != record["id"] or
+                            hit["source"]["original_sha256"] != record["object"]["sha256"]):
                         raise RuntimeError("invalid source reference")
                     canonical = data["documents"][name].get("copy_of", name)
                     observed.append(canonical if query.get("collapse") else name)
                     scores.append(hit["score"])
+                if len(observed) != len(set(observed)):
+                    raise RuntimeError("search returned the same result identity twice")
                 relevant = set(query["relevant"])
                 counts = score(relevant, set(observed))
                 for key, value in counts.items():
                     totals[key] += value
                 rows.append({"id": query["id"], "expected": query["relevant"], "observed": observed,
                              "scores": scores, "total": reply["total"], "duplicates_skipped": reply["duplicates_skipped"],
+                             "non_integer_offsets": non_integer_offsets,
                              "hard_negative": query.get("hard_negative", False), "elapsed_ms": elapsed})
             positives = [row for row in rows if row["expected"]]
             negatives = [row for row in rows if not row["expected"] and not row["hard_negative"]]
