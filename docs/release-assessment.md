@@ -40,7 +40,9 @@ A second evaluation used 20 labeled queries across two synthetic corpora with si
 
 The verification exercises selected and global lockdown across CLI invocations, passphrase reauthorization, revoked approvals and listener tokens, and fail-closed handling of malformed or dangling root policy state. The API fixture holds the ordinary request lock while checking that status and authenticated lockdown still work. Chrome verifies local and persistent locking, preview removal, and the idle deadline after an elapsed-time jump.
 
-The synthetic loopback model fixture verifies ordinary inference, stale consent rejection, and termination during both offline activation and lockdown. The local-only Ollama smoke also passed. Offline operation preserves local vault access. Native operating-system lock integration and a reproducible offline distribution bundle remain open. [Session protection verification](../artifacts/session-protection-verification.json)
+The synthetic loopback model fixture verifies ordinary inference, stale consent rejection, and termination during both offline activation and lockdown. The local-only Ollama smoke also passed. Offline operation preserves local vault access. Clean-host offline distribution remains open. [Session protection verification](../artifacts/session-protection-verification.json)
+
+The packaged AppKit fixture dispatches synthetic sleep, session deactivation, and screen-lock notifications. Each event leaves the listener running with its preference disabled. With the preference enabled, it discards the WebKit view and startup credentials, stops the listener process, and closes its port. Physical macOS event delivery remains open for verification. [Desktop lock verification](../artifacts/desktop-system-lock-verification.json)
 
 ## Scoped foreground automation
 

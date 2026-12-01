@@ -1,0 +1,74 @@
+{
+  "schema": "citadel-desktop-system-lock-verification/v1",
+  "date": "2026-12-01",
+  "candidate_commit": "d919ef34f1f7d139f018ad9c63bd5eb0c676a451",
+  "platform": "Intel macOS 26.6.2 (25G83)",
+  "verified_fixture": "python3 tests/desktop_package.py /absolute/path/to/Citadel.app --expect-notices --expect-lock-events",
+  "package_manifest_sha256": "0cb5d079aa3799c31347b456ccf5036f4c1011cd8e0693c9bef02c1eda97c6f2",
+  "desktop_executable_sha256": "47a9987e8e17786593a49f8e0da4bf4bd3f9febba78b2bc7805827aec7f43d39",
+  "tested_events": {
+    "sleep": "NSWorkspace notification dispatched in process",
+    "session": "NSWorkspace notification dispatched in process",
+    "screen": "Screen-lock handler invoked with a synthetic notification"
+  },
+  "observations": [
+    "The installed WebKit view authenticated against the startup proof.",
+    "Each disabled setting left its listener and WebKit session active.",
+    "Each enabled setting discarded the protected view, startup URL and proof and stopped the listener.",
+    "The fixture confirmed the previous listener port was closed after each process exited.",
+    "Normal close, abrupt desktop parent exit and subsequent vault verification all passed."
+  ],
+  "desktop_results": {
+    "manifest_files_verified": 90,
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "libraries": [
+      "libarchive.13.dylib",
+      "libb2.1.dylib",
+      "liblz4.1.dylib",
+      "liblzma.5.dylib",
+      "libsodium.26.dylib",
+      "libyaml-0.2.dylib",
+      "libzstd.1.dylib"
+    ],
+    "native_versions": {
+      "libarchive.13.dylib": "3.8.11",
+      "libsodium.26.dylib": "1.0.22",
+      "liblzma.5.dylib": "5.8.4"
+    },
+    "notice_components_verified": 8,
+    "ocr_model_sha256": null,
+    "desktop_lock_events_verified": [
+      "sleep",
+      "session",
+      "screen"
+    ],
+    "packaged_office_worker_verified": true,
+    "packaged_pdf_worker_verified": true,
+    "packaged_pdf_preview_verified": true,
+    "packaged_redaction_verified": true,
+    "packaged_pdf_redaction_verified": true,
+    "packaged_embedded_jpeg_pdf_verified": true,
+    "packaged_batch_intake_verified": true,
+    "packaged_zip_intake_verified": true,
+    "packaged_email_processing_verified": true,
+    "packaged_media_metadata_verified": true,
+    "packaged_web_page_processing_verified": true,
+    "packaged_structured_processing_verified": true,
+    "packaged_xml_yaml_processing_verified": true,
+    "packaged_source_citations_verified": true,
+    "packaged_image_preview_verified": true,
+    "packaged_audio_preview_verified": true,
+    "packaged_movie_preview_verified": true,
+    "packaged_semantic_search_verified": true,
+    "packaged_ocr_status": "unavailable",
+    "webview_loaded": true,
+    "isolated_listener_group": true,
+    "listener_port_closed": true,
+    "listener_closed_after_abrupt_parent_exit": true,
+    "vault_verified_after_exit": true
+  },
+  "limits": [
+    "The fixture used synthetic notifications. Physical sleep and lock delivery require separate verification."
+  ]
+}
