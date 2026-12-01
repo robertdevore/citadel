@@ -294,6 +294,8 @@ Use the [conversation CLI](cli.md) for reviewed JSON transcript export. In the i
 
 In **Analyst**, choose **Show model runs** to inspect the latest 24 completed runs in the selected compartment. Saved model turns also display their own measurements. Elapsed time is measured by Citadel around the supervised worker. The local provider reports token counts and timing stages when available. An empty search records a local abstention with no provider request. The performance history contains timestamps, status, the model tag, the approval ID, and numeric timings and counters. [Ollama chat response fields](https://docs.ollama.com/api/chat), [Measured development results](../artifacts/analyst-performance-verification.json)
 
+The HTTP request allows up to 120 seconds for the local provider, within the native worker's 122-second deadline. Offline and lockdown transitions can cancel an active request sooner.
+
 ## Interrupted original export
 
 If the process ends without a completion receipt, check the selected private destination before requesting another export. Verify an existing file against the SHA-256 digest in the reviewed request. The original authorization is already consumed when publication starts. If publication was interrupted before the destination appeared, look for an owner-only `.citadel-export-*` staging file in that directory and handle it according to the original's classification. The verified path uses exclusive rename on the tested macOS filesystem. [Crash evidence](../artifacts/publication-crash-verification.json), [Apple filesystem capability](https://developer.apple.com/documentation/foundation/urlresourcevalues/volumesupportsexclusiverenaming)
