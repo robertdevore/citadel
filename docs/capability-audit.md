@@ -22,7 +22,7 @@ Primary cryptographic references are [libsodium Argon2id key derivation](https:/
 
 ## Search and retrieval integration
 
-The audited Kujo RAG checkout at `befd4cb` documents optional at-rest encryption, separate per-namespace JSON indexes, deterministic incremental ingestion by content hash, and dense/lexical hybrid scoring. See its README and `src/rag_engine.kujo`. Citadel uses Kujo’s bounded text and compression primitives inside the existing vault transaction. This keeps index changes subject to compartment authentication and avoids a separately configurable store or provider for lexical queries. The RAG default hash embedding is an offline baseline and is not used as a claim of semantic search in Citadel.
+The audited Kujo RAG checkout at `befd4cb` documents optional at-rest encryption, separate per-namespace JSON indexes, deterministic incremental ingestion by content hash, and dense/lexical hybrid scoring. Citadel applies content binding, incremental updates and hybrid ranking inside its existing encrypted catalog. Kujo supplies text, hashing, compression, filters and ranking. The supervised native worker uses the macOS English sentence model for trained embeddings. The app uses the existing compartment access and transaction semantics for both indexes. [Embedding worker](../adapters/embedding.m), [Kujo ranking and index code](../src/semantic.kujo)
 
 ## Automation integration
 

@@ -21,7 +21,7 @@ Supply `vault` and `passphrase` for operations on an existing vault. Add `compar
 Use capability discovery for the complete allowlist and the [operator reference](operations.md) for operation-specific inputs.
 
 - Vault and compartment management includes creation, inspection, rename of a vault, and credentialed lock and unlock.
-- Documents and evidence include pasted text and selected-file import, inspection, original verification, bounded raster preview, annotations, search, and lexical source retrieval.
+- Documents and evidence include pasted text and selected-file import, inspection, original verification, bounded raster preview, annotations, scoped search, and lexical Analyst source retrieval.
 - Notes, entities, claims, relationships, findings, events, dossiers, missions, and saved conversations use typed record operations. `model-schema` describes the information model. `model-read` reads supported records and scoped policy, authorization, and workflow views. `model-list` pages supported record types.
 - Activity uses compartment-scoped replay or the existing vault-level `activity` operation. Diagnostics include listener capabilities and protection status.
 - Workflows expose scoped listing, controlled terminal planning and execution, and report scheduling. Sensitive procedures, including model execution, backup, filesystem imports, and reviewed export, use the CLI.
@@ -55,6 +55,8 @@ Validated UTF-8 datasets use `json-structured/v1` or `csv-structured/v1`. The re
 The same receipt and failure statuses apply to `xml-structured/v1` and `yaml-structured/v1`. XML citations identify source elements. YAML citations identify top-level mapping or sequence entries.
 
 Markdown uses `markdown-sections/v1`. Recognized code files use `source-code-lines/v1` with one-based inclusive `line_start` and `line_end` values on each source section. For code hits, `search` returns the matched lines in `source`. A match inside one section also carries `part`, `part_sha256` and the section-relative offsets.
+
+The `search` operation accepts `mode: "semantic"` or `"hybrid"` with a `query` and the usual filters and pagination. Each returns a `semantic` coverage object with the model identifier, indexed and complete record counts, and excerpt count. `semantic-status` reads coverage for the selected unlocked compartment. The CLI refreshes, verifies, or drops vectors. The API does not admit semantic maintenance or return stored vectors. [Operator commands](operations.md#optional-semantic-and-hybrid-search)
 
 The redaction operations use the selected `compartment` and document `id`. `document-redaction-preview` returns the exact candidate text, inherited classification and receipt. It accepts an optional `title`, an `excerpt` with zero-based Unicode `start` and exclusive `end`, and arrays named `ranges`, `literals`, `patterns`, `entities`, and `fields`. Manual ranges use offsets within the excerpt. `entities` contains scoped entity record IDs. `fields` contains paths into a complete JSON document, with string object keys and zero-based integer array indexes. Review JSON field redaction separately from text selections.
 

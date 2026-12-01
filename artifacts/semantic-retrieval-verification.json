@@ -1,0 +1,312 @@
+{
+  "schema": "citadel-semantic-retrieval-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "runtime_commits": [
+    "b6b2d3c7c5de5ae4c53ccb158ba6be83aafd97df",
+    "0e9572e612cf23546ed1313e06807056b9a37d2f"
+  ],
+  "benchmark": {
+    "command": "python3 scripts/benchmark-semantic.py",
+    "conditions": "Six short English synthetic originals and six hand-authored paraphrases, with Citadel offline mode enabled. Cold protected CLI invocation per operation. Timing includes process startup, vault authentication, and local worker initialization where used. The host also ran local verification.",
+    "result": {
+      "coverage": {
+        "complete": 6,
+        "excerpt_characters": 240,
+        "excerpts": 6,
+        "index_byte_limit": 192000,
+        "indexed": 6,
+        "maximum_batch": 16,
+        "model": "apple-natural-language-en-sentence-r1",
+        "records": 6,
+        "verified": true
+      },
+      "refresh_ms": 583.131,
+      "fixture": [
+        {
+          "title": "Medical shift",
+          "source": "Doctors perform surgery and nurses monitor recovery.",
+          "query": "Surgeons operate on injured patients."
+        },
+        {
+          "title": "Astronomy bulletin",
+          "source": "A comet travels past a distant star and beyond its orbit.",
+          "query": "An icy celestial body nears the sun."
+        },
+        {
+          "title": "Music rehearsal",
+          "source": "Musicians practice a symphony for a public concert.",
+          "query": "The orchestra prepares for a musical performance."
+        },
+        {
+          "title": "Harbor conditions",
+          "source": "Fishermen secure their boats before the storm reaches shore.",
+          "query": "Crews tie vessels at the dock ahead of bad weather."
+        },
+        {
+          "title": "Kitchen log",
+          "source": "Bakers make bread by kneading dough and using an oven.",
+          "query": "Mix and cook a loaf in the kitchen."
+        },
+        {
+          "title": "Fire crew",
+          "source": "Firefighters extinguish a blaze in an apartment building.",
+          "query": "Emergency crews put out flames in a residential tower."
+        }
+      ],
+      "ranks": {
+        "exact": {
+          "cases": [
+            {
+              "query": "Surgeons operate on injured patients.",
+              "expected": "Medical shift",
+              "top_three": [],
+              "rank": null,
+              "elapsed_ms": 330.021
+            },
+            {
+              "query": "An icy celestial body nears the sun.",
+              "expected": "Astronomy bulletin",
+              "top_three": [],
+              "rank": null,
+              "elapsed_ms": 340.602
+            },
+            {
+              "query": "The orchestra prepares for a musical performance.",
+              "expected": "Music rehearsal",
+              "top_three": [],
+              "rank": null,
+              "elapsed_ms": 335.157
+            },
+            {
+              "query": "Crews tie vessels at the dock ahead of bad weather.",
+              "expected": "Harbor conditions",
+              "top_three": [],
+              "rank": null,
+              "elapsed_ms": 350.647
+            },
+            {
+              "query": "Mix and cook a loaf in the kitchen.",
+              "expected": "Kitchen log",
+              "top_three": [],
+              "rank": null,
+              "elapsed_ms": 320.505
+            },
+            {
+              "query": "Emergency crews put out flames in a residential tower.",
+              "expected": "Fire crew",
+              "top_three": [],
+              "rank": null,
+              "elapsed_ms": 312.764
+            }
+          ],
+          "top_one": 0,
+          "top_three": 0,
+          "median_ms": 332.589
+        },
+        "semantic": {
+          "cases": [
+            {
+              "query": "Surgeons operate on injured patients.",
+              "expected": "Medical shift",
+              "top_three": [
+                "Medical shift"
+              ],
+              "rank": 1,
+              "elapsed_ms": 493.277
+            },
+            {
+              "query": "An icy celestial body nears the sun.",
+              "expected": "Astronomy bulletin",
+              "top_three": [
+                "Astronomy bulletin"
+              ],
+              "rank": 1,
+              "elapsed_ms": 493.645
+            },
+            {
+              "query": "The orchestra prepares for a musical performance.",
+              "expected": "Music rehearsal",
+              "top_three": [
+                "Music rehearsal",
+                "Medical shift"
+              ],
+              "rank": 1,
+              "elapsed_ms": 484.006
+            },
+            {
+              "query": "Crews tie vessels at the dock ahead of bad weather.",
+              "expected": "Harbor conditions",
+              "top_three": [
+                "Harbor conditions",
+                "Fire crew"
+              ],
+              "rank": 1,
+              "elapsed_ms": 482.43
+            },
+            {
+              "query": "Mix and cook a loaf in the kitchen.",
+              "expected": "Kitchen log",
+              "top_three": [
+                "Kitchen log",
+                "Fire crew"
+              ],
+              "rank": 1,
+              "elapsed_ms": 510.44
+            },
+            {
+              "query": "Emergency crews put out flames in a residential tower.",
+              "expected": "Fire crew",
+              "top_three": [
+                "Fire crew",
+                "Kitchen log"
+              ],
+              "rank": 1,
+              "elapsed_ms": 461.681
+            }
+          ],
+          "top_one": 6,
+          "top_three": 6,
+          "median_ms": 488.641
+        },
+        "hybrid": {
+          "cases": [
+            {
+              "query": "Surgeons operate on injured patients.",
+              "expected": "Medical shift",
+              "top_three": [
+                "Medical shift"
+              ],
+              "rank": 1,
+              "elapsed_ms": 410.389
+            },
+            {
+              "query": "An icy celestial body nears the sun.",
+              "expected": "Astronomy bulletin",
+              "top_three": [
+                "Astronomy bulletin",
+                "Harbor conditions",
+                "Fire crew"
+              ],
+              "rank": 1,
+              "elapsed_ms": 456.401
+            },
+            {
+              "query": "The orchestra prepares for a musical performance.",
+              "expected": "Music rehearsal",
+              "top_three": [
+                "Music rehearsal",
+                "Medical shift",
+                "Astronomy bulletin"
+              ],
+              "rank": 1,
+              "elapsed_ms": 469.252
+            },
+            {
+              "query": "Crews tie vessels at the dock ahead of bad weather.",
+              "expected": "Harbor conditions",
+              "top_three": [
+                "Harbor conditions",
+                "Fire crew"
+              ],
+              "rank": 1,
+              "elapsed_ms": 462.623
+            },
+            {
+              "query": "Mix and cook a loaf in the kitchen.",
+              "expected": "Kitchen log",
+              "top_three": [
+                "Kitchen log",
+                "Fire crew",
+                "Astronomy bulletin"
+              ],
+              "rank": 1,
+              "elapsed_ms": 464.479
+            },
+            {
+              "query": "Emergency crews put out flames in a residential tower.",
+              "expected": "Fire crew",
+              "top_three": [
+                "Fire crew",
+                "Kitchen log",
+                "Music rehearsal"
+              ],
+              "rank": 1,
+              "elapsed_ms": 464.457
+            }
+          ],
+          "top_one": 6,
+          "top_three": 6,
+          "median_ms": 463.54
+        }
+      }
+    }
+  },
+  "checks": {
+    "native_worker": {
+      "vector_dimensions": 512,
+      "accepted_batch_excerpts": 16,
+      "blank_and_oversized_rejected": true,
+      "related_cosine_approx": 0.64921,
+      "unrelated_cosine_approx": 0.13741
+    },
+    "shared_document_sandbox": "Fresh file opens and loopback connects denied in the shared profile fixture.",
+    "source_fixture": "Confirmed incremental indexing of separate scopes, second-page PDF citation, filter and lock denial, offline operation, reviewed deletion and storage verification.",
+    "browser_fixture": "Chromium retrieved the expected record and coverage through loopback only, and the Local API refused index maintenance.",
+    "desktop_package": {
+      "manifest_files_verified": 64,
+      "runtime": "kujo 1.10.0",
+      "architecture": "x86_64",
+      "libraries": [
+        "libarchive.13.dylib",
+        "libb2.1.dylib",
+        "liblz4.1.dylib",
+        "liblzma.5.dylib",
+        "libsodium.26.dylib",
+        "libyaml-0.2.dylib",
+        "libzstd.1.dylib"
+      ],
+      "packaged_office_worker_verified": true,
+      "packaged_pdf_worker_verified": true,
+      "packaged_pdf_preview_verified": true,
+      "packaged_redaction_verified": true,
+      "packaged_pdf_redaction_verified": true,
+      "packaged_embedded_jpeg_pdf_verified": true,
+      "packaged_batch_intake_verified": true,
+      "packaged_zip_intake_verified": true,
+      "packaged_email_processing_verified": true,
+      "packaged_media_metadata_verified": true,
+      "packaged_web_page_processing_verified": true,
+      "packaged_structured_processing_verified": true,
+      "packaged_xml_yaml_processing_verified": true,
+      "packaged_source_citations_verified": true,
+      "packaged_image_preview_verified": true,
+      "packaged_audio_preview_verified": true,
+      "packaged_movie_preview_verified": true,
+      "packaged_semantic_search_verified": true,
+      "packaged_ocr_status": "unavailable",
+      "webview_loaded": true,
+      "isolated_listener_group": true,
+      "listener_port_closed": true,
+      "listener_closed_after_abrupt_parent_exit": true,
+      "vault_verified_after_exit": true
+    },
+    "release_eval": {
+      "run_id": "eval-2a99442a-e58a-46d7-a925-f9a83eab5587",
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "verified_artifacts": 8,
+      "manifest_sha256": "8e9793daa593a6e8dfe4b12f487d88919d75c5df0607ed13d140cc58a2e5ecb8"
+    },
+    "strict_spec": {
+      "passed": 2,
+      "failed": 0
+    }
+  },
+  "limits": [
+    "Six constructed examples estimate neither representative relevance nor false-positive rates.",
+    "Only the installed English system model on the recorded Intel host was exercised.",
+    "The model and shared sandbox require independent review, and clean-host and cross-platform behavior require separate evidence."
+  ]
+}

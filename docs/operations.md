@@ -218,15 +218,23 @@ Use **Verify redacted copy** to check the saved artifact and its source, and **S
 
 For PDFs, open **PDF regions**, load a source page, then drag or enter the region coordinates and add the region. Review the rendered result on each affected page before confirming. Citadel overwrites the selected pixels in memory and creates new, image-only PDF pages. Page order, orientation and rendered aspect ratio are preserved. The saved pages have a maximum edge of 576 pixels and omit searchable text, annotations, attachments and original metadata. The worker accepts up to eight pages, 24 regions, 16 MiB of source bytes and a 256 KiB generated PDF. Dense pages can exceed the output limit. Use the approved local file export for the redacted PDF; the original remains a separate record.
 
-## Private lexical search
+## Private search
 
-Searches read one authenticated, unlocked compartment. Exact mode matches case-insensitive literal text. Phrase mode matches consecutive Unicode words within one field. Full-text mode requires every query word across title and body. Boolean mode accepts `all`, `any`, and `exclude` arrays of single words, with at least one positive term. Semantic and hybrid retrieval remain outside this implementation.
+Searches read one authenticated, unlocked compartment. Exact mode matches case-insensitive literal text. Phrase mode matches consecutive Unicode words within one field. Full-text mode requires every query word across title and body. Boolean mode accepts `all`, `any`, and `exclude` arrays of single words, with at least one positive term.
 
 Optional filters are `kind` (including `entity`), case-insensitive `tag`, exact `classification`, `document_type` (the declared local import extension or a text/opaque fallback), and inclusive `from_ms` / `until_ms` record-creation timestamps. Boolean clauses and filters combine with AND. `collapse_duplicates: true` groups visible originals with equal SHA-256 digests. By default each record remains visible, including copies and conflicting evidence.
 
 Title matches rank above body matches in exact and phrase modes. Full-text and Boolean ranking weight title occurrences more heavily and cap the contribution from repeated words. Ties use stable record identifiers. Results return `offset`, `limit`, `total`, excerpts, and ranges in Unicode scalar offsets. A result wholly within one verified document segment also carries its original digest, segment name, segment digest, and source span. Pagination is deterministic for an unchanged compartment. Writes can change subsequent pages. The workstation offers exact, phrase, and all-word controls, typed highlights, paging, and cancellation of a pending browser request. Server work observes a separate monotonic time budget and may continue after the browser disconnects.
 
 The lexical index is stored inside the encrypted compartment catalog, without a plaintext or external sidecar. Successful record additions and revisions update compact per-record title/body term frequency tables. Older records, records exceeding per-entry bounds, and searches after a confirmed index drop remain available through bounded scans. A confirmed rebuild restores eligible entries. Verification checks stored payload hashes, source hashes, term counts and byte accounting. Each query uses at most 4,000 records and a 100–5,000 ms monotonic budget. A single bounded source operation can overrun the deadline between checks.
+
+### Optional semantic and hybrid search
+
+Run `./citadel index semantic-refresh VAULT COMPARTMENT --confirm` to index the next excerpt from each of up to eight records. Repeat to continue through later excerpts. `index semantic-status` reports records with any coverage, complete records, total excerpts, and the byte cap. `index semantic-verify` verifies source bindings, excerpt ranges and stored vector encoding. A confirmed `index semantic-drop` removes live coverage for that compartment. Existing snapshots retain their archived catalog.
+
+In the workstation, select **Semantic** or **Hybrid**. The equivalents are `./citadel search semantic VAULT COMPARTMENT QUERY` and `search hybrid`. Pass sensitive queries through the protected `request` interface. Semantic ranks by the best indexed excerpt's similarity. Hybrid also considers lexical term matches, including records still awaiting indexing. Search results carry the best matching source range or the lexical match range where available.
+
+The English macOS sentence model runs in a supervised local worker. The worker initializes the installed system model with a public constant and enters the pure-computation sandbox before reading protected titles, excerpts, or queries. The vectors live inside the encrypted catalog. Import and ordinary lexical search do not launch the model. Batches accept up to 16 excerpts with the JSON request's `limit` field, each excerpt spans at most 240 Unicode scalars, and each compartment can store up to 192,000 serialized index bytes. Excerpt coverage and ranking accuracy depend on the source text and installed model. The worker fails closed when the model cannot initialize. [Apple Natural Language](https://developer.apple.com/documentation/naturallanguage/nlembedding)
 
 ## Backup and recovery
 
@@ -242,7 +250,7 @@ Verify with either the backup’s passphrase or a recovery token enabled when th
 
 ## Storage maintenance
 
-Run `./citadel storage-status VAULT` to report live records, original bytes, configured quotas, and pending ciphertext retirement. Run `./citadel storage-validate VAULT` to check catalog schema, scope and classification references, the ledger, stored originals, and lexical indexes. Validation reports unexpected object-directory entries separately.
+Run `./citadel storage-status VAULT` to report live records, original bytes, configured quotas, and pending ciphertext retirement. Run `./citadel storage-validate VAULT` to check catalog schema, scope and classification references, the ledger, stored originals, and lexical and semantic indexes. Validation reports unexpected object-directory entries separately.
 
 Set a vault quota with a confirmed JSON `storage-quota` request. The `limits` object accepts `records` up to 100,000 and `original_bytes` up to 64 GiB. A missing or null field clears that limit. Zero permits no new usage above zero. Existing usage must fit before the new limits can take effect. Byte totals count live original plaintext bytes, including duplicate imports. Historical and pending ciphertext, copies, and staging overhead consume additional disk space. The vault catalog retains a separate 2.5 MB hard limit.
 

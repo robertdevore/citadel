@@ -26,9 +26,13 @@ The tested worker is Intel macOS-specific. It uses libarchive’s seekable ZIP r
 
 The integration suite exercised Office content types, declared worksheet and slide order, compressed originals above the ordinary text preview limit, formula omission, original and segment digests, compartment isolation, traversal, symlink and duplicate archive entries, declared expansion limits, external relationships, and XML DTD rejection. The workstation tests verified its authenticated selected-file path and source-part display.
 
-## Private lexical retrieval
+## Private retrieval
 
-Fixtures cover literal punctuation, Unicode offsets, overlapping phrases, ranked Boolean filtering, duplicates, entity and date filtering, provenance, paging, and locked compartment isolation. Index tests cover legacy scan parity, incrementally indexing immutable revisions, confirmation, deletion with fallback, rebuild, source and payload corruption rejection, and finite query budgets. The workstation exercises marked excerpts and canceling a pending search. The [search benchmark](../artifacts/search-benchmark.json) measures five in-memory query runs each on 64 and 256 synthetic records with and without the lexical index. Reproduce it with `kujo run scripts/search-benchmark.kujo`. Larger diverse corpora, end-to-end search latency, and semantic/hybrid relevance evaluation remain open.
+Fixtures cover literal punctuation, Unicode offsets, overlapping phrases, ranked Boolean filtering, duplicates, entity and date filtering, provenance, paging, and locked compartment isolation. Index tests cover legacy scan parity, incrementally indexing immutable revisions, confirmation, deletion with fallback, rebuild, source and payload corruption rejection, and finite query budgets. The workstation exercises marked excerpts and canceling a pending search. Reproduce the lexical benchmark with `kujo run scripts/search-benchmark.kujo`. [Lexical search benchmark](../artifacts/search-benchmark.json)
+
+Optional semantic and hybrid search use the Intel macOS English sentence model. A synthetic paraphrase ranked a source whose relevant text appeared on the second PDF page. The CLI fixture verifies source provenance, confirmation, incremental coverage, index encryption at rest, offline behavior, lock denial, and removal of live derived vectors after reviewed deletion. The browser fixture exercises retrieval through the local API while maintenance remains a CLI operation. Larger and multilingual corpora, ranking thresholds, and portability require independent measurements. [Operator commands](operations.md#optional-semantic-and-hybrid-search)
+
+Both semantic and hybrid ranked the intended source first for six synthetic paraphrases. Exact mode returned none of the six intended sources. Median cold CLI calls were 489 ms for semantic and 464 ms for hybrid on the Intel development host. The small fixture measures explicitly constructed cases. The evidence includes every query, source, rank and observed latency, plus the packaged worker and release-gate receipts. [Semantic retrieval evidence](../artifacts/semantic-retrieval-verification.json)
 
 ## Session protection
 
@@ -230,7 +234,7 @@ The axe-core scan uses desktop and 320-pixel viewports on four synthetic states.
 
 ## Deterministic evaluation gate
 
-Build Citadel and install Python Playwright and Chrome before running the 18-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+Build Citadel and install Python Playwright and Chrome before running the 20-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 ```sh
 eval_entry=/absolute/path/to/eval/main.kujo
@@ -264,7 +268,7 @@ The AppKit and WebKit bundle contains the pinned runtime, relocated native depen
 ## Unmet production gates
 
 - Obtain independent review of cryptographic formats, key custody, session and API boundaries, crash residue, backup behavior, dependency integrity, and model egress. Establish operational custody for external checkpoints and independently governed checkpoint and Courier identity rollover.
-- Implement platform credential stores, hardware-backed keys, encrypted device synchronization, and corpus-specific semantic retrieval.
+- Implement platform credential stores, hardware-backed keys, and encrypted device synchronization.
 - Verify isolation and resource use on larger corpora and longer mixed workloads. Workflows that run unattended require an explicit credential custody design.
 - Expand sandboxed parsing, OCR and redaction coverage. Remote Analyst transport requires policy-mediated egress and destination verification.
 - Validate source independence, uncertainty handling, workflow lifecycle, model relevance and abstention, and visualization accessibility on representative sources and tasks.

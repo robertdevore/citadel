@@ -2,24 +2,24 @@
 
 Kujo implements Citadel's vault and encrypted catalog, classifications and compartments, policy and authorization, ingestion and examination, search, evidence and intelligence records, reports, scheduled workflows, exchange, diagnostics, CLI, and local HTTP API. The precision of the native boundary comes from the application calling fixed adapter operations over pipes. The HTML, CSS and JavaScript workstation uses the same scoped API.
 
-The native adapter handles Argon2id, caller-bound authenticated streams, Ed25519 and recipient cryptography through libsodium. It also provides terminal echo control, private POSIX publication and file permissions, process supervision, macOS Office worker confinement with libarchive, and libcurl's per-connection authorization controls for optional research. The isolated document worker uses PDFKit for native PDF text and CoreGraphics and ImageIO for page previews. The optional OCR worker uses Tesseract and Leptonica inside the same sandbox profile. Kujo controls import consent, derivative receipts, encrypted storage, and scoped search, and supplies operating-system randomness, SHA-256, HMAC verification and bounded in-memory catalog encryption. See the [capability audit](capability-audit.md), [vault format](vault-format.md), and [research transport](research.md).
+The native adapter handles Argon2id, caller-bound authenticated streams, Ed25519 and recipient cryptography through libsodium. It also provides terminal echo control, private POSIX publication and file permissions, process supervision, macOS Office worker confinement with libarchive, and libcurl's per-connection authorization controls for optional research. The isolated document worker uses PDFKit for native PDF text and CoreGraphics and ImageIO for page previews. The optional OCR worker uses Tesseract and Leptonica inside the same sandbox profile. The semantic worker calls the installed Apple Natural Language model through Objective-C. Kujo controls import consent, derivative receipts, encrypted storage, source binding and semantic ranking, and supplies operating-system randomness, SHA-256, HMAC verification and bounded in-memory catalog encryption. [Capability audit](capability-audit.md), [vault format](vault-format.md), [research transport](research.md)
 
 The implemented workflow uses Kujo Spec for acceptance contracts, Eval for deterministic gates, RunLedger for verification receipts, and Lens and Watchdog for optional synthetic workstation and diagnostics evidence. The application core ships as local Kujo modules without separate package dependencies. Public provider and ecosystem integration decisions are recorded in the audit. [Release assessment](release-assessment.md)
 
 ## Measured application source
 
-Counts include all physical lines, including comments and blanks. Scope is the Git-tracked runtime source and assets under `src`, `adapters`, `ui`, and `desktop`, plus the `citadel` launcher. The baseline is commit `4168b92`. Documentation, tests, build tooling, generated artifacts, and bundled dependencies are outside this measurement.
+Counts include all physical lines, including comments and blanks. Scope is the Git-tracked runtime source and assets under `src`, `adapters`, `ui`, and `desktop`, plus the `citadel` launcher. The baseline is commit `0e9572e`. Documentation, tests, build tooling, generated artifacts, and bundled dependencies are outside this measurement.
 
 | Language | Files | Lines |
 |---|---:|---:|
-| Kujo | 42 | 9,395 |
-| C and C headers | 22 | 4,418 |
-| Objective-C | 3 | 699 |
-| JavaScript | 7 | 3,364 |
+| Kujo | 43 | 9,669 |
+| C and C headers | 23 | 4,432 |
+| Objective-C | 4 | 785 |
+| JavaScript | 7 | 3,371 |
 | CSS | 1 | 364 |
-| HTML | 1 | 191 |
+| HTML | 1 | 193 |
 | POSIX shell | 1 | 24 |
-| **Total** | **77** | **18,455** |
+| **Total** | **80** | **18,838** |
 
 To reproduce the per-file counts from a checkout of the baseline, run `git ls-files -z src adapters ui desktop citadel | xargs -0 wc -l`.
 

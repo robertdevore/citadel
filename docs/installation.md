@@ -58,6 +58,8 @@ open .build/Citadel.app
 
 The bundle contains Kujo 1.10.0, Citadel's native adapter and relocated non-system libraries, the workstation, and a file checksum manifest. The AppKit wrapper uses a nonpersistent WebKit data store and opens a per-launch loopback listener. Before loading the workstation, it verifies the listener's one-time startup proof through a credential-free request. WebKit checks the exact origin and proof on navigation. Closing the window or choosing Quit stops the supervised listener and discards the browser session. The native host also watches the desktop process so its listener closes after an abrupt parent exit. Display preferences in that session are temporary. The wrapper uses the same private vault location as the CLI. [Desktop verification receipt](../artifacts/desktop-package-verification.json), [Apple WebKit data stores](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent())
 
+Optional semantic search uses the host's installed English Natural Language sentence model revision 1. The development bundle links the operating system framework. The model is loaded when indexing or searching an existing semantic index. If that model is unavailable, use the lexical search modes. [Semantic search operation](operations.md#optional-semantic-and-hybrid-search)
+
 Use the packaged CLI from a terminal with the bundle's runtime on `PATH`.
 
 ```sh
