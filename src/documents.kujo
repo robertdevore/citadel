@@ -324,6 +324,20 @@ func image_ocr(session, compartment, object, format) {
 
 export func process_document(session, compartment, object, format, ocr) {
     if format == "zip" { return stored(object, "archive-original") }
+    if contains(["html", "htm", "xhtml", "xht", "mhtml", "mht"], format) {
+        mut worker := "html"
+        if format == "mhtml" || format == "mht" { worker = "mhtml" }
+        let limit := get_default({"html": 524288, "mhtml": 2097152}, worker, 0)
+        if object["bytes"] > limit { return stored(object, "web-page-size-limit") }
+        let parts := document_members_or_empty(session, compartment, object, worker)
+        if len(keys(parts)) == 0 { return stored(object, "web-page-rejected") }
+        mut sections := []
+        if has_key(parts, "Page title") == 1 { sections = push(sections, {"part": "Page title", "text": parts["Page title"]}) }
+        for name in sort(keys(parts)) {
+            if name != "Page title" { sections = push(sections, {"part": name, "text": parts[name]}) }
+        }
+        return receipt(object, worker + "-text/v1", sections)
+    }
     if contains(["wav", "wave", "mp4", "mov", "m4a"], format) {
         let parts := document_members_or_empty(session, compartment, object, format)
         if len(keys(parts)) == 0 { return stored(object, "media-metadata-unavailable") }
