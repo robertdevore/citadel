@@ -1,14 +1,31 @@
 """Verify reviewed record exchange, retries and immutable conflicts on local Relay peers."""
 import json
+import os
+from pathlib import Path
+import subprocess
 import unittest
 from functools import partial
 
 import integration
 
+LAUNCHER = Path(os.environ.get("CITADEL_TRANSFER_TEST_LAUNCHER", integration.REPO / "citadel")).resolve()
+
 
 class RelayTransferTests(unittest.TestCase):
     setUp = integration.CitadelTests.setUp
-    call = integration.CitadelTests.call
+
+    def call(self, *args, **kwargs):
+        return integration.CitadelTests.call(self, *args, executable=LAUNCHER, **kwargs)
+
+    def named_reconciliation(self, action, **fields):
+        request = {"vault": self.vault, "passphrase": integration.PASSWORD, **fields}
+        result = subprocess.run([LAUNCHER, "--json", "relay", action, "--stdin"],
+                                input=json.dumps(request), capture_output=True, text=True, timeout=15,
+                                env={**os.environ, "CITADEL_HOME": str(self.home)})
+        response = json.loads(result.stdout)
+        self.assertEqual(result.returncode, 0, response)
+        self.assertTrue(response["ok"], response)
+        return response["result"]
 
     def test_encrypted_batches_and_acknowledgements(self):
         authority = self.call
@@ -124,7 +141,7 @@ class RelayTransferTests(unittest.TestCase):
         peer("relay-review-receive", remote_scope=scope, envelope=batch, success=False)
         acknowledge(receipt2)
         sibling = authority("record-revise", compartment=scope, id=note["id"], title="Parallel annotation",
-                            body="Retain the earlier measurement.")
+                            body="Retain the earlier measurement.", classification=1)
         third = send([*selection, {"id": sibling["id"]}])
         preview, receipt3 = receive(third["envelope"])
         self.assertEqual(preview["conflicting_parents"], [note["id"]])
@@ -133,6 +150,40 @@ class RelayTransferTests(unittest.TestCase):
             self.assertEqual(peer("inspect", compartment=target, id=branch["id"])["previous_revision"],
                              receipt["records"][1]["id"])
         acknowledge(receipt3)
+
+        local_branches = sorted([added["id"], sibling["id"]])
+        remote_branches = [receipt2["records"][0]["id"], receipt3["records"][0]["id"]]
+        proposal = {"remote_scope": scope, "parents": local_branches, "title": "Reconciled annotation",
+                    "body": "Preserve the earlier measurement and its original reference.", "classification": 0}
+        peer("relay-review-reconcile", **{**proposal, "parents": remote_branches}, success=False)
+        authority("relay-review-reconcile", **{**proposal, "parents": [note["id"], sibling["id"]]}, success=False)
+        review = self.named_reconciliation("review-reconcile", **proposal)
+        self.assertEqual(review["proposal"]["classification"], 1)
+        self.assertEqual(review["proposal"]["parents"], local_branches)
+        self.assertEqual(set(review["proposal"]["refs"]), {*local_branches, note["id"], doc["id"]})
+        fields = {**proposal, **review_fields(review), "confirmed": True}
+        authority("relay-reconcile", **{**fields, "body": "Different text"}, success=False)
+        authority("relay-reconcile", **{**fields, "confirmed": False}, success=False)
+        merged = self.named_reconciliation("reconcile", **fields)
+        authority("relay-reconcile", **fields, success=False)
+        resolved = authority("inspect", compartment=scope, id=merged["id"], include_model=True)
+        self.assertEqual(resolved["model"]["revision"]["parent_version_ids"], local_branches)
+        versions = authority("visualization", compartment=scope, dataset="versions", record=merged["id"])
+        links = [(e["from"], e["to"]) for e in versions["edges"]]
+        for parent in local_branches:
+            self.assertIn((merged["id"], parent), links)
+        merged_batch = send([*selection, {"id": added["id"]}, {"id": sibling["id"]}, {"id": merged["id"]}])
+        review, imported = receive(merged_batch["envelope"])
+        self.assertEqual(review["lineage"][merged["id"]], local_branches)
+        self.assertEqual(review["conflicting_parents"], [])
+        imported_record = peer("inspect", compartment=target, id=imported["records"][0]["id"], include_model=True)
+        self.assertEqual(set(imported_record["model"]["revision"]["parent_version_ids"]), set(remote_branches))
+        self.assertEqual(imported_record["classification"], 1)
+        self.assertEqual(imported_record["body"], proposal["body"])
+        self.assertEqual(imported_record["details"]["relay"]["merge_origin"], local_branches[1])
+        acknowledge(imported)
+        print("Reviewed reconciliation preserved both scoped revision parents across Relay", flush=True)
+
         authority("compartment-policy", compartment=scope, classification=1)
         conflict = send([selection[0]])
         peer("relay-review-receive", remote_scope=scope, envelope=conflict["envelope"], success=False)
