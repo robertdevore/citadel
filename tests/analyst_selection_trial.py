@@ -148,16 +148,27 @@ def select(payload, sources, variant):
     return choices, 0
 
 
-def evaluate(cases, model, name):
+def reversed_payload(payload):
+    messages = payload["messages"]
+    context = json.loads(messages[1]["content"])
+    context["sources"] = [dict(source, number=number)
+                          for number, source in enumerate(reversed(context["sources"]), 1)]
+    user_message = dict(messages[1], content=json.dumps(context, ensure_ascii=False, separators=(",", ":")))
+    return dict(payload, messages=[messages[0], user_message])
+
+
+def evaluate(cases, model, name, reverse_candidates=False):
     results = []
     for case in cases:
         start = time.monotonic()
-        candidates = case["candidates"]
+        candidates = case["candidates"][::-1] if reverse_candidates else case["candidates"]
         selected = []
         invalid_quotes = 0
         error = None
         if candidates:
             payload = dict(case["payloads"][model], keep_alive="4m")
+            if reverse_candidates:
+                payload = reversed_payload(payload)
             if name != "baseline":
                 payload["messages"] = [{"role": "system", "content": PROMPTS[name]}, payload["messages"][1]]
             if name == "per-source":
@@ -186,8 +197,8 @@ def evaluate(cases, model, name):
             except (OSError, ValueError, RuntimeError) as failure:
                 error = str(failure)
         expected = case["expected"]
-        results.append({key: case[key] for key in ("dataset", "id", "candidates", "expected")} |
-                       {"selected": selected,
+        results.append({key: case[key] for key in ("dataset", "id", "expected")} |
+                       {"candidates": candidates, "selected": selected,
                         "correct": error is None and set(selected) == set(expected) and invalid_quotes == 0,
                         "error": error,
                         "invalid_quotes": invalid_quotes,
@@ -196,17 +207,41 @@ def evaluate(cases, model, name):
             "total": len(results), "rows": results}
 
 
+def compare_orders(ranked, reversed_order):
+    changed = []
+    comparable = 0
+    for original, reversed_row in zip(ranked["rows"], reversed_order["rows"], strict=True):
+        if (original["dataset"], original["id"], original["candidates"][::-1]) != (
+                reversed_row["dataset"], reversed_row["id"], reversed_row["candidates"]):
+            raise RuntimeError("candidate order comparison used different cases or sources")
+        if (len(original["candidates"]) < 2 or original["error"] or reversed_row["error"]
+                or original["invalid_quotes"] or reversed_row["invalid_quotes"]):
+            continue
+        comparable += 1
+        if set(original["selected"]) != set(reversed_row["selected"]):
+            changed.append({"dataset": original["dataset"], "id": original["id"],
+                            "ranked_correct": original["correct"], "reversed_correct": reversed_row["correct"]})
+    return {"comparable": comparable, "changed": changed}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=["holdout", "excerpt-window"])
     parser.add_argument("--variants", nargs="+", choices=("baseline", *PROMPTS),
                         default=["baseline", *(name for name in PROMPTS if name != "quoted-evidence")])
     parser.add_argument("--models", nargs="+", choices=MODELS, default=MODELS)
+    parser.add_argument("--compare-candidate-order", action="store_true",
+                        help="compare ranked and reversed sources from the same synthetic approval previews")
     args = parser.parse_args()
     cases = build_cases(args.datasets)
     for model in args.models:
         for name in args.variants:
-            print(json.dumps(evaluate(cases, model, name)), flush=True)
+            ranked = evaluate(cases, model, name)
+            if args.compare_candidate_order:
+                reversed_order = evaluate(cases, model, name, reverse_candidates=True)
+                ranked["order_comparison"] = compare_orders(ranked, reversed_order)
+                ranked["reversed_order"] = reversed_order
+            print(json.dumps(ranked), flush=True)
 
 
 if __name__ == "__main__":
