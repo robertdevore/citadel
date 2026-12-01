@@ -129,10 +129,15 @@ export func model_turn(scope, id, result, question, model, digest, approval) {
         citations = push(citations, {"id": hit["id"], "field": hit["field"], "offset": hit["offset"],
             "length": len(hit["excerpt"]), "source": hit["source"]})
     }
-    if len(refs) == 0 { sections = push(sections, "Insufficient evidence.") }
+    let assessment := result["evidence_assessment"]
+    if assessment["state"] == "no-public-candidates" {
+        sections = push(sections, "Insufficient evidence. No matching Public excerpts were available in the selected context.")
+    } else if assessment["state"] == "model-abstained" {
+        sections = push(sections, "Insufficient evidence. The local model selected none of the reviewed excerpts.")
+    }
     return add_turn(scope, head, join(sections, "\n\n"), "model", {"model": model, "question": question,
         "status": result["status"], "approval_id": approval, "approved_payload_sha256": digest, "citations": citations,
-        "performance": result["performance"]}, refs)
+        "performance": result["performance"], "evidence_assessment": assessment}, refs)
 }
 
 export func conversation_read(scope, id) {

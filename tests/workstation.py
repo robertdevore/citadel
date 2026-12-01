@@ -175,8 +175,11 @@ class WorkstationTests(unittest.TestCase):
                 pass
 
             def do_POST(self):
-                captured.append((self.path, self.rfile.read(int(self.headers["Content-Length"]))))
-                response = json.dumps({"done": True, "message": {"content": '{"choices":[1]}'},
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                captured.append((self.path, body))
+                public = json.loads(json.loads(body)["messages"][1]["content"])
+                choices = [] if public["query"] == "Where is the Meridian permit number?" else [1]
+                response = json.dumps({"done": True, "message": {"content": json.dumps({"choices": choices})},
                     "prompt_eval_count": 153, "prompt_eval_cached_count": 12, "eval_count": 8,
                     "total_duration": 327350023, "load_duration": 1000000,
                     "prompt_eval_duration": 7000000, "eval_duration": 4000000,
@@ -244,6 +247,8 @@ class WorkstationTests(unittest.TestCase):
         approved = cli(["analyst", "run-reviewed", "--stdin"], {**handoff, "confirmed": True})
         self.assertTrue(approved["ok"], approved)
         self.assertEqual(approved["result"]["sources"], reviewed["sources"])
+        selected_assessment = {"state": "model-selected-candidates", "candidate_count": 1}
+        self.assertEqual(approved["result"]["evidence_assessment"], selected_assessment)
         measured = approved["result"]["performance"]
         self.assertTrue(measured["provider_contacted"])
         self.assertGreaterEqual(measured["elapsed_ms"], 0)
@@ -252,12 +257,14 @@ class WorkstationTests(unittest.TestCase):
         draft = call("inspect", compartment=scope, id=approved["result"]["report_draft"])
         self.assertEqual(draft["title"], reviewed["report_draft_title"])
         self.assertEqual(draft["details"]["approved_payload_sha256"], reviewed["sha256"])
+        self.assertEqual(draft["details"]["evidence_assessment"], selected_assessment)
         conversation = call("conversation-read", compartment=scope, id=approved["result"]["conversation"])
         self.assertEqual([turn["event"] for turn in conversation["turns"]], ["operator", "model"])
         evidence = conversation["turns"][1]["model_receipt"]
         self.assertEqual(evidence["approved_payload_sha256"], reviewed["sha256"])
         self.assertEqual(evidence["citations"][0]["id"], public["id"])
         self.assertEqual(evidence["performance"], measured)
+        self.assertEqual(evidence["evidence_assessment"], selected_assessment)
         self.assertEqual(captured, [("/api/chat", reviewed["payload"].encode())])
         self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {**handoff, "confirmed": True})["ok"])
         new_head = approved["result"]["conversation"]
@@ -270,9 +277,12 @@ class WorkstationTests(unittest.TestCase):
         abstained = cli(["analyst", "run-reviewed", "--stdin"], {"id": absent["id"], "compartment": scope,
                          "confirmed": True})["result"]
         self.assertEqual(abstained["status"], "insufficient-evidence")
+        self.assertEqual(abstained["evidence_assessment"], {"state": "no-public-candidates", "candidate_count": 0})
         state = call("conversation-read", compartment=scope, id=abstained["conversation"])
         self.assertEqual(state["context_after"], reset["id"])
         self.assertEqual(state["turns"][-1]["model_receipt"]["status"], "insufficient-evidence")
+        self.assertEqual(state["turns"][-1]["model_receipt"]["evidence_assessment"], abstained["evidence_assessment"])
+        self.assertIn("No matching Public excerpts were available", state["turns"][-1]["body"])
         empty_performance = state["turns"][-1]["model_receipt"]["performance"]
         self.assertFalse(empty_performance["provider_contacted"])
         self.assertEqual(empty_performance["usage"], {})
@@ -292,6 +302,21 @@ class WorkstationTests(unittest.TestCase):
                             "compartment": scope, "confirmed": True})["ok"])
         self.assertEqual(len(captured), 1)
         print("Workstation review authorized exactly one byte-matched local CLI payload")
+        irrelevant = call("analyst-review", **{**question, "query": "Where is the Meridian permit number?"},
+                          conversation=abstained["conversation"], report_draft_title="No draft from abstention")
+        outcome = cli(["analyst", "run-reviewed", "--stdin"], {
+            "id": irrelevant["id"], "compartment": scope, "confirmed": True,
+        })["result"]
+        self.assertEqual(outcome["status"], "insufficient-evidence")
+        self.assertEqual(outcome["evidence_assessment"], {"state": "model-abstained", "candidate_count": 1})
+        self.assertEqual(outcome["sources"], [])
+        self.assertTrue(outcome["performance"]["provider_contacted"])
+        self.assertNotIn("report_draft", outcome)
+        saved = call("conversation-read", compartment=scope, id=outcome["conversation"])["turns"][-1]
+        self.assertIn("The local model selected none of the reviewed excerpts.", saved["body"])
+        self.assertEqual(saved["model_receipt"]["evidence_assessment"], outcome["evidence_assessment"])
+        self.assertEqual(captured[-1], ("/api/chat", irrelevant["payload"].encode()))
+        self.assertEqual(len(captured), 2)
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_reviews_and_discards_analyst_payload(self):

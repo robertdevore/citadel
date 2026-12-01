@@ -740,11 +740,19 @@ func run_approved_model(session, compartment, proposal, draft, id, ticket, state
             return {"status": "canceled", "sources": []}
         }
         let usage := get_default(job["result"], "usage", {})
+        let count := len(proposal["sources"])
+        let selected := job["result"]["sources"]
+        mut outcome := "model-selected-candidates"
+        if len(selected) == 0 {
+            outcome = "model-abstained"
+            if count == 0 { outcome = "no-public-candidates" }
+        }
+        let assessment := {"state": outcome, "candidate_count": count}
         let performance := {"approval_id": id, "model": draft["model"], "timestamp_ms": current_timestamp(),
-            "status": job["result"]["status"], "elapsed_ms": elapsed, "provider_contacted": len(proposal["sources"]) > 0,
+            "status": job["result"]["status"], "elapsed_ms": elapsed, "provider_contacted": count > 0,
             "usage": usage}
         let result := {"method": job["result"]["method"], "status": job["result"]["status"],
-            "sources": job["result"]["sources"], "performance": performance}
+            "sources": selected, "performance": performance, "evidence_assessment": assessment}
         mut generated := []
         mut receipt := result
         if draft["conversation"] != "" {
@@ -759,7 +767,8 @@ func run_approved_model(session, compartment, proposal, draft, id, ticket, state
             let record := intelligence_record(compartment, {"kind": "note", "title": draft["title"],
                 "classification": 0, "refs": refs, "body": join(excerpts, "\n\n"),
                 "details": {"method": result["method"], "approval_id": id, "question": draft["question"],
-                    "model": draft["model"], "approved_payload_sha256": proposal["sha256"]}})
+                    "model": draft["model"], "approved_payload_sha256": proposal["sha256"],
+                    "evidence_assessment": assessment}})
             generated = push(generated, merge(record, {"information_origin": "analyst-report-draft"}))
             receipt = merge(receipt, {"report_draft": record["id"]})
         }
