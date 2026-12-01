@@ -50,7 +50,7 @@ int collect_pdf_pages(const unsigned char *data, size_t length, FILE *output) {
     }
 }
 
-static CGImageRef draw_pdf_page(CGPDFPageRef page, size_t max_edge) {
+CGImageRef draw_pdf_page(CGPDFPageRef page, size_t max_edge) {
     CGRect box = CGPDFPageGetBoxRect(page, kCGPDFCropBox);
     if (!isfinite(box.origin.x) || !isfinite(box.origin.y) || !isfinite(box.size.width) ||
         !isfinite(box.size.height) || fabs(box.origin.x) > 1e7 || fabs(box.origin.y) > 1e7 ||

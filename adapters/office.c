@@ -5,13 +5,12 @@
 
 #include <archive.h>
 #include <archive_entry.h>
-#include <sandbox.h>
 #include <signal.h>
 #include <sodium.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/resource.h>
 #include <unistd.h>
+#include <limits.h>
 
 #define ARCHIVE_LIMIT (16U * 1024U * 1024U)
 #define MEMBER_LIMIT (128U * 1024U)
@@ -122,18 +121,8 @@ static int collect(const char *format, const unsigned char *data, size_t length,
     return ok && emitted > 0 && fflush(output) == 0;
 }
 
-static int sandbox_worker(void) {
-    const struct rlimit cpu = {2, 3};
-    char *error = NULL;
-    if (setrlimit(RLIMIT_CPU, &cpu) != 0) return 0;
-    // This helper performs pure computation. Fail closed if the local
-    // macOS worker profile is unavailable.
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    int status = sandbox_init(kSBXProfilePureComputation, SANDBOX_NAMED, &error);
-    if (error != NULL) sandbox_free_error(error);
-#pragma clang diagnostic pop
-    return status == 0;
+static int is_ocr(const char *format) {
+    return equal(format, "ocr-pdf") || equal(format, "ocr-png") || equal(format, "ocr-jpg");
 }
 
 static size_t raster_number(const char *format) {
@@ -147,21 +136,24 @@ static size_t raster_number(const char *format) {
 
 static int supported(const char *format) {
     return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
-        raster_number(format) != 0;
+        raster_number(format) != 0 || is_ocr(format);
 }
 
 static int matches_format(const char *format, const unsigned char *data, size_t length) {
-    if (equal(format, "pdf") || raster_number(format) != 0) return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
+    if (equal(format, "pdf") || equal(format, "ocr-pdf") || raster_number(format) != 0)
+        return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
+    if (equal(format, "ocr-png")) return length >= 8 && memcmp(data, "\x89PNG\r\n\x1a\n", 8) == 0;
+    if (equal(format, "ocr-jpg")) return length >= 3 && memcmp(data, "\xff\xd8\xff", 3) == 0;
     return length >= 4 && memcmp(data, "PK\003\004", 4) == 0;
 }
 
 int document_worker_main(const char *format) {
-    if (!supported(format)) return 2;
+    if (!supported(format) || is_ocr(format)) return 2;
     signal(SIGALRM, SIG_DFL);
     alarm(7);
     // Load only the system framework before isolation. Input is read after sandboxing.
     if (equal(format, "pdf") && !load_pdf_processor()) return 2;
-    if (!sandbox_worker()) return 2;
+    if (!sandbox_document_worker()) return 2;
     unsigned char *archive = malloc(ARCHIVE_LIMIT + 1);
     if (archive == NULL) return 2;
     size_t size = fread(archive, 1, ARCHIVE_LIMIT + 1, stdin);
@@ -177,11 +169,33 @@ int document_worker_main(const char *format) {
     return ok ? 0 : 1;
 }
 
+static int ocr_worker_path(const char *program, char worker[PATH_MAX]) {
+    if (program[0] != '/') return 0;
+    const char *slash = strrchr(program, '/');
+    if (slash - program >= PATH_MAX) return 0;
+    int size = snprintf(worker, PATH_MAX, "%.*s/citadel-ocr-worker", (int)(slash - program), program);
+    return size >= 0 && size < PATH_MAX;
+}
+
+int document_ocr_available(const char *program) {
+    char worker[PATH_MAX];
+    return ocr_worker_path(program, worker) && access(worker, X_OK) == 0;
+}
+
 static int collect_isolated(const char *program, const char *format,
                            const unsigned char *data, size_t length, char *output, size_t *used) {
+    char worker[PATH_MAX];
     char *const argv[] = {(char *)program, "--document-worker", (char *)format, NULL};
+    char *const ocr_argv[] = {worker, (char *)format, NULL};
     char *const environment[] = {NULL};
-    const struct job_spec job = {program, argv, environment, 9000, 256U * 1024U * 1024U, NULL, NULL};
+    char *const ocr_environment[] = {"OMP_THREAD_LIMIT=1", NULL};
+    struct job_spec job = {program, argv, environment, 9000, 256U * 1024U * 1024U, NULL, NULL};
+    if (is_ocr(format)) {
+        if (!ocr_worker_path(program, worker)) return 0;
+        job.program = worker;
+        job.argv = ocr_argv;
+        job.environment = ocr_environment;
+    }
     if (run_job(&job, data, length, (unsigned char *)output, REPLY_LIMIT, used) != JOB_OK) return 0;
     const char *alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=,;";
     for (size_t i = 0; i < *used; ++i) {

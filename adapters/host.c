@@ -324,6 +324,10 @@ static int rpc(char *line, FILE *reply) {
     if (remaining != NULL || count == 0) return 0;
     const char *op = fields[0];
     if (count == 1 && strcmp(op, "request") == 0) return request(reply);
+    if (count == 1 && strcmp(op, "ocr-available") == 0) {
+        fputs(document_ocr_available(program_path) ? "OK yes\n" : "OK no\n", reply);
+        return 1;
+    }
     if (count == 1 && strcmp(op, "resource-usage") == 0) return resource_usage(reply);
     if (count == 2 && strcmp(op, "prompt") == 0) return prompt(reply, strcmp(fields[1], "confirm") == 0);
     if (count == 3 && strcmp(op, "derive") == 0) return derive_key(fields[1], fields[2], reply);

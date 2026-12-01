@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+umask 077
+if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+    printf '%s\n' 'Usage: scripts/build-ocr /absolute/path/to/trusted/eng.traineddata' >&2
+    exit 2
+fi
+model=$1
+case "$model" in /*) ;; *) printf '%s\n' 'Use an absolute model path.' >&2; exit 2 ;; esac
+size=$(wc -c < "$model")
+if [ "$size" -le 0 ] || [ "$size" -gt 16777216 ]; then
+    printf '%s\n' 'The English OCR model must be between 1 byte and 16 MiB.' >&2
+    exit 2
+fi
+cd "$(dirname "$0")/.."
+pkg-config --exists 'tesseract >= 5.5' lept libsodium
+mkdir -p .build
+staging=$(mktemp -d .build/ocr.XXXXXXXX)
+trap 'rm -f "$staging/worker"; rmdir "$staging"' EXIT HUP INT TERM
+# pkg-config supplies separate compiler arguments.
+# shellcheck disable=SC2046
+cc -fobjc-arc -std=c11 -D_DARWIN_C_SOURCE -O2 -Wall -Wextra -Werror \
+    -Wl,-headerpad_max_install_names -Xlinker -sectcreate -Xlinker __DATA_CONST -Xlinker __citadel_ocr -Xlinker "$model" \
+    $(pkg-config --cflags tesseract lept libsodium) adapters/ocr.c adapters/document-sandbox.c adapters/crypto.c adapters/pdf.m \
+    $(pkg-config --libs tesseract lept libsodium) -framework Foundation -framework CoreGraphics -framework ImageIO \
+    -o "$staging/worker"
+mv -f "$staging/worker" .build/citadel-ocr-worker
