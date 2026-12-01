@@ -552,5 +552,67 @@
       "route_revocation_verified": true,
       "stdout_and_stderr_sha256": "d975abbc6605a8e1bee3cfbb9d8bc90fda2d1b40a1bfd38abdaa82b5d50bcf0c"
     }
+  },
+  "current_citation_review_full_release": {
+    "date": "2026-12-01",
+    "candidate": "dd7830cb0b60e497514335f400bf3229410c37b0",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime": "kujo 1.10.0",
+    "host_architecture": "x86_64",
+    "macos": "26.6.2",
+    "native_host_sha256": "8782d155715caa7c79f011e1835071956e0f420891964b045b01ead454cbd50c",
+    "fixture_storage": "Temporary HFS Plus RAM volume",
+    "policy": {
+      "stage": "release",
+      "strict_command_policy_enforced": true,
+      "path_allowlist_enforced": true,
+      "sha256": "444ab4e97180fbf8d8c7e9d955a259ac8f4a12e4fadc040f239d9397962106e2"
+    },
+    "execution": {
+      "run_id": "eval-9c10af24-a0f7-42e4-a459-3694ec465f2f",
+      "suite_version": "1.27.0",
+      "definition_sha256": "5b734f1b067436b4c957a1cb0fdc30189477278033639ba7d00703bcbc1a3ccf",
+      "duration_ms": 899361,
+      "total": 37,
+      "passed": 36,
+      "failed": 0,
+      "skipped": 0,
+      "execution_errors": 1,
+      "gate": "inconclusive",
+      "verified_artifacts": 8,
+      "manifest_sha256": "af97a64e255244d85b88a58f2c55c1a1a8d324fd3593b181f91daf285037bc50",
+      "citation_review_browser_marker_verified": true,
+      "incomplete_case": {
+        "name": "Reviewed Analyst worker honors the HTTP timeout for a slow local provider",
+        "outcome": "timed_out",
+        "message": "Command execution failed: Command timed out after 55000ms and was terminated"
+      }
+    },
+    "slow_provider_recheck": {
+      "case": "Reviewed Analyst worker honors the HTTP timeout for a slow local provider",
+      "initial_recheck_run_id": "eval-4165f9a7-1b5f-4940-a465-608327e10a5b",
+      "initial_recheck_outcome": "timed_out",
+      "original_eval_deadline_seconds": 55,
+      "direct_fixture_seconds": 70.134,
+      "direct_log_sha256": "72409006806ba9b25a7930792810b90172f2831cd1ffdc775d3fb22e5241ae89",
+      "revised_eval_deadline_seconds": 100,
+      "recheck_candidate": "e74c4ee0ee6a135f297c1168eae7fe2c9f14b9ce",
+      "run_id": "eval-ddb25800-e227-4a5a-901c-6dbec548564e",
+      "duration_ms": 71512,
+      "passed": 1,
+      "unselected_cases": 36,
+      "verified_artifacts": 8,
+      "manifest_sha256": "3e7e3586477cf56841dcd230b513265cc4d15f7942a13644066e2ce0e98c6851"
+    },
+    "distinct_cases_passing_across_initial_and_recheck": 37,
+    "relay_tls": {
+      "configured": true,
+      "fixture_passed": true,
+      "gateway": "Caddy 2.11.9",
+      "asset_sha256": "22af256a2cc45606f6bfa8786cd89130529331319665926f4e972234a658fb30",
+      "scope": "Loopback test gateway"
+    },
+    "raw_receipts_archive_sha256": "ff061a027397de4cd8141bc9954cba2a05af2c2d1feb95dd3904e5ecaeb378e3",
+    "raw_rechecks_archive_sha256": "5480a7c5cec53f8e13fedd08267048b23c7ca214e2781a15ad95eba6ee2aa797"
   }
 }
