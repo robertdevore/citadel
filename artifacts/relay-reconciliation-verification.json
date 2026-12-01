@@ -1,0 +1,45 @@
+{
+  "schema": "citadel-relay-reconciliation-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "runtime_commit": "8ae821f5061a9dec706ecc7b123002b2cbd715c2",
+  "fixture_commit": "e0a0ef8845ae9669541bee65fd69ffdbb4c399b7",
+  "fixture": {
+    "command": "python3 tests/relay_transfer.py",
+    "source_elapsed_seconds": 28.855,
+    "packaged_elapsed_seconds": 29.708,
+    "verified": [
+      "Named CLI review and apply ran while both synthetic vaults were offline. A read-only member and non-sibling selection were denied.",
+      "The preview inherited references and the higher classification. Changed text, missing confirmation and a repeated apply were denied.",
+      "Inspectable information revision metadata and the version graph retained both edges.",
+      "A later sealed Relay batch imported the reconciled revision, preserving its body, classification and both edges remapped to existing local replicas.",
+      "Existing one-parent manifests, reviewed delivery, repeat acknowledgements and original verification still passed."
+    ]
+  },
+  "release_eval": {
+    "run_id": "eval-649feae3-daad-4bc1-a0f6-2e1b27dd99a4",
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "a04792999d5aaab52fea7e18e7eb1b50dad32e178af19528b30e8e973a308f0b",
+    "fixture_temp_storage": "An isolated APFS RAM volume held the packaged app and synthetic fixtures due to low free space on the development volume."
+  },
+  "desktop": {
+    "manifest_files_verified": 71,
+    "webview_started": true,
+    "listener_closed": true
+  },
+  "vm_fixtures": {
+    "passed": 5,
+    "failed": 0
+  },
+  "strict_spec": {
+    "passed": 2,
+    "failed": 0
+  },
+  "limits": [
+    "Editable sibling heads in one bound local compartment. Arbitrary divergent lineage, document reconciliation, cross-writer identity matching, and deletion versus edit remain open.",
+    "Source and packaged tests used independent vaults on one Intel host. Network deployment and independent security review remain release gates."
+  ]
+}
