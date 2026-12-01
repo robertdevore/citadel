@@ -2044,7 +2044,7 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_label("Report title", exact=True).fill("Weekly browser schedule")
             page.get_by_label("Repeat interval").select_option(label="Weekly")
             page.get_by_role("button", name="Authorize schedule").click()
-            expect(page.get_by_role("status")).to_have_text("Report schedule authorized.")
+            expect(page.locator("#announcement")).to_have_text("Report schedule authorized.")
             page.locator('nav button[data-view="automation"]').click()
             expect(page.get_by_text("Weekly browser schedule", exact=True)).to_be_visible()
             page.set_viewport_size({"width": 390, "height": 844})
