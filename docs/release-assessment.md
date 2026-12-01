@@ -159,7 +159,7 @@ The earlier link-based export could leave two names for the same plaintext after
 | Domain, schema, classification, search, and intelligence | VM fixtures exercise classification and expiry, catalog validation, indexing parity and integrity, Analyst source selection, and research revisions. CLI fixtures check typed records, claim conflict and source reuse, scope, lineage, graph, timeline, reports, and retention. [VM fixtures](../tests/policy_test.kujo), [CLI integration](../tests/integration.py) | Extraction quality, entity disambiguation, and model-dependent retrieval require broader evaluation datasets. |
 | Cryptographic binding and lifecycle | The native test exercises the published Ed25519 known answer through Citadel's checkpoint adapter and rejects a changed message, signature-key mismatch, wrong evidence context, wrong encryption key, and changed ciphertext. Identical inputs produced distinct stream headers. CLI tests exercise recovery credentials, key rotation and retirement, rollback anchors, Courier signatures, corrupt data, and backup restoration. [RFC 8032 Test 2](https://www.rfc-editor.org/rfc/rfc8032.html#section-7.1), [native fixture](../tests/native_crypto.c), [rotation evidence](../artifacts/rotation-verification.json) | Independent format, nonce lifecycle, and key-management review remain release gates. |
 | Isolation and Firewall | Synthetic tests verify cross-scope rejection at retrieval, browser previews, reports, workflows, CLI, API, and exports. They exercise consent bound to payload, destination, timing, policy changes, scoped model data, and safe research networking. The privacy probe checks disk canaries and the Lens runner scans generated text artifacts for its synthetic credentials. [Local API](../artifacts/local-api-verification.json), [privacy evidence](../artifacts/security-privacy-verification.json) | Cross-platform caches, broader adversarial inputs and independent isolation review remain open. |
-| Document ingestion | Synthetic fixtures exercise supported text, raster and Office paths, size and archive bounds, malformed and inert content, and guarded external references. [Office and file tests](../artifacts/document-verification.json), [examination evidence](../artifacts/document-examination-verification.json) | Parser crash and interrupted-processing coverage across every supported reader, OCR, and practical PDF extraction remain incomplete. |
+| Document ingestion | Synthetic fixtures exercise supported text, raster, Office and PDF paths, size and archive bounds, malformed and inert content, and guarded external references. [Office and file tests](../artifacts/document-verification.json), [examination evidence](../artifacts/document-examination-verification.json) | Broader parser crash coverage, unsupported PDF fonts, OCR, and visual PDF rendering remain open. |
 | Durability and resources | Recovery fixtures exercise interrupted staging, verified restart paths, concurrent operations and failure preservation. The 16 MiB disposable disk test rejects an import when less storage is available than the input, then verifies prior data and successfully retries. The listener benchmark checks a ten-minute operating window. [Recovery evidence](../artifacts/recovery-verification.json), [resource evidence](../artifacts/graph-stream-listener-performance.json), [disk-pressure check](../scripts/verify-disk-pressure.py) | Storage power-loss behavior, further interruption boundaries, sustained memory pressure, and production soak coverage remain open. |
 | Interfaces and accessibility | Real Chromium covers scoped navigation, lock cleanup, import and search, dossiers, graph and timeline, preview, preferences, approvals and diagnostics. Lens adds automated desktop and mobile checks. [Workstation fixtures](../tests/workstation.py), [observability verification](../scripts/verify-observability.py) | Broader accessibility and assistive technology testing and full UI coverage of mission and Analyst workflows remain open. |
 
@@ -171,7 +171,7 @@ The axe-core scan uses desktop and 320-pixel viewports on four synthetic states.
 
 ## Deterministic evaluation gate
 
-Build Citadel and install Python Playwright and Chrome before running the eleven-case release-stage suite with Kujo Eval 2.0.0. From the Citadel root, supply the Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+Build Citadel and install Python Playwright and Chrome before running the twelve-case release-stage suite with Kujo Eval 2.0.0. From the Citadel root, supply the Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 ```sh
 eval_entry=/absolute/path/to/eval/main.kujo
@@ -180,6 +180,10 @@ kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/ci
 ```
 
 The release overlay admits only the checked-in fixture commands and named project paths. The worker and keyboard cases require observed completion markers, so skipped fixtures fail their cases. The suite runs without a live model. The annotated fixture measures text and candidate extraction, scoped retrieval, citations, and report grounding. Live Ollama scores are recorded separately. [Eval suite](../evals/intelligence.json), [intelligence evaluation](intelligence-evaluation.md)
+
+## PDF text extraction
+
+The macOS worker extracts bounded text from eligible PDFs and ties search hits to original page numbers. Synthetic checks preserved the encrypted original on malformed, oversized, and over-page-limit inputs, verified blank page handling, and observed no connection to a loopback URI embedded in a PDF action. The packaged application also extracted a synthetic PDF via its selected-file operation. A Base-14 Helvetica fixture returned text with declared font metrics and no text when those metrics were removed. Broader font compatibility, OCR, and PDF rendering remain open. [PDF verification](../artifacts/pdf-extraction-verification.json)
 
 ## macOS desktop development gate
 
@@ -190,7 +194,7 @@ The AppKit and WebKit bundle contains the pinned runtime, relocated native depen
 - Independently review format details, key management, API/session boundary, file-export crash residue, backup behavior, dependency integrity, and model egress. Establish automated custody of external checkpoint state or explicitly operationalize manual custody.
 - Add platform credential stores, hardware-backed keys, independently governed checkpoint and Courier identity rollover, encrypted device synchronization, and migration tooling for future schemas.
 - Verify larger corpora and workload isolation. Add bounded workers, background task cancellation and quota management, corpus-specific semantic retrieval, and scheduled workflows with explicit credential custody.
-- Extend sandboxed parsing beyond Office, add OCR and redaction, and build a policy-mediated network gateway before enabling any authorized remote transport.
+- Extend sandboxed parsing to more formats and add OCR and redaction, and build a policy-mediated network gateway before enabling any authorized remote transport.
 - Expand historical/event uncertainty, source independence, workflow lifecycle, intelligence evaluation quality, and visualization performance and accessibility measurements.
 - Test Apple Silicon, Linux, and Windows packages before making compatibility claims. The current workstation is delivered in a local browser. Native installer, Code Signing, Gatekeeper verification and offline distribution bundles remain open.
 

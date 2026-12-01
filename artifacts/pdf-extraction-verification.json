@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-30",
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "processor": "pdfkit-text/v1",
+  "observed": [
+    "Authenticated original digest and numbered page spans",
+    "Blank, malformed, oversized and 65-page document handling",
+    "No connection to a synthetic loopback URI embedded in a PDF action",
+    "Office regression and native document profile checks",
+    "Packaged selected-file extraction"
+  ],
+  "page_boundary": {
+    "accepted_pages": 64,
+    "fixture_bytes": 18600,
+    "worker_wall_seconds": 0.18
+  },
+  "font_observations": [
+    {
+      "variant": "declared_font_metrics",
+      "returned_text": true
+    },
+    {
+      "variant": "unembedded_base14_without_metrics",
+      "returned_text": false
+    }
+  ],
+  "initial_release_eval": {
+    "run_id": "eval-411747f2-b4f9-42c7-9782-e99e9c1f17d8",
+    "passed": 10,
+    "total": 12,
+    "timeouts": [
+      "Annotated intelligence quality and scope",
+      "Process death at catalog, snapshot and original-export publication boundaries"
+    ],
+    "verified_artifacts": 8
+  },
+  "initial_desktop_eval": {
+    "run_id": "eval-827c1176-ee6f-4bcd-94d3-8189db6690ab",
+    "passed": 1,
+    "verified_artifacts": 8
+  },
+  "focused_pdf_after_lazy_load": "passed",
+  "open": [
+    "Font compatibility",
+    "OCR",
+    "PDF raster previews",
+    "Broader parser corpus"
+  ]
+}
