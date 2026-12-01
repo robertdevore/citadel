@@ -1,0 +1,74 @@
+{
+  "schema": "citadel-courier-workstation-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "candidate_commit": "97aab21eaf88d6df8bbdbf8f4bb1cf4dbf7d2939",
+  "initial_release_eval": {
+    "run_id": "eval-b6709007-c96e-44ce-bc4a-11d0aeec08f0",
+    "suite_version": "1.26.0",
+    "duration_ms": 801931,
+    "passed": 28,
+    "failed": 7,
+    "skipped": 0,
+    "execution_errors": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "29e4e0f8b1cc5682acfbcc33d07a3ab728e8c2021e23779b3f68bc93b492ecba"
+  },
+  "same_commit_browser_rechecks": [
+    {
+      "run_id": "eval-f965b313-0b72-4751-a888-7c07b9e2b6ca",
+      "suite_version": "1.26.0",
+      "duration_ms": 76420,
+      "passed": 2,
+      "failed": 5,
+      "skipped": 28,
+      "execution_errors": 0,
+      "verified_artifacts": 8,
+      "manifest_sha256": "1861bf789f25d9f6ef87e7f73823805ec42eb0047d56e309545675d0f0013ff8"
+    },
+    {
+      "run_id": "eval-a62f1076-07d1-4c40-ba73-7b4e9de7a9a9",
+      "suite_version": "1.26.0",
+      "duration_ms": 491434,
+      "passed": 0,
+      "failed": 5,
+      "skipped": 28,
+      "execution_errors": 2,
+      "verified_artifacts": 8,
+      "manifest_sha256": "6c3387d0106522a007ede58a86dddcb44f63380ae399c09d2fb3a9d64b414169"
+    }
+  ],
+  "browser_launch_diagnosis": {
+    "observed": "A reproduced Chromium launch failed with ENOSPC and could not create its process socket directory.",
+    "recheck_environment": "TMPDIR and MAC_CHROMIUM_TMPDIR pointed to private directories on the test RAM volume. Process socket creation recovered. Browser timeouts persisted.",
+    "chromium_source": "https://chromium.googlesource.com/chromium/src/+/HEAD/base/files/file_util_apple.mm"
+  },
+  "runtime_checks": [
+    "Scoped candidate listing, dependency inclusion, restricted record exclusion and discarded approval denial.",
+    "CLI redaction, original exclusion for a replacement, target classification and replay rejection.",
+    "CLI pinned recipient encryption across two vaults, mismatched signer denial, and verification of the exact recipient original.",
+    "The packaged WebKit smoke verifies the Courier script loads and the native shell's user-agent marker is present."
+  ],
+  "packaged_desktop": {
+    "architecture": "x86_64",
+    "manifest_files_verified": 75,
+    "manifest_sha256": "02120efaebbf41bc66eacab4f34b67029f35c955526b25bf20eafd070ee9f3a4",
+    "webview_loaded": true,
+    "listener_port_closed": true
+  },
+  "remaining": [
+    "Native Save As, larger streaming packages and independent cryptographic review remain open."
+  ],
+  "distinct_release_cases_passed_across_runs": 30,
+  "pending_release_cases": [
+    "Chromium edits the current mission and opens immutable task history",
+    "Chromium manages a saved conversation from its subject document",
+    "Chromium reviews, downloads and imports a scoped Courier passphrase bundle",
+    "Chromium verifies a pinned Courier sender and recipient original",
+    "Workstation displays and discards exact Public Analyst context"
+  ],
+  "extended_direct_browser_checks": {
+    "assertion_timeout_ms": 20000,
+    "passed_scenarios": []
+  }
+}
