@@ -13,3 +13,18 @@ Citadel is a synthetic-data development milestone on Intel macOS. Development bu
 | Native dependencies and notices | The Intel build verifies pinned source archive checksums before extraction. The packager checks relocated library versions and binds supplied notice files to exact source binary hashes. The checkout OCR fixture traces the libraries actually loaded. [Dependency evidence](../artifacts/native-dependency-upgrade-verification.json), [notice evidence](../artifacts/dependency-notices-verification.json), [OCR loader evidence](../artifacts/checkout-ocr-dependency-verification.json) | Independent review of static dependencies, signing, notarization, and redistribution remains open. |
 
 Production signoff requires independent cryptography, application security, storage and recovery, and model quality reviews. Record the exact supported target and verification evidence before updating maturity. [Formal gates](release-gates.md), [threat model](threat-model.md), [privacy audit](privacy-audit.md), [intelligence evaluation](intelligence-evaluation.md)
+
+## Reproduce the Intel Kujo dependency inventory
+
+Use the source tag for the packaged Kujo executable and a local checkout of the RustSec database. Record the executable SHA-256, source commit, lockfile SHA-256, and advisory database commit. From the Kujo source directory, use the release's default features and the build target declared in the verification receipt. [Kujo release](https://github.com/kujolang/kujo/releases/tag/v1.10.0), [RustSec database](https://github.com/RustSec/advisory-db), [Intel audit receipt](../artifacts/kujo-runtime-dependency-verification.json)
+
+```sh
+target=x86_64-apple-darwin
+cargo tree --offline --locked --target "$target" --edges normal,build --prefix none --format '{p}'
+cargo tree --offline --locked --target "$target" --edges normal,no-proc-macro --prefix none --format '{p}'
+cargo metadata --offline --locked --format-version 1 --filter-platform "$target"
+cargo audit --no-fetch --db /absolute/path/to/advisory-db \
+  --target-arch x86_64 --target-os macos --file Cargo.lock --json
+```
+
+Join the two trees to metadata by package name and version. Use the normal tree for the runtime dependency scope. Use the combined tree to identify additional build and procedural-macro inputs. Record which audit matches appear in the target's normal tree. Treat declared licenses as source inventory for the independent redistribution review. [Measured inventory](../artifacts/kujo-runtime-dependencies-intel.csv)

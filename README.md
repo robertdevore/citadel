@@ -2,7 +2,7 @@
 
 **Intelligence without exposure.** A Kujo-powered, local-first research workstation whose vaults, records, evidence, and analysis remain under the operator’s control.
 
-This is a **development milestone for synthetic data**. See the [release assessment](docs/release-assessment.md) for verified behavior and remaining gates.
+This is a **development milestone for synthetic data**. The release assessment records verified behavior and open gates. The changelog records the features available in the current build. [Release assessment](docs/release-assessment.md), [changelog](CHANGELOG.md)
 
 ## Run on the verified Intel Mac
 
