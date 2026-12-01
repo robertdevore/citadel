@@ -1,0 +1,45 @@
+{
+  "name": "citadel-batch-document-intake",
+  "version": "1.0.0",
+  "description": "Verify bounded local and authenticated browser batch intake.",
+  "policy_profile": "release-gate",
+  "require_command_policy": true,
+  "allowed_commands": ["python3"],
+  "allowed_command_patterns": [
+    "python3 tests/integration.py CitadelTests.test_local_batch_import_checks_paths_and_commits_once",
+    "python3 tests/workstation.py WorkstationTests.test_browser_imports_multiple_files_and_a_folder"
+  ],
+  "command_pattern_match_mode": "token",
+  "allowed_paths": ["./tests", "./src", "./.build", "./.state"],
+  "path_policy_mode": "allowlist-required",
+  "artifact_checksums": true,
+  "policy_stage_overlays": {
+    "release": {
+      "allowed_commands": ["python3"],
+      "allowed_command_patterns": [
+        "python3 tests/integration.py CitadelTests.test_local_batch_import_checks_paths_and_commits_once",
+        "python3 tests/workstation.py WorkstationTests.test_browser_imports_multiple_files_and_a_folder"
+      ],
+      "command_pattern_match_mode": "token",
+      "allowed_paths": ["./tests", "./src", "./.build", "./.state"],
+      "path_policy_mode": "allowlist-required"
+    }
+  },
+  "tests": [
+    {
+      "name": "Local batch keeps paths confined and leaves no partial records on failure",
+      "check": "command_succeeds",
+      "params": {"command": "python3 tests/integration.py CitadelTests.test_local_batch_import_checks_paths_and_commits_once"},
+      "timeout_seconds": 100
+    },
+    {
+      "name": "Chromium imports file lists, folders and dropped files in one selected compartment",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_imports_multiple_files_and_a_folder",
+        "expected": "Chromium verified multiple files, folder selection, and batch drag and drop"
+      },
+      "timeout_seconds": 100
+    }
+  ]
+}

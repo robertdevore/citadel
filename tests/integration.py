@@ -1388,6 +1388,63 @@ class CitadelTests(unittest.TestCase):
         preview = self.call("document-redaction-preview", id=record["id"], literals=["aa", "abcd", "bcde"])
         self.assertEqual(preview["text"], "keep [REDACTED] over [REDACTED] retain")
 
+    def test_local_batch_import_checks_paths_and_commits_once(self):
+        source = self.location.resolve() / "batch-inputs"
+        nested = source / "nested"
+        nested.mkdir(parents=True)
+        first, second = source / "record.txt", nested / "copy.txt"
+        text = "Meridian batch source phrase"
+        first.write_text(text)
+        second.write_text(text)
+        batch = self.call("import-directory", source=str(source), classification=0)
+        self.assertEqual(batch["original_bytes"], 2 * len(text))
+        one, two = batch["records"]
+        self.assertEqual([entry["details"]["intake"]["relative_path"] for entry in (one, two)],
+                         ["nested/copy.txt", "record.txt"])
+        self.assertEqual(two["details"]["same_digest"], [one["id"]])
+        self.assertEqual(two["classification"], 1)
+        self.assertEqual(self.call("inspect", id=one["id"], include_model=True)["model"]["provenance"]["intake"],
+                         {"batch_id": batch["batch_id"], "relative_path": "nested/copy.txt"})
+        self.assertEqual({hit["id"] for hit in self.call("search", query="Meridian batch")["hits"]}, {one["id"], two["id"]})
+        self.assertEqual(self.call("search", query="Meridian batch", compartment=self.other)["hits"], [])
+        events = self.call("activity-feed")["events"]
+        self.assertEqual([(event["action"], event["subject"]) for event in events if event["action"] == "document.import-batch"],
+                         [("document.import-batch", batch["batch_id"])])
+
+        objects = self.home / self.vault / "objects"
+        published = set(objects.iterdir())
+        self.call("import-files", files=[str(first), str(source / "missing.txt")], success=False)
+        self.assertEqual(set(objects.iterdir()), published)
+        self.assertEqual(self.call("records")["total"], 2)
+        link = source / "link.txt"
+        link.symlink_to(second)
+        self.call("import-directory", source=str(source), success=False)
+        self.call("import-files", files=[str(first), str(link)], success=False)
+        link.unlink()
+        alias = self.location.resolve() / "alias"
+        alias.symlink_to(nested, target_is_directory=True)
+        self.call("import-files", files=[str(alias / "copy.txt")], success=False)
+        fifo = source / "non-regular"
+        os.mkfifo(fifo)
+        self.call("import-directory", source=str(source), success=False)
+        fifo.unlink()
+        self.call("import-files", files=[str(first)] * 17, success=False)
+        self.assertEqual(set(objects.iterdir()), published)
+
+        self.call("storage-quota", limits={"original_bytes": 3 * len(text)}, confirmed=True)
+        self.call("import-files", files=[str(first), str(second)], success=False)
+        self.assertEqual(set(objects.iterdir()), published)
+        self.assertEqual(self.call("storage-validate")["unreferenced_ciphertext"], [])
+        self.call("storage-quota", limits={}, confirmed=True)
+        proc = subprocess.run([REPO / "citadel", "--json", "import", "files", "--stdin"], text=True, capture_output=True,
+                              input=json.dumps({"vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD,
+                                                "files": [str(first), str(second)]}) + "\n", timeout=60,
+                              env={**os.environ, "CITADEL_HOME": str(self.home)})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        imported = json.loads(proc.stdout)["result"]
+        self.assertEqual(len(imported["records"]), 2)
+        self.assertEqual(self.call("storage-validate")["objects_verified"], 4)
+
     def test_authorization_and_courier(self):
         record = self.document()
         dest = "local-stdout"

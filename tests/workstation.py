@@ -1351,6 +1351,71 @@ class WorkstationTests(unittest.TestCase):
         print("Chromium verified PDF region selection and masked artifact review")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_imports_multiple_files_and_a_folder(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic batch browser passphrase"}
+
+        def call(operation, expected=200, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, expected, body)
+            return json.loads(body).get("result")
+
+        access["vault"] = call("vault-create", name="Batch browser archive")["vault"]
+        scope = call("compartment-create", name="Selected sources", classification=1)["id"]
+        call("import-directory", expected=403, compartment=scope, source="/tmp")
+        call("import-selected-files", expected=400, compartment=scope, files=[
+            {"filename": "bad.txt", "relative_path": "../bad.txt", "source": "YQ=="}])
+        call("import-selected-files", expected=400, compartment=scope, files=[
+            {"filename": "valid-first.txt", "source": "YQ=="}, {"filename": "malformed-second.txt", "source": "!"}])
+        self.assertEqual(call("records", compartment=scope)["total"], 0)
+        folder_root = tempfile.TemporaryDirectory(prefix="citadel-browser-source-")
+        self.addCleanup(folder_root.cleanup)
+        folder = Path(folder_root.name) / "Fictional folder"
+        (folder / "nested").mkdir(parents=True)
+        (folder / "folder-root.txt").write_text("Folder root content")
+        (folder / "nested" / "folder-child.txt").write_text("Folder child content")
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            add = page.get_by_role("button", name="Import file", exact=True)
+            save = page.locator("#editor").get_by_role("button", name="Save", exact=True)
+            add.click()
+            page.locator("#document-file").set_input_files([
+                {"name": "picked-one.txt", "mimeType": "text/plain", "buffer": b"First selected document"},
+                {"name": "picked-two.txt", "mimeType": "text/plain", "buffer": b"Second selected document"}])
+            save.click()
+            expect(page.get_by_text("Imported 2 documents.", exact=True).first).to_be_visible()
+            add.click()
+            page.locator("#document-directory").set_input_files(folder)
+            save.click()
+            expect(page.get_by_role("button", name="folder-child.txt", exact=True)).to_be_visible()
+            add.click()
+            page.locator("#editor-file").evaluate("""target => {
+                const files = new DataTransfer();
+                files.items.add(new File(['First dropped document'], 'dropped-one.txt'));
+                files.items.add(new File(['Second dropped document'], 'dropped-two.txt'));
+                target.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: files}));
+            }""")
+            save.click()
+            for name in ("picked-one.txt", "picked-two.txt", "folder-root.txt", "folder-child.txt",
+                         "dropped-one.txt", "dropped-two.txt"):
+                expect(page.get_by_role("button", name=name, exact=True)).to_be_visible()
+            page.get_by_role("button", name="folder-child.txt", exact=True).click()
+            inspector = page.locator(".record-view")
+            inspector.get_by_role("button", name="Metadata", exact=True).click()
+            expect(inspector.get_by_text("Fictional folder/nested/folder-child.txt", exact=True)).to_be_visible()
+            browser.close()
+        print("Chromium verified multiple files, folder selection, and batch drag and drop")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):
         from playwright.sync_api import expect, sync_playwright
 
