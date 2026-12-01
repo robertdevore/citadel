@@ -190,6 +190,23 @@ def markup_datasets(resource="http://example.invalid/markup-image"):
             '---\r\n- {station: south, reading: 17}\r\n- "Second survey"\r\n')
     return xml, yaml
 
+
+def source_citation_fixtures(resource="http://example.invalid/source-image"):
+    markdown = "\r\n".join([
+        "---", "project: survey", "# Front-matter comment", "---",
+        "# Meridian café", "First survey needle.", "", "```py", "# Fence heading bait", "```",
+        "<!--", "# Comment heading bait", "-->", "",
+        f'<script src="{resource}">', "# Script heading bait", "</script>", "",
+        "Second survey", "reading summary", "---", "Second survey needle.", "",
+        "### Closing note", f"![Example]({resource})", "Last reading.", "",
+    ])
+    lines = [f"# sample line {number}" for number in range(1, 71)]
+    lines[31] = "# boundary_before"
+    lines[32] = "# boundary_after"
+    lines[38] = '# 🧭 exact source needle = "Café"'
+    code = "".join(line + ("\r\n" if number % 2 == 0 or number in (32, 33) else "\r")
+                   for number, line in enumerate(lines, 1))
+    return markdown, code
 def office_bundle(format_name, members):
     main = {
         "docx": ("word/document.xml", "wordprocessingml.document"),
@@ -2010,6 +2027,58 @@ class CitadelTests(unittest.TestCase):
         kept = self.call("import-file", title="Oversized YAML", source=str(source))
         self.assertEqual(kept["details"]["processing"]["status"], "structured-size-limit")
         self.assertTrue(self.call("evidence-verify", id=kept["id"])["verified"])
+
+    def test_markdown_code_keep_exact_originals_and_cite_sections_and_lines(self):
+        markdown, code = source_citation_fixtures()
+        source = self.location / "survey.md"
+        source.write_bytes(b"\xef\xbb\xbf" + markdown.encode())
+        document = self.call("import-file", title="Survey notes", source=str(source), classification=0)
+        self.assertEqual(document["classification"], 1)
+        self.assertEqual(document["object"]["sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+        inspected = self.call("inspect", id=document["id"])
+        self.assertEqual(inspected["body"], markdown)
+        processing = inspected["details"]["processing"]
+        self.assertEqual(processing["processor"], "markdown-sections/v1")
+        sections = processing["segments"]
+        self.assertEqual([part["part"] for part in sections], [f"Markdown section {i:04}" for i in range(1, 5)])
+        texts = [markdown[part["start"]:part["end"]] for part in sections]
+        self.assertTrue(texts[0].startswith("---\r\nproject: survey"))
+        self.assertTrue(texts[1].startswith("# Meridian café"))
+        self.assertIn("# Fence heading bait", texts[1])
+        self.assertIn("# Comment heading bait", texts[1])
+        self.assertIn("# Script heading bait", texts[1])
+        self.assertTrue(texts[2].startswith("Second survey\r\nreading summary\r\n---"))
+        self.assertTrue(texts[3].startswith("### Closing note"))
+        hit = self.call("search", query="Second survey needle")["hits"][0]
+        self.assertEqual(hit["source"]["part"], "Markdown section 0003")
+        self.assertEqual(hit["source"]["original_sha256"], document["object"]["sha256"])
+        self.assertEqual(self.call("search", query="Second survey needle", compartment=self.other)["hits"], [])
+        self.assertTrue(self.call("evidence-verify", id=document["id"])["verified"])
+
+        file = self.call("import-selected-file", title="Source sample", filename="survey.py",
+                         source=base64.b64encode(code.encode()).decode())
+        self.assertEqual(file["object"]["sha256"], hashlib.sha256(code.encode()).hexdigest())
+        self.assertEqual(self.call("inspect", id=file["id"])["body"], code)
+        processing = file["details"]["processing"]
+        self.assertEqual(processing["processor"], "source-code-lines/v1")
+        self.assertEqual([(part["line_start"], part["line_end"]) for part in processing["segments"]],
+                         [(1, 32), (33, 64), (65, 70)])
+        hit = self.call("search", query="exact source needle", document_type="py")["hits"][0]["source"]
+        self.assertEqual((hit["line_start"], hit["line_end"]), (39, 39))
+        self.assertEqual(hit["part"], "Source lines 000033-000064")
+        self.assertEqual(hit["original_sha256"], file["object"]["sha256"])
+        hit = self.call("search", query="boundary_before\r\n# boundary_after")["hits"][0]["source"]
+        self.assertEqual((hit["line_start"], hit["line_end"]), (32, 33))
+        self.assertNotIn("part", hit)
+        self.assertTrue(self.call("evidence-verify", id=file["id"])["verified"])
+
+        mk = self.call("import-selected-file", title="Build rules", filename="Makefile",
+                       source=base64.b64encode(b"all:\n\t@echo synthetic\n").decode())
+        self.assertEqual(mk["details"]["document_type"], "makefile")
+        self.assertEqual(mk["details"]["processing"]["processor"], "source-code-lines/v1")
+        bad = self.call("import-selected-file", title="Preserved bytes", filename="invalid.ts", source="wK8=")
+        self.assertEqual(bad["details"]["processing"]["status"], "structured-rejected")
+        self.assertTrue(self.call("evidence-verify", id=bad["id"])["verified"])
 
     def test_authorization_and_courier(self):
         record = self.document()

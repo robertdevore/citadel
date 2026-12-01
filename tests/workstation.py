@@ -16,7 +16,7 @@ import zlib
 
 from integration import (
     jpeg_scan_pdf, mail_fixture, markup_datasets, movie_fixture, office_bundle, saved_page_archive, saved_page_fixture,
-    structured_fixtures, synthetic_pdf, wave_fixture, word_document, zip_bundle,
+    source_citation_fixtures, structured_fixtures, synthetic_pdf, wave_fixture, word_document, zip_bundle,
 )
 
 REPO = Path(__file__).resolve().parents[1]
@@ -1704,6 +1704,62 @@ class WorkstationTests(unittest.TestCase):
                 self.assertTrue(call("evidence-verify", compartment=scope, id=hits[0]["id"])["verified"])
             browser.close()
         print("Chromium verified inert XML and YAML with source provenance")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_opens_markdown_and_code_search_citations(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "fictional source citations password"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Source citation fixture")["vault"]
+        scope = call("compartment-create", name="Source artifacts", classification=1)["id"]
+        url = "http://127.0.0.1:49827/source-citation-canary"
+        markdown, code = source_citation_fixtures(url)
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            requests = []
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.get_by_role("button", name="Import file", exact=True).click()
+            page.locator("#document-file").set_input_files([
+                {"name": "survey.md", "mimeType": "text/markdown", "buffer": markdown.encode()},
+                {"name": "survey.py", "mimeType": "text/plain", "buffer": code.encode()},
+            ])
+            page.locator("#editor").get_by_role("button", name="Save", exact=True).click()
+            expect(page.get_by_role("button", name="survey.md", exact=True)).to_be_visible(timeout=15000)
+            page.locator("#search-mode").select_option("exact")
+            for query, label, filename, section in (
+                ("Second survey needle", "Markdown section 0003", "survey.md", "Markdown section 0003"),
+                ("exact source needle", "Line 39", "survey.py", "Source lines 000033-000064"),
+            ):
+                page.locator("#query").fill(query)
+                with page.expect_response(lambda response: response.request.method == "POST" and
+                                          response.request.post_data_json.get("operation") == "search") as pending:
+                    page.get_by_role("button", name="Search", exact=True).click()
+                response = pending.value.json()
+                self.assertTrue(response["ok"], response)
+                self.assertEqual(len(response["result"]["hits"]), 1)
+                expect(page.get_by_text(label, exact=True).first).to_be_visible(timeout=15000)
+                page.get_by_role("button", name=filename, exact=True).click()
+                inspection = page.locator(".record-view")
+                expect(inspection.get_by_role("heading", name=section, exact=True)).to_be_visible()
+                region = inspection.get_by_role("region", name="Extracted document text")
+                expect(region.locator("mark")).to_have_text(query)
+                expect(inspection.locator('img[src*="source-citation-canary"], script')).to_have_count(0)
+            self.assertNotIn(url, requests)
+            browser.close()
+        print("Chromium opened original-bound Markdown and source search citations")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):
