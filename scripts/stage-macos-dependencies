@@ -1,0 +1,58 @@
+#!/bin/sh
+# Build the reviewed source archives into a private prefix without network access.
+set -eu
+umask 077
+if [ "$#" -ne 2 ] || [ "$(uname -s)" != Darwin ]; then
+    printf '%s\n' 'Usage on macOS: stage-macos-dependencies ARCHIVE_DIRECTORY NEW_PREFIX' >&2
+    exit 1
+fi
+archives=$(cd "$1" && pwd -P)
+prefix_parent=$(cd "$(dirname "$2")" && pwd -P)
+prefix="$prefix_parent/$(basename "$2")"
+work=$(mktemp -d "${TMPDIR:-/tmp}/citadel-dependencies.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+
+cd "$work"
+cp "$archives/xz-5.8.4.tar.gz" "$archives/libsodium-1.0.22.tar.gz" "$archives/libarchive-3.8.11.tar.xz" .
+shasum -a 256 -c - <<'EOF'
+0014c7886930454fe8bd4228665b51af55eeae560ea135c9c4cd33f55b2591d9  xz-5.8.4.tar.gz
+adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349  libsodium-1.0.22.tar.gz
+a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2  libarchive-3.8.11.tar.xz
+EOF
+
+mkdir "$prefix"
+tar -xf xz-5.8.4.tar.gz
+tar -xf libsodium-1.0.22.tar.gz
+tar -xf libarchive-3.8.11.tar.xz
+
+cmake -S "$work/xz-5.8.4" -B "$work/xz-build" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" \
+    -DCMAKE_INSTALL_NAME_DIR="$prefix/lib" -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF \
+    -DXZ_NLS=OFF -DXZ_TOOL_XZ=OFF -DXZ_TOOL_XZDEC=OFF -DXZ_TOOL_LZMADEC=OFF -DXZ_TOOL_LZMAINFO=OFF
+cmake --build "$work/xz-build" --parallel 4
+cmake --install "$work/xz-build"
+
+mkdir "$work/sodium-build"
+(
+    cd "$work/sodium-build"
+    "$work/libsodium-1.0.22/configure" --prefix="$prefix" --enable-shared --disable-static
+    make -j 4
+    make install
+)
+
+cmake -S "$work/libarchive-3.8.11" -B "$work/archive-build" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" \
+    -DCMAKE_INSTALL_NAME_DIR="$prefix/lib" -DCMAKE_PREFIX_PATH="$prefix" \
+    -DLIBLZMA_LIBRARY="$prefix/lib/liblzma.dylib" -DLIBLZMA_INCLUDE_DIR="$prefix/include" \
+    -DENABLE_TEST=OFF -DENABLE_TAR=OFF -DENABLE_CPIO=OFF -DENABLE_CAT=OFF -DENABLE_UNZIP=OFF \
+    -DENABLE_OPENSSL=OFF -DENABLE_LIBXML2=OFF -DENABLE_PCREPOSIX=OFF -DENABLE_PCRE2POSIX=OFF
+cmake --build "$work/archive-build" --parallel 4
+cmake --install "$work/archive-build"
+
+if ! /usr/bin/otool -L "$prefix/lib/libarchive.dylib" | \
+    awk -v prefix="$prefix/lib/liblzma." 'index($0, "\t" prefix) == 1 { found=1 } END { exit !found }'; then
+    printf '%s\n' 'The staged libarchive does not link the staged liblzma.' >&2
+    exit 1
+fi
+printf '\nDependency prefix: %s\n' "$prefix"

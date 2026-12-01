@@ -107,7 +107,7 @@ def verify_bundle(contents):
     return hashlib.sha256(manifest.read_bytes()).hexdigest(), len(found)
 
 
-def rehearse(candidate, previous, root):
+def rehearse(candidate, previous, root, native_prefix=None):
     runtime = shutil.which("kujo")
     pkg_config = shutil.which("pkg-config")
     if not runtime or not pkg_config:
@@ -120,6 +120,9 @@ def rehearse(candidate, previous, root):
     prior_source = extract(archive(previous), root / "previous-source", previous)
     prior_env = environment(root / "prior-user", tools, root)
     candidate_env = environment(root / "candidate-source-user", tools, root)
+    if native_prefix is not None:
+        for env in (prior_env, candidate_env):
+            env["PKG_CONFIG_PATH"] = str(native_prefix / "lib/pkgconfig")
     assert_network_denied(root, prior_env)
     for source, env in ((prior_source, prior_env), (candidate_source, candidate_env)):
         command([source / "scripts/build"], source, env)
@@ -156,6 +159,8 @@ def rehearse(candidate, previous, root):
     assert verify_bundle(contents) == (manifest_digest, manifest_files)
     runtime_path = Path(runtime).resolve(strict=True)
     denied_roots = ("/usr/local", "/opt/homebrew", str(candidate_source), str(prior_source))
+    if native_prefix is not None:
+        denied_roots += (str(native_prefix),)
     install_profile = NO_NETWORK + "".join(f"(deny file-read* (subpath {json.dumps(path)}))"
                                             for path in denied_roots)
     install_profile += f"(deny file-read* (literal {json.dumps(str(runtime_path))}))"
@@ -166,6 +171,11 @@ def rehearse(candidate, previous, root):
     denied = command([Path(sys.executable).resolve(), "-c", probe, runtime_path], installed_home, installed_env,
                      profile=install_profile)
     assert denied.stdout.strip() in {str(errno.EPERM), str(errno.EACCES)}, denied.stdout
+    if native_prefix is not None:
+        metadata = native_prefix / "lib/pkgconfig/libarchive.pc"
+        probe_result = command([Path(sys.executable).resolve(), "-c", probe, metadata], installed_home,
+                               installed_env, profile=install_profile)
+        assert probe_result.stdout.strip() in {str(errno.EPERM), str(errno.EACCES)}, probe_result.stdout
     bundled_version = command([contents / "Resources/bin/kujo", "--version"], installed_home, installed_env,
                               profile=install_profile).stdout
     assert bundled_version.strip() == "kujo 1.10.0"
@@ -200,6 +210,7 @@ def rehearse(candidate, previous, root):
         "packaged_path": "Clean Install User/Applications/Citadel.app",
         "packaged_cli_uses_bundled_runtime": True,
         "packaged_developer_dependency_roots_denied": list(denied_roots[:2]),
+        "packaged_supplied_native_prefix_denied": native_prefix is not None,
         "restored_originals_verified": 1,
         "existing_restore_destination_rejected": True,
         "restored_ledger_search_and_offline_verified": True,
@@ -215,14 +226,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", default="HEAD")
     parser.add_argument("--previous", required=True)
+    parser.add_argument("--native-prefix", type=Path, help="Use a staged dependency prefix for both source builds.")
     args = parser.parse_args()
     candidate = git("rev-parse", "--verify", "--end-of-options", args.candidate + "^{commit}").decode().strip()
     previous = git("rev-parse", "--verify", "--end-of-options", args.previous + "^{commit}").decode().strip()
     if previous == candidate:
         parser.error("provide two distinct commits")
+    native_prefix = args.native_prefix.resolve() if args.native_prefix else None
+    if native_prefix is not None:
+        for library in ("libarchive", "libsodium"):
+            if not (native_prefix / "lib/pkgconfig" / (library + ".pc")).is_file():
+                parser.error(f"staged native prefix lacks {library} pkg-config metadata")
     try:
         with tempfile.TemporaryDirectory(prefix="citadel-install-") as root:
-            print(json.dumps(rehearse(candidate, previous, Path(root).resolve()), indent=2))
+            print(json.dumps(rehearse(candidate, previous, Path(root).resolve(), native_prefix), indent=2))
     except subprocess.CalledProcessError as error:
         raise SystemExit(f"Offline fixture command failed ({error.returncode}): {error.stderr}") from None
 

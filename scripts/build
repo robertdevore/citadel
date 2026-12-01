@@ -3,7 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 umask 077
 mkdir -p .build
-if ! pkg-config --exists 'libarchive >= 3.8.5'; then
+archive_requirement='libarchive >= 3.8.11'
+if ! pkg-config --exists "$archive_requirement"; then
     for prefix in /usr/local/opt/libarchive /opt/homebrew/opt/libarchive; do
         if [ -f "$prefix/lib/pkgconfig/libarchive.pc" ]; then
             export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
@@ -11,8 +12,12 @@ if ! pkg-config --exists 'libarchive >= 3.8.5'; then
         fi
     done
 fi
-pkg-config --exists 'libarchive >= 3.8.5' || {
-    printf '%s\n' 'libarchive 3.8.5 or newer is required to build the document worker.' >&2
+pkg-config --exists "$archive_requirement" || {
+    printf '%s\n' 'libarchive 3.8.11 or newer is required to build the document worker.' >&2
+    exit 1
+}
+pkg-config --exists 'libsodium >= 1.0.21' || {
+    printf '%s\n' 'libsodium 1.0.21 or newer is required to build the native adapter.' >&2
     exit 1
 }
 pkg-config --exists 'libcurl >= 7.85.0' || {
