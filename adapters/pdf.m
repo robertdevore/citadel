@@ -103,13 +103,13 @@ static int write_png(CGImageRef image, size_t pages, FILE *output) {
     return ok;
 }
 
-static CGImageRef draw_image_thumbnail(CGImageSourceRef source, size_t edge) {
+static CGImageRef draw_image_thumbnail(CGImageSourceRef source, size_t index, size_t edge) {
     NSDictionary *options = @{
         (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
         (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
         (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @(edge)
     };
-    CGImageRef decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
+    CGImageRef decoded = CGImageSourceCreateThumbnailAtIndex(source, index, (__bridge CFDictionaryRef)options);
     if (!decoded) return NULL;
     size_t width = CGImageGetWidth(decoded), height = CGImageGetHeight(decoded);
     CGColorSpaceRef colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -128,18 +128,18 @@ static CGImageRef draw_image_thumbnail(CGImageSourceRef source, size_t edge) {
     return preview;
 }
 
-static int image_preview_allowed(CGImageSourceRef source, NSString *expected) {
+static int image_preview_allowed(CGImageSourceRef source, NSString *expected, size_t index, size_t pages) {
     if (![expected isEqualToString:(__bridge NSString *)CGImageSourceGetType(source)] ||
         CGImageSourceGetStatus(source) != kCGImageStatusComplete ||
-        CGImageSourceGetCount(source) > 128 ||
-        CGImageSourceGetStatusAtIndex(source, 0) != kCGImageStatusComplete) return 0;
-    NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+        pages > IMAGE_PAGE_LIMIT || index >= pages ||
+        CGImageSourceGetStatusAtIndex(source, index) != kCGImageStatusComplete) return 0;
+    NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, index, NULL));
     size_t width = [properties[(__bridge NSString *)kCGImagePropertyPixelWidth] unsignedLongLongValue];
     size_t height = [properties[(__bridge NSString *)kCGImagePropertyPixelHeight] unsignedLongLongValue];
     return width > 0 && width <= 8192 && height > 0 && height <= 8192 && width * height <= 16000000;
 }
 
-int raster_image(const unsigned char *data, size_t length, const char *type, FILE *output) {
+int raster_image(const unsigned char *data, size_t length, const char *type, size_t page, FILE *output) {
     @autoreleasepool {
         NSData *input = [NSData dataWithBytesNoCopy:(void *)data length:length freeWhenDone:NO];
         NSDictionary *options = @{(__bridge NSString *)kCGImageSourceShouldCache: @NO};
@@ -147,12 +147,14 @@ int raster_image(const unsigned char *data, size_t length, const char *type, FIL
                                                               (__bridge CFDictionaryRef)options);
         if (!source) return 0;
         int ok = 0;
-        if (image_preview_allowed(source, [NSString stringWithUTF8String:type])) {
+        size_t pages = CGImageSourceGetCount(source);
+        size_t index = page > 0 ? page - 1 : 0;
+        if (image_preview_allowed(source, [NSString stringWithUTF8String:type], index, pages)) {
             const size_t edges[] = {RASTER_EDGE, RASTER_FALLBACK_EDGE};
-            for (size_t index = 0; index < sizeof(edges) / sizeof(edges[0]); ++index) {
-                CGImageRef preview = draw_image_thumbnail(source, edges[index]);
+            for (size_t attempt = 0; attempt < sizeof(edges) / sizeof(edges[0]); ++attempt) {
+                CGImageRef preview = draw_image_thumbnail(source, index, edges[attempt]);
                 if (!preview) break;
-                ok = write_png(preview, 0, output);
+                ok = write_png(preview, page > 0 ? pages : 0, output);
                 CGImageRelease(preview);
                 if (ok >= 0) break;
             }

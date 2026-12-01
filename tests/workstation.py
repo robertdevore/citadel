@@ -44,6 +44,22 @@ def convert_raster(directory, image_format):
     return converted.read_bytes()
 
 
+def tiff_fixture(pages=((12, 8, 25), (8, 12, 190))):
+    image = bytearray(b"II*\x00\x08\x00\x00\x00")
+    for index, (width, height, shade) in enumerate(pages):
+        pixels = bytes([shade]) * (width * height)
+        entries = [(256, 4, width), (257, 4, height), (258, 3, 8), (259, 3, 1), (262, 3, 1),
+                   (277, 3, 1), (278, 4, height), (279, 4, len(pixels))]
+        strip = len(image) + 2 + (len(entries) + 1) * 12 + 4
+        entries.insert(5, (273, 4, strip))
+        image.extend(struct.pack("<H", len(entries)))
+        for tag, kind, value in entries:
+            image.extend(struct.pack("<HHII", tag, kind, 1, value))
+        image.extend(struct.pack("<I", strip + len(pixels) if index + 1 < len(pages) else 0))
+        image.extend(pixels)
+    return bytes(image)
+
+
 class WorkstationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="citadel-web-")
@@ -1290,6 +1306,28 @@ class WorkstationTests(unittest.TestCase):
             self.assertTrue(call("evidence-verify", compartment=scope, id=raster_id)["verified"])
             call("document-preview", compartment=other, id=raster_id, expected=400)
             call("document-preview", compartment=scope, id=raster_id, page=1, expected=400)
+        tiff_id = call("import-selected-file", compartment=scope, title="Two TIFF pages", filename="pages.tiff",
+                       source=base64.b64encode(tiff_fixture()).decode("ascii"))["id"]
+        default_tiff = call("document-preview", compartment=scope, id=tiff_id)
+        for page in (1, 2):
+            preview = call("document-preview", compartment=scope, id=tiff_id, image_page=page)
+            self.assertEqual((preview["page"], preview["pages"], preview["rendered"]), (page, 2, True))
+            width, height = struct.unpack(">II", base64.b64decode(preview["encoded"], validate=True)[16:24])
+            self.assertEqual(width > height, page == 1)
+            if page == 1:
+                self.assertEqual(preview["encoded"], default_tiff["encoded"])
+        for page in (0, 3, 129, "2", True):
+            call("document-preview", compartment=scope, id=tiff_id, image_page=page, expected=400)
+        call("document-preview", compartment=scope, id=tiff_id, image_page=1, page=1, expected=400)
+        call("document-preview", compartment=scope, id=pixels, image_page=1, expected=400)
+        call("document-preview", compartment=other, id=tiff_id, image_page=2, expected=400)
+        self.assertTrue(call("evidence-verify", compartment=scope, id=tiff_id)["verified"])
+        for pages, first_status, selected in [([(12, 8, 25), (8193, 2, 90)], 200, 2),
+                                               ([(12, 8, 25)] * 129, 400, 128)]:
+            limited = call("import-selected-file", compartment=scope, title="TIFF limits", filename="limits.tif",
+                           source=base64.b64encode(tiff_fixture(pages)).decode("ascii"))["id"]
+            call("document-preview", compartment=scope, id=limited, image_page=1, expected=first_status)
+            call("document-preview", compartment=scope, id=limited, image_page=selected, expected=400)
         corrupt = call("import-selected-file", compartment=scope, title="Incomplete JPEG",
                        filename="incomplete.jpg", source="/9j/AA==")["id"]
         call("document-preview", compartment=scope, id=corrupt, expected=400)
@@ -1312,6 +1350,7 @@ class WorkstationTests(unittest.TestCase):
         call("compartment-lock", compartment=scope)
         call("document-preview", compartment=scope, id=pixels, expected=400)
         call("document-preview", compartment=scope, id=pdf_id, expected=400)
+        call("document-preview", compartment=scope, id=tiff_id, image_page=2, expected=400)
 
     def test_visualization_data_and_board_relationship_provenance(self):
         bearer = {"Authorization": "Bearer " + self.token}
@@ -2669,6 +2708,8 @@ class WorkstationTests(unittest.TestCase):
 
         access["vault"] = call("vault-create", name="Document fixture")["vault"]
         scope = call("compartment-create", name="Read documents", classification=0)["id"]
+        call("import-selected-file", compartment=scope, title="TIFF pages", filename="pages.tif",
+             source=base64.b64encode(tiff_fixture()).decode("ascii"))
         primary = "port,reading\nAlpha,42\nEntity: Harbor Valve\nClaim: The report recorded 42.\n"
         secondary = 'port,reading\nAlpha,"45, estimated"\nClaim: The reading changed.\n'
         for name, text in [("Reference", primary), ("New reading", secondary)]:
@@ -2734,6 +2775,31 @@ class WorkstationTests(unittest.TestCase):
             expect(image).to_be_visible()
             self.assertAlmostEqual(image.evaluate("node => node.getContext('2d').getImageData(10, 10, 1, 1).data[1]"),
                                    130, delta=5)
+
+            page.get_by_role("button", name="TIFF pages", exact=True).click()
+            expect(inspector.get_by_role("img", name="TIFF page 1")).to_have_count(0)
+            inspector.get_by_role("button", name="Show TIFF preview").press("Enter")
+            position = inspector.get_by_role("status")
+            expect(position).to_have_text("Page 1 of 2")
+            expect(position).to_be_focused()
+            first_tiff = inspector.get_by_role("img", name="TIFF page 1")
+            expect(first_tiff).to_be_visible()
+            self.assertAlmostEqual(first_tiff.evaluate(
+                "node => node.getContext('2d').getImageData(1, 1, 1, 1).data[0]"), 25, delta=8)
+            page.keyboard.press("Tab")
+            expect(inspector.get_by_role("button", name="Next page")).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(position).to_have_text("Page 2 of 2")
+            expect(position).to_be_focused()
+            expect(inspector.get_by_role("button", name="Next page")).to_be_disabled()
+            second_tiff = inspector.get_by_role("img", name="TIFF page 2")
+            expect(second_tiff).to_be_visible()
+            self.assertAlmostEqual(second_tiff.evaluate(
+                "node => node.getContext('2d').getImageData(1, 1, 1, 1).data[0]"), 190, delta=8)
+            page.keyboard.press("Shift+Tab")
+            expect(inspector.get_by_role("button", name="Previous page")).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(first_tiff).to_be_visible()
 
             page.get_by_role("button", name="PDF pages", exact=True).click()
             expect(inspector.get_by_role("img", name="PDF page 1")).to_have_count(0)

@@ -167,7 +167,16 @@ static size_t raster_number(const char *format) {
     return page <= PDF_PAGE_LIMIT ? page : 0;
 }
 
-static const char *image_type(const char *format) {
+static const char *image_type(const char *format, size_t *page) {
+    *page = 0;
+    const char prefix[] = "image-tiff-";
+    if (strncmp(format, prefix, sizeof(prefix) - 1) == 0) {
+        const char *number = format + sizeof(prefix) - 1;
+        size_t digits = strlen(number);
+        if (digits == 0 || digits > 3 || number[0] == '0' || strspn(number, "0123456789") != digits) return NULL;
+        *page = (size_t)atoi(number);
+        return *page <= IMAGE_PAGE_LIMIT ? "public.tiff" : NULL;
+    }
     if (equal(format, "image-png")) return "public.png";
     if (equal(format, "image-jpeg")) return "public.jpeg";
     if (equal(format, "image-gif")) return "com.compuserve.gif";
@@ -181,7 +190,7 @@ static int supported(const char *format) {
         equal(format, "zip") || equal(format, "eml") || equal(format, "mbox") ||
         equal(format, "html") || equal(format, "mhtml") ||
         structured_format(format) || media_format(format) || raster_number(format) != 0 ||
-        image_type(format) != NULL || wave_preview_start(format, &frame) || movie_preview_offset(format, &frame) ||
+        image_type(format, &frame) != NULL || wave_preview_start(format, &frame) || movie_preview_offset(format, &frame) ||
         is_ocr(format) || pdf_mask_format(format);
 }
 
@@ -210,7 +219,7 @@ static int matches_format(const char *format, const unsigned char *data, size_t 
         return length >= 3 && memcmp(data, "\xff\xd8\xff", 3) == 0;
     if (equal(format, "image-gif"))
         return length >= 6 && (memcmp(data, "GIF87a", 6) == 0 || memcmp(data, "GIF89a", 6) == 0);
-    if (equal(format, "image-tiff"))
+    if (image_type(format, &frame) != NULL && (frame > 0 || equal(format, "image-tiff")))
         return length >= 8 && (memcmp(data, "II\x2a\0", 4) == 0 || memcmp(data, "MM\0\x2a", 4) == 0);
     if (wave_preview_start(format, &frame))
         return length >= 12 && memcmp(data, "RIFF", 4) == 0 && memcmp(data + 8, "WAVE", 4) == 0;
@@ -225,7 +234,8 @@ int document_worker_main(const char *format) {
     int text_pdf = equal(format, "pdf");
     size_t page = raster_number(format);
     int redact = pdf_mask_format(format);
-    const char *image = image_type(format);
+    size_t image_page;
+    const char *image = image_type(format, &image_page);
     size_t start_frame = 0;
     int audio = wave_preview_start(format, &start_frame);
     size_t movie_offset = 0;
@@ -241,7 +251,7 @@ int document_worker_main(const char *format) {
     int ok = 0;
     if (!ferror(stdin) && size <= limit && matches_format(format, archive, size)) {
         if (page != 0) ok = raster_pdf_page(archive, size, page, stdout);
-        else if (image != NULL) ok = raster_image(archive, size, image, stdout);
+        else if (image != NULL) ok = raster_image(archive, size, image, image_page, stdout);
         else if (audio) ok = render_wave_preview(archive, size, start_frame, stdout);
         else if (movie) ok = render_movie_preview(archive, size, movie_offset, stdout);
         else if (redact) ok = redact_pdf(archive, size, format, stdout);
