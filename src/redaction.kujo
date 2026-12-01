@@ -1,6 +1,6 @@
 from documents import verify_derivation
 from intelligence import record_for, summary
-from storage import check_object, key_for, label
+from storage import check_object, key_for, label, render_pdf_redaction
 
 const RESULT_LIMIT := 65536
 const MATCH_LIMIT := 256
@@ -181,6 +181,53 @@ export func document_redaction(session, scope, request) {
             "output_sha256": output_digest, "redactions": result["count"], "review_sha256": review}}
 }
 
+func pdf_mask_selection(request) {
+    let regions := choices(request, "regions", 24)
+    if len(regions) == 0 { throw("choose at least one PDF region") }
+    mut specification := ""
+    for region in regions {
+        if !is_dict(region) || len(keys(region)) != 5 { throw("invalid PDF region") }
+        mut units := []
+        for key in ["page", "x", "y", "width", "height"] {
+            let value := get_default(region, key, null)
+            if !is_int(value) || value < 0 || value > 10000 { throw("invalid PDF region coordinates") }
+            units = push(units, to_string(value))
+        }
+        if region["page"] < 1 || region["page"] > 8 || region["width"] < 1 || region["height"] < 1 ||
+            region["x"] + region["width"] > 10000 || region["y"] + region["height"] > 10000 {
+            throw("PDF region lies outside the preview")
+        }
+        specification = specification + ";" + join(units, ",")
+    }
+    return {"specification": specification, "count": len(regions)}
+}
+
+export func document_pdf_redaction(session, scope, request, artifact) {
+    let document := record_for(scope, request["id"])
+    if document["kind"] != "document" || get_default(document["details"], "document_type", "") != "pdf" ||
+        document["object"]["bytes"] > 16777216 { throw("PDF redaction requires an eligible PDF") }
+    verify_derivation(document)
+    let title := label(get_default(request, "title", "Redacted PDF"))
+    let masks := pdf_mask_selection(request)
+    mut page := 0
+    if !artifact {
+        page = get_default(request, "page", 1)
+        if !is_int(page) || page < 1 || page > 8 { throw("invalid PDF preview page") }
+    }
+    let rendered := render_pdf_redaction(session, scope, document["object"], masks["specification"], page)
+    let original := document["object"]["sha256"]
+    let text_digest := sha256(document["body"])
+    let review_key := key_for(session["key"], "redaction/review/v1")
+    let review := hmac_sha256(review_key, to_json(["citadel-pdf-redaction/v1", session["vault"], session["epoch"],
+        scope["id"], scope["policy_version"], document["id"], original, text_digest, document["classification"],
+        title, masks["specification"], rendered["output_sha256"], rendered["pages"]]))
+    let receipt := {"schema": "citadel-pdf-redaction/v1", "source_record": document["id"], "source_sha256": original,
+        "source_text_sha256": text_digest, "output_sha256": rendered["output_sha256"], "redactions": masks["count"],
+        "pages": rendered["pages"], "review_sha256": review}
+    return {"title": title, "classification": document["classification"], "verified": true, "receipt": receipt,
+        "page": page, "pages": rendered["pages"], "encoded": rendered["encoded"]}
+}
+
 export func redaction_history(scope, id) {
     let source := record_for(scope, id)
     if source["kind"] != "document" { throw("redaction history requires a document") }
@@ -204,8 +251,12 @@ export func verify_redaction(session, scope, id) {
     let receipt := record["details"]["redaction"]
     verify_derivation(record)
     let object := check_object(session, scope, record["object"], false)
-    if receipt["schema"] != "citadel-redaction/v1" || receipt["output_sha256"] != object["sha256"] ||
-        object["sha256"] != sha256(record["body"]) { throw("redaction derivative digest mismatch") }
+    let pdf := receipt["schema"] == "citadel-pdf-redaction/v1"
+    if receipt["output_sha256"] != object["sha256"] ||
+        (pdf && (get_default(record["details"], "document_type", "") != "pdf" || record["body"] != "")) ||
+        (!pdf && (receipt["schema"] != "citadel-redaction/v1" || object["sha256"] != sha256(record["body"]))) {
+        throw("redaction derivative digest mismatch")
+    }
     let source_id := receipt["source_record"]
     mut source_verified := false
     if has_key(scope["records"], source_id) == 1 {

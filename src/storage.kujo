@@ -273,6 +273,17 @@ export func render_pdf_page(session, compartment, object, page) {
     return {"type": "image/png", "encoded": reply[1], "page": page, "pages": count}
 }
 
+export func render_pdf_redaction(session, compartment, object, specification, page) {
+    let reply := split(document_worker_receipt(session, compartment, object, "pdf-mask-" + to_string(page) + specification), ",")
+    mut signature := "JVBERi0"
+    if page != 0 { signature = "iVBORw0KGgoAAAANSUhEUg" }
+    if len(reply) != 3 || !regex_match(reply[0], "^[0-9a-f]{64}$") || !regex_match(reply[1], "^[1-8]$") ||
+        !starts_with(reply[2], signature) { throw("invalid PDF redaction worker receipt") }
+    let pages := parse_int(reply[1])
+    if page > pages { throw("invalid PDF redaction preview page") }
+    return {"output_sha256": reply[0], "pages": pages, "encoded": reply[2]}
+}
+
 export func document_members(session, compartment, object, format) {
     let encoded := document_worker_receipt(session, compartment, object, format)
     mut parts := {}

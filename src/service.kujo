@@ -19,7 +19,7 @@ from storage_maintenance import apply_deletion, deletion_review
 from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation, exchange_document
 from examination import document_examination, document_annotation, document_raster_preview
-from redaction import document_redaction, redaction_history, verify_redaction
+from redaction import document_redaction, document_pdf_redaction, redaction_history, verify_redaction
 from reports import make_report, report_listing, report_review, change_report_review, report_export, is_report,
     require_report_approval
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
@@ -162,8 +162,15 @@ func import_document(session, compartment, request, acquisition, provenance) {
     return merge(add_record(session, compartment, record), {"object": record["object"], "details": record["details"]})
 }
 
+func review_redaction(session, compartment, request, artifact) {
+    let format := get_default(request, "format", "text")
+    if format == "pdf" { return document_pdf_redaction(session, compartment, request, artifact) }
+    if format != "text" { throw("invalid redaction format") }
+    return document_redaction(session, compartment, request)
+}
+
 func save_redaction(session, compartment, request) {
-    let preview := document_redaction(session, compartment, request)
+    let preview := review_redaction(session, compartment, request, true)
     let receipt := preview["receipt"]
     if get_default(request, "confirmed", false) != true ||
         get_default(request, "review_sha256", "") != receipt["review_sha256"] {
@@ -177,10 +184,20 @@ func save_redaction(session, compartment, request) {
                 return existing
             }
         }
-        let fields := {"title": preview["title"], "classification": preview["classification"], "source": preview["text"]}
-        let prepared := prepare_document(session, compartment, fields, "pasted-text", {"redaction": receipt}, null)
+        let fields := {"title": preview["title"], "classification": preview["classification"]}
+        let pdf := receipt["schema"] == "citadel-pdf-redaction/v1"
+        mut expected := ""
+        mut prepared := {}
+        if pdf {
+            let selected := merge(fields, {"source": preview["encoded"], "filename": "redacted.pdf"})
+            prepared = prepare_document(session, compartment, selected, "selected-file", {"redaction": receipt}, null)
+            if prepared["details"]["processing"]["status"] != "no-text" { throw("invalid raster-only PDF derivative") }
+        } else {
+            expected = preview["text"]
+            prepared = prepare_document(session, compartment, merge(fields, {"source": expected}), "pasted-text", {"redaction": receipt}, null)
+        }
         let redacted := merge(prepared, {"information_origin": "operator-redaction"})
-        if redacted["object"]["sha256"] != receipt["output_sha256"] || redacted["body"] != preview["text"] {
+        if redacted["object"]["sha256"] != receipt["output_sha256"] || redacted["body"] != expected {
             throw("redaction derivative did not match the preview")
         }
         commit(session, stage_records(session, compartment, [redacted]), "document.redact", compartment["id"], redacted["id"])
@@ -490,6 +507,10 @@ func original_operation(session, compartment, request, command) {
     mut approvals := compartment["approvals"]
     if command == "export-original-propose" {
         let ticket := merge(original_ticket(compartment, request), {"session_epoch": current_session_epoch(session)})
+        let record := record_for(compartment, ticket["record"])
+        if get_default(record, "information_origin", "") == "operator-redaction" {
+            verify_redaction(session, compartment, record["id"])
+        }
         approvals[ticket["id"]] = ticket
         commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
             "original.propose", compartment["id"], ticket["id"])
@@ -502,6 +523,10 @@ func original_operation(session, compartment, request, command) {
         throw("original approval was revoked by lockdown")
     }
     let plan := original_plan(compartment, request, ticket)
+    let record := record_for(compartment, ticket["record"])
+    if get_default(record, "information_origin", "") == "operator-redaction" {
+        verify_redaction(session, compartment, record["id"])
+    }
     approvals[id] = merge(ticket, {"state": "consumed"})
     let catalog := with_compartment(session, merge(compartment, {"approvals": approvals}))
     let consumed := append_event(session, catalog, "original.consume", compartment["id"], id)
@@ -884,7 +909,7 @@ func scoped(session, request, command) {
         return record
     }
     if command == "document-preview" { return document_raster_preview(session, compartment, request) }
-    if command == "document-redaction-preview" { return document_redaction(session, compartment, request) }
+    if command == "document-redaction-preview" { return review_redaction(session, compartment, request, false) }
     if command == "document-redaction-save" { return save_redaction(session, compartment, request) }
     if command == "document-redaction-history" { return redaction_history(compartment, request["id"]) }
     if command == "document-redaction-verify" { return verify_redaction(session, compartment, request["id"]) }
