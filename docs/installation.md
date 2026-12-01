@@ -96,6 +96,32 @@ The bundle contains Kujo 1.10.0, Citadel's native adapter and relocated non-syst
 
 The bundle includes the optional Relay mailbox client at `Contents/Resources/workstation/scripts/relay-mailbox-client.py` and the gateway configuration at `Contents/Resources/workstation/deploy/relay.Caddyfile`. The client uses Python 3 and the adjacent workstation installation. Operators start the mailbox separately and provide Caddy only when they want a TLS gateway. [Relay transport](synchronization.md#optional-tls-gateway)
 
+### Embed third-party notices
+
+Collect the notices from the exact Kujo release and native library inputs used for the package. Put the files in a directory per component beside a JSON manifest. Name the runtime directory `kujo` and each library directory after its bundled filename, such as `libarchive.13.dylib`. Record the SHA-256 of each source binary before relocation. For the standard Intel build, `./scripts/verify-dependencies --inventory` provides those hashes. Match Kujo's executable hash to the release checksums and collect its license and third-party notices from the release source. [Kujo 1.10.0 release](https://github.com/kujolang/kujo/releases/tag/v1.10.0)
+
+This example shows one entry. Include an entry for Kujo and for every library the package copies.
+
+```json
+{
+  "schema": "citadel-third-party-notices/v1",
+  "components": {
+    "kujo": {
+      "sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14",
+      "source": "https://github.com/kujolang/kujo/releases/tag/v1.10.0",
+      "files": ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+    }
+  }
+}
+```
+
+```sh
+python3 scripts/package-macos.py --notices /absolute/path/to/notices.json --output .build/Citadel-Reviewed.app
+python3 tests/desktop_package.py .build/Citadel-Reviewed.app --expect-notices
+```
+
+The packager validates coverage and binary hashes before publication, copies the supplied text to `Contents/Resources/Notices`, and includes the resulting files in the package checksum manifest. To rehearse offline installation with these files, pass the same `--notices` option to `tests/offline_install.py`. Review the upstream notice contents, any additional obligations for static or optional components, and the redistribution terms separately.
+
 Optional semantic search uses the host's installed English Natural Language sentence model revision 1. The development bundle links the operating system framework. The model is loaded when indexing or searching an existing semantic index. If that model is unavailable, use the lexical search modes. [Semantic search operation](operations.md#optional-semantic-and-hybrid-search)
 
 Packaging uses macOS copy-on-write cloning for the bundled Kujo executable where the filesystem supports it. The copy falls back to ordinary file copying across incompatible volumes. The packaged manifest still verifies the runtime's exact bytes.
