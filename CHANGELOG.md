@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Analyst results and saved model turns include scoped timing and provider token counts when available.
 - Analyst conversations now save scoped turns and sources, branch at saved versions, reset context, and support reviewed transcript export and deletion.
 - The Analyst workstation previews an exact Public model request and produces a one-time terminal approval command.
 - Analyst previews can select question-relevant passages later in retrieved originals while retaining exact evidence citations.

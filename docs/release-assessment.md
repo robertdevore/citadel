@@ -181,6 +181,8 @@ The workstation displays the exact Public model payload, scope, destination, exp
 
 The saved conversation fixture verifies independent, document-linked and mission-linked histories. It preserves version and branch references, bounds model retrieval to an expressly selected subject, and saves exact citations or abstention after terminal approval. Chromium created, searched, reset, branched and reviewed deletion of a document conversation. Export used the existing approval path and returned the same reviewed transcript. [Conversation verification](../artifacts/conversation-verification.json)
 
+On an Intel Core i7-9750H with 16 GiB RAM and Ollama 0.40.19, one approved synthetic request per model used one excerpt, a 2,048-token context setting, a 160-token generation limit, and `keep_alive: 0`. Ollama reported 118 input tokens and six output tokens for each run. Citadel measured 4.009 seconds for the 1.5B tag and 9.533 seconds for the 3B tag. Reported model load took 2.591 and 6.403 seconds respectively. These single-request measurements describe the tested host and payload. [Analyst timing receipts](../artifacts/analyst-performance-verification.json)
+
 An optional Intel macOS check verifies installed executable and library digests against a trusted manifest and checks the platform volume seal. Tests used a generated inventory to check exact matching and rejection of modified or missing digests. Provenance for distributable dependencies and signed release artifacts remains open. [Verification procedure](operations.md#verify-installed-executable-dependencies)
 
 ## Measurements

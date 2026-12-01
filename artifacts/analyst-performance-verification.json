@@ -1,0 +1,124 @@
+{
+  "host": {
+    "os": "Intel macOS 26.6.2 (25G83)",
+    "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "ram_bytes": 17179869184
+  },
+  "implementation_commits": [
+    "04ee3cc",
+    "e4d3201",
+    "601597c"
+  ],
+  "measured_ollama": {
+    "provider_version": "0.40.19",
+    "model_digests": {
+      "qwen2.5-coder:3b-instruct-q4_K_M": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+      "qwen2.5-coder:1.5b-instruct": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668"
+    },
+    "synthetic_source_count": 1,
+    "requests_per_model": 1,
+    "settings": {
+      "num_ctx": 2048,
+      "num_predict": 160,
+      "keep_alive": 0,
+      "parallelism": 1
+    },
+    "samples": [
+      {
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "elapsed_ms": 4009,
+        "status": "sources-selected",
+        "usage": {
+          "cached_input_tokens": 0,
+          "input_tokens": 118,
+          "model_load_ns": 2591430260,
+          "output_tokens": 6,
+          "prompt_eval_ns": 1053246000,
+          "provider_total_ns": 3958542437,
+          "token_eval_ns": 308383000
+        }
+      },
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "elapsed_ms": 9533,
+        "status": "sources-selected",
+        "usage": {
+          "cached_input_tokens": 0,
+          "input_tokens": 118,
+          "model_load_ns": 6402785783,
+          "output_tokens": 6,
+          "prompt_eval_ns": 2408700000,
+          "provider_total_ns": 9475283366,
+          "token_eval_ns": 655162000
+        }
+      }
+    ],
+    "scope_history_matches": true,
+    "compute": "CPU",
+    "cloud": "disabled",
+    "transport": "loopback"
+  },
+  "verified": [
+    "The worker retained only validated numeric Ollama usage. Invalid counts and durations and unrelated provider metadata were omitted. Worker validation rejected unknown and invalid metric fields.",
+    "A synthetic provider fixture attached the same receipt to the approval result, scoped performance history and saved conversation turn. A separate compartment could not see those receipts.",
+    "A fixture completed 26 local abstentions and retained the latest 24. Each abstention recorded that it did not need a provider request.",
+    "Chromium displayed real provider counts and timings in the scoped Analyst and on saved model turns. It cleared the visible measurements on lock.",
+    "The existing local model cancellation, offline invalidation, and draft completion regression passed."
+  ],
+  "retention_probe": {
+    "completed_runs": 26,
+    "retained_runs": 24,
+    "newest_first": true,
+    "empty_scope_remained_empty": true,
+    "provider_calls_needed": 0
+  },
+  "browser_probe": {
+    "browser": "Chromium",
+    "completed_runs_rendered": 2,
+    "provider_counts_and_timings_visible": true,
+    "receipt_rendered_on_saved_turn": true,
+    "cleared_on_lock": true
+  },
+  "named_cli_probe": {
+    "named_cli_verified": true,
+    "runs": 2
+  },
+  "packaged_cli_probe": [
+    {
+      "package": "Citadel.app",
+      "executable_reported_live_receipts": true,
+      "verified_current_source": true
+    },
+    {
+      "package": "Citadel-OCR.app",
+      "executable_reported_live_receipts": true,
+      "verified_current_source": true
+    }
+  ],
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "intelligence_eval": {
+    "run_id": "eval-c9e795c1-743c-4842-a3dd-5db11a7d3c0c",
+    "passed": 18,
+    "total": 18,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 63,
+    "webview_loaded": true,
+    "listener_port_closed": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 74,
+    "webview_loaded": true,
+    "listener_port_closed": true,
+    "packaged_ocr_status": "extracted"
+  }
+}
