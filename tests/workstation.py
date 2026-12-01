@@ -14,7 +14,7 @@ import time
 import unittest
 import zlib
 
-from integration import office_bundle, word_document
+from integration import office_bundle, synthetic_pdf, word_document
 
 REPO = Path(__file__).resolve().parents[1]
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -539,8 +539,25 @@ class WorkstationTests(unittest.TestCase):
         mislabeled = call("import-selected-file", compartment=scope, title="Mislabeled markup",
                           filename="invalid.png", source=base64.b64encode(b"<svg/>").decode("ascii"))["id"]
         call("document-preview", compartment=scope, id=mislabeled, expected=400)
+        pdf = synthetic_pdf(["", ""], drawings=(b"1 0 0 rg 0 0 200 160 re f", b"0 0 1 rg 0 0 200 160 re f"),
+                            rotations=(0, 90))
+        pdf_id = call("import-selected-file", compartment=scope, title="PDF exhibit", filename="exhibit.pdf",
+                      source=base64.b64encode(pdf).decode("ascii"))["id"]
+        examined_pdf = call("inspect", compartment=scope, id=pdf_id, include_examination=True)
+        self.assertTrue(examined_pdf["examination"]["pdf_preview"])
+        for fields, expected_page, dimensions in (({}, 1, (576, 461)), ({"page": 2}, 2, (461, 576))):
+            preview = call("document-preview", compartment=scope, id=pdf_id, **fields)
+            data = base64.b64decode(preview["encoded"], validate=True)
+            self.assertEqual((preview["type"], preview["page"], preview["pages"]), ("image/png", expected_page, 2))
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack(">II", data[16:24]), dimensions)
+        for page in (0, 3, 65, "2", True):
+            call("document-preview", compartment=scope, id=pdf_id, page=page, expected=400)
+        call("document-preview", compartment=other, id=pdf_id, page=1, expected=400)
+        self.assertEqual(self.post({"operation": "document-preview", **access, "compartment": scope, "id": pdf_id})[0], 403)
         call("compartment-lock", compartment=scope)
         call("document-preview", compartment=scope, id=pixels, expected=400)
+        call("document-preview", compartment=scope, id=pdf_id, expected=400)
 
     def test_visualization_data_and_board_relationship_provenance(self):
         bearer = {"Authorization": "Bearer " + self.token}
@@ -1199,6 +1216,10 @@ class WorkstationTests(unittest.TestCase):
              previous_revision=previous)
         raster = call("import-selected-file", compartment=scope, title="Raster", filename="raster.png",
                       source=base64.b64encode(raster_fixture()).decode("ascii"))["id"]
+        pdf = synthetic_pdf(["", ""], action_url="https://example.invalid/pdf-open-action",
+                            drawings=(b"1 0 0 rg 0 0 200 160 re f", b"0 0 1 rg 0 0 200 160 re f"))
+        call("import-selected-file", compartment=scope, title="PDF pages", filename="pages.pdf",
+             source=base64.b64encode(pdf).decode("ascii"))
         board = call("board-save", compartment=scope, action="save", expected_revision=0, name="Raster board",
                      cards=[{"id": "f" * 24, "kind": "image", "record": raster,
                              "label": "Raster evidence", "x": 5, "y": 5}], links=[])["id"]
@@ -1249,6 +1270,23 @@ class WorkstationTests(unittest.TestCase):
             expect(image).to_be_visible()
             self.assertEqual(image.evaluate("node => node.getContext('2d').getImageData(10, 10, 1, 1).data[1]"), 130)
 
+            page.get_by_role("button", name="PDF pages", exact=True).click()
+            expect(inspector.get_by_role("img", name="PDF page 1")).to_have_count(0)
+            inspector.get_by_role("button", name="Show PDF preview").click()
+            expect(inspector.get_by_role("status")).to_have_text("Page 1 of 2")
+            expect(inspector.get_by_role("button", name="Previous page")).to_be_disabled()
+            first_page = inspector.get_by_role("img", name="PDF page 1")
+            self.assertEqual(first_page.evaluate("node => Array.from(node.getContext('2d').getImageData(10, 10, 1, 1).data)"),
+                             [255, 0, 0, 255])
+            inspector.get_by_role("button", name="Next page").click()
+            expect(inspector.get_by_role("status")).to_have_text("Page 2 of 2")
+            expect(inspector.get_by_role("button", name="Next page")).to_be_disabled()
+            second_page = inspector.get_by_role("img", name="PDF page 2")
+            self.assertEqual(second_page.evaluate("node => Array.from(node.getContext('2d').getImageData(10, 10, 1, 1).data)"),
+                             [0, 0, 255, 255])
+            inspector.get_by_role("button", name="Previous page").click()
+            expect(first_page).to_be_visible()
+
             page.locator('nav button[data-view="overview"]').click()
             page.get_by_label("Workspace layout", exact=True).select_option("research")
             first, second = page.get_by_label("First document"), page.get_by_label("Second document")
@@ -1287,6 +1325,7 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#results")).to_be_empty()
             browser.close()
+        print("Document examination and scoped PDF page navigation verified")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_edit_dashboard_and_compare_documents(self):

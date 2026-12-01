@@ -106,6 +106,9 @@ def main():
         pdf_receipt = imported_pdf["details"]["processing"]
         assert pdf_receipt["processor"] == "pdfkit-text/v1" and pdf_receipt["status"] == "extracted"
         assert call("evidence-verify", compartment=scope, id=imported_pdf["id"])["verified"]
+        raster = call("document-preview", compartment=scope, id=imported_pdf["id"], page=1)
+        assert (raster["page"], raster["pages"], raster["type"]) == (1, 1, "image/png")
+        assert base64.b64decode(raster["encoded"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
         result = subprocess.run([contents / "MacOS/Citadel", "--verify"], text=True, capture_output=True,
                                 env=environment, timeout=30)
         if result.returncode:
@@ -122,6 +125,7 @@ def main():
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
+                      "packaged_pdf_preview_verified": True,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,
                       "listener_closed_after_abrupt_parent_exit": True,

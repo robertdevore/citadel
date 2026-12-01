@@ -71,7 +71,7 @@ def word_document(text):
     return f'<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>'
 
 
-def synthetic_pdf(pages, action_url=None):
+def synthetic_pdf(pages, action_url=None, *, drawings=(), rotations=()):
     """Write a small PDF with controlled ASCII text, preserving actual page numbers."""
     action = f" /OpenAction << /S /URI /URI ({action_url}) >>" if action_url else ""
     objects = [
@@ -83,7 +83,10 @@ def synthetic_pdf(pages, action_url=None):
     ]
     for index, text in enumerate(pages):
         content = f"BT /F1 12 Tf 30 110 Td ({text}) Tj ET".encode() if text else b""
-        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 160] "
+        if drawings:
+            content += b"\n" + drawings[index]
+        rotation = f"/Rotate {rotations[index]} " if rotations else ""
+        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 160] {rotation}"
                        f"/Resources << /Font << /F1 3 0 R >> >> /Contents {6 + index * 2} 0 R >>".encode())
         objects.append(f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"\nendstream")
     data = bytearray(b"%PDF-1.4\n")
@@ -1816,6 +1819,8 @@ class CitadelTests(unittest.TestCase):
             imported = self.call("import-file", source=str(action), title="PDF action fixture")
             extracted = self.call("inspect", id=imported["id"])
             self.assertEqual(extracted["body"].strip(), "Action stays inert")
+            preview = self.call("document-preview", id=imported["id"])
+            self.assertEqual((preview["page"], preview["pages"]), (1, 1))
             with self.assertRaises(TimeoutError):
                 listener.accept()
 
