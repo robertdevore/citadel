@@ -1506,6 +1506,15 @@ class WorkstationTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_keyboard_task_flow_and_accessibility_tree(self):
+        self.check_keyboard_task_flow(use_webkit=False)
+        print("Keyboard task flow and Chrome accessibility tree verified")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_WEBKIT_TEST") == "1", "set CITADEL_WEBKIT_TEST=1")
+    def test_webkit_keyboard_task_flow(self):
+        self.check_keyboard_task_flow(use_webkit=True)
+        print("WebKit keyboard task flow and accessible roles verified")
+
+    def check_keyboard_task_flow(self, use_webkit):
         from playwright.sync_api import expect, sync_playwright
 
         bearer = {"Authorization": "Bearer " + self.token}
@@ -1522,15 +1531,18 @@ class WorkstationTests(unittest.TestCase):
              source="Unique reference reading\n" + "Synthetic observation with independent provenance.\n" * 45)
 
         with sync_playwright() as runtime:
-            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            browser = (runtime.webkit.launch(headless=True) if use_webkit
+                       else runtime.chromium.launch(executable_path=str(CHROME), headless=True))
             page = browser.new_page(viewport={"width": 320, "height": 660}, reduced_motion="reduce")
             page.goto(self.url)
+            expect(page.locator("#access")).not_to_have_attribute("inert", "")
+            advance_focus = "Alt+Tab" if use_webkit else "Tab"
 
             def tab_to(target, count=36):
                 for _ in range(count):
                     if target.evaluate("node => document.activeElement === node"):
                         return
-                    page.keyboard.press("Tab")
+                    page.keyboard.press(advance_focus)
                 expect(target).to_be_focused()
 
             tab_to(page.locator("#passphrase"))
@@ -1555,7 +1567,7 @@ class WorkstationTests(unittest.TestCase):
             tab_to(toggle)
             page.keyboard.press("Space")
             expect(toggle).to_have_attribute("aria-expanded", "true")
-            page.keyboard.press("Tab")
+            page.keyboard.press(advance_focus)
             expect(page.get_by_role("button", name="Command Center", exact=True)).to_be_focused()
             page.keyboard.press("Escape")
             expect(toggle).to_be_focused()
@@ -1592,14 +1604,16 @@ class WorkstationTests(unittest.TestCase):
             dialog = page.get_by_role("dialog", name="Import text", exact=True)
             expect(dialog).to_be_visible()
             expect(dialog.get_by_label("Title", exact=True)).to_be_focused()
-            protocol = page.context.new_cdp_session(page)
-            nodes = protocol.send("Accessibility.getFullAXTree")["nodes"]
-            modal = next(node for node in nodes if not node["ignored"]
-                         and node.get("role", {}).get("value") == "dialog"
-                         and node.get("name", {}).get("value") == "Import text")
-            self.assertTrue(any(field["name"] == "modal" and field["value"]["value"]
-                                for field in modal["properties"]))
-            protocol.detach()
+            self.assertTrue(dialog.evaluate("node => node.matches(':modal')"))
+            if not use_webkit:
+                protocol = page.context.new_cdp_session(page)
+                nodes = protocol.send("Accessibility.getFullAXTree")["nodes"]
+                modal = next(node for node in nodes if not node["ignored"]
+                             and node.get("role", {}).get("value") == "dialog"
+                             and node.get("name", {}).get("value") == "Import text")
+                self.assertTrue(any(field["name"] == "modal" and field["value"]["value"]
+                                    for field in modal["properties"]))
+                protocol.detach()
             page.keyboard.type("Synthetic rejected document")
 
             def reject_import(route):
@@ -1640,8 +1654,9 @@ class WorkstationTests(unittest.TestCase):
             tree = page.locator("body").aria_snapshot()
             self.assertNotIn("Calibration record", tree)
             self.assertNotIn("Keyboard fixture compartment", tree)
+            if use_webkit:
+                print(f"Playwright WebKit {browser.version}")
             browser.close()
-        print("Keyboard task flow and Chrome accessibility tree verified")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1" and os.environ.get("CITADEL_AXE_SOURCE"),
                          "set CITADEL_BROWSER_TEST=1 and point CITADEL_AXE_SOURCE to axe.min.js")
