@@ -4,6 +4,28 @@ from protection import protection_path
 
 const DESTINATION := "http://127.0.0.1:11435/api/chat"
 const MODELS := ["qwen2.5-coder:1.5b-instruct", "qwen2.5-coder:3b-instruct-q4_K_M"]
+const USAGE_KEYS := {"input_tokens": "prompt_eval_count", "cached_input_tokens": "prompt_eval_cached_count",
+    "output_tokens": "eval_count", "provider_total_ns": "total_duration", "model_load_ns": "load_duration",
+    "prompt_eval_ns": "prompt_eval_duration", "token_eval_ns": "eval_duration"}
+
+func valid_usage(usage) {
+    mut result := {}
+    if !is_dict(usage) { return result }
+    for key in keys(USAGE_KEYS) {
+        let value := get_default(usage, key, null)
+        mut limit := 1000000
+        if ends_with(key, "_ns") { limit = 1000000000000 }
+        if is_int(value) && value >= 0 && value <= limit { result[key] = value }
+    }
+    if has_key(result, "input_tokens") == 1 && get_default(result, "cached_input_tokens", 0) > result["input_tokens"] {
+        mut trimmed := {}
+        for key in keys(result) {
+            if key != "cached_input_tokens" { trimmed[key] = result[key] }
+        }
+        return trimmed
+    }
+    return result
+}
 
 export func analyst_profile() {
     return {"provider": "ollama", "destination": DESTINATION, "models": MODELS,
@@ -70,11 +92,18 @@ export func provider_selection(body, candidates) {
     if !is_dict(output) || !is_string(get_default(output, "content", null)) {
         throw("invalid local model response")
     }
-    return validate_selection(parse_json(output["content"]), candidates)
+    let verified := validate_selection(parse_json(output["content"]), candidates)
+    mut offered := {}
+    for key in keys(USAGE_KEYS) {
+        offered[key] = get_default(message, USAGE_KEYS[key], null)
+    }
+    let usage := valid_usage(offered)
+    if len(keys(usage)) > 0 { return merge(verified, {"usage": usage}) }
+    return verified
 }
 
 export func verified_worker_selection(result, candidates) {
-    if !is_dict(result) || len(keys(result)) != 3 ||
+    if !is_dict(result) ||
         get_default(result, "method", "") != "ollama-extractive-selection" ||
         !is_array(get_default(result, "sources", null)) || len(result["sources"]) > len(candidates) {
         throw("invalid local model worker result")
@@ -90,7 +119,9 @@ export func verified_worker_selection(result, candidates) {
         if number == 0 { throw("model worker source differs from approved context") }
         choices = push(choices, number)
     }
-    let verified := validate_selection({"choices": choices}, candidates)
+    mut verified := validate_selection({"choices": choices}, candidates)
+    let usage := valid_usage(get_default(result, "usage", {}))
+    if len(keys(usage)) > 0 { verified["usage"] = usage }
     if verified != result { throw("model worker selection differs from approved context") }
     return verified
 }

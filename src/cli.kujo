@@ -46,6 +46,7 @@ func catalog() {
         command("analyst providers", "analyst-profile", [], "Show the approved local provider profile.", {}, []),
         command("analyst models", "analyst-profile", [], "Show the allowlisted local model IDs.", {}, []),
         command("analyst sources", "analyst-sources", concat(scope, ["query:text"]), "Find local sources without invoking a model.", {}, []),
+        command("analyst performance", "analyst-performance", scope, "Read recent model timings and token counts.", {}, ["json"]),
         command("analyst propose", "analyst-propose", [], "Prepare the model request for review.", {}, ["stdin", "json"]),
         command("analyst query", "analyst-approve", [], "Execute a previously reviewed local model request.", {}, ["stdin", "json"]),
         command("analyst run-reviewed", "analyst-approve", record, "Run a workstation review for a confirmed Public question.",

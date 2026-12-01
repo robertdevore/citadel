@@ -131,7 +131,8 @@ export func model_turn(scope, id, result, question, model, digest, approval) {
     }
     if len(refs) == 0 { sections = push(sections, "Insufficient evidence.") }
     return add_turn(scope, head, join(sections, "\n\n"), "model", {"model": model, "question": question,
-        "status": result["status"], "approval_id": approval, "approved_payload_sha256": digest, "citations": citations}, refs)
+        "status": result["status"], "approval_id": approval, "approved_payload_sha256": digest, "citations": citations,
+        "performance": result["performance"]}, refs)
 }
 
 export func conversation_read(scope, id) {

@@ -730,13 +730,20 @@ func run_approved_model(session, compartment, proposal, draft, id, ticket, state
     let started := append_event(session, catalog, "analyst.approve", compartment["id"], id)
     save(session, started, session["wrap"], true)
     try {
+        let clock := performance_now()
         let job := invoke_guarded(proposal, session["root"], state["digest"])
+        let elapsed := to_int(max(0, performance_now() - clock))
         let current := load_protection(session["root"])
         if job["canceled"] || current["digest"] != state["digest"] {
             commit(session, started, "analyst.canceled", compartment["id"], id)
             return {"status": "canceled", "sources": []}
         }
-        let result := job["result"]
+        let usage := get_default(job["result"], "usage", {})
+        let performance := {"approval_id": id, "model": draft["model"], "timestamp_ms": current_timestamp(),
+            "status": job["result"]["status"], "elapsed_ms": elapsed, "provider_contacted": len(proposal["sources"]) > 0,
+            "usage": usage}
+        let result := {"method": job["result"]["method"], "status": job["result"]["status"],
+            "sources": job["result"]["sources"], "performance": performance}
         mut generated := []
         mut receipt := result
         if draft["conversation"] != "" {
@@ -755,21 +762,20 @@ func run_approved_model(session, compartment, proposal, draft, id, ticket, state
             generated = push(generated, merge(record, {"information_origin": "analyst-report-draft"}))
             receipt = merge(receipt, {"report_draft": record["id"]})
         }
-        if len(generated) > 0 {
-            return with_protection_lock(session["root"], func() {
-                require_vault_open(session["root"], session["vault"], session["epoch"])
-                if load_protection(session["root"])["digest"] != state["digest"] { throw("model consent changed") }
-                mut audit := append_event(session, started, "analyst.complete", compartment["id"], id)
-                for record in generated {
-                    audit = append_event(session, audit, "record.add", compartment["id"], record["id"])
-                }
-                let stored := stage_records(merge(session, {"catalog": audit}), compartment, generated)
-                save(session, stored, session["wrap"], true)
-                return receipt
-            })
-        }
-        commit(session, started, "analyst.complete", compartment["id"], id)
-        return result
+        return with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            if load_protection(session["root"])["digest"] != state["digest"] { throw("model consent changed") }
+            mut audit := append_event(session, started, "analyst.complete", compartment["id"], id)
+            for record in generated {
+                audit = append_event(session, audit, "record.add", compartment["id"], record["id"])
+            }
+            let history := push(get_default(compartment, "analyst_performance", []), performance)
+            let updated := merge(compartment, {"approvals": approvals,
+                "analyst_performance": slice(history, max(0, len(history) - 24), len(history))})
+            let stored := stage_records(merge(session, {"catalog": audit}), updated, generated)
+            save(session, stored, session["wrap"], true)
+            return receipt
+        })
     } except err {
         commit(session, started, "analyst.failed", compartment["id"], id)
         throw("local model operation failed")
@@ -1107,6 +1113,9 @@ func scoped(session, request, command) {
         mut status := "sources-available"
         if len(hits) == 0 { status = "insufficient-evidence" }
         return {"status": status, "method": "local-exact-retrieval", "sources": hits}
+    }
+    if command == "analyst-performance" {
+        return {"compartment": id, "runs": reverse(get_default(compartment, "analyst_performance", []))}
     }
     if command == "index-verify" { return verify_index(compartment, performance_now() + 10000) }
     if command == "index-rebuild" || command == "index-drop" {

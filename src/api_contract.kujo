@@ -6,7 +6,7 @@ const API := {
     "redaction": ["document-redaction-preview", "document-redaction-save", "document-redaction-history", "document-redaction-verify"],
     "information": ["model-schema", "model-read", "model-list", "claim-assess", "graph", "timeline"],
     "retrieval": ["search", "analyst-sources", "import-text", "import-selected-file", "import-selected-files", "import-selected-archive", "evidence-verify"],
-    "analyst": ["analyst-profile", "analyst-review", "analyst-discard-review"],
+    "analyst": ["analyst-profile", "analyst-review", "analyst-discard-review", "analyst-performance"],
     "conversations": ["conversation-create", "conversation-list", "conversation-read", "conversation-append",
         "conversation-branch", "conversation-reset", "conversation-delete-plan", "conversation-delete"],
     "activity": ["activity", "activity-feed"],
