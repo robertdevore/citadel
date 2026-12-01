@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scoped EML and mbox processing preserves encrypted originals and indexes bounded, inert message headers and plain-text parts.
 - Explicit ZIP intake preserves the archive and its members as linked evidence in one compartment commit.
 - Annotated intelligence evaluation and separate live Ollama receipts. Both approved models failed the relevance gate.
 - Release acceptance and compatibility documentation, a verified staged Intel macOS source install, and an expanded two-vault fictional demonstration.

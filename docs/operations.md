@@ -166,6 +166,12 @@ Use `./citadel import archive VAULT COMPARTMENT /absolute/path/to/archive.zip` o
 
 The CLI accepts ZIP originals up to 16 MiB. The browser accepts up to 256 KiB. Each archive must contain one to 16 regular files, with up to 128 total entries within eight nested directory levels. Expanded data is limited to 256 KiB per member and 288 KiB in total. The isolated worker refuses unsafe paths, links, encrypted entries and unsupported or malformed ZIPs. Nested ZIP files are preserved as opaque documents. All member bytes stay in memory until encrypted storage.
 
+### Importing email
+
+Import a `.eml` message or `.mbox` mailbox through the existing file workflow. The encrypted original remains available for evidence verification. Search and examination identify the message number and distinguish selected headers from inline plain text. Header values are claims carried by the source message. Use independent evidence to verify sender or date.
+
+The isolated worker accepts EML up to 256 KiB and mbox up to 1 MiB. Browser uploads retain the 256 KiB limit. Mailboxes may contain up to 32 messages. A document may have up to 64 MIME entities, six levels of nesting and 96 KiB of extracted headers and text. The parser supports folded headers, encoded subjects, UTF-8, ASCII and ISO-8859-1 text, Base64 and quoted-printable transfers, and inline plain text in supported mixed and alternative MIME bodies. It selects the first extractable plain-text alternative. Attachment data, HTML, embedded messages and unsupported MIME types remain in the encrypted original outside the searchable body. Classic mbox separators and mboxrd quoting are supported. Length-based mailbox variants and malformed or over-budget derivations are preserved as originals with a processing status. [Internet Message Format](https://www.rfc-editor.org/rfc/rfc5322.html), [MIME transfers](https://www.rfc-editor.org/rfc/rfc2045.html), [MIME media types](https://www.rfc-editor.org/rfc/rfc2046.html), [Encoded header words](https://www.rfc-editor.org/rfc/rfc2047.html), [Mailbox format](https://www.rfc-editor.org/rfc/rfc4155.html)
+
 ### Reviewed redaction
 
 Open **Redaction** in the document inspector. Select source text as an excerpt or as an exact replacement target. You can enter additional exact strings, regular expressions, or scoped entity record IDs. An entity selector uses its current title. Every occurrence of a matched string within the excerpt is removed, including overlaps. Review all text and the title before saving. A selector that matches nothing is rejected.

@@ -94,6 +94,10 @@ The CLI accepts explicitly selected local paths and directory trees. The native 
 
 Explicit ZIP intake preserves the encrypted archive and adds its regular files as separate scoped records in the same commit. The isolated worker enforces entry count, directory depth, allowed paths, and expansion limits before any member is registered. Member evidence verification also authenticates the archive. [ZIP intake Eval suite](../evals/zip-intake.json), [ZIP intake verification](../artifacts/zip-intake-verification.json)
 
+## Email document processing
+
+The document worker extracts selected headers and bounded, inline plain text from eligible EML messages and classic mbox files. It keeps derived sections tied to the message ordinal and the digest of the encrypted original. HTML, attachments and unsupported MIME parts stay outside the searchable body. Malformed and oversized inputs retain their original evidence. [Email release Eval suite](../evals/mail.json), [Email processing verification](../artifacts/mail-processing-verification.json)
+
 ## Reviewed redaction
 
 The workstation and CLI prepare and verify redacted text from scoped originals. Redaction can select an excerpt, remove repeated manual selections, match literal and regular-expression patterns, resolve scoped entity names, or remove nested JSON fields. Confirmation creates a separately encrypted artifact with inherited classification and a private history receipt. Text and Courier export verify the derivative and use the regular approval gates. Local text-file export writes the derivative bytes. Courier omits original attachments and private redaction history for these artifacts. [Redaction verification](../artifacts/redaction-verification.json)
@@ -219,7 +223,7 @@ kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/ci
 
 ## macOS desktop development gate
 
-The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office and PDF imports, batch and ZIP intake, packaged PDF page rendering, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [ZIP package evidence](../artifacts/zip-intake-verification.json)
+The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office, PDF and email imports, batch and ZIP intake, packaged PDF page rendering, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [email package evidence](../artifacts/mail-processing-verification.json)
 
 ## Unmet production gates
 

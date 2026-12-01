@@ -1,0 +1,50 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "648112f",
+    "06d4891",
+    "030d78d"
+  ],
+  "verified": [
+    "EML keeps its exact original digest, unfolds and decodes the selected subject, decodes quoted-printable and Latin-1 text, and distinguishes header and body citations.",
+    "Multipart alternatives skip HTML and whitespace-only text. The worker keeps the first supported nonblank plain-text part. The HTML URI generated no observed loopback request. Named attachments stay outside the derived text.",
+    "The mailbox fixture yielded distinct messages with Base64, quoted-printable and raw text. mboxrd-escaped lines reappeared in text without splitting messages.",
+    "Scope isolation, evidence verification, and a classification floor held. Malformed headers, incomplete multipart framing, invalid transfer or UTF-8 data, depth and message-count limits, and length-based mailbox formats preserved the original with a rejected derivation. Oversized EML was preserved with a size-limit outcome.",
+    "Chromium displayed inert selected-file content and retained search citations. The native sandbox, ZIP and Office regression, and research snapshot checks passed."
+  ],
+  "native_limit_probes": {
+    "header_bytes_rejected": true,
+    "derived_bytes_rejected": true,
+    "entity_count_rejected": true
+  },
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "mail_eval": {
+    "run_id": "eval-52f538d0-286c-464f-b4e6-93af8207e669",
+    "passed": 2,
+    "total": 2,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-80f52675-817e-44b1-b08b-91ea0fa97b8d",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 60,
+    "packaged_email_processing_verified": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 71,
+    "packaged_email_processing_verified": true,
+    "packaged_ocr_status": "extracted"
+  }
+}
