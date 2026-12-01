@@ -79,7 +79,7 @@ Build the regular host first. With Tesseract 5.5 or later, Leptonica, and a trus
 ./scripts/build-ocr /absolute/path/to/eng.traineddata
 ```
 
-To include that worker and its native libraries in a local development app, use `python3 scripts/package-macos.py --with-ocr --output .build/Citadel-OCR.app`. A standard package omits the OCR worker. To verify the OCR variant, use `python3 tests/desktop_package.py .build/Citadel-OCR.app --expect-ocr`.
+Build the worker with the same staged libsodium prefix as the regular host. To include it in a local development app, use `python3 scripts/package-macos.py --with-ocr --output .build/Citadel-OCR.app`. The packager checks the interfaces before reusing the host's reviewed libarchive and liblzma for OCR dependencies. It records the SHA-256 of the model bytes embedded in the packaged worker. A standard package omits the OCR worker. To verify the OCR variant, use `python3 tests/desktop_package.py .build/Citadel-OCR.app --expect-ocr`.
 
 ## Intel macOS desktop development bundle
 
@@ -120,7 +120,7 @@ python3 scripts/package-macos.py --notices /absolute/path/to/notices.json --outp
 python3 tests/desktop_package.py .build/Citadel-Reviewed.app --expect-notices
 ```
 
-The packager validates coverage and binary hashes before publication, copies the supplied text to `Contents/Resources/Notices`, and includes the resulting files in the package checksum manifest. To rehearse offline installation with these files, pass the same `--notices` option to `tests/offline_install.py`. Review the upstream notice contents, any additional obligations for static or optional components, and the redistribution terms separately.
+The packager validates coverage and binary hashes before publication, copies the supplied text to `Contents/Resources/Notices`, and includes the resulting files in the package checksum manifest. With `--with-ocr`, include an `eng.traineddata` entry and its source notices in addition to the entries for the OCR libraries. The `source_dependency_sha256` map in a development bundle's manifest lists the exact input hashes for either variant. To rehearse standard offline installation with a notice kit, pass the same `--notices` option to `tests/offline_install.py`. Review the upstream notice contents, any additional obligations for static components, and the redistribution terms separately.
 
 Optional semantic search uses the host's installed English Natural Language sentence model revision 1. The development bundle links the operating system framework. The model is loaded when indexing or searching an existing semantic index. If that model is unavailable, use the lexical search modes. [Semantic search operation](operations.md#optional-semantic-and-hybrid-search)
 

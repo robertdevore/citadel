@@ -88,11 +88,18 @@ def main():
     for component in ("libarchive", "libsodium"):
         assert len([name for name in native_versions if name.startswith(component + ".")]) == 1
     notices = manifest.get("third_party_notices", {})
+    components = set(manifest["libraries"]) | {"kujo"}
+    if args.expect_ocr:
+        components.add("eng.traineddata")
+        assert len(manifest["ocr_model_sha256"]) == 64
+        assert manifest["ocr_model_sha256"] == manifest["source_dependency_sha256"]["eng.traineddata"]
     if args.expect_notices or notices:
-        assert set(notices) == set(manifest["libraries"]) | {"kujo"}
+        assert set(notices) == components
         assert notices["kujo"]["source_sha256"] == observed["Resources/bin/kujo"]
         for name, entry in notices.items():
             assert entry["source"]
+            if "source_dependency_sha256" in manifest:
+                assert entry["source_sha256"] == manifest["source_dependency_sha256"][name]
             assert entry["files"] and all(path.startswith(f"Resources/Notices/{name}/") and path in observed
                                           for path in entry["files"])
     workstation = resources / "workstation"
@@ -249,6 +256,7 @@ def main():
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "native_versions": native_versions,
                       "notice_components_verified": len(notices),
+                      "ocr_model_sha256": manifest.get("ocr_model_sha256"),
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
                       "packaged_pdf_preview_verified": True,
                       "packaged_redaction_verified": True,

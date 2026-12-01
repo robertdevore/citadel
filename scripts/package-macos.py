@@ -20,6 +20,7 @@ NATIVE_VERSION_FLOORS = {
     "libsodium": ("sodium_version_string", "", (1, 0, 21)),
     "liblzma": ("lzma_version_string", "", (5, 8, 4)),
 }
+OCR_SHARED_LIBRARIES = {"libarchive.13.dylib", "liblzma.5.dylib"}
 
 
 def command(*args):
@@ -60,8 +61,16 @@ def digest(path):
 def bundle_dependencies(binaries, frameworks):
     copies = {}
     source_hashes = {}
+    reused = set()
 
-    def relocate(source, binary, identity=None):
+    def interface_versions(path):
+        identity = command("/usr/bin/otool", "-L", path).splitlines()[1]
+        match = re.search(r"\(compatibility version ([0-9.]+), current version ([0-9.]+)\)$", identity)
+        if not match:
+            raise ValueError(f"Unable to inspect the native interface for {path.name}.")
+        return tuple(tuple(map(int, item.split("."))) for item in match.groups())
+
+    def relocate(source, binary, identity=None, ocr=False):
         for name in install_names(source):
             if name == identity or name.startswith(SYSTEM_PREFIXES):
                 continue
@@ -70,21 +79,43 @@ def bundle_dependencies(binaries, frameworks):
             resolved = original.resolve(strict=True)
             if target.name in copies:
                 if copies[target.name] != resolved:
-                    raise ValueError(f"Native dependency name collision: {target.name}")
+                    if not ocr or target.name not in OCR_SHARED_LIBRARIES:
+                        raise ValueError(f"Native dependency name collision: {target.name}")
+                    actual_abi, actual_version = interface_versions(copies[target.name])
+                    requested_abi, requested_version = interface_versions(resolved)
+                    if actual_abi != requested_abi or actual_version < requested_version:
+                        raise ValueError(f"Incompatible shared OCR dependency: {target.name}")
+                    reused.add(target.name)
             else:
                 copies[target.name] = resolved
                 install_id = command("/usr/bin/otool", "-D", original).splitlines()[1]
                 shutil.copyfile(resolved, target)
                 source_hashes[target.name] = digest(target)
                 target.chmod(0o644)
-                relocate(original, target, install_id)
+                relocate(original, target, install_id, ocr)
                 command("/usr/bin/install_name_tool", "-id", "@loader_path/" + target.name, target)
             relative = os.path.relpath(target, binary.parent)
             command("/usr/bin/install_name_tool", "-change", name, "@loader_path/" + relative, binary)
 
     for source, binary in binaries:
-        relocate(source, binary)
-    return source_hashes
+        relocate(source, binary, ocr=source.name == "citadel-ocr-worker")
+    return source_hashes, sorted(reused)
+
+
+def embedded_ocr_model_sha256(worker, architecture):
+    if command("/usr/bin/lipo", "-archs", worker) != architecture:
+        raise ValueError("Package the OCR worker built for the current architecture.")
+    section = re.search(r"^\s*sectname __citadel_ocr\n\s*segname __DATA_CONST\n\s*addr 0x[0-9a-f]+\n"
+                        r"\s*size (0x[0-9a-f]+)\n\s*offset (\d+)$",
+                        command("/usr/bin/otool", "-l", worker), re.MULTILINE)
+    if not section:
+        raise ValueError("The OCR worker is missing its embedded English model.")
+    size, offset = int(section[1], 16), int(section[2])
+    if not 0 < size <= 16777216 or offset + size > worker.stat().st_size:
+        raise ValueError("The OCR worker has an invalid English model section.")
+    with worker.open("rb") as stream:
+        stream.seek(offset)
+        return hashlib.sha256(stream.read(size)).hexdigest()
 
 
 def verify_native_versions(libraries, frameworks):
@@ -129,7 +160,7 @@ def bundle_notices(manifest_path, source_hashes, resources):
         raise ValueError("Unsupported third-party notice manifest.")
     components = manifest.get("components")
     if not isinstance(components, dict) or set(components) != set(source_hashes):
-        raise ValueError("Notice manifest must cover Kujo and every bundled library.")
+        raise ValueError("Notice manifest must cover every packaged dependency.")
     records = {}
     for name, sha256 in sorted(source_hashes.items()):
         entry = components[name]
@@ -200,9 +231,12 @@ def package(destination, runtime, with_ocr, notices=None):
         shutil.copy2(REPO / "deploy" / "relay.Caddyfile", workstation / "deploy" / "relay.Caddyfile")
         bundled_native = [Path(shutil.copy2(binary, workstation / ".build" / binary.name)) for binary in native]
         command("/bin/cp", "-c", "-p", runtime, bin_dir / "kujo")
-        libraries = bundle_dependencies(zip(native, bundled_native), frameworks)
+        libraries, ocr_reused = bundle_dependencies(zip(native, bundled_native), frameworks)
         native_versions = verify_native_versions(libraries, frameworks)
-        third_party_notices = bundle_notices(notices, {"kujo": digest(bin_dir / "kujo"), **libraries}, resources)
+        notice_hashes = {"kujo": digest(bin_dir / "kujo"), **libraries}
+        if with_ocr:
+            notice_hashes["eng.traineddata"] = embedded_ocr_model_sha256(bundled_native[1], architecture)
+        third_party_notices = bundle_notices(notices, notice_hashes, resources)
         command("/usr/bin/cc", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror",
                 REPO / "desktop/Citadel.m", "-framework", "AppKit", "-framework", "WebKit",
                 "-framework", "Security", "-o", macos / "Citadel")
@@ -218,10 +252,14 @@ def package(destination, runtime, with_ocr, notices=None):
             "version": version.group(1), "architecture": architecture, "runtime": "kujo 1.10.0",
             "libraries": sorted(libraries),
             "native_versions": native_versions,
+            "source_dependency_sha256": notice_hashes,
             "third_party_notices": third_party_notices,
             "sha256": {path.relative_to(contents).as_posix(): digest(path)
                        for path in sorted(contents.rglob("*")) if path.is_file()},
         }
+        if with_ocr:
+            manifest["ocr_model_sha256"] = notice_hashes["eng.traineddata"]
+            manifest["ocr_shared_libraries"] = ocr_reused
         (resources / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         publish(candidate, destination)
     return destination
