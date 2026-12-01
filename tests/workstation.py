@@ -14,7 +14,7 @@ import time
 import unittest
 import zlib
 
-from integration import jpeg_scan_pdf, office_bundle, synthetic_pdf, word_document
+from integration import jpeg_scan_pdf, office_bundle, synthetic_pdf, word_document, zip_bundle
 
 REPO = Path(__file__).resolve().parents[1]
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -1414,6 +1414,58 @@ class WorkstationTests(unittest.TestCase):
             expect(inspector.get_by_text("Fictional folder/nested/folder-child.txt", exact=True)).to_be_visible()
             browser.close()
         print("Chromium verified multiple files, folder selection, and batch drag and drop")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_explicitly_imports_zip_members(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "fictional workstation archive password"}
+
+        def call(operation, expected=200, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, expected, body)
+            return json.loads(body).get("result")
+
+        access["vault"] = call("vault-create", name="ZIP workstation fixture")["vault"]
+        scope = call("compartment-create", name="Selected ZIPs", classification=1)["id"]
+        call("import-archive", expected=403, compartment=scope, source="/tmp/archive.zip")
+        invalid = base64.b64encode(zip_bundle([("../blocked.txt", "invalid")])).decode()
+        call("import-selected-archive", expected=400, compartment=scope, filename="invalid.zip", source=invalid)
+        self.assertEqual(call("records", compartment=scope)["total"], 0)
+
+        fixture = zip_bundle([("survey/calibration.txt", "Fictional survey calibration")])
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            add = page.get_by_role("button", name="Import file", exact=True)
+            save = page.locator("#editor").get_by_role("button", name="Save", exact=True)
+            selected = page.get_by_role("checkbox", name="Import ZIP members as documents")
+            add.click()
+            page.locator("#document-file").set_input_files({
+                "name": "survey.zip", "mimeType": "application/zip", "buffer": fixture})
+            expect(selected).not_to_be_checked()
+            save.click()
+            expect(page.get_by_role("button", name="survey.zip", exact=True)).to_be_visible()
+            self.assertEqual(call("records", compartment=scope)["total"], 1)
+            add.click()
+            page.locator("#document-file").set_input_files({
+                "name": "survey.zip", "mimeType": "application/zip", "buffer": fixture})
+            selected.check()
+            save.click()
+            expect(page.get_by_text("Imported 2 documents.", exact=True).first).to_be_visible()
+            page.get_by_role("button", name="calibration.txt", exact=True).click()
+            inspector = page.locator(".record-view")
+            inspector.get_by_role("button", name="Metadata", exact=True).click()
+            expect(inspector.get_by_text("survey/calibration.txt", exact=True)).to_be_visible()
+            expect(inspector.get_by_text("Source archive", exact=True)).to_be_visible()
+            browser.close()
+        print("Chromium verified explicit ZIP member import and archive provenance")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):

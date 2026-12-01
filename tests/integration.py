@@ -22,6 +22,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import unicodedata
 import unittest
 import warnings
 import zipfile
@@ -43,6 +44,15 @@ PACKAGE_RELS = "http://schemas.openxmlformats.org/package/2006/relationships"
 OFFICE_RELS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
 
+def zip_bundle(members, compression=zipfile.ZIP_DEFLATED):
+    buffer = io.BytesIO()
+    with warnings.catch_warnings(), zipfile.ZipFile(buffer, "w", compression) as zip_file:
+        warnings.filterwarnings("ignore", message="Duplicate name:")
+        for name, data in members:
+            zip_file.writestr(name, data)
+    return buffer.getvalue()
+
+
 def office_bundle(format_name, members):
     main = {
         "docx": ("word/document.xml", "wordprocessingml.document"),
@@ -53,13 +63,7 @@ def office_bundle(format_name, members):
         f'<Types xmlns="{PACKAGE_NS}"><Override PartName="/{main[0]}" '
         f'ContentType="application/vnd.openxmlformats-officedocument.{main[1]}.main+xml"/></Types>'
     )
-    buffer = io.BytesIO()
-    with warnings.catch_warnings(), zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-        warnings.filterwarnings("ignore", message="Duplicate name:")
-        zip_file.writestr("[Content_Types].xml", content)
-        for name, document in members:
-            zip_file.writestr(name, document)
-    return buffer.getvalue()
+    return zip_bundle([("[Content_Types].xml", content), *members])
 
 
 def relationship_parts(kind, targets):
@@ -1444,6 +1448,88 @@ class CitadelTests(unittest.TestCase):
         imported = json.loads(proc.stdout)["result"]
         self.assertEqual(len(imported["records"]), 2)
         self.assertEqual(self.call("storage-validate")["objects_verified"], 4)
+
+    def test_zip_intake_preserves_archive_and_members_atomically(self):
+        source = self.location.resolve() / "calibration.zip"
+        contents = {"nested/café.txt": b"Fictional Meridian archive calibration",
+                    "empty.txt": b"", "opaque.bin": b"\x00\xff",
+                    "nested.zip": zip_bundle([("unexpanded.txt", "No recursive intake")])}
+        payload = zip_bundle([("nested/", b""), *contents.items()])
+        source.write_bytes(payload)
+        invocation = subprocess.run(
+            [REPO / "citadel", "--json", "import", "archive", "--stdin"],
+            input=json.dumps({"vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD,
+                              "source": str(source), "classification": 0}) + "\n",
+            text=True, capture_output=True, timeout=120,
+            env={**os.environ, "CITADEL_HOME": str(self.home)},
+        )
+        self.assertEqual(invocation.returncode, 0, invocation.stdout + invocation.stderr)
+        result = json.loads(invocation.stdout)["result"]
+        self.assertEqual(result["original_bytes"], len(payload) + sum(map(len, contents.values())))
+        parent, *members = result["records"]
+        self.assertEqual(result["archive_id"], parent["id"])
+        parent_hash = hashlib.sha256(payload).hexdigest()
+        self.assertEqual(parent["object"]["sha256"], parent_hash)
+        self.assertTrue(self.call("evidence-verify", id=parent["id"])["verified"])
+        self.assertEqual(len(members), len(contents))
+        for member in members:
+            intake = member["details"]["intake"]
+            path = intake["relative_path"]
+            canonical = unicodedata.normalize("NFC", path)
+            self.assertIn(canonical, contents)
+            self.assertEqual(intake, {"batch_id": result["batch_id"], "relative_path": path,
+                                      "archive_id": parent["id"], "archive_sha256": parent_hash})
+            self.assertEqual(member["object"]["sha256"], hashlib.sha256(contents[canonical]).hexdigest())
+            self.assertEqual(member["classification"], 1)
+            inspected = self.call("inspect", id=member["id"], include_model=True)
+            self.assertEqual(inspected["refs"], [parent["id"]])
+            self.assertEqual(inspected["model"]["provenance"]["intake"], intake)
+            self.assertTrue(self.call("evidence-verify", id=member["id"])["archive_verified"])
+        self.assertEqual(len(self.call("search", query="Meridian archive calibration")["hits"]), 1)
+        self.assertEqual(self.call("search", query="Meridian archive calibration", compartment=self.other)["hits"], [])
+        self.assertEqual(self.call("search", query="No recursive intake")["hits"], [])
+        events = self.call("activity-feed")["events"]
+        self.assertEqual([(event["action"], event["subject"]) for event in events if event["action"] == "document.import-batch"],
+                         [("document.import-batch", result["batch_id"])])
+        self.assertEqual(self.call("storage-validate")["objects_verified"], len(members) + 1)
+
+        objects = self.home / self.vault / "objects"
+        published = set(objects.iterdir())
+        parent_file = objects / parent["id"]
+        ciphertext = parent_file.read_bytes()
+        try:
+            parent_file.write_bytes(ciphertext[:-1] + bytes([ciphertext[-1] ^ 1]))
+            self.call("evidence-verify", id=members[0]["id"], success=False)
+        finally:
+            parent_file.write_bytes(ciphertext)
+        symlink = zipfile.ZipInfo("link")
+        symlink.create_system = 3
+        symlink.external_attr = (stat.S_IFLNK | 0o777) << 16
+        uncompressed = zip_bundle([("bad-crc.txt", b"fictional CRC payload")], zipfile.ZIP_STORED)
+        rejected = [
+            ("traversal", zip_bundle([("first.txt", "safe"), ("../outside.txt", "blocked")])),
+            ("symlink", zip_bundle([(symlink, "first.txt")])),
+            ("duplicate", zip_bundle([("same.txt", "one"), ("same.txt", "two")])),
+            ("path conflict", zip_bundle([("parent", "file"), ("parent/child.txt", "child")])),
+            ("directory depth", zip_bundle([("folder/" * 9 + "too-deep.txt", "deep")])),
+            ("entry count", zip_bundle([(f"dir-{i}/", b"") for i in range(128)] + [("one.txt", "one")])),
+            ("file count", zip_bundle([(f"{i}.txt", "one") for i in range(17)])),
+            ("member size", zip_bundle([("expanded.bin", b"x" * (256 * 1024 + 1))])),
+            ("aggregate size", zip_bundle([("one.bin", b"x" * (150 * 1024)), ("two.bin", b"y" * (150 * 1024))])),
+            ("CRC mismatch", uncompressed.replace(b"fictional CRC payload", b"fictional CRC payloae")),
+            ("non-archive", b"Not a ZIP archive"),
+        ]
+        for reason, invalid in rejected:
+            with self.subTest(reason=reason):
+                source.write_bytes(invalid)
+                self.call("import-archive", source=str(source), success=False)
+                self.assertEqual(set(objects.iterdir()), published)
+        source.write_bytes(payload)
+        self.call("storage-quota", limits={"records": len(members) + 2}, confirmed=True)
+        self.call("import-archive", source=str(source), success=False)
+        self.assertEqual(set(objects.iterdir()), published)
+        self.assertEqual(self.call("records")["total"], len(members) + 1)
+        self.assertEqual(self.call("storage-validate")["unreferenced_ciphertext"], [])
 
     def test_authorization_and_courier(self):
         record = self.document()
