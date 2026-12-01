@@ -1,0 +1,44 @@
+{
+  "schema": "citadel-relay-mailbox-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "runtime_commit": "2ff32573ec296961677c44807efebf10c89949dc",
+  "fixture": {
+    "command": "python3 tests/relay_mailbox.py",
+    "source_elapsed_seconds": 17.355,
+    "packaged_elapsed_seconds": 19.012,
+    "verified": [
+      "Separate sender and recipient vaults used a dedicated loopback mailbox without a vault root or credentials.",
+      "Requests rejected altered operations, replay, untrusted routes, stale route revisions, and another device's access to a recipient queue.",
+      "An incomplete HTTP upload left the queue empty. A complete upload committed ciphertext, and an identical retry returned the same message ID.",
+      "Abrupt listener process death invalidated earlier challenges and preserved the ciphertext for retrieval and ordinary endpoint review.",
+      "The recipient imported the sealed batch, returned a sealed receipt, and removed the processed queue items. Scope and body were absent from the spool.",
+      "The one-shot client refused to start while offline. Route removal revoked mailbox access and blocked new delivery while keeping the sender's encrypted outbox."
+    ]
+  },
+  "release_eval": {
+    "run_id": "eval-6a901062-fc97-47ef-9df9-5e72d3a59327",
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "0d2ff7ab7402c88bc4a56dad2f7f44585ae0b5613407ad0ac3429418c5138b7b"
+  },
+  "desktop": {
+    "manifest_files_verified": 69,
+    "webview_started": true,
+    "listener_closed": true
+  },
+  "vm_fixtures": {
+    "passed": 5,
+    "failed": 0
+  },
+  "strict_spec": {
+    "passed": 2,
+    "failed": 0
+  },
+  "limits": [
+    "The mailbox binds IPv4 loopback and trusts its local OS account. Cross-host authentication and TLS remain open.",
+    "Uploads retry entire bounded envelopes. Durable byte-level resume, bulk content keys, deletion propagation, and automatic reconciliation remain open."
+  ]
+}

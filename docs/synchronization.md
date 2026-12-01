@@ -1,6 +1,6 @@
 # Optional encrypted synchronization
 
-Citadel Relay has a local development path for encrypted membership handoff, device authentication, and reviewed record transfer. The CLI creates independent identities, signs versioned compartment grants, seals updates to each recipient, and checks one-use possession proofs. Operators can exchange encrypted batches and acknowledgements while offline. The network relay, content-key distribution for bulk sync, platform credential custody, deletion propagation, and automated reconciliation remain open.
+Citadel Relay has a development path for encrypted membership handoff, device authentication, and reviewed record transfer. Operators can exchange encrypted batches by hand or use the optional loopback mailbox. Cross-host transport, content-key distribution for bulk sync, platform credential custody, deletion propagation, and automated reconciliation remain open.
 
 ## Local membership commands
 
@@ -28,6 +28,18 @@ Transfers use the existing Public and Internal portable record policy. A batch h
 Membership changes invalidate earlier data envelopes and start new transfer chains. A restored vault needs a membership generation newer than the one in its snapshot before exchanging batches, even when the saved head has been independently reconfirmed. Reissue eligible selections under the current membership if the earlier chain cannot finish.
 
 The wire envelope exposes opaque device fingerprints, ciphertext length, and a signature. Scope, revision links, record contents, classifications, original digests, and the acknowledgement contents stay inside sealed ciphertext. A verified acknowledgement establishes that the enrolled device signed the receipt. Transfer retries use the durable outbox and latest receipt. Temporary data uses the vault's existing encrypted object staging and orphan detection. [Record transfer verification](../artifacts/relay-transfer-verification.json)
+
+## Loopback mailbox
+
+Create a dedicated owner-only directory and set `CITADEL_RELAY_HOME` to its absolute path. Use a separate directory from the vault root. Run `./citadel relay-mailbox-configure --stdin` with confirmed JSON containing `expected_revision: 0` and `devices`, keyed by independently confirmed fingerprints with their public device cards. Later provisioning uses the last configuration revision. Share the resulting opaque `audience` with authorized clients over an authenticated channel. The mailbox configuration pins public signing keys. Endpoint membership and compartment grants remain in the vaults.
+
+Start `./citadel relay-mailbox-serve PORT` with that same spool root. It binds only to IPv4 loopback and permits one listener per spool. The server has no vault credential input and stores sealed envelopes by their ciphertext-backed digest. A device has at most eight queued items, and a spool supports up to 16 distinct device routes over its lifetime. Route removal invalidates new access and delivery to that device. Earlier ciphertext may remain in the spool until its retention is managed.
+
+Run `python3 scripts/relay-mailbox-client.py PORT` with one protected JSON request containing `vault`, `passphrase`, `remote_scope`, `trusted_audience`, `mailbox_operation`, `argument`, and `confirmed: true`. Use `put` with an `envelope` from the approved outbox or received acknowledgement, `list` with an empty object, and `get` or `remove` with a listed `id`. After retrieval, the ordinary Relay review and receipt CLI verifies and applies the enclosed data. Remove a mailbox copy after the endpoint has processed it and the operator has preserved the receipt as needed.
+
+The client checks the vault protection state before contacting the mailbox and again around the signed operation. It refuses to start while Citadel is offline. A request already in flight can complete during a state change. Each signed operation binds the configured audience, route revision, actor, operation and argument to a 60-second one-use server challenge. Restart invalidates old challenges and leaves committed ciphertext available. An interrupted upload requires a new authenticated attempt when its challenge has expired or been used. Resending a queued envelope returns its existing ID.
+
+The mailbox observes device fingerprints, route changes, ciphertext lengths, message IDs and access times. Endpoint signatures and encryption remain the authority for content. Verified cross-host transport and TLS endpoint authentication remain future release work. [Mailbox verification](../artifacts/relay-mailbox-verification.json)
 
 ## Enrollment and authority design
 
