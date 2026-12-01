@@ -19,6 +19,7 @@ from storage_maintenance import apply_deletion, deletion_review
 from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation, exchange_document
 from examination import document_examination, document_annotation, document_raster_preview
+from redaction import document_redaction, redaction_history, verify_redaction
 from reports import make_report, report_listing, report_review, change_report_review, report_export, is_report,
     require_report_approval
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
@@ -159,6 +160,32 @@ func prepare_document(session, compartment, request, acquisition, provenance, pr
 func import_document(session, compartment, request, acquisition, provenance) {
     let record := prepare_document(session, compartment, request, acquisition, provenance, null)
     return merge(add_record(session, compartment, record), {"object": record["object"], "details": record["details"]})
+}
+
+func save_redaction(session, compartment, request) {
+    let preview := document_redaction(session, compartment, request)
+    let receipt := preview["receipt"]
+    if get_default(request, "confirmed", false) != true ||
+        get_default(request, "review_sha256", "") != receipt["review_sha256"] {
+        throw("redaction requires confirmation of the exact preview")
+    }
+    return with_protection_lock(session["root"], func() {
+        require_vault_open(session["root"], session["vault"], session["epoch"])
+        for existing in redaction_history(compartment, receipt["source_record"])["records"] {
+            if existing["redaction"]["review_sha256"] == receipt["review_sha256"] {
+                verify_redaction(session, compartment, existing["id"])
+                return existing
+            }
+        }
+        let fields := {"title": preview["title"], "classification": preview["classification"], "source": preview["text"]}
+        let prepared := prepare_document(session, compartment, fields, "pasted-text", {"redaction": receipt}, null)
+        let redacted := merge(prepared, {"information_origin": "operator-redaction"})
+        if redacted["object"]["sha256"] != receipt["output_sha256"] || redacted["body"] != preview["text"] {
+            throw("redaction derivative did not match the preview")
+        }
+        commit(session, stage_records(session, compartment, [redacted]), "document.redact", compartment["id"], redacted["id"])
+        return merge(summary(redacted), {"redaction": receipt})
+    })
 }
 
 func prior_overwatch(compartment, digest) {
@@ -386,6 +413,9 @@ func propose_export(session, compartment, request, operation) {
     let record := record_for(compartment, request["id"])
     let destination := request["destination"]
     if !destination_allowed(record["classification"], destination, operation) { throw("export denied by policy") }
+    if get_default(record, "information_origin", "") == "operator-redaction" {
+        verify_redaction(session, compartment, record["id"])
+    }
     mut review_revision := null
     if is_report(record) { review_revision = require_report_approval(compartment, record) }
     mut report_format := ""
@@ -416,6 +446,9 @@ func consume_export(session, compartment, request, operation) {
     if has_key(compartment["approvals"], id) == 0 { throw("authorization unavailable") }
     let ticket := compartment["approvals"][id]
     let record := record_for(compartment, ticket["record"])
+    if get_default(record, "information_origin", "") == "operator-redaction" {
+        verify_redaction(session, compartment, record["id"])
+    }
     if is_report(record) && get_default(ticket, "review_revision", null) != require_report_approval(compartment, record) {
         throw("report export review no longer matches")
     }
@@ -851,6 +884,10 @@ func scoped(session, request, command) {
         return record
     }
     if command == "document-preview" { return document_raster_preview(session, compartment, request) }
+    if command == "document-redaction-preview" { return document_redaction(session, compartment, request) }
+    if command == "document-redaction-save" { return save_redaction(session, compartment, request) }
+    if command == "document-redaction-history" { return redaction_history(compartment, request["id"]) }
+    if command == "document-redaction-verify" { return verify_redaction(session, compartment, request["id"]) }
     if command == "document-annotate" {
         let record := document_annotation(compartment, request)
         return with_protection_lock(session["root"], func() {

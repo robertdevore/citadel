@@ -3,6 +3,7 @@ const API := {
     "vaults": ["vault-list", "vault-create", "vault-info", "vault-unlock", "vault-rename"],
     "compartments": ["compartments", "compartment-create", "compartment-lock", "compartment-unlock"],
     "records": ["records", "inspect", "record-add", "record-revise", "document-preview", "document-annotate"],
+    "redaction": ["document-redaction-preview", "document-redaction-save", "document-redaction-history", "document-redaction-verify"],
     "information": ["model-schema", "model-read", "model-list", "claim-assess", "graph", "timeline"],
     "retrieval": ["search", "analyst-sources", "import-text", "import-selected-file", "evidence-verify"],
     "activity": ["activity", "activity-feed"],

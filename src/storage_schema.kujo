@@ -4,7 +4,7 @@ const KINDS := ["document", "note", "entity", "claim", "relationship", "event", 
     "hypothesis", "gap", "dossier", "mission", "conversation"]
 const NO_LIMITS := {"records": null, "original_bytes": null}
 const ORIGINS := ["operator-entry", "operator-import", "courier-import", "overwatch-import", "overwatch-projection", "public-research",
-    "deterministic-mission-brief", "operator-document-annotation", "deterministic-intelligence-report", "analyst-report-draft"]
+    "deterministic-mission-brief", "operator-document-annotation", "operator-redaction", "deterministic-intelligence-report", "analyst-report-draft"]
 
 func identifier(value) {
     if !is_string(value) || !regex_match(value, "^[A-Za-z0-9_-]{24}$") { throw("invalid stored identifier") }
@@ -86,7 +86,7 @@ export func stored_origin(record) {
     if has_key(record, "information_origin") == 0 { return "legacy-unspecified" }
     let origin := record["information_origin"]
     if !contains(ORIGINS, origin) ||
-        (contains(["operator-import", "overwatch-import", "public-research"], origin) && record["kind"] != "document") ||
+        (contains(["operator-import", "overwatch-import", "public-research", "operator-redaction"], origin) && record["kind"] != "document") ||
         (origin == "overwatch-projection" && !contains(["dossier", "finding", "event", "entity"], record["kind"])) ||
         (origin == "deterministic-mission-brief" && record["kind"] != "dossier") ||
         (origin == "operator-document-annotation" && record["kind"] != "note") ||
@@ -114,6 +114,20 @@ func valid_record(record, id, scope, records) {
     }
     identifier(id)
     let origin := stored_origin(record)
+    if origin == "operator-redaction" {
+        let receipt := record["details"]["redaction"]
+        let source := identifier(receipt["source_record"])
+        if source == id || receipt["schema"] != "citadel-redaction/v1" ||
+            receipt["output_sha256"] != record["object"]["sha256"] || sha256(record["body"]) != receipt["output_sha256"] ||
+            len(record["refs"]) != 0 { throw("invalid redaction provenance") }
+        for key in ["source_sha256", "source_text_sha256", "review_sha256"] {
+            if !is_string(receipt[key]) || !regex_match(receipt[key], "^[0-9a-f]{64}$") { throw("invalid redaction digest") }
+        }
+        if has_key(records, source) == 1 &&
+            (records[source]["kind"] != "document" || level(records[source]["classification"]) > record["classification"]) {
+            throw("invalid redaction source")
+        }
+    }
     if origin == "public-research" {
         let provenance := get_default(record["details"], "research_source", {})
         if !is_dict(provenance) || !is_string(provenance["url"]) ||

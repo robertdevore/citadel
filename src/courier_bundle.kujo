@@ -2,6 +2,7 @@ from host import rpc
 from storage import check_object, label, need_id, opaque_id, seal
 from intelligence import intelligence_record, record_for
 from documents import verify_derivation, process_document
+from redaction import verify_redaction
 from policy import effective, level
 
 const OPERATIONS := ["courier-bundle-propose", "courier-bundle-export", "courier-bundle-review", "courier-bundle-import"]
@@ -68,7 +69,10 @@ func project_record(session, scope, choice) {
     let title := label(get_default(choice, "title", record["title"]))
     let body := get_default(choice, "body", record["body"])
     if !is_string(body) || byte_length(body) > 65536 { throw("Courier text exceeds its size bound") }
-    let redacted := has_key(choice, "title") == 1 || has_key(choice, "body") == 1
+    let derivative := get_default(record, "information_origin", "") == "operator-redaction"
+    let override := has_key(choice, "title") == 1 || has_key(choice, "body") == 1
+    if derivative && override { throw("Courier redaction requires the reviewed derivative") }
+    let redacted := derivative || override
     let include := get_default(choice, "include_original", false)
     if !is_bool(include) || (include && (redacted || kind != "document")) {
         throw("Courier original conflicts with the selected projection")
@@ -77,6 +81,7 @@ func project_record(session, scope, choice) {
     mut provenance := ""
     if kind == "document" {
         verify_derivation(record)
+        if derivative { verify_redaction(session, scope, record["id"]) }
         if include { attachment = original_attachment(session, scope, record) }
         if !include && !portable_text(body) { throw("select an original or supply reviewed document text") }
         if !redacted { provenance = digest_id(record["object"]["sha256"]) }

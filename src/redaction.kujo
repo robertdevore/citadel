@@ -1,0 +1,221 @@
+from documents import verify_derivation
+from intelligence import record_for, summary
+from storage import check_object, key_for, label
+
+const RESULT_LIMIT := 65536
+const MATCH_LIMIT := 256
+const MARKER := "[REDACTED]"
+
+func choices(request, key, limit) {
+    let items := get_default(request, key, [])
+    if !is_array(items) || len(items) > limit { throw("invalid redaction selectors") }
+    return items
+}
+
+func span(source, requested) {
+    if !is_dict(requested) || len(keys(requested)) != 2 { throw("invalid redaction range") }
+    let start := get_default(requested, "start", null)
+    let end := get_default(requested, "end", null)
+    if !is_int(start) || !is_int(end) || start < 0 || end <= start || end > len(source) {
+        throw("invalid redaction range")
+    }
+    return {"start": start, "end": end}
+}
+
+func literal(value) {
+    if !is_string(value) || trim(value) == "" || byte_length(value) > 1024 { throw("invalid redaction match") }
+    return value
+}
+
+func tokens(scope, text, request) {
+    mut found := {}
+    for item in choices(request, "ranges", 24) {
+        let selected := span(text, item)
+        found[literal(substring(text, selected["start"], selected["end"]))] = true
+    }
+    for item in choices(request, "literals", 24) { found[literal(item)] = true }
+    for id in choices(request, "entities", 16) {
+        let entity := record_for(scope, id)
+        if entity["kind"] != "entity" { throw("redaction requires an entity record") }
+        found[literal(entity["title"])] = true
+    }
+    for pattern in choices(request, "patterns", 8) {
+        if !is_string(pattern) || pattern == "" || byte_length(pattern) > 160 { throw("invalid redaction pattern") }
+        if regex_count(text, pattern) > MATCH_LIMIT { throw("too many redaction matches") }
+        let matches := regex_find_all(text, pattern)
+        if len(matches) == 0 { throw("redaction pattern found no matches") }
+        for occurrence in matches { found[literal(occurrence)] = true }
+        if len(keys(found)) > MATCH_LIMIT { throw("too many redaction matches") }
+    }
+    return sort(keys(found))
+}
+
+func mask_ranges(text, selected) {
+    mut spans := {}
+    mut count := 0
+    for word in selected {
+        mut cursor := 0
+        mut offset := index_of(text, word)
+        if offset < 0 { throw("redaction selector found no matches") }
+        while offset >= 0 {
+            let start := cursor + offset
+            let end := start + len(word)
+            let key := to_string(start)
+            spans[key] = max(end, get_default(spans, key, 0))
+            count += 1
+            if count > MATCH_LIMIT { throw("too many redaction matches") }
+            cursor = start + 1
+            offset = index_of(substring(text, cursor, len(text)), word)
+        }
+    }
+    let starts := sort(map(keys(spans), func(key) { return parse_int(key) }))
+    mut output := ""
+    mut end := 0
+    mut merged := 0
+    for start in starts {
+        if start >= end {
+            output = output + substring(text, end, start) + MARKER
+            merged += 1
+        }
+        end = max(end, spans[to_string(start)])
+    }
+    return {"text": output + substring(text, end, len(text)), "count": merged}
+}
+
+func without_field(value, path, depth) {
+    let key := path[depth]
+    let last := depth + 1 == len(path)
+    if is_dict(value) && is_string(key) && has_key(value, key) == 1 {
+        mut result := {}
+        for name in sort(keys(value)) {
+            if name != key { result[name] = value[name] }
+            else if !last { result[name] = without_field(value[name], path, depth + 1) }
+        }
+        return result
+    }
+    if is_array(value) && is_int(key) && key >= 0 && key < len(value) {
+        mut result := value
+        if last { result[key] = null }
+        else { result[key] = without_field(value[key], path, depth + 1) }
+        return result
+    }
+    throw("redaction field does not exist")
+}
+
+func field_value(value, path) {
+    mut next := value
+    for key in path { next = next[key] }
+    return next
+}
+
+func field_absent(value, path, depth) {
+    let key := path[depth]
+    let last := depth + 1 == len(path)
+    if is_dict(value) && is_string(key) {
+        if has_key(value, key) == 0 { return true }
+        if last { return false }
+        return field_absent(value[key], path, depth + 1)
+    }
+    if is_array(value) && is_int(key) && key >= 0 && key < len(value) {
+        if is_null(value[key]) { return true }
+        if last { return false }
+        return field_absent(value[key], path, depth + 1)
+    }
+    return true
+}
+
+func redact_fields(text, fields, title) {
+    let original := parse_json(text)
+    if !is_dict(original) && !is_array(original) { throw("field redaction requires JSON structured text") }
+    mut result := original
+    for path in fields {
+        if !is_array(path) || len(path) == 0 || len(path) > 8 { throw("invalid redaction field path") }
+        result = without_field(result, path, 0)
+    }
+    let output := to_json(result)
+    for path in fields {
+        if !field_absent(result, path, 0) { throw("redacted field remains in the result") }
+        let prior := field_value(original, path)
+        if is_string(prior) && prior != "" && contains(title, prior) { throw("redacted value remains in the title") }
+    }
+    if output == to_json(original) { throw("redaction did not remove any fields") }
+    return {"text": output, "count": len(fields)}
+}
+
+export func document_redaction(session, scope, request) {
+    let document := record_for(scope, request["id"])
+    if document["kind"] != "document" { throw("redaction requires a document") }
+    verify_derivation(document)
+    check_object(session, scope, document["object"], false)
+    let original := document["body"]
+    if trim(original) == "" || byte_length(original) > 131072 { throw("redaction requires bounded extracted text") }
+    let title := label(get_default(request, "title", "Redacted document"))
+    let fields := choices(request, "fields", 16)
+    let requested_excerpt := get_default(request, "excerpt", {"start": 0, "end": len(original)})
+    let excerpt := span(original, requested_excerpt)
+    let source := substring(original, excerpt["start"], excerpt["end"])
+    let selected := tokens(scope, source, request)
+    mut result := {}
+    if len(fields) > 0 {
+        if source != original || len(selected) != 0 { throw("review JSON field redaction separately") }
+        result = redact_fields(source, fields, title)
+    } else {
+        if source == original && len(selected) == 0 { throw("choose redactions or a document excerpt") }
+        result = mask_ranges(source, selected)
+        for value in selected {
+            if contains(result["text"], value) || contains(title, value) { throw("redacted value remains in the result") }
+        }
+    }
+    let text := result["text"]
+    if trim(text) == "" || byte_length(text) > RESULT_LIMIT { throw("redaction output exceeds its bounds") }
+    let source_digest := document["object"]["sha256"]
+    let output_digest := sha256(text)
+    let content_digest := sha256(original)
+    let review_key := key_for(session["key"], "redaction/review/v1")
+    let review := hmac_sha256(review_key, to_json(["citadel-redaction/v1", session["vault"], session["epoch"], scope["id"],
+        scope["policy_version"], document["id"], source_digest, content_digest, document["classification"],
+        excerpt, sha256(to_json([selected, fields])), result["count"], title, output_digest]))
+    return {"title": title, "text": text, "classification": document["classification"], "verified": true,
+        "receipt": {"schema": "citadel-redaction/v1", "source_record": document["id"],
+            "source_sha256": source_digest, "source_text_sha256": content_digest, "excerpt": excerpt,
+            "output_sha256": output_digest, "redactions": result["count"], "review_sha256": review}}
+}
+
+export func redaction_history(scope, id) {
+    let source := record_for(scope, id)
+    if source["kind"] != "document" { throw("redaction history requires a document") }
+    mut entries := []
+    for key in sort(keys(scope["records"])) {
+        let record := scope["records"][key]
+        let receipt := get_default(record["details"], "redaction", {})
+        if get_default(record, "information_origin", "") == "operator-redaction" &&
+            get_default(receipt, "source_record", "") == id {
+            entries = push(entries, merge(summary(record), {"redaction": receipt}))
+        }
+    }
+    return {"source": source["id"], "records": entries}
+}
+
+export func verify_redaction(session, scope, id) {
+    let record := record_for(scope, id)
+    if record["kind"] != "document" || get_default(record, "information_origin", "") != "operator-redaction" {
+        throw("verification requires a redaction derivative")
+    }
+    let receipt := record["details"]["redaction"]
+    verify_derivation(record)
+    let object := check_object(session, scope, record["object"], false)
+    if receipt["schema"] != "citadel-redaction/v1" || receipt["output_sha256"] != object["sha256"] ||
+        object["sha256"] != sha256(record["body"]) { throw("redaction derivative digest mismatch") }
+    let source_id := receipt["source_record"]
+    mut source_verified := false
+    if has_key(scope["records"], source_id) == 1 {
+        let source := record_for(scope, source_id)
+        verify_derivation(source)
+        let original := check_object(session, scope, source["object"], false)
+        if original["sha256"] != receipt["source_sha256"] || sha256(source["body"]) != receipt["source_text_sha256"] {
+            throw("redaction source digest mismatch")
+        }
+        source_verified = true
+    }
+    return {"id": id, "verified": true, "source_verified": source_verified, "redaction": receipt}
+}
