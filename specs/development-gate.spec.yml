@@ -1,5 +1,5 @@
 name: Citadel development gate
-version: 1.20.0
+version: 1.21.0
 goal: Verify the implemented macOS Intel development milestone with synthetic evidence.
 acceptance_criteria:
   - Vault ciphertext, scope binding and evidence digests verify after successful ingestion.
@@ -8,6 +8,7 @@ acceptance_criteria:
   - The workstation opens only through a token-authenticated loopback API.
   - Intelligence results preserve source identifiers and classification.
   - Workstation Analyst reviews show the exact Public payload and bind terminal approval to that payload and its source receipts.
+  - Saved conversations preserve scoped subjects, immutable turns, branching and context resets, and use reviewed export and deletion.
   - Release evidence identifies independent review and unverified feature gates.
   - Process interruption at tested publication calls leaves evidence verifiable or a resumable staged backup or restore.
   - A keyboard-only workstation workflow reaches search, document text, dialog feedback, and lock with visible focus and an accessible status.

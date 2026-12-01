@@ -169,10 +169,16 @@ class WorkstationTests(unittest.TestCase):
         self.assertTrue(cli(["request"], {"operation": "compartment-policy", "compartment": scope,
                                        "model_enabled": True})["ok"])
         self.assertEqual(self.post({"operation": "analyst-review", **access, **question})[0], 403)
-        reviewed = call("analyst-review", **question, report_draft_title="Reviewed public excerpts")
+        thread = call("conversation-create", compartment=scope, title="Reservoir question", subject=public["id"])
+        saved = call("conversation-append", compartment=scope, id=thread["id"], body="Meridian transcript-history fixture.")
+        call("import-text", compartment=scope, title="Unrelated public Meridian copy", classification=0,
+             source="Meridian unrelated public text.")
+        reviewed = call("analyst-review", **question, report_draft_title="Reviewed public excerpts", conversation=saved["id"])
         self.assertEqual(reviewed["sha256"], hashlib.sha256(reviewed["payload"].encode()).hexdigest())
         self.assertEqual([hit["id"] for hit in reviewed["sources"]], [public["id"]])
         self.assertNotIn("private review canary", reviewed["payload"])
+        self.assertNotIn("transcript-history fixture", reviewed["payload"])
+        self.assertNotIn("unrelated public text", reviewed["payload"])
         handoff = {"compartment": scope, "id": reviewed["id"]}
         call("analyst-approve", expected=403, **handoff)
         call("analyst-discard-review", expected=400, compartment=other, id=reviewed["id"])
@@ -189,8 +195,26 @@ class WorkstationTests(unittest.TestCase):
         draft = call("inspect", compartment=scope, id=approved["result"]["report_draft"])
         self.assertEqual(draft["title"], reviewed["report_draft_title"])
         self.assertEqual(draft["details"]["approved_payload_sha256"], reviewed["sha256"])
+        conversation = call("conversation-read", compartment=scope, id=approved["result"]["conversation"])
+        self.assertEqual([turn["event"] for turn in conversation["turns"]], ["operator", "model"])
+        evidence = conversation["turns"][1]["model_receipt"]
+        self.assertEqual(evidence["approved_payload_sha256"], reviewed["sha256"])
+        self.assertEqual(evidence["citations"][0]["id"], public["id"])
         self.assertEqual(captured, [("/api/chat", reviewed["payload"].encode())])
         self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {**handoff, "confirmed": True})["ok"])
+        new_head = approved["result"]["conversation"]
+        stale_thread = call("analyst-review", **question, conversation=new_head)
+        reset = call("conversation-reset", compartment=scope, id=new_head)
+        self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {"id": stale_thread["id"],
+                            "compartment": scope, "confirmed": True})["ok"])
+        absent = call("analyst-review", **{**question, "retrieval_query": "absent-fixture"},
+                      conversation=reset["id"])
+        abstained = cli(["analyst", "run-reviewed", "--stdin"], {"id": absent["id"], "compartment": scope,
+                         "confirmed": True})["result"]
+        self.assertEqual(abstained["status"], "insufficient-evidence")
+        state = call("conversation-read", compartment=scope, id=abstained["conversation"])
+        self.assertEqual(state["context_after"], reset["id"])
+        self.assertEqual(state["turns"][-1]["model_receipt"]["status"], "insufficient-evidence")
         discarded = call("analyst-review", **question)
         self.assertTrue(call("analyst-discard-review", compartment=scope, id=discarded["id"])["discarded"])
         self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {"id": discarded["id"],
@@ -262,6 +286,61 @@ class WorkstationTests(unittest.TestCase):
             expect(page.get_by_label("Public question")).to_have_count(0)
             browser.close()
         print("Chromium reviewed and discarded an exact Public model payload without provider traffic")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_saves_and_forks_document_conversation(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic saved conversation passphrase"}
+
+        def call(operation, **fields):
+            status, _, response = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, response)
+            return json.loads(response)["result"]
+
+        access["vault"] = call("vault-create", name="Browser conversation fixture")["vault"]
+        scope = call("compartment-create", name="Field notes scope", classification=1)["id"]
+        original = call("import-text", compartment=scope, title="Original reservoir survey",
+                        source="The reservoir survey records a fictional reading of 47.")
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.locator('nav button[data-view="documents"]').click()
+            page.get_by_role("button", name="Original reservoir survey", exact=True).click()
+            inspector = page.locator(".record-view")
+            inspector.get_by_role("button", name="Start conversation").click()
+            expect(inspector.get_by_role("heading", name="Conversation · Original reservoir survey")).to_be_visible()
+            expect(inspector.get_by_role("button", name="Open document · Original reservoir survey")).to_be_visible()
+            inspector.get_by_label("Operator turn").fill("The first inspection noted a blue marker.")
+            inspector.get_by_role("button", name="Save turn").click()
+            expect(inspector.get_by_text("The first inspection noted a blue marker.", exact=True)).to_be_visible()
+            inspector.get_by_role("button", name="Reset active context").click()
+            expect(inspector.get_by_text("Active context starts after the latest reset.", exact=True)).to_be_visible()
+            inspector.get_by_text("Branch conversation", exact=True).click()
+            inspector.get_by_label("Branch title").fill("Separate reservoir review")
+            inspector.get_by_role("button", name="Create branch").click()
+            expect(inspector.get_by_role("heading", name="Separate reservoir review")).to_be_visible()
+            expect(inspector.get_by_role("button", name="Open branch source")).to_be_visible()
+            page.locator('nav button[data-view="analyst"]').click()
+            page.get_by_label("Search conversations").fill("blue marker")
+            page.get_by_role("button", name="Find conversations").click()
+            page.get_by_role("button", name="Separate reservoir review", exact=True).click()
+            inspector.get_by_role("button", name="Review conversation deletion").click()
+            expect(inspector.get_by_text("Review includes 1 saved version", exact=False)).to_be_visible()
+            inspector.get_by_role("button", name="Delete reviewed conversation").click()
+            expect(page.get_by_role("button", name="Separate reservoir review", exact=True)).to_have_count(0)
+            expect(page.get_by_role("button", name="Conversation · Original reservoir survey", exact=True)).to_be_visible()
+            self.assertTrue(call("evidence-verify", compartment=scope, id=original["id"])["verified"])
+            page.locator("#lock").click()
+            expect(page.get_by_role("heading", name="Saved conversations")).to_have_count(0)
+            browser.close()
+        print("Chromium saved, searched, reset, branched and deleted a scoped document conversation")
 
     def test_versioned_api_contract_errors_and_rate_limit(self):
         path = "/api/v1/capabilities"

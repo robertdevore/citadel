@@ -3113,6 +3113,67 @@ class CitadelTests(unittest.TestCase):
             listener.server_close()
             connection.join(timeout=2)
 
+    def test_conversation_history_branch_context_export_and_reviewed_deletion(self):
+        public = self.call("compartment-create", name="Conversation fixtures", classification=0)["id"]
+        evidence = self.call("import-text", compartment=public, title="Reference document", classification=0,
+                             source="Original reservoir reading was 47.")
+        mission = self.call("record-add", compartment=public, kind="mission", title="Reservoir inspection",
+                            classification=0, refs=[evidence["id"]])
+        standalone = self.call("conversation-create", compartment=public, title="Independent thread")
+        read = self.call("conversation-read", compartment=public, id=standalone["id"])
+        self.assertIsNone(read["subject"])
+        self.assertEqual(read["turns"], [])
+        linked = self.call("conversation-create", compartment=public, title="Field thread", subject=evidence["id"])
+        self.assertEqual(self.call("conversation-read", compartment=public, id=linked["id"])["subject"]["id"],
+                         evidence["id"])
+        anchor = self.call("conversation-create", compartment=public, title="Mission thread", subject=mission["id"])
+        self.assertEqual(self.call("conversation-read", compartment=public, id=anchor["id"])["subject"]["kind"], "mission")
+        self.call("conversation-create", title="Cross-scope anchor", subject=evidence["id"], success=False)
+        first = self.call("conversation-append", compartment=public, id=linked["id"],
+                          body="Initial unicafé observation.", refs=[evidence["id"]])
+        self.call("conversation-append", compartment=public, id=linked["id"], body="Stale update", success=False)
+        self.call("record-revise", compartment=public, id=first["id"], body="Rewrite saved turn", success=False)
+        self.call("conversation-read", compartment=self.other, id=first["id"], success=False)
+        reset = self.call("conversation-reset", compartment=public, id=first["id"])
+        latest = self.call("conversation-append", compartment=public, id=reset["id"], body="Follow-up reading.")
+        history = self.call("conversation-read", compartment=public, id=latest["id"])
+        self.assertEqual(history["context_after"], reset["id"])
+        self.assertEqual([turn["event"] for turn in history["turns"]], ["operator", "reset", "operator"])
+        self.assertEqual(history["turns"][0]["evidence"], [evidence["id"]])
+        branch = self.call("conversation-branch", compartment=public, id=first["id"], title="Alternative reading")
+        fork = self.call("conversation-read", compartment=public, id=branch["id"])
+        self.assertEqual(fork["branch_from"], first["id"])
+        self.assertEqual(fork["stable_id"], branch["id"])
+        self.assertIsNone(fork["context_after"])
+        self.assertEqual([turn["body"] for turn in fork["turns"]], ["Initial unicafé observation."])
+        listed = self.call("conversation-list", compartment=public, query="UNICAFÉ")["conversations"]
+        self.assertEqual({item["id"] for item in listed}, {latest["id"], branch["id"]})
+        empty = self.call("conversation-list", compartment=self.other, query="unicafé")
+        self.assertEqual(empty["total"], 0)
+
+        destination = "local-stdout"
+        export = self.call("export-propose", compartment=public, id=latest["id"], destination=destination)
+        payload = json.loads(export["preview"])
+        self.assertEqual(payload["context_after"], reset["id"])
+        self.assertEqual(payload["turns"], history["turns"])
+        delivered = self.call("export-approve", compartment=public, id=export["id"], destination=destination,
+                              sha256=export["sha256"])
+        self.assertEqual(delivered["payload"], export["preview"])
+        self.call("export-approve", compartment=public, id=export["id"], destination=destination,
+                  sha256=export["sha256"], success=False)
+
+        self.call("conversation-delete-plan", compartment=public, id=latest["id"], success=False)
+        review = self.call("conversation-delete-plan", compartment=public, id=branch["id"])
+        self.assertEqual(review["ids"], [branch["id"]])
+        fields = {key: review[key] for key in ("ids", "mode", "expires_ms", "approval")}
+        self.call("conversation-delete", compartment=public, id=branch["id"], **fields, success=False)
+        self.assertEqual(self.call("conversation-delete", compartment=public, id=branch["id"],
+                                   **fields, confirmed=True)["deleted"], [branch["id"]])
+        self.call("conversation-read", compartment=public, id=branch["id"], success=False)
+        self.assertEqual(self.call("conversation-read", compartment=public, id=latest["id"])["turns"], history["turns"])
+        self.assertTrue(self.call("evidence-verify", compartment=public, id=evidence["id"])["verified"])
+        print("Saved conversations preserved scope, lineage, transcript export and reviewed deletion")
+
     def test_model_approval_and_source_guards(self):
         scope = self.call("compartment-create", name="Public sources", classification=0)["id"]
         public = self.document(compartment=scope, classification=0)
