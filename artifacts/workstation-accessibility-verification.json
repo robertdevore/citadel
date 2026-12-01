@@ -335,5 +335,415 @@
       "verified_artifacts": 8,
       "manifest_sha256": "b123538f08d8809d6ad7e62193310997a2f217fe74e0e0fddbe43724f67512a4"
     }
+  },
+  "current_chromium_rerun": {
+    "date": "2026-12-01",
+    "candidate": "e48e10c5669f4bde247127f1a5693d56b9138bc3",
+    "host": "x86_64 macOS 26.6.2",
+    "chrome": "158.0.8127.38",
+    "tests_passed": 2,
+    "tests_skipped": 0,
+    "keyboard_task_and_accessibility_tree_verified": true,
+    "axe_asset_sha256": "fb83a4378d978ecb7d2dae48a3a3778a84c971ac692f3afd45d714fba89c0f0d",
+    "axe_engine": "4.11.4",
+    "scanned_states": 12,
+    "automated_violations": 0,
+    "states_with_manual_review_targets": 4,
+    "manual_review_rules": [
+      "color-contrast"
+    ],
+    "states": [
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 21,
+        "state": "locked",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [
+          {
+            "rule": "color-contrast",
+            "targets": [
+              [
+                "button[data-view=\"overview\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"vaults\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"compartments\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"documents\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"search\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"analyst\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"intelligence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"evidence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"graph\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"board\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"timeline\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"dossiers\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"notebook\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"missions\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"firewall\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"activity\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"automation\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"recovery\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"diagnostics\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"settings\"] > span[aria-hidden=\"true\"]"
+              ]
+            ]
+          }
+        ],
+        "passed_rules": 28,
+        "state": "command-center",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 19,
+        "state": "import-dialog",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [
+          {
+            "rule": "color-contrast",
+            "targets": [
+              [
+                "button[data-view=\"overview\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"vaults\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"compartments\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"documents\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"search\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"analyst\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"intelligence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"evidence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"graph\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"board\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"timeline\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"dossiers\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"notebook\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"missions\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"firewall\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"activity\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"automation\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"recovery\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"diagnostics\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"settings\"] > span[aria-hidden=\"true\"]"
+              ]
+            ]
+          }
+        ],
+        "passed_rules": 28,
+        "state": "document-examination",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [
+          {
+            "rule": "color-contrast",
+            "targets": [
+              [
+                "label[for=\"compartment\"]"
+              ],
+              [
+                "#compartment-setup > summary"
+              ],
+              [
+                ".nav-group:nth-child(1) > p"
+              ],
+              [
+                "button[data-view=\"overview\"]"
+              ],
+              [
+                "button[data-view=\"overview\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"vaults\"]"
+              ],
+              [
+                "button[data-view=\"vaults\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"compartments\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"documents\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"search\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"analyst\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"intelligence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"evidence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"graph\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"board\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"timeline\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"dossiers\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"notebook\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"missions\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"firewall\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"activity\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"automation\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"recovery\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"diagnostics\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"settings\"] > span[aria-hidden=\"true\"]"
+              ]
+            ]
+          }
+        ],
+        "passed_rules": 27,
+        "state": "recovery-review",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [
+          {
+            "rule": "color-contrast",
+            "targets": [
+              [
+                "label[for=\"compartment\"]"
+              ],
+              [
+                "#compartment-setup > summary"
+              ],
+              [
+                ".nav-group:nth-child(1) > p"
+              ],
+              [
+                "button[data-view=\"overview\"]"
+              ],
+              [
+                "button[data-view=\"overview\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"vaults\"]"
+              ],
+              [
+                "button[data-view=\"vaults\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"compartments\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"documents\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"search\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"analyst\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"intelligence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"evidence\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"graph\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"board\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"timeline\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"dossiers\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"notebook\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"missions\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"firewall\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"activity\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"automation\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"recovery\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"diagnostics\"] > span[aria-hidden=\"true\"]"
+              ],
+              [
+                "button[data-view=\"settings\"] > span[aria-hidden=\"true\"]"
+              ]
+            ]
+          }
+        ],
+        "passed_rules": 27,
+        "state": "recovery-backup-receipt",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 21,
+        "state": "locked",
+        "viewport": "mobile",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 27,
+        "state": "command-center",
+        "viewport": "mobile",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 19,
+        "state": "import-dialog",
+        "viewport": "mobile",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 27,
+        "state": "document-examination",
+        "viewport": "mobile",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 26,
+        "state": "recovery-review",
+        "viewport": "mobile",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 26,
+        "state": "recovery-backup-receipt",
+        "viewport": "mobile",
+        "violations": []
+      }
+    ],
+    "stdout_stderr_sha256": "e18aef38b751f4e3ebb178047831f2f75e8ad0a1b6c2026758d6b1b7a7d49b44"
   }
 }

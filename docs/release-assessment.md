@@ -273,6 +273,8 @@ The Recovery keyboard fixture passed in Chrome and Playwright WebKit at the same
 
 The axe-core scan uses desktop and 320-pixel viewports on six synthetic states, including Recovery review and its backup receipt. The receipt records passed checks, violations, and targets flagged for manual review. Desktop contrast review targets included decorative navigation glyphs and sidebar labels. Safari and embedded WKWebView keyboard coverage, VoiceOver, and full accessibility conformance remain unverified. [Accessibility receipt](../artifacts/workstation-accessibility-verification.json)
 
+The Intel candidate at `e48e10c` passed the Chromium keyboard and accessibility-tree fixture. Axe-core found zero automated violations across the 12 viewport and state combinations. It retained color-contrast targets for manual review in four desktop states. [Current Chromium receipt](../artifacts/workstation-accessibility-verification.json)
+
 ## Deterministic evaluation gate
 
 On December 1, 2026, the archived Intel candidate at `2320d63` built without process networking and passed all 37 deterministic checks in one release-stage run. The run used the checksum-verified Caddy TLS gateway. A separate offline installation rehearsal consumed the same archived source, verified the noticed bundle, and restored an original and its ledger through the installed CLI. [Intel candidate verification](../artifacts/intel-development-candidate-verification.json)
