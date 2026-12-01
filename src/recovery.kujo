@@ -224,7 +224,13 @@ func publish(session, target_root, kind, request, wrap) {
             "objects": contents["inventory"], "ciphertext_bytes": contents["ciphertext_bytes"]}
         write_sealed(session, path, MANIFEST, "manifest", manifest, true)
     } else {
-        save(staging_session, without_backup_marker(session["catalog"]), wrap, true)
+        mut live := without_backup_marker(session["catalog"])
+        let relay := get_default(live, "relay_membership", {})
+        if get_default(relay, "membership", null) != null {
+            live = merge(live, {"relay_membership": merge(relay,
+                {"challenges": {}, "requires_membership_confirmation": true})})
+        }
+        save(staging_session, live, wrap, true)
     }
     mut expected_files := [STAGE_PLAN, "objects", "vault.json"]
     if kind == "backup" { expected_files = push(expected_files, MANIFEST) }

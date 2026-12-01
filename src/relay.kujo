@@ -1,0 +1,357 @@
+from host import rpc
+from storage import active_compartment, need_id, opaque_id
+
+const DEVICE := "citadel-relay-device/v1"
+const MEMBERSHIP := "citadel-relay-membership/v1"
+const ENVELOPE := "citadel-relay-membership-envelope/v1"
+const CHALLENGE := "citadel-relay-challenge/v1"
+const POSSESSION := "citadel-relay-possession/v1"
+const CHALLENGE_MS := 60000
+const MEMBER_LIMIT := 16
+const SCOPE_LIMIT := 16
+const COUNTER_LIMIT := 2147483647
+
+func hex(value, width) {
+    return is_string(value) && len(value) == width && regex_match(value, "^[0-9a-f]+$")
+}
+
+func sign(seed, message) {
+    return split(rpc("sign-checkpoint " + seed + " " + encode_base64(message)), ":")
+}
+
+func verify(key, signature, message) {
+    if !hex(key, 64) || !hex(signature, 128) { throw("invalid Relay signature metadata") }
+    rpc("verify-checkpoint " + key + " " + signature + " " + encode_base64(message))
+}
+
+func new_seed() { return sha256(reveal(secure_random_token(32))) }
+
+func identity_message(signing_key, exchange_key) {
+    if !hex(signing_key, 64) || !hex(exchange_key, 64) { throw("invalid Relay device keys") }
+    return to_json([DEVICE, signing_key, exchange_key])
+}
+
+func new_device(signing, exchange) {
+    let signing_key := sign(signing, to_json([DEVICE, "public-key"]))[0]
+    let exchange_key := rpc("courier-public " + exchange)
+    let message := identity_message(signing_key, exchange_key)
+    return {"format": DEVICE, "fingerprint": sha256(message), "signing_key": signing_key,
+        "exchange_key": exchange_key, "proof": sign(signing, message)[1]}
+}
+
+func member_from_request(fingerprint, enrollment) {
+    if !is_dict(enrollment) || len(keys(enrollment)) != 2 { throw("invalid Relay enrollment") }
+    let card := enrollment["card"]
+    if !is_dict(card) || len(keys(card)) != 5 || card["format"] != DEVICE || card["fingerprint"] != fingerprint {
+        throw("Relay device card differs from confirmed fingerprint")
+    }
+    let message := identity_message(card["signing_key"], card["exchange_key"])
+    if sha256(message) != fingerprint { throw("Relay device fingerprint mismatch") }
+    verify(card["signing_key"], card["proof"], message)
+    return {"signing_key": card["signing_key"], "exchange_key": card["exchange_key"], "grants": enrollment["grants"]}
+}
+
+func grants_projection(grants) {
+    if !is_dict(grants) || len(keys(grants)) == 0 || len(keys(grants)) > SCOPE_LIMIT {
+        throw("invalid Relay compartment grants")
+    }
+    mut projection := []
+    for scope in sort(keys(grants)) {
+        need_id(scope)
+        let access := grants[scope]
+        if !contains(["read", "write"], access) { throw("invalid Relay compartment privilege") }
+        projection = push(projection, [scope, access])
+    }
+    return projection
+}
+
+func counter(value) { return is_int(value) && value >= 1 && value <= COUNTER_LIMIT }
+
+func membership_projection(data) {
+    if !is_dict(data) || data["format"] != MEMBERSHIP || !counter(data["generation"]) ||
+        !hex(data["authority_key"], 64) || !is_dict(data["members"]) || !is_dict(data["epochs"]) ||
+        len(keys(data["members"])) > MEMBER_LIMIT || len(keys(data["epochs"])) > SCOPE_LIMIT {
+        throw("invalid Relay membership")
+    }
+    if (data["generation"] == 1 && data["previous"] != "genesis") ||
+        (data["generation"] > 1 && !hex(data["previous"], 64)) { throw("invalid Relay membership predecessor") }
+    mut epochs := []
+    for scope in sort(keys(data["epochs"])) {
+        let epoch := data["epochs"][scope]
+        if !counter(epoch) { throw("invalid Relay scope epoch") }
+        epochs = push(epochs, [need_id(scope), epoch])
+    }
+    mut members := []
+    mut signing_keys := {}
+    mut exchange_keys := {}
+    for fingerprint in sort(keys(data["members"])) {
+        let member := data["members"][fingerprint]
+        if !is_dict(member) || len(keys(member)) != 3 { throw("invalid Relay member") }
+        let signing := member["signing_key"]
+        let exchange := member["exchange_key"]
+        if fingerprint != sha256(identity_message(signing, exchange)) ||
+            has_key(signing_keys, signing) == 1 || has_key(exchange_keys, exchange) == 1 {
+            throw("invalid or reused Relay device identity")
+        }
+        signing_keys[signing] = true
+        exchange_keys[exchange] = true
+        let grants := grants_projection(member["grants"])
+        for grant in grants {
+            if has_key(data["epochs"], grant[0]) == 0 { throw("Relay grant lacks a scope epoch") }
+        }
+        members = push(members, [fingerprint, signing, exchange, grants])
+    }
+    return [MEMBERSHIP, need_id(data["group"]), data["authority_key"],
+        data["generation"], data["previous"], epochs, members]
+}
+
+func signed_message(data) {
+    return to_json([MEMBERSHIP, sha256(to_json(membership_projection(data)))])
+}
+
+func membership_digest(data) { return sha256(to_json([signed_message(data), data["signature"]])) }
+
+func recipients(members, scope) {
+    mut scoped := {}
+    for id in keys(members) {
+        let grants := members[id]["grants"]
+        if has_key(grants, scope) == 1 { scoped[id] = grants[scope] }
+    }
+    return scoped
+}
+
+func next_epochs(previous, members) {
+    let old := get_default(previous, "epochs", {})
+    let former := get_default(previous, "members", {})
+    mut epochs := old
+    for member in values(members) {
+        for scope in keys(member["grants"]) {
+            if has_key(epochs, scope) == 0 { epochs[scope] = 1 }
+        }
+    }
+    for scope in keys(old) {
+        if recipients(former, scope) != recipients(members, scope) { epochs[scope] = old[scope] + 1 }
+    }
+    return epochs
+}
+
+func view(relay) {
+    if len(keys(relay)) == 0 { return {"configured": false} }
+    let data := relay["membership"]
+    let card := relay["device"]
+    let base := {"configured": true, "role": relay["role"], "device": card,
+        "requires_membership_confirmation": get_default(relay, "requires_membership_confirmation", false)}
+    if data == null { return base }
+    return merge(base, {"membership": data, "membership_sha256": membership_digest(data),
+        "device_grants": get_default(get_default(data["members"], card["fingerprint"], {}), "grants", {})})
+}
+
+func prepared(relay) { return {"state": relay, "result": view(relay), "changed": true} }
+
+func initialize(state, request) {
+    if len(keys(state)) != 0 || !contains(["device", "authority"], request["role"]) {
+        throw("invalid Relay initialization")
+    }
+    let signing := new_seed()
+    let exchange := new_seed()
+    let local := {"role": request["role"], "device": new_device(signing, exchange),
+        "device_signing_seed": signing, "device_exchange_seed": exchange, "membership": null}
+    if request["role"] == "device" { return prepared(local) }
+    let authority := new_seed()
+    return prepared(merge(local, {"group": opaque_id(), "authority_seed": authority}))
+}
+
+func publish(session, relay, request) {
+    if relay["role"] != "authority" || !is_dict(request["members"]) || len(keys(request["members"])) > MEMBER_LIMIT {
+        throw("Relay membership publication requires its authority")
+    }
+    let old := get_default(relay, "membership", null)
+    mut previous := {}
+    mut predecessor := "genesis"
+    if old != null { previous = old; predecessor = membership_digest(old) }
+    if request["expected_previous"] != predecessor { throw("stale Relay membership publication") }
+    mut members := {}
+    for fingerprint in keys(request["members"]) {
+        let member := member_from_request(fingerprint, request["members"][fingerprint])
+        for grant in grants_projection(member["grants"]) { active_compartment(session, grant[0]) }
+        members[fingerprint] = member
+    }
+    if members == get_default(previous, "members", {}) { throw("Relay membership did not change") }
+    let seed := relay["authority_seed"]
+    let key := sign(seed, to_json([MEMBERSHIP, "public-key"]))[0]
+    let data := {"format": MEMBERSHIP, "group": relay["group"], "authority_key": key,
+        "generation": get_default(previous, "generation", 0) + 1, "previous": predecessor,
+        "epochs": next_epochs(previous, members), "members": members}
+    let signed := merge(data, {"signature": sign(seed, signed_message(data))[1]})
+    return prepared(merge(relay, {"membership": signed, "challenges": {}}))
+}
+
+func envelope_message(key, target, ciphertext) {
+    return to_json([ENVELOPE, key, target, sha256(ciphertext)])
+}
+
+func seal(relay, target) {
+    let data := relay["membership"]
+    if relay["role"] != "authority" || data == null || !hex(target, 64) ||
+        has_key(data["members"], target) == 0 { throw("Relay membership recipient is unavailable") }
+    let key := data["authority_key"]
+    let exchange := data["members"][target]["exchange_key"]
+    let ciphertext := rpc("courier-encrypt " + exchange + " " + encode_base64(to_json(data)))
+    let signature := sign(relay["authority_seed"], envelope_message(key, target, ciphertext))[1]
+    return {"format": ENVELOPE, "recipient": target, "authority_key": key, "ciphertext": ciphertext, "signature": signature}
+}
+
+func accept(relay, request) {
+    let envelope := request["envelope"]
+    let target := relay["device"]["fingerprint"]
+    if relay["role"] != "device" || !is_dict(envelope) || len(keys(envelope)) != 5 ||
+        envelope["format"] != ENVELOPE || envelope["recipient"] != target ||
+        !is_string(envelope["ciphertext"]) || byte_length(envelope["ciphertext"]) > 65536 ||
+        !regex_match(envelope["ciphertext"], "^[A-Za-z0-9+/]+={0,2}$") { throw("invalid Relay membership envelope") }
+    let old := relay["membership"]
+    mut trusted := get_default(request, "trusted_authority", "")
+    if old != null {
+        trusted = old["authority_key"]
+        if get_default(request, "trusted_authority", trusted) != trusted { throw("Relay authority pin mismatch") }
+    }
+    if envelope["authority_key"] != trusted { throw("Relay authority pin mismatch") }
+    let ciphertext := envelope["ciphertext"]
+    verify(trusted, envelope["signature"], envelope_message(trusted, target, ciphertext))
+    let plain := rpc("courier-decrypt " + relay["device_exchange_seed"] + " " + ciphertext)
+    let data := parse_json(decode_base64_utf8(plain))
+    if !is_dict(data) || len(keys(data)) != 8 || data["authority_key"] != trusted {
+        throw("invalid Relay membership payload")
+    }
+    verify(trusted, data["signature"], signed_message(data))
+    let digest := membership_digest(data)
+    if has_key(data["members"], target) == 0 { throw("Relay membership omits this device") }
+    if old == null {
+        if digest != get_default(request, "trusted_membership_sha256", "") {
+            throw("first Relay membership requires a confirmed digest")
+        }
+    } else {
+        let current := membership_digest(old)
+        if digest == current { return {"changed": false, "result": view(relay)} }
+        if old["group"] != data["group"] || data["generation"] != old["generation"] + 1 ||
+            data["previous"] != current || data["epochs"] != next_epochs(old, data["members"]) {
+            throw("Relay membership is stale, divergent, or missing history")
+        }
+    }
+    return prepared(merge(relay, {"membership": data}))
+}
+
+func challenge_message(challenge) {
+    if !is_dict(challenge) || len(keys(challenge)) != 11 || challenge["format"] != CHALLENGE ||
+        !hex(challenge["member"], 64) || !hex(challenge["head_sha256"], 64) ||
+        !counter(challenge["scope_policy_version"]) ||
+        !contains(["read", "write"], challenge["access"]) || !is_int(challenge["issued_ms"]) ||
+        !is_int(challenge["expires_ms"]) || challenge["expires_ms"] - challenge["issued_ms"] != CHALLENGE_MS {
+        throw("invalid Relay device challenge")
+    }
+    return to_json([CHALLENGE, need_id(challenge["group"]), challenge["head_sha256"],
+        challenge["member"], need_id(challenge["scope"]), challenge["access"],
+        challenge["scope_policy_version"], need_id(challenge["nonce"]), challenge["issued_ms"], challenge["expires_ms"]])
+}
+
+func authorized_member(data, target, scope, access) {
+    let member := get_default(data["members"], target, {})
+    let granted := get_default(get_default(member, "grants", {}), scope, "")
+    if granted != access && !(granted == "write" && access == "read") {
+        throw("Relay device lacks the requested compartment grant")
+    }
+    return member
+}
+
+func validate_challenge(data, challenge) {
+    let message := challenge_message(challenge)
+    let now := current_timestamp()
+    if data == null || challenge["group"] != data["group"] || challenge["head_sha256"] != membership_digest(data) ||
+        now < challenge["issued_ms"] || now >= challenge["expires_ms"] { throw("Relay challenge is stale or expired") }
+    verify(data["authority_key"], challenge["signature"], message)
+    return message
+}
+
+func issue_challenge(session, relay, request) {
+    let data := relay["membership"]
+    if relay["role"] != "authority" || data == null { throw("Relay challenge requires its authority") }
+    let target := request["recipient"]
+    let scope := need_id(request["scope"])
+    let local := active_compartment(session, scope)
+    let access := request["access"]
+    if !contains(["read", "write"], access) { throw("invalid Relay challenge privilege") }
+    authorized_member(data, target, scope, access)
+    let now := current_timestamp()
+    let challenge := {"format": CHALLENGE, "group": data["group"], "head_sha256": membership_digest(data),
+        "member": target, "scope": scope, "access": access, "nonce": opaque_id(),
+        "scope_policy_version": local["policy_version"], "issued_ms": now,
+        "expires_ms": now + CHALLENGE_MS, "signature": ""}
+    let message := challenge_message(challenge)
+    let signed := merge(challenge, {"signature": sign(relay["authority_seed"], message)[1]})
+    mut outstanding := get_default(relay, "challenges", {})
+    outstanding[target] = {"digest": sha256(message), "session_epoch": session["epoch"]}
+    return {"changed": true, "state": merge(relay, {"challenges": outstanding}), "result": signed}
+}
+
+func prove_device(relay, challenge) {
+    if relay["role"] != "device" || !is_dict(challenge) ||
+        challenge["member"] != relay["device"]["fingerprint"] { throw("Relay challenge has another target") }
+    let data := relay["membership"]
+    let message := validate_challenge(data, challenge)
+    authorized_member(data, challenge["member"], challenge["scope"], challenge["access"])
+    let proof := sign(relay["device_signing_seed"], to_json([POSSESSION, sha256(message)]))[1]
+    return {"changed": false, "result": {"challenge": challenge, "proof": proof}}
+}
+
+func accept_proof(session, relay, request) {
+    if relay["role"] != "authority" { throw("Relay possession verification requires its authority") }
+    let challenge := request["challenge"]
+    let data := relay["membership"]
+    let message := validate_challenge(data, challenge)
+    let target := challenge["member"]
+    let local := active_compartment(session, challenge["scope"])
+    if local["policy_version"] != challenge["scope_policy_version"] { throw("Relay compartment policy changed") }
+    let member := authorized_member(data, target, challenge["scope"], challenge["access"])
+    let outstanding := get_default(relay, "challenges", {})
+    let digest := sha256(message)
+    let expected := {"digest": digest, "session_epoch": session["epoch"]}
+    if get_default(outstanding, target, null) != expected { throw("Relay challenge is not outstanding") }
+    verify(member["signing_key"], request["proof"], to_json([POSSESSION, digest]))
+    mut remaining := {}
+    for id in keys(outstanding) {
+        if id != target { remaining[id] = outstanding[id] }
+    }
+    return {"changed": true, "state": merge(relay, {"challenges": remaining}),
+        "result": {"verified": true, "member": target, "scope": challenge["scope"], "access": challenge["access"],
+            "membership_sha256": challenge["head_sha256"]}}
+}
+
+export func relay_operation(command) {
+    return contains(["relay-status", "relay-initialize", "relay-publish", "relay-envelope", "relay-accept",
+        "relay-challenge", "relay-prove-device", "relay-verify-device", "relay-resume"], command)
+}
+
+export func operate_relay(session, command, request) {
+    let state := get_default(session["catalog"], "relay_membership", {})
+    if command == "relay-status" { return {"changed": false, "result": view(state)} }
+    if request["confirmed"] != true { throw("Relay operation requires explicit confirmation") }
+    if command == "relay-initialize" { return initialize(state, request) }
+    if len(keys(state)) == 0 { throw("Relay identity is not initialized") }
+    let needs_confirmation := get_default(state, "requires_membership_confirmation", false)
+    if command == "relay-resume" {
+        let data := state["membership"]
+        if !needs_confirmation || data == null || request["trusted_authority"] != data["authority_key"] ||
+            request["trusted_membership_sha256"] != membership_digest(data) {
+            throw("Relay recovery requires its current externally trusted membership")
+        }
+        return prepared(merge(state, {"requires_membership_confirmation": false}))
+    }
+    if needs_confirmation && command != "relay-accept" { throw("reconfirm Relay membership after restoration") }
+    if command == "relay-publish" { return publish(session, state, request) }
+    if command == "relay-envelope" {
+        return {"changed": false, "result": seal(state, request["recipient"])}
+    }
+    if command == "relay-challenge" { return issue_challenge(session, state, request) }
+    if command == "relay-prove-device" { return prove_device(state, request["challenge"]) }
+    if command == "relay-verify-device" { return accept_proof(session, state, request) }
+    return accept(state, request)
+}
