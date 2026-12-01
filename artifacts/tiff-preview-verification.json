@@ -1,0 +1,29 @@
+{
+  "schema": "citadel-tiff-preview-verification/v1",
+  "date": "2026-12-01",
+  "candidate": "fe7220436a2ec1aad0fb5b71648e400a4f6f416e",
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "browser": "Google Chrome 158.0.8127.38",
+  "runtime": "Kujo 1.10.0",
+  "checks": [
+    "Authenticated original and unchanged legacy first-page PNG bytes",
+    "Distinct landscape and portrait TIFF pages with correct page count",
+    "Out-of-range and non-integer indices, conflicting selectors, and non-TIFF rejection",
+    "128-page source limit and dimensions checked on the selected page",
+    "Compartment and lock enforcement, no-store responses, and preserved original integrity",
+    "Keyboard navigation with page announcements and focus at both ends",
+    "Different canvas pixel values for the two pages",
+    "Existing PDF page navigation and JPEG inspector and board preview"
+  ],
+  "direct_fixtures_passed": 2,
+  "release_eval": {
+    "suite": "evals/image-previews.json",
+    "run_id": "eval-141fc734-e446-4949-b2f5-b7ad99999109",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "62f0b6e6cb915245f803b7fe1ae0d4ccee82b49d400e13ecf999451392d7ec1e"
+  },
+  "initial_browser_fixture_correction": "Import the TIFF before the existing comparison records so those remain in the dashboard's bounded recent list."
+}
