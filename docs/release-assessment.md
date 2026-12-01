@@ -175,7 +175,9 @@ Larger snapshots, independent native containment review, and platform packaging 
 
 ## Extension interfaces and synchronization
 
-The Relay CLI verified separate device and authority identities, compartment grants, encrypted membership handoff, and signed one-use device challenges on three synthetic vault roots. The test rejects replay, divergent generations, missing history, locked compartments and stale proofs. A restored authority must confirm an externally trusted membership head before acting, and restored challenges are discarded. Content-key distribution, the relay service, and synchronization of records remain open. [Membership verification](../artifacts/relay-membership-verification.json), [Relay design](synchronization.md)
+The Relay CLI verified separate device and authority identities, compartment grants, encrypted membership handoff, and signed one-use device challenges on three synthetic vault roots. A restored authority must confirm an externally trusted membership head before acting, and restored challenges are discarded. [Membership verification](../artifacts/relay-membership-verification.json)
+
+The record transfer fixture uses two independently initialized local vault roots in offline mode. Both endpoints review the batch under their current compartment policy. The test verifies recipient sealing, original digests, remapped source references, replay-safe receipts, stale membership denial, replica reuse, and preservation of conflicting sibling revisions. A restored outbox cannot resume its old chain. The network relay, bulk content keys, deletion propagation, and automatic reconciliation remain open. [Transfer verification](../artifacts/relay-transfer-verification.json), [Relay design](synchronization.md)
 
 ## Threat and privacy review
 
@@ -236,7 +238,7 @@ The axe-core scan uses desktop and 320-pixel viewports on four synthetic states.
 
 ## Deterministic evaluation gate
 
-Build Citadel and install Python Playwright and Chrome before running the 22-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+Build Citadel and install Python Playwright and Chrome before running the 23-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 ```sh
 eval_entry=/absolute/path/to/eval/main.kujo

@@ -1,0 +1,46 @@
+{
+  "schema": "citadel-relay-transfer-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "runtime_commit": "9cfba090dcc62c2fbe7fb4b5d0b8c18878547053",
+  "fixture": {
+    "command": "python3 tests/relay_transfer.py",
+    "source_elapsed_seconds": 26.061,
+    "packaged_elapsed_seconds": 29.596,
+    "method": "The fixture ran with both independent vault roots in offline mode. The packaged run used the same fixture with its CLI executable pointed at the packaged workstation launcher.",
+    "verified": [
+      "Explicit one-to-one scope bindings, a writer and a reader, and denial of unauthorized export or rebinding.",
+      "Both reviews, invalid approval-token denial, wrong policy after lock and unlock, and ciphertext tamper denial.",
+      "Concealed scope and body, original-object digest and mapped references in the destination, and denial in another local compartment.",
+      "Persistent outbox retry, idempotent replay of the latest import and acknowledgement, old sequence denial, and duplicate-free dependencies.",
+      "Two competing immutable sibling revisions retained with remapped parent, and altered projection of one source ID denied.",
+      "Restore of an authenticated snapshot cannot reopen the outbox in the old generation. New membership rejects old ciphertext, and removal denies new sends."
+    ]
+  },
+  "release_eval": {
+    "run_id": "eval-a9b04529-5e87-4eac-81ed-d7865cfcb183",
+    "passed": 23,
+    "failed": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "5bb4c0d8ae4936657dbca7af5ecf8a580269a7acf2c4c55d458eea8b98a297cf"
+  },
+  "desktop": {
+    "manifest_files_verified": 66,
+    "webview_started": true,
+    "listener_closed": true
+  },
+  "strict_spec": {
+    "passed": 2,
+    "failed": 0
+  },
+  "legacy_courier": [
+    "authorization_and_courier",
+    "bundle_recipient_signature_and_binary_original",
+    "bundle_redaction_structure_and_import_policy"
+  ],
+  "limits": [
+    "Manual carriage of bounded recipient-sealed batches and acknowledgements. Network relay and bulk content keys are open.",
+    "Conflict detection and branch retention cover immutable versions from a writer. Deletion propagation and cross-device reconciliation remain open.",
+    "Evidence comes from separate local vault roots on the same Intel host. Independent protocol review and new platform verification remain open."
+  ]
+}

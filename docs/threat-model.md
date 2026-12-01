@@ -26,6 +26,8 @@ Public collection makes the reviewed URL observable to the publisher and uses th
 
 Relay membership handoff encrypts compartment grants to each enrolled device and verifies signed membership updates against the pinned authority and local head. Enrolled peers can read the group's membership metadata after decryption. A restored authority needs the current head from independent custody before resuming. The planned relay can withhold or fork views of encrypted data, and a compromised device can disclose data within its grants. [Synchronization design](synchronization.md)
 
+Reviewed Relay batch envelopes bind the encrypted manifest to an enrolled writer and intended recipient. Each endpoint validates the pinned membership, its scope, and the transfer head. The sender retains the encrypted outbox until it receives a signed acknowledgement. A compromised recipient can make a false acknowledgement with its own key. Envelopes reveal device fingerprints and ciphertext length to whoever carries or stores them. Restoring a snapshot blocks transfer until a newer membership generation is established. [Record transfer](synchronization.md#reviewed-record-transfer)
+
 ## Protected assets and security objectives
 
 | Asset | Required property |

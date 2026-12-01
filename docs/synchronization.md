@@ -1,6 +1,6 @@
 # Optional encrypted synchronization
 
-Citadel Relay has a local development path for encrypted membership handoff and device authentication. The CLI creates independent device and enrollment authority keys, signs versioned compartment grants, seals each update to its recipient, and checks one-use possession proofs. Content synchronization, relay transport, platform credential custody, and reconciliation remain open.
+Citadel Relay has a local development path for encrypted membership handoff, device authentication, and reviewed record transfer. The CLI creates independent identities, signs versioned compartment grants, seals updates to each recipient, and checks one-use possession proofs. Operators can exchange encrypted batches and acknowledgements while offline. The network relay, content-key distribution for bulk sync, platform credential custody, deletion propagation, and automated reconciliation remain open.
 
 ## Local membership commands
 
@@ -14,6 +14,20 @@ Use a separate authority vault and independently initialized device vaults. Thes
 6. A restore retains the signed membership head and device identity. It clears pending challenges and holds membership actions for reconfirmation. Obtain the current head from independent custody, then use `relay resume` with `trusted_authority` and `trusted_membership_sha256`. A restored device can accept missing consecutive updates before resuming. A restored authority that predates the trusted head needs current authoritative state. Run only one copy of an authority identity.
 
 Use `./citadel --json relay status VAULT` to inspect the local state and membership digest. The signed statements with plaintext grants are local operator output. For handoff, use the recipient-sealed envelope and keep the independent trust material separate. [Membership verification](../artifacts/relay-membership-verification.json)
+
+## Reviewed record transfer
+
+Use the same protected JSON CLI input as membership. The sending device needs a write grant and the receiving device needs a read or write grant in the same membership scope. An authority sending records enrolls its own separate device card. Each device uses `relay bind` with the authority's `remote_scope` and its own unlocked local `compartment`. Each remote scope maps to one local compartment, and each local compartment maps to one remote scope.
+
+1. The sender invokes `relay review-send` with the `remote_scope`, the recipient's enrolled fingerprint, and `selection` containing record IDs and any eligible `include_original` requests. The preview shows the exact immutable manifest, source revision parents, and recipient. Pass the same inputs plus `batch_id`, `batch_sha256`, `reviewed_ms`, `review_token`, and `confirmed: true` to `relay send`.
+2. Carry the resulting encrypted `envelope` to the intended device. The recipient passes it and the `remote_scope` to `relay review-receive`. The preview shows the authorized source, target compartment, destination classifications, new record count, source revision parents, and competing branches. Pass the same envelope, the preview's `batch_sha256`, `reviewed_ms`, `review_token`, and `confirmed: true` to `relay receive`. The receipt includes a sealed `acknowledgement` for the sender.
+3. Return the acknowledgement envelope to `relay ack` with the `remote_scope`, recipient fingerprint and confirmation. The sender keeps one outstanding batch per recipient in each scope until it verifies that acknowledgement. Use `relay outbox` with the same scope and recipient to retry delivery while the sending session and compartment policy still match the approval. An exact replay of the latest received batch returns its original receipt. Earlier batches, history gaps, and divergent batch digests fail verification.
+
+Transfers use the existing Public and Internal portable record policy. A batch holds up to 16 records, including selected dependencies, and is limited to 96 KiB of serialized plaintext. Eligible original attachments are limited to 48 KiB. The receiving vault preserves original digests, remaps record references, keeps imported versions immutable, and retains both branches when one author submits sibling revisions. Repeated record projections reuse the existing local replicas. Sending changed bytes for the same source version fails with a conflict.
+
+Membership changes invalidate earlier data envelopes and start new transfer chains. A restored vault needs a membership generation newer than the one in its snapshot before exchanging batches, even when the saved head has been independently reconfirmed. Reissue eligible selections under the current membership if the earlier chain cannot finish.
+
+The wire envelope exposes opaque device fingerprints, ciphertext length, and a signature. Scope, revision links, record contents, classifications, original digests, and the acknowledgement contents stay inside sealed ciphertext. A verified acknowledgement establishes that the enrolled device signed the receipt. Transfer retries use the durable outbox and latest receipt. Temporary data uses the vault's existing encrypted object staging and orphan detection. [Record transfer verification](../artifacts/relay-transfer-verification.json)
 
 ## Enrollment and authority design
 
