@@ -6,6 +6,7 @@ from pathlib import Path
 import select
 import signal
 import socket
+import ssl
 import subprocess
 import sys
 import time
@@ -16,6 +17,14 @@ from functools import partial
 import integration
 
 LAUNCHER = Path(os.environ.get("CITADEL_MAILBOX_TEST_LAUNCHER", integration.REPO / "citadel")).resolve()
+CADDY = os.environ.get("CITADEL_MAILBOX_TEST_CADDY")
+GATEWAY_CONFIG = LAUNCHER.parent / "deploy/relay.Caddyfile"
+
+
+def available_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 class RelayMailboxTests(unittest.TestCase):
@@ -23,6 +32,77 @@ class RelayMailboxTests(unittest.TestCase):
 
     def call(self, *args, **kwargs):
         return integration.CitadelTests.call(self, *args, executable=LAUNCHER, **kwargs)
+
+    def gateway(self, backend):
+        name = "relay.citadel.test"
+        port = available_port()
+        cert = self.location / "server.pem"
+        key = self.location / "server-key.pem"
+        for certificate, private_key, hostname in (
+                (cert, key, name), (self.location / "other.pem", self.location / "other-key.pem", "other.test")):
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
+                            "-nodes", "-days", "1", "-subj", f"/CN={hostname}",
+                            "-addext", f"subjectAltName=DNS:{hostname}", "-keyout", private_key, "-out", certificate],
+                           check=True, capture_output=True, timeout=10)
+        environment = {**os.environ, "CITADEL_RELAY_TLS_NAME": name, "CITADEL_RELAY_TLS_PORT": str(port),
+                       "CITADEL_RELAY_TLS_BIND": "127.0.0.1", "CITADEL_RELAY_TLS_CERT": str(cert),
+                       "CITADEL_RELAY_TLS_KEY": str(key), "CITADEL_RELAY_MAILBOX_PORT": str(backend),
+                       "XDG_DATA_HOME": str(self.location / "caddy-data"),
+                       "XDG_CONFIG_HOME": str(self.location / "caddy-config")}
+        process = subprocess.Popen([CADDY, "run", "--adapter", "caddyfile", "--config",
+                                    GATEWAY_CONFIG],
+                                   env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+        def stop():
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.communicate(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+
+        self.addCleanup(stop)
+        context = ssl.create_default_context(cafile=str(cert))
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
+        for _ in range(50):
+            if process.poll() is not None:
+                self.fail(process.stderr.read().decode())
+            try:
+                with context.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=0.2),
+                                         server_hostname=name) as probe:
+                    self.assertEqual(probe.version(), "TLSv1.3")
+                    return name, port, cert, context
+            except OSError:
+                time.sleep(0.05)
+        self.fail("TLS gateway did not bind")
+
+    def assert_wrong_tls_name_rejected(self, client, request, environment):
+        # Present the trusted certificate regardless of SNI to exercise client-side name verification.
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(self.location / "server.pem", self.location / "server-key.pem")
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            listener.settimeout(10)
+            command = list(client)
+            command[2] = str(listener.getsockname()[1])
+            command[4] = "incorrect.citadel.test"
+            with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True, env=environment) as process:
+                process.stdin.write(request)
+                process.stdin.close()
+                try:
+                    raw, _ = listener.accept()
+                    with raw:
+                        raw.settimeout(5)
+                        with self.assertRaises(ssl.SSLError):
+                            context.wrap_socket(raw, server_side=True).close()
+                    self.assertNotEqual(process.wait(timeout=5), 0)
+                    self.assertIn("TLS certificate verification failed", process.stderr.read())
+                finally:
+                    if process.poll() is None:
+                        process.kill()
 
     def test_signed_mailbox_delivery_survives_process_death(self):
         authority = self.call
@@ -63,9 +143,7 @@ class RelayMailboxTests(unittest.TestCase):
         configured = configure({sender: source, recipient: destination}, 0)
         audience = configured["audience"]
         configure({}, 0, ok=False)
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
+        port = available_port()
 
         def stop(process):
             if process.poll() is None:
@@ -88,20 +166,39 @@ class RelayMailboxTests(unittest.TestCase):
             self.fail("Relay mailbox did not bind")
 
         process = start()
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            second_port = probe.getsockname()[1]
+        second_port = available_port()
         concurrent = subprocess.run([launcher, "relay-mailbox-serve", str(second_port)], env=environment,
                                     capture_output=True, text=True, timeout=10)
         self.assertNotEqual(concurrent.returncode, 0)
 
-        def post(data, expected=200, **headers):
-            with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=10)) as connection:
-                connection.request("POST", "/relay/v1", json.dumps(data),
-                                   {"Content-Type": "application/json", **headers})
+        endpoint = self.gateway(port) if CADDY else None
+        if endpoint:
+            name, tls_port, cert, _ = endpoint
+            old_tls = ssl.create_default_context(cafile=str(cert))
+            old_tls.maximum_version = ssl.TLSVersion.TLSv1_2
+            with socket.create_connection(("127.0.0.1", tls_port), timeout=5) as raw:
+                with self.assertRaises(ssl.SSLError):
+                    old_tls.wrap_socket(raw, server_hostname=name).close()
+
+        def connect():
+            if endpoint is None:
+                return http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            name, tls_port, _, context = endpoint
+            connection = http.client.HTTPSConnection(name, tls_port, context=context, timeout=10)
+            connection._create_connection = lambda _, timeout, source: socket.create_connection(
+                ("127.0.0.1", tls_port), timeout, source)
+            return connection
+
+        def post(data, expected=200, path="/relay/v1", **headers):
+            with closing(connect()) as connection:
+                connection.request("POST", path, json.dumps(data), {"Content-Type": "application/json", **headers})
                 response = connection.getresponse()
-                payload = json.loads(response.read())
-            self.assertEqual(response.status, expected, payload)
+                body = response.read()
+            self.assertEqual(response.status, expected, body)
+            if response.getheader("Content-Type", "").split(";")[0] != "application/json":
+                self.assertNotEqual(expected, 200)
+                return None
+            payload = json.loads(body)
             self.assertEqual(payload["ok"], expected == 200)
             return payload.get("result")
 
@@ -118,6 +215,10 @@ class RelayMailboxTests(unittest.TestCase):
             return post(sign(client, actor, op, argument))
 
         post({"operation": "challenge", "actor": sender}, expected=403, Origin="http://127.0.0.1")
+        if endpoint:
+            post({}, expected=404, path="/")
+            post({}, expected=403, Upgrade="websocket")
+            post({"object": "x" * 140000}, expected=413)
         post({"operation": "challenge", "actor": "0" * 64}, expected=400)
         sign(authority, sender, "list", {}, audience="0" * 24, success=False)
         marker = "Synthetic report about blue calibration wafers."
@@ -134,10 +235,11 @@ class RelayMailboxTests(unittest.TestCase):
         sign(authority, sender, "put", {"envelope": {**envelope, "signature": "0" * 128}}, success=False)
         post({**command, "operation": "list", "argument": {}}, expected=400)
         upload = json.dumps(command).encode()
-        with socket.create_connection(("127.0.0.1", port), timeout=5) as interrupted:
-            headers = (f"POST /relay/v1 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+        with closing(connect()) as connection:
+            connection.connect()
+            headers = (f"POST /relay/v1 HTTP/1.1\r\nHost: {connection.host}:{connection.port}\r\n"
                        f"Content-Type: application/json\r\nContent-Length: {len(upload)}\r\n\r\n")
-            interrupted.sendall(headers.encode() + upload[:len(upload) // 2])
+            connection.sock.sendall(headers.encode() + upload[:len(upload) // 2])
         self.assertEqual(perform(peer, recipient, "list", {})["ids"], [])
         delivered = post(command)
         identifier = delivered["id"]
@@ -154,6 +256,30 @@ class RelayMailboxTests(unittest.TestCase):
         post(signed_before_restart, expected=400)
         fetched = perform(peer, recipient, "get", {"id": identifier})["envelope"]
         self.assertEqual(fetched, envelope)
+        if endpoint:
+            name, tls_port, cert, _ = endpoint
+            relay_client = [sys.executable, launcher.parent / "scripts/relay-mailbox-client.py", str(tls_port),
+                            "--tls-name", name, "--connect-ip", "127.0.0.1", "--ca-file", cert]
+            request = json.dumps({"vault": remote_vault, "passphrase": integration.PASSWORD,
+                                  "remote_scope": self.scope, "trusted_audience": audience,
+                                  "mailbox_operation": "get", "argument": {"id": identifier}, "confirmed": True})
+            client_env = {**os.environ, "CITADEL_HOME": str(self.location / "receiver")}
+            blocked = subprocess.run(relay_client, input=request, env=client_env,
+                                     capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertIn("Citadel is offline", blocked.stderr)
+            peer("offline-set", offline=False, confirmed=True)
+            untrusted = [*relay_client[:-1], self.location / "other.pem"]
+            denied = subprocess.run(untrusted, input=request, env=client_env,
+                                    capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(denied.returncode, 0)
+            self.assertIn("TLS certificate verification failed", denied.stderr)
+            self.assert_wrong_tls_name_rejected(relay_client, request, client_env)
+            delivered = subprocess.run(relay_client, input=request, env=client_env,
+                                       capture_output=True, text=True, timeout=15)
+            self.assertEqual(delivered.returncode, 0, delivered.stderr)
+            self.assertEqual(json.loads(delivered.stdout), {"id": identifier, "envelope": envelope})
+            peer("offline-set", offline=True, confirmed=True)
         for path in root.glob("*.json"):
             disk = path.read_bytes()
             self.assertNotIn(marker.encode(), disk)
@@ -194,6 +320,8 @@ class RelayMailboxTests(unittest.TestCase):
         post(sign(authority, sender, "put", {"envelope": queued["envelope"]}), expected=400)
         self.assertEqual(authority("relay-outbox", remote_scope=self.scope, recipient=recipient, confirmed=True), queued)
         self.assertTrue(authority("protection-status")["offline"])
+        if endpoint:
+            print("TLS 1.3 gateway verified certificate identity, sealed delivery, and route revocation", flush=True)
 
 
 if __name__ == "__main__":
