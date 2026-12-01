@@ -1,0 +1,66 @@
+{
+  "schema": "citadel-checkout-ocr-dependency-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel macOS 26.6.2 (25G83)",
+  "implementation_candidate": "1eaf149f269c6abb4f447225f2138e398ee613c8",
+  "regression_candidate": "537af146b0fa5bef5bec78feb384492b808924fd",
+  "checkout_runtime": {
+    "recognized_calibration": true,
+    "checkout_entrypoint_is_relative_symlink": true,
+    "third_party_libraries": [
+      "libtesseract.5.dylib",
+      "libarchive.13.dylib",
+      "libleptonica.6.dylib",
+      "libsodium.26.dylib",
+      "libpng16.16.dylib",
+      "libjpeg.8.dylib",
+      "libgif.dylib",
+      "libtiff.6.dylib",
+      "libwebp.7.dylib",
+      "libwebpmux.3.dylib",
+      "libopenjp2.7.dylib",
+      "libzstd.1.dylib",
+      "liblzma.5.dylib",
+      "libsharpyuv.0.dylib",
+      "libb2.1.dylib",
+      "liblz4.1.dylib"
+    ],
+    "loaded_versions": {
+      "libarchive.13.dylib": "3.8.11",
+      "libsodium.26.dylib": "1.0.22",
+      "liblzma.5.dylib": "5.8.4"
+    }
+  },
+  "atomic_rebuild": {
+    "rejected_older_libsodium": true,
+    "active_worker_link_preserved": true,
+    "failed_staging_directory_removed": true
+  },
+  "noticed_packages": {
+    "standard_component_count": 8,
+    "ocr_component_count": 19,
+    "ocr_manifest_sha256": "c85800871b09991f0cf81390b44c714f49a6fcaf7c4b0c8f0109a7c9e2a1ecf2"
+  },
+  "release_eval": {
+    "run_id": "eval-1d33122f-4326-42e3-82cc-03159b887252",
+    "suite_version": "1.0.0",
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "05624eaf3e1af1767861103a5693ed458141855b8d692452c7c8254007752c1c"
+  },
+  "loader_regression_eval": {
+    "run_id": "eval-e4ed9a1e-2788-4a53-930b-0f9b337eff30",
+    "suite_version": "1.0.0",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 2,
+    "verified_artifacts": 8,
+    "manifest_sha256": "b0ed01a07f2ff14e1505eb1ed5ec0ab4b8902111d2e97f5e04bed3872fb8439c"
+  },
+  "previous_evidence": "artifacts/ocr-notices-verification.json",
+  "limits": [
+    "This evidence covers the staged Intel macOS checkout and desktop build."
+  ]
+}
