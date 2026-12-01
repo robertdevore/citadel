@@ -1,4 +1,5 @@
 #include "crypto.h"
+#include "embedding.h"
 #include "intake.h"
 #include "job.h"
 #include "office.h"
@@ -335,6 +336,7 @@ static int rpc(char *line, FILE *reply) {
         fputs(document_ocr_available(program_path) ? "OK yes\n" : "OK no\n", reply);
         return 1;
     }
+    if (count == 2 && strcmp(op, "embed-texts") == 0) return embed_texts(program_path, fields[1], reply);
     if (count == 1 && strcmp(op, "resource-usage") == 0) return resource_usage(reply);
     if (count == 2 && strcmp(op, "prompt") == 0) return prompt(reply, strcmp(fields[1], "confirm") == 0);
     if (count == 3 && strcmp(op, "derive") == 0) return derive_key(fields[1], fields[2], reply);
@@ -486,6 +488,9 @@ int main(int argc, char **argv) {
     }
     if (argc == 2 && strcmp(argv[1], "--research-worker") == 0) {
         return sodium_init() < 0 ? 2 : research_worker();
+    }
+    if (argc == 2 && strcmp(argv[1], "--embedding-worker") == 0) {
+        return sodium_init() < 0 ? 2 : embedding_worker_main();
     }
     if (argc < 3 || sodium_init() < 0) return 1;
     runtime_path = argv[1];
