@@ -179,7 +179,7 @@ The Relay CLI verified separate device and authority identities, compartment gra
 
 The record transfer fixture uses two independently initialized local vault roots in offline mode. Both endpoints review the batch under their current compartment policy. The test verifies recipient sealing, original digests, remapped source references, replay-safe receipts, stale membership denial, replica reuse, and preservation of conflicting sibling revisions. A restored outbox cannot resume its old chain. [Transfer verification](../artifacts/relay-transfer-verification.json)
 
-The loopback mailbox fixture interrupted an upload, retried it, abruptly stopped the listener, and recovered the queued ciphertext after restart. It exercised signed delivery, route revocation, scoped receipt processing, and offline refusal by the one-shot client. Cross-host transport, bulk content keys, deletion propagation, and automatic reconciliation remain open. [Mailbox verification](../artifacts/relay-mailbox-verification.json), [Relay design](synchronization.md)
+The mailbox fixture interrupted an upload, retried it, abruptly stopped the listener, and recovered the queued ciphertext after restart. It exercised signed delivery, route revocation, scoped receipt processing, and offline refusal. The optional Caddy TLS gateway carried the full exchange between separate synthetic vaults on the Intel host. The client rejected an untrusted certificate and a trusted certificate for a different name. Independent two-host deployment, bulk content keys, deletion propagation, and automatic reconciliation remain open. [Mailbox verification](../artifacts/relay-mailbox-verification.json), [TLS verification](../artifacts/relay-tls-verification.json)
 
 ## Threat and privacy review
 
@@ -241,6 +241,8 @@ The axe-core scan uses desktop and 320-pixel viewports on four synthetic states.
 ## Deterministic evaluation gate
 
 Build Citadel and install Python Playwright and Chrome before running the 24-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+
+For the optional TLS gateway check, set `CITADEL_MAILBOX_TEST_CADDY` to the absolute path to Caddy 2.11.9 and put OpenSSL on `PATH`. The mailbox fixture uses the gateway when that variable is set. It verifies plain loopback delivery by default.
 
 ```sh
 eval_entry=/absolute/path/to/eval/main.kujo

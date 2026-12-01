@@ -1,6 +1,6 @@
 # Optional encrypted synchronization
 
-Citadel Relay has a development path for encrypted membership handoff, device authentication, and reviewed record transfer. Operators can exchange encrypted batches by hand or use the optional loopback mailbox. Cross-host transport, content-key distribution for bulk sync, platform credential custody, deletion propagation, and automated reconciliation remain open.
+Citadel Relay has a development path for encrypted membership handoff, device authentication, and reviewed record transfer. Operators can exchange encrypted batches by hand, use the loopback mailbox, or reach the mailbox through an optional TLS gateway. Independent two-host deployment, content-key distribution for bulk sync, platform credential custody, deletion propagation, and automated reconciliation remain open.
 
 ## Local membership commands
 
@@ -39,7 +39,23 @@ Run `python3 scripts/relay-mailbox-client.py PORT` with one protected JSON reque
 
 The client checks the vault protection state before contacting the mailbox and again around the signed operation. It refuses to start while Citadel is offline. A request already in flight can complete during a state change. Each signed operation binds the configured audience, route revision, actor, operation and argument to a 60-second one-use server challenge. Restart invalidates old challenges and leaves committed ciphertext available. An interrupted upload requires a new authenticated attempt when its challenge has expired or been used. Resending a queued envelope returns its existing ID.
 
-The mailbox observes device fingerprints, route changes, ciphertext lengths, message IDs and access times. Endpoint signatures and encryption remain the authority for content. Verified cross-host transport and TLS endpoint authentication remain future release work. [Mailbox verification](../artifacts/relay-mailbox-verification.json)
+The mailbox observes device fingerprints, route changes, ciphertext lengths, message IDs and access times. Endpoint signatures and encryption remain the authority for content. [Mailbox verification](../artifacts/relay-mailbox-verification.json)
+
+## Optional TLS gateway
+
+On the mailbox host, run the loopback listener on a dedicated port and use a dedicated Caddy instance with [the Relay configuration](../deploy/relay.Caddyfile). The tested version is Caddy 2.11.9. Set the environment values in the table and run `caddy validate --adapter caddyfile --config deploy/relay.Caddyfile`, then `caddy run --adapter caddyfile --config deploy/relay.Caddyfile` with the same environment. The configuration uses a manually provisioned certificate and has no admin API, plaintext redirect listener, automatic issuance, or request access log. [Caddy configuration options](https://caddyserver.com/docs/caddyfile/options)
+
+| Environment variable | Value |
+|---|---|
+| `CITADEL_RELAY_TLS_NAME` | DNS name in the certificate's subject alternative names |
+| `CITADEL_RELAY_TLS_BIND` | Gateway host's specific reachable interface address. Defaults to `127.0.0.1` for local testing. |
+| `CITADEL_RELAY_TLS_PORT` | Gateway's TLS port. Defaults to `8443`. |
+| `CITADEL_RELAY_TLS_CERT` and `CITADEL_RELAY_TLS_KEY` | PEM certificate chain and owner-protected private key paths |
+| `CITADEL_RELAY_MAILBOX_PORT` | Local port of the dedicated Relay mailbox. Defaults to `8810`. |
+
+On each enrolled device, confirm the address, DNS identity, trust bundle, and independent mailbox audience through authenticated operator channels. Keep the same protected JSON request and run `python3 scripts/relay-mailbox-client.py PORT --tls-name NAME --connect-ip ADDRESS --ca-file TRUST.pem` with a Python build that supports TLS 1.3. Supply a concrete IPv4 address and the intended private CA bundle or independently distributed self-signed gateway certificate. The client verifies the certificate and DNS name on both requests and connects to the explicit address without DNS discovery, proxies, redirects, or plaintext fallback. The mailbox still requires the enrolled device signature and the vault still checks scope and content. [Python certificate verification](https://docs.python.org/3.10/library/ssl.html#ssl.PROTOCOL_TLS_CLIENT)
+
+Caddy terminates TLS on the mailbox host. It can see source addresses, timing, device identifiers and sealed ciphertext, and it forwards the request to the local mailbox over loopback. Use a relay host with OS access controlled independently of participant devices. The fixture uses separate vaults and listener processes on one development host. A separate handshake check verified replacing the certificate and key under the same trusted private CA. Physical two-host deployment, operational certificate lifecycle, and gateway availability under network load remain release gates. [TLS verification](../artifacts/relay-tls-verification.json)
 
 ## Enrollment and authority design
 

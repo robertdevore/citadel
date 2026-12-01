@@ -1,0 +1,54 @@
+{
+  "schema": "citadel-relay-tls-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "transport_commit": "79c70247068a7f8f7d3d933ee6b46e1cdf6d9932",
+  "packaging_and_fixture_commit": "021a384003fa40e8d4150ad42659cbb6111feb7d",
+  "gateway": {
+    "version": "Caddy 2.11.9",
+    "release_asset_sha256": "22af256a2cc45606f6bfa8786cd89130529331319665926f4e972234a658fb30",
+    "protocol": "TLS 1.3"
+  },
+  "fixture": {
+    "command": "CITADEL_MAILBOX_TEST_CADDY=/absolute/path/to/caddy python3 tests/relay_mailbox.py",
+    "source_elapsed_seconds": 22.721,
+    "packaged_elapsed_seconds": 23.962,
+    "default_loopback_elapsed_seconds": 17.917,
+    "python_3_11_16_openssl_3_6_3_elapsed_seconds": 22.068,
+    "default_fixture_runtime": "Python 3.10.5 with OpenSSL 1.1.1n",
+    "verified": [
+      "Real Caddy listener accepted TLS 1.3 and rejected TLS 1.2, browser Origin, Upgrade, unrelated routes, and oversized bodies.",
+      "Separate synthetic enrolled vaults exchanged a sealed batch and acknowledgement via the gateway. Native endpoint policy, one-use signatures, audience, and route revocation remained in force.",
+      "Interrupted request left the queue empty. An abrupt mailbox restart invalidated earlier challenges while the committed ciphertext remained available through the same gateway.",
+      "The one-shot TLS CLI retrieved the queued ciphertext after restart. It rejected offline operation, an untrusted gateway certificate, and a trusted certificate for another DNS name.",
+      "A separate direct handshake check replaced the gateway leaf and key under the same private CA. The client verified both successive certificate serials with the same explicit CA bundle."
+    ]
+  },
+  "release_eval": {
+    "run_id": "eval-ab9f4d21-ac44-4a1d-af31-8bcca805d8ac",
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "1c0ecb1294bb5114e7a5ffe821c497e315e6ecb45dd13d22e6142eff0587eaa8",
+    "fixture_temp_storage": "An isolated APFS RAM volume held synthetic fixture files because the development volume ran out of writable space."
+  },
+  "desktop": {
+    "manifest_files_verified": 70,
+    "webview_started": true,
+    "listener_closed": true
+  },
+  "vm_fixtures": {
+    "passed": 5,
+    "failed": 0
+  },
+  "strict_spec": {
+    "passed": 2,
+    "failed": 0
+  },
+  "limits": [
+    "The source and packaged evidence uses separate vault roots and processes on one host. Physical two-host deployment, certificate custody and distribution, and network load remain unverified.",
+    "The gateway terminates TLS and forwards to the local mailbox over loopback. Device fingerprints, source addresses, timing and ciphertext lengths remain visible to that host.",
+    "Bulk content keys, durable byte-level resume, deletion propagation and reconciliation remain open."
+  ]
+}
