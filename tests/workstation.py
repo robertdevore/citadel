@@ -16,7 +16,7 @@ import zlib
 
 from integration import (
     jpeg_scan_pdf, mail_fixture, movie_fixture, office_bundle, saved_page_archive, saved_page_fixture,
-    synthetic_pdf, wave_fixture, word_document, zip_bundle,
+    structured_fixtures, synthetic_pdf, wave_fixture, word_document, zip_bundle,
 )
 
 REPO = Path(__file__).resolve().parents[1]
@@ -1602,6 +1602,57 @@ class WorkstationTests(unittest.TestCase):
             self.assertTrue(call("evidence-verify", compartment=scope, id=hits[0]["id"])["verified"])
             browser.close()
         print("Chromium verified inert saved web page examination and section provenance")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_examines_structured_json_csv_as_inert_evidence(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "fictional structured documents password"}
+
+        def call(operation, **fields):
+            deadline = time.monotonic() + 5
+            while True:
+                status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+                if status != 429 or json.loads(body).get("code") != "busy" or time.monotonic() >= deadline:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Dataset workstation fixture")["vault"]
+        scope = call("compartment-create", name="Survey datasets", classification=1)["id"]
+        url = "http://127.0.0.1:49825/dataset-canary"
+        document, table = structured_fixtures(url)
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            requests = []
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.get_by_role("button", name="Import file", exact=True).click()
+            page.locator("#document-file").set_input_files([
+                {"name": "survey.json", "mimeType": "application/json", "buffer": document.encode()},
+                {"name": "survey.csv", "mimeType": "text/csv", "buffer": table.encode()},
+            ])
+            page.locator("#editor").get_by_role("button", name="Save", exact=True).click()
+            inspector = page.locator(".record-view")
+            page.get_by_role("button", name="survey.json", exact=True).click()
+            expect(inspector.get_by_text("🧭 Café", exact=False).first).to_be_visible(timeout=15000)
+            page.get_by_role("button", name="survey.csv", exact=True).click()
+            expect(inspector.get_by_text("Multiline shoreline observation", exact=False).first).to_be_visible(timeout=15000)
+            expect(inspector.locator('img[src*="dataset-canary"]')).to_have_count(0)
+            self.assertNotIn(url, requests)
+            hits = call("search", compartment=scope, query="Multiline shoreline observation", document_type="csv")["hits"]
+            self.assertEqual(len(hits), 1)
+            self.assertEqual(hits[0]["source"]["part"], "CSV record 0002")
+            self.assertTrue(call("evidence-verify", compartment=scope, id=hits[0]["id"])["verified"])
+            browser.close()
+        print("Chromium verified inert structured data and record provenance")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):

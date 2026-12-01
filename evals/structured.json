@@ -1,0 +1,47 @@
+{
+  "name": "citadel-structured-ingestion",
+  "version": "1.0.0",
+  "description": "Verify bounded JSON and CSV import, scoped source spans and JSON field redaction.",
+  "policy_profile": "release-gate",
+  "require_command_policy": true,
+  "allowed_commands": ["python3"],
+  "allowed_command_patterns": [
+    "python3 tests/integration.py CitadelTests.test_structured_json_csv_preserve_text_and_cite_members_and_records",
+    "python3 tests/workstation.py WorkstationTests.test_browser_examines_structured_json_csv_as_inert_evidence"
+  ],
+  "command_pattern_match_mode": "token",
+  "allowed_paths": ["./tests", "./src", "./.build", "./.state"],
+  "path_policy_mode": "allowlist-required",
+  "artifact_checksums": true,
+  "policy_stage_overlays": {
+    "release": {
+      "allowed_commands": ["python3"],
+      "allowed_command_patterns": [
+        "python3 tests/integration.py CitadelTests.test_structured_json_csv_preserve_text_and_cite_members_and_records",
+        "python3 tests/workstation.py WorkstationTests.test_browser_examines_structured_json_csv_as_inert_evidence"
+      ],
+      "command_pattern_match_mode": "token",
+      "allowed_paths": ["./tests", "./src", "./.build", "./.state"],
+      "path_policy_mode": "allowlist-required"
+    }
+  },
+  "tests": [
+    {
+      "name": "JSON and CSV preserve exact evidence, support source spans, and keep JSON field redaction",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_structured_json_csv_preserve_text_and_cite_members_and_records"
+      },
+      "timeout_seconds": 150
+    },
+    {
+      "name": "Chromium examines structured data as inert text with accurate record provenance",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_examines_structured_json_csv_as_inert_evidence",
+        "expected": "Chromium verified inert structured data and record provenance"
+      },
+      "timeout_seconds": 110
+    }
+  ]
+}

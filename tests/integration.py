@@ -167,6 +167,17 @@ def saved_page_archive(page, encoding="base64", root="explicit"):
     return header + parts + delimiter + b"--\r\n"
 
 
+def structured_fixtures(resource="http://example.invalid/dataset-image"):
+    document = ('{\r\n  "region": "🧭 Café",\r\n'
+                '  "readings": [{"value": 42, "private": "Private synthetic field", "note": "shoreline observation"}],\r\n'
+                '  "token": "a\\"b", "scale": 2.5E+2\r\n}\r\n')
+    table = ('Station,Reading,Notes\r\n'
+             '北 harbor,42,"Line one, quoted ""text"".\r\nMultiline shoreline observation."\r\n'
+             '\r\n'
+             f'South,17,"<img src=""{resource}""> =SUM(1,2)"\r\n')
+    return document, table
+
+
 def office_bundle(format_name, members):
     main = {
         "docx": ("word/document.xml", "wordprocessingml.document"),
@@ -1838,6 +1849,82 @@ class CitadelTests(unittest.TestCase):
                 self.assertEqual(record["details"]["processing"]["status"], status)
                 self.assertEqual(self.call("inspect", id=record["id"])["body"], "")
                 self.assertTrue(self.call("evidence-verify", id=record["id"])["verified"])
+
+    def test_structured_json_csv_preserve_text_and_cite_members_and_records(self):
+        json_text, csv_text = structured_fixtures()
+        source = self.location / "survey.json"
+        source.write_bytes(b"\xef\xbb\xbf" + json_text.encode())
+        document = self.call("import-file", title="JSON survey", source=str(source), classification=0)
+        self.assertEqual(document["classification"], 1)
+        self.assertEqual(document["object"]["sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+        self.assertEqual(self.call("inspect", id=document["id"])["body"], json_text)
+        processing = document["details"]["processing"]
+        self.assertEqual(processing["processor"], "json-structured/v1")
+        sections = processing["segments"]
+        self.assertEqual([part["part"] for part in sections], [f"JSON member {i:04}" for i in range(1, 5)])
+        self.assertTrue(json_text[sections[1]["start"]:sections[1]["end"]].startswith('"readings": ['))
+        hit = self.call("search", query="shoreline observation", document_type="json")["hits"][0]
+        self.assertEqual((hit["id"], hit["source"]["part"]), (document["id"], "JSON member 0002"))
+        self.assertEqual(hit["source"]["original_sha256"], document["object"]["sha256"])
+        self.assertEqual(self.call("search", query="shoreline observation", compartment=self.other)["hits"], [])
+        self.assertTrue(self.call("evidence-verify", id=document["id"])["verified"])
+        redaction = {"id": document["id"], "fields": [["readings", 0, "private"]], "title": "Released survey"}
+        review = self.call("document-redaction-preview", **redaction)
+        parsed = json.loads(json_text)
+        del parsed["readings"][0]["private"]
+        self.assertEqual(json.loads(review["text"]), parsed)
+        self.assertEqual(review["receipt"]["source_sha256"], document["object"]["sha256"])
+        saved = self.call("document-redaction-save", **redaction, confirmed=True,
+                          review_sha256=review["receipt"]["review_sha256"])
+        self.assertTrue(self.call("document-redaction-verify", id=saved["id"])["source_verified"])
+        self.assertEqual(self.call("inspect", id=document["id"])["body"], json_text)
+
+        table = self.call("import-selected-file", title="CSV survey", filename="survey.csv",
+                          source=base64.b64encode(csv_text.encode()).decode())
+        self.assertEqual(table["details"]["processing"]["processor"], "csv-structured/v1")
+        self.assertEqual(self.call("inspect", id=table["id"])["body"], csv_text)
+        parts = table["details"]["processing"]["segments"]
+        self.assertEqual([part["part"] for part in parts], ["CSV record 0001", "CSV record 0002", "CSV record 0004"])
+        self.assertEqual(csv_text[parts[1]["start"]:parts[1]["end"]],
+                         '北 harbor,42,"Line one, quoted ""text"".\r\nMultiline shoreline observation."')
+        hit = self.call("search", query="Multiline shoreline observation", document_type="csv")["hits"][0]
+        self.assertEqual(hit["source"]["part"], "CSV record 0002")
+        self.assertTrue(self.call("evidence-verify", id=table["id"])["verified"])
+
+        entries = b'["First item", {"key":"Second item"}]'
+        array = self.call("import-selected-file", title="JSON array", filename="array.json",
+                          source=base64.b64encode(entries).decode())
+        self.assertEqual([part["part"] for part in array["details"]["processing"]["segments"]],
+                         ["JSON item 0001", "JSON item 0002"])
+        self.assertTrue(self.call("evidence-verify", id=array["id"])["verified"])
+
+        denied = [
+            ("json", br'{"Caf\u00e9":1,"Caf\u00E9":2}'),
+            ("json", '{"outer":{"é":1,"\\u00e9":2}}'.encode()),
+            ("json", br'{"unpaired":"\uD800"}'),
+            ("json", b'{"leading":01}'),
+            ("json", b"[" * 34 + b"0" + b"]" * 34),
+            ("json", b"[" + b",".join([b"0"] * 513) + b"]"),
+            ("csv", b'quoted,"bad"tail\n'),
+            ("csv", b'quoted,"unclosed'),
+            ("csv", b"field," * 128 + b"extra\n"),
+            ("csv", b"x\n" * 513),
+            ("csv", b"invalid,\xc0\xaf"),
+        ]
+        for index, (extension, payload) in enumerate(denied):
+            with self.subTest(extension=extension, index=index):
+                name = f"invalid-{index}.{extension}"
+                invalid = self.call("import-selected-file", title=name, filename=name,
+                                    source=base64.b64encode(payload).decode())
+                self.assertEqual(invalid["details"]["processing"]["status"], "structured-rejected")
+                self.assertEqual(invalid["object"]["sha256"], hashlib.sha256(payload).hexdigest())
+                self.assertEqual(self.call("inspect", id=invalid["id"])["body"], "")
+                self.assertTrue(self.call("evidence-verify", id=invalid["id"])["verified"])
+        large = self.location / "large.csv"
+        large.write_bytes(b"x" * (256 * 1024 + 1))
+        kept = self.call("import-file", title="Large CSV", source=str(large))
+        self.assertEqual(kept["details"]["processing"]["status"], "structured-size-limit")
+        self.assertTrue(self.call("evidence-verify", id=kept["id"])["verified"])
 
     def test_authorization_and_courier(self):
         record = self.document()
