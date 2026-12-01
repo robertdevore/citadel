@@ -13,5 +13,34 @@
     "demo_vaults": 2,
     "demo_backup_originals_verified": 4
   },
-  "open": ["Clean disconnected host installation", "Packaged desktop application", "Apple Silicon verification"]
+  "open": [
+    "Clean disconnected host installation",
+    "Packaged desktop application",
+    "Apple Silicon verification"
+  ],
+  "scripted_demo_citation": {
+    "date": "2026-12-01",
+    "candidate": "38c355e480c930020d39c974c7ab47c151b1a1b0",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "verified": [
+      "Two fictional vaults",
+      "Occupied demo root rejects reseeding",
+      "Public scripted operator turn",
+      "Open source navigates to the fictional bulletin",
+      "Model review remains disabled by default"
+    ],
+    "chromium_log_sha256": "768287bf337d10e4f6b73a3e678ce346da78b85e3c8c28241a907f2dd3a1ebbd",
+    "release_eval": {
+      "run_id": "eval-701957b3-6c71-478e-a731-e0d0c57fe608",
+      "suite_version": "1.28.0",
+      "definition_sha256": "e98a16691bf9340d916a742fcb868b88f8a3b0115c1d28fc2c98c3a56ad1bf86",
+      "passed": 1,
+      "failed": 0,
+      "execution_errors": 0,
+      "unselected_cases": 37,
+      "verified_artifacts": 8,
+      "manifest_sha256": "bdf5d73a194f67b343260e93e2ab11c04f93aed785a6153a9768902fbf579f4c"
+    },
+    "raw_archive_sha256": "51d722f359ad67704e5cfa36bd3a2def4f99163476a9fb4527e1e5a421881efe"
+  }
 }

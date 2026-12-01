@@ -21,3 +21,5 @@ The demo command returns its fictional passphrase, the two vault identifiers, an
 7. Lock the workstation and confirm protected records disappear from the view.
 
 All records and measurements are fictional. The scripted conversation represents an operator-entered walkthrough.
+
+The Chromium release check verifies the two-vault seed, refuses a second seed in the same directory, and opens the fictional bulletin from its saved conversation. [Demonstration verification receipt](../artifacts/source-install-verification.json)
