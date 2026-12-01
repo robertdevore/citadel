@@ -13,6 +13,7 @@ const documentFields = item => {
     ["Previous record", item.model.revision?.previous_version_id ?? "None"]];
   const intake = item.model.provenance?.intake;
   if (intake) fields.push(["Batch ID", intake.batch_id], ["Relative source path", intake.relative_path]);
+  if (intake?.archive_id) fields.push(["Source archive", intake.archive_id], ["Archive SHA-256", intake.archive_sha256]);
   return fields;
 };
 

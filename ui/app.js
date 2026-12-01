@@ -24,6 +24,7 @@ let intelligenceKind = "claim";
 let generation = 0;
 let editorMode = "record";
 let editorPrevious = "";
+let archiveIntakeAvailable = false;
 let pending = false;
 let idle;
 let idleDeadline = 0;
@@ -1007,6 +1008,7 @@ function openEditor(mode, previous) {
   byId("editor-text").hidden = mode === "file";
   byId("editor-file").hidden = mode !== "file";
   byId("document-ocr-option").hidden = true;
+  byId("document-archive-option").hidden = true;
   byId("document-directory-option").hidden = Boolean(previous);
   byId("document-file").multiple = !previous;
   byId("document-file").required = mode === "file";
@@ -1037,6 +1039,9 @@ function labelSelectedFiles() {
   byId("document-file").required = !folder;
   byId("document-ocr").checked = false;
   byId("document-ocr-option").hidden = batch || !file || !/\.(pdf|png|jpe?g)$/i.test(file.name);
+  byId("document-archive").checked = false;
+  byId("document-archive-option").hidden = !archiveIntakeAvailable || Boolean(editorPrevious) ||
+    batch || !file || !/\.zip$/i.test(file.name);
   byId("document-selection").textContent = files.length ? `${files.length} file${files.length === 1 ? "" : "s"} selected.` :
     "Up to 16 files, 256 KiB per file and 320 KiB total.";
 }
@@ -1102,7 +1107,13 @@ byId("editor-form").addEventListener("submit", event => {
         const source = await encodeSelectedFile(file);
         if (marker !== generation) return;
         if (byId("document-ocr").checked) fields.ocr = true;
-        await api("import-selected-file", { ...fields, filename: file.name, source });
+        const payload = { ...fields, filename: file.name, source };
+        if (byId("document-archive").checked && !byId("document-archive-option").hidden) {
+          const result = await api("import-selected-archive", payload);
+          importedCount = result.records.length;
+        } else {
+          await api("import-selected-file", payload);
+        }
       }
     } else if (editorMode === "text") {
       await api("import-text", { ...fields, source: body });
@@ -1120,4 +1131,9 @@ byId("editor-form").addEventListener("submit", event => {
   });
 });
 
-run(async () => { await refreshProtection(); await vaults(); });
+run(async () => {
+  await refreshProtection();
+  await vaults();
+  const capabilities = await api("api-capabilities", {}, null);
+  archiveIntakeAvailable = capabilities.operations.retrieval.includes("import-selected-archive");
+});
