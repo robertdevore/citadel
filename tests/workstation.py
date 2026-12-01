@@ -2619,6 +2619,7 @@ class WorkstationTests(unittest.TestCase):
             inspector = page.locator(".record-view")
             for name in ("survey.html", "survey.mht"):
                 page.get_by_role("button", name=name, exact=True).click()
+                expect(inspector.get_by_role("heading", name=name, exact=True)).to_be_visible(timeout=15000)
                 expect(inspector.get_by_text("Intake retained tide gauge 42", exact=False).first).to_be_visible(timeout=15000)
                 expect(inspector.get_by_text("active script marker", exact=False)).to_have_count(0)
                 expect(inspector.locator('iframe, script, img[src*="remote-web-import-resource"]')).to_have_count(0)
@@ -2721,6 +2722,7 @@ class WorkstationTests(unittest.TestCase):
             inspector = page.locator(".record-view")
             for name, text in (("survey.xml", "Meridian &amp; café"), ("survey.yaml", "Harbor gauge 42")):
                 page.get_by_role("button", name=name, exact=True).click()
+                expect(inspector.get_by_role("heading", name=name, exact=True)).to_be_visible(timeout=15000)
                 expect(inspector.get_by_text(text, exact=False).first).to_be_visible(timeout=15000)
                 expect(inspector.locator('img[src*="markup-canary"]')).to_have_count(0)
             self.assertNotIn(url, requests)
