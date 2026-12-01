@@ -60,6 +60,8 @@ The workstation selects scoped records and their dependencies, reviews redaction
 
 The recovery fixtures verify the encrypted manifest, ciphertext byte budget, snapshot age reporting, and checkpoint ancestry. They reject missing, truncated, and exchanged manifests, as well as a checkpoint newer than the backup. A failed transfer stays outside the final vault namespace. Resume retains verified files, removes a simulated interrupted-write temporary, and rejects unrelated staging contents without removing them. The recovery-token rehearsal reopens the separate restored copy with its replacement passphrase and preserves the live vault.
 
+The workstation Recovery panel uses private storage locations configured at listener startup. The API fixture verified that approvals reject another listener, a changed live catalog, a changed source manifest, and replay. Chromium created and verified a backup and rehearsed restoration into a separate copy. The fixture verified the restored original and compared the live encrypted catalog before and after rehearsal. The packaged Intel app passed WebKit startup and the managed Recovery API fixture. [Workstation Recovery verification](../artifacts/workstation-recovery-verification.json)
+
 The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. Incremental snapshot chains, compartment-only restore, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
 
 ## Catalog validation and maintenance

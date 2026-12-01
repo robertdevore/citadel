@@ -1,0 +1,95 @@
+{
+  "schema": "citadel-workstation-recovery-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "candidate_commit": "67afe42f0804c80b7e5d667b176ed1cebcbf252e",
+  "verified_candidate_commit": "f6149bdfcd2d19224d3c6b2019bc4e9adf681e42",
+  "fixture_correction": "Wait for the Courier destination controls to become interactive before entering import credentials.",
+  "release_eval": {
+    "run_id": "eval-2509528e-37b8-4ddd-9eb6-aa2a4e1922d8",
+    "suite_version": "1.27.0",
+    "duration_ms": 1613441,
+    "passed": 32,
+    "failed": 2,
+    "skipped": 0,
+    "execution_errors": 3,
+    "verified_artifacts": 8,
+    "manifest_sha256": "66f18294e42a87b4ad992031c0d7df3f5c0b9d622f73e12d67a477a51220ad62"
+  },
+  "release_rechecks": [
+    {
+      "run_id": "eval-ea9431d2-8bd3-4d4c-8a5f-2604803dd238",
+      "suite_version": "1.27.0",
+      "duration_ms": 77664,
+      "passed": 0,
+      "failed": 2,
+      "skipped": 35,
+      "execution_errors": 0,
+      "verified_artifacts": 8,
+      "manifest_sha256": "4cd73a44f1e9ae14374a8d81511671f4e2ee416b34743752baec124be94f49c5"
+    }
+  ],
+  "release_recheck_after_fixture_correction": {
+    "run_id": "eval-e2c87b1b-68a6-4205-8069-49851e6551f0",
+    "suite_version": "1.27.0",
+    "duration_ms": 82580,
+    "passed": 2,
+    "failed": 0,
+    "skipped": 35,
+    "execution_errors": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "bbae585f6f7b31bb8996de289d852974f61d47444b3f8d86616642d8fc183766"
+  },
+  "direct_case_rechecks": [
+    {
+      "case": "Encrypted Relay membership, scope authentication, revocation and restore",
+      "initial_outcome": "timed_out",
+      "command": [
+        "python3",
+        "tests/relay_membership.py"
+      ],
+      "exit_code": 0,
+      "duration_ms": 87896
+    },
+    {
+      "case": "Reviewed Relay batches, reconciliation and encrypted deletion conflict handling",
+      "initial_outcome": "timed_out",
+      "command": [
+        "python3",
+        "tests/relay_transfer.py"
+      ],
+      "exit_code": 0,
+      "duration_ms": 141241
+    },
+    {
+      "case": "Encrypted semantic and hybrid retrieval, offline isolation and PDF provenance",
+      "initial_outcome": "timed_out",
+      "command": [
+        "python3",
+        "tests/integration.py",
+        "CitadelTests.test_private_semantic_and_hybrid_search"
+      ],
+      "exit_code": 0,
+      "duration_ms": 42539
+    }
+  ],
+  "remaining_unpassed_release_cases": [],
+  "distinct_release_cases_passed": 37,
+  "cli_recovery_fixtures_passed": 3,
+  "packaged_desktop": {
+    "architecture": "x86_64",
+    "manifest_files_verified": 77,
+    "manifest_sha256": "6823f5ca0b1f1c5000a8f6e97960e5823f9f5af8fc41aa7ba5a3ba01ee131452",
+    "webview_loaded": true,
+    "packaged_recovery_api_passed": true
+  },
+  "recovery_checks": [
+    "No backup or rehearsal slot is created before a current reviewed confirmation.",
+    "Reject arbitrary destination paths, a review from another listener, a changed live catalog, a changed source manifest, and replay.",
+    "Verify locked-compartment evidence, reject incorrect snapshot credentials, and resume a managed interrupted copy.",
+    "Chromium created, verified, and rehearsed a managed encrypted backup; the API verified the restored original and unchanged live catalog."
+  ],
+  "remaining": [
+    "Incremental chains, selective restore, automated retention, remote backup transport, and independent assurance remain open."
+  ]
+}
