@@ -42,5 +42,25 @@
       "manifest_files_verified": 8,
       "manifest_sha256": "3daa614168a6ef90363e38fb1fb0e970c28995cbc5408a27ac84ffcafd056d3c"
     }
+  },
+  "dashboard_comparison_title_lookup": {
+    "date": "2026-12-01",
+    "candidate": "271e28d9905b698fd100ccad060cb1f4806c9888",
+    "browser": "Google Chrome 158.0.8127.38",
+    "verified": [
+      "Case-insensitive title matching and pagination over the filtered records",
+      "Body-only text and a matching title in another compartment are excluded",
+      "Malformed and oversized terms are rejected",
+      "Keyboard lookup adds an older document to both selectors and comparison preserves the choice",
+      "Unfiltered dashboard pagination and mission listings still work"
+    ],
+    "release_eval": {
+      "suite": "evals/image-previews.json",
+      "run_id": "eval-bc47794a-6868-475a-b774-4c6f07d1a180",
+      "passed": 2,
+      "failed": 0,
+      "manifest_files_verified": 8,
+      "manifest_sha256": "2198645c24d75633dee61c91285e31c7d4f9a47fd88a7bc846cc616cc7d27394"
+    }
   }
 }

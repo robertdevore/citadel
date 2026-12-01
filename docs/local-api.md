@@ -38,6 +38,8 @@ For `document-preview`, supply a document `id` and its `compartment`. PNG, JPEG,
 
 ## Courier
 
+`records` accepts an optional `title_contains` string up to 180 UTF-8 bytes. It matches the trimmed term as a case-insensitive literal substring of titles in the selected compartment. `total` counts matching records before `offset` and `limit` are applied. The response echoes a nonempty `title_contains` value.
+
 `courier-bundle-candidates` lists Public and Internal records in the selected compartment. Use `offset` and `limit` to page, or pass an exact `id` to resolve a referenced record. Results include evidence references and whether an original is eligible for attachment.
 
 The workstation uses the same `courier-bundle-propose`, `courier-bundle-export`, `courier-bundle-review`, and `courier-bundle-import` operations as the CLI. `courier-bundle-discard` takes the pending export ID in the same compartment and returns whether it discarded the review. The export operation returns an encrypted envelope for local download or copy. It uses the reviewed selection, digest, destination, and explicit confirmation. Import uses the reviewed envelope and current destination policy. [Courier operator reference](operations.md#courier-bundles)
