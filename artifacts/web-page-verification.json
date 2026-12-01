@@ -1,0 +1,52 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "b7cb860",
+    "9a85253",
+    "45d62b5"
+  ],
+  "verified": [
+    "Standalone HTML and explicit-root and first-part MHTML kept their exact original digests and yielded Unicode title and heading-delimited text citations. The test covered Base64 and quoted-printable archive roots.",
+    "The native import observed no connection to fixture URLs. Search excluded script, stylesheet, frame, object, SVG, event, comment, structurally hidden text, unselected MIME resource and URL markers.",
+    "The workers retained verifiable originals on rejection or size limits. Scope and original classification requirements held. A page with only suppressed content yielded no indexed text.",
+    "Chromium imported HTML and MHTML together, displayed inert text, made no requests to fixture resources, and verified section citations and original evidence.",
+    "An independently captured Chromium MHTML snapshot produced the expected Unicode title and text. The sandbox, email and Office regressions and research snapshot checks passed. The host linked the system libxml2."
+  ],
+  "native_and_capture_probes": {
+    "real_chromium_capture": true,
+    "depth_limit_rejected": true,
+    "section_limit_rejected": true,
+    "output_limit_rejected": true,
+    "mhtml_part_limit_rejected": true
+  },
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "web_pages_eval": {
+    "run_id": "eval-af1397dc-bc84-4405-b2a3-90bee5576df2",
+    "passed": 2,
+    "total": 2,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-850ede4f-5fb7-4a81-9c8b-9e77fbce7e01",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 60,
+    "packaged_web_page_processing_verified": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 71,
+    "packaged_web_page_processing_verified": true,
+    "packaged_ocr_status": "extracted"
+  }
+}

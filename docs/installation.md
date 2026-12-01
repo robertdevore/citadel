@@ -1,6 +1,6 @@
 # Installation and packaging
 
-The source installation was verified on Intel macOS 26.6.2 with Kujo 1.10.0, Apple Clang, `pkg-config`, libsodium, libarchive and libcurl. The [README](../README.md) lists required versions. The launcher checks the exact Kujo version before startup. Build and run as your own account. Citadel expects its vault directory to be owned by that account with mode 0700. [Runtime and dependency assessment](release-assessment.md)
+The source installation was verified on Intel macOS 26.6.2 with Kujo 1.10.0, Apple Clang, `pkg-config`, libsodium, libarchive and libcurl. The macOS SDK selected by `xcrun` supplies the libxml2 headers for saved-page processing. The [README](../README.md) lists required versions. The launcher checks the exact Kujo version before startup. Build and run as your own account. Citadel expects its vault directory to be owned by that account with mode 0700. [Runtime and dependency assessment](release-assessment.md)
 
 ## Source installation
 

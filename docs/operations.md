@@ -178,6 +178,12 @@ Import PCM or IEEE-float `.wav` and `.wave` audio, `.mp4` or `.mov` movies, or a
 
 For local files, Citadel authenticates the entire original in a streaming pass. The isolated parser receives up to the first and last 1 MiB and skips sample data using container bounds. It supports movie headers near either end. Missing, invalid or out-of-sample metadata preserves the original with a `media-metadata-unavailable` processing status. Browser uploads retain the 256 KiB per-file cap.
 
+### Importing saved web pages
+
+Import `.html`, `.htm`, `.xhtml`, `.xht`, `.mhtml` or `.mht` through the regular file workflow. Citadel preserves the encrypted original and indexes a plain-text page title and heading-delimited sections. The isolated parser omits scripts, styles, frames, embedded objects and structurally hidden subtrees. It extracts text and image descriptions without evaluating CSS, resolving links or fetching resources. XHTML follows the same HTML text parser. [HTML parser](https://gnome.pages.gitlab.gnome.org/libxml2/html/HTMLparser_8h.html)
+
+For MHTML, Citadel takes the HTML page identified by the archive's `start` Content-ID. When `start` is absent, it takes the first part. Other archive resources stay in the original. The worker accepts standalone pages up to 512 KiB and related archives up to 2 MiB with 64 parts. It bounds derived text to 96 KiB across up to 64 body sections and the title. Browser uploads retain the existing 256 KiB limit. Rejected and oversized inputs keep a verifiable original. [MHTML archive format](https://www.rfc-editor.org/rfc/rfc2557.html)
+
 ### Reviewed redaction
 
 Open **Redaction** in the document inspector. Select source text as an excerpt or as an exact replacement target. You can enter additional exact strings, regular expressions, or scoped entity record IDs. An entity selector uses its current title. Every occurrence of a matched string within the excerpt is removed, including overlaps. Review all text and the title before saving. A selector that matches nothing is rejected.
