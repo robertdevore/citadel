@@ -1,6 +1,7 @@
 #include "../adapters/crypto.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <sodium.h>
 #include <stdio.h>
 #include <string.h>
@@ -85,12 +86,44 @@ static void export_no_replace(void) {
     fclose(receipt);
 }
 
+static void streamed_media_sample(void) {
+    enum { SIZE = 180000, EDGE = 30001 };
+    unsigned char original[SIZE], sampled[2 * EDGE], hash[crypto_hash_sha256_BYTES];
+    char path[PATH_MAX], encoded[sodium_base64_ENCODED_LEN(PATH_MAX, sodium_base64_VARIANT_ORIGINAL)];
+    char digest[65], actual[65];
+    for (size_t i = 0; i < sizeof original; ++i) original[i] = (unsigned char)(i ^ (i >> 9));
+    assert(getcwd(path, sizeof path) != NULL && strlen(path) + sizeof "/media-source" <= sizeof path);
+    strcat(path, "/media-source");
+    FILE *source = fopen(path, "wb");
+    assert(source != NULL && fwrite(original, 1, sizeof original, source) == sizeof original && fclose(source) == 0);
+    assert(sodium_bin2base64(encoded, sizeof encoded, (const unsigned char *)path, strlen(path),
+                             sodium_base64_VARIANT_ORIGINAL) != NULL);
+    FILE *receipt = tmpfile();
+    assert(receipt != NULL && seal_object("seal", seed, "sample-context", encoded, "sealed-media", SIZE, receipt));
+    assert(read_authenticated_edges(seed, "sample-context", "sealed-media", sampled, SIZE, EDGE, actual));
+    assert(memcmp(sampled, original, EDGE) == 0);
+    assert(memcmp(sampled + EDGE, original + SIZE - EDGE, EDGE) == 0);
+    assert(crypto_hash_sha256(hash, original, SIZE) == 0);
+    assert(sodium_bin2hex(digest, sizeof digest, hash, sizeof hash) != NULL && strcmp(actual, digest) == 0);
+    assert(!read_authenticated_edges(seed, "sample-context", "sealed-media", sampled, SIZE - 1, EDGE, actual));
+    assert(!read_authenticated_edges(seed, "sample-context", "sealed-media", sampled, SIZE + 1, EDGE, actual));
+    assert(!read_authenticated_edges(seed, "wrong-scope", "sealed-media", sampled, SIZE, EDGE, actual));
+    FILE *cipher = fopen("sealed-media", "rb+");
+    assert(cipher != NULL && fseek(cipher, SIZE / 2, SEEK_SET) == 0);
+    int middle = fgetc(cipher);
+    assert(middle != EOF && fseek(cipher, SIZE / 2, SEEK_SET) == 0);
+    assert(fputc(middle ^ 1, cipher) != EOF && fclose(cipher) == 0);
+    assert(!read_authenticated_edges(seed, "sample-context", "sealed-media", sampled, SIZE, EDGE, actual));
+    fclose(receipt);
+}
+
 int main(int argc, char **argv) {
     assert(argc == 2 && chdir(argv[1]) == 0);
     assert(sodium_init() >= 0);
     checkpoint_vector();
     stream_context();
     export_no_replace();
+    streamed_media_sample();
     puts("native RFC 8032 vector and authenticated stream checks passed");
     return 0;
 }

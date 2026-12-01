@@ -195,15 +195,38 @@ done:
     return ok;
 }
 
+struct stream_sample {
+    unsigned char *buffer;
+    size_t size, prefix, tail, offset;
+};
+
 struct stream_output {
     FILE *file;
     crypto_secretstream_xchacha20poly1305_state *encryption;
     const char *context;
+    struct stream_sample *sample;
 };
+
+static int sample_edges(struct stream_sample *sample, const unsigned char *plain, size_t length) {
+    size_t start = sample->offset;
+    if (length > sample->size - start) return 0;
+    size_t end = start + length;
+    if (start < sample->prefix) {
+        size_t limit = end < sample->prefix ? end : sample->prefix;
+        memcpy(sample->buffer + start, plain, limit - start);
+    }
+    if (end > sample->tail) {
+        size_t from = start > sample->tail ? start : sample->tail;
+        memcpy(sample->buffer + sample->prefix + from - sample->tail, plain + from - start, end - from);
+    }
+    sample->offset = end;
+    return 1;
+}
 
 static int emit_plaintext(const struct stream_output *out, const unsigned char *plain,
                           size_t length, unsigned char tag) {
     if (out == NULL) return 1;
+    if (out->sample != NULL) return sample_edges(out->sample, plain, length);
     if (out->encryption != NULL) {
         return write_frame(out->file, out->encryption, plain, length, tag, out->context);
     }
@@ -268,7 +291,7 @@ int reencrypt_object(const char *old_key_hex, const char *old_context, const cha
         close(fd);
         goto done;
     }
-    struct stream_output encrypted_output = {output, &encryption, new_context};
+    struct stream_output encrypted_output = {.file = output, .encryption = &encryption, .context = new_context};
     ok = start_encrypted_stream(output, &encryption, new_key) &&
          decrypt(source, old_key, old_context, &digest, &total, NULL, 0, &encrypted_output) &&
          fflush(output) == 0 && fsync(fd) == 0;
@@ -284,15 +307,16 @@ done:
     return ok;
 }
 
-int read_authenticated_bytes(const char *key_hex, const char *context, const char *path,
-                             unsigned char *buffer, size_t limit, size_t *size, char digest_hex[65]) {
+static int read_authenticated(const char *key_hex, const char *context, const char *path,
+                              unsigned char *buffer, size_t limit, size_t *size, char digest_hex[65],
+                              const struct stream_output *output) {
     unsigned char key[32], hash[crypto_hash_sha256_BYTES];
     unsigned long long total = 0;
     crypto_hash_sha256_state digest;
     crypto_hash_sha256_init(&digest);
     FILE *source = open_regular(path);
     int ok = source != NULL && stream_key(key, key_hex) &&
-        decrypt(source, key, context, &digest, &total, buffer, limit, NULL);
+        decrypt(source, key, context, &digest, &total, buffer, limit, output);
     if (ok) {
         crypto_hash_sha256_final(&digest, hash);
         sodium_bin2hex(digest_hex, 65, hash, sizeof hash);
@@ -302,6 +326,21 @@ int read_authenticated_bytes(const char *key_hex, const char *context, const cha
     sodium_memzero(key, sizeof key);
     sodium_memzero(&digest, sizeof digest);
     return ok;
+}
+
+int read_authenticated_bytes(const char *key_hex, const char *context, const char *path,
+                             unsigned char *buffer, size_t limit, size_t *size, char digest_hex[65]) {
+    return read_authenticated(key_hex, context, path, buffer, limit, size, digest_hex, NULL);
+}
+
+int read_authenticated_edges(const char *key_hex, const char *context, const char *path,
+                             unsigned char *buffer, size_t size, size_t edge, char digest_hex[65]) {
+    size_t prefix = size < edge ? size : edge;
+    size_t tail = size - prefix < edge ? prefix : size - edge;
+    struct stream_sample sample = {.buffer = buffer, .size = size, .prefix = prefix, .tail = tail};
+    struct stream_output output = {.sample = &sample};
+    size_t observed = 0;
+    return read_authenticated(key_hex, context, path, NULL, 0, &observed, digest_hex, &output) && observed == size;
 }
 
 int read_object(const char *mode, const char *encoded_key, const char *context,
@@ -444,7 +483,7 @@ int extract_object(const char *encoded_key, const char *context, const char *sou
         close(fd);
         goto done;
     }
-    struct stream_output plain_output = {output, NULL, NULL};
+    struct stream_output plain_output = {.file = output};
     int complete = decrypt(source, key, context, &digest, &total, NULL, 0, &plain_output);
     crypto_hash_sha256_final(&digest, hash);
     sodium_bin2hex(hex, sizeof hex, hash, sizeof hash);
