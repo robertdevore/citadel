@@ -1,0 +1,49 @@
+{
+  "name": "citadel-reporting",
+  "version": "1.0.0",
+  "description": "Verify scoped report review, export authorization, and foreground scheduling with synthetic records.",
+  "acceptance": {"minimum_execution_percent": 100},
+  "policy_profile": "release-gate",
+  "require_command_policy": true,
+  "allowed_commands": ["python3"],
+  "allowed_command_patterns": [
+    "python3 tests/workstation.py WorkstationTests.test_reporting_templates_review_export_and_schedule",
+    "python3 tests/workstation.py WorkstationTests.test_browser_create_review_revision_and_schedule_report"
+  ],
+  "command_pattern_match_mode": "token",
+  "allowed_paths": ["./tests", "./src", "./.build", "./.state"],
+  "path_policy_mode": "allowlist-required",
+  "artifact_checksums": true,
+  "policy_stage_overlays": {
+    "release": {
+      "allowed_commands": ["python3"],
+      "allowed_command_patterns": [
+        "python3 tests/workstation.py WorkstationTests.test_reporting_templates_review_export_and_schedule",
+        "python3 tests/workstation.py WorkstationTests.test_browser_create_review_revision_and_schedule_report"
+      ],
+      "command_pattern_match_mode": "token",
+      "allowed_paths": ["./tests", "./src", "./.build", "./.state"],
+      "path_policy_mode": "allowlist-required"
+    }
+  },
+  "tests": [
+    {
+      "name": "Report templates, review-bound export, PDF integrity, and scheduled generation",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_reporting_templates_review_export_and_schedule",
+        "expected": "Scoped report review, PDF authorization, and scheduled generation verified"
+      },
+      "timeout_seconds": 120
+    },
+    {
+      "name": "Chromium report creation, review, revision, and schedule",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_create_review_revision_and_schedule_report",
+        "expected": "Chromium report creation, review, revision, and schedule verified"
+      },
+      "timeout_seconds": 100
+    }
+  ]
+}

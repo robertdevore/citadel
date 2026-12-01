@@ -1279,6 +1279,7 @@ class WorkstationTests(unittest.TestCase):
         extracted = call("inspect", compartment=long_scope, id=imported["id"])["body"]
         self.assertIn("Long PDF report", extracted)
         self.assertIn("citadel-report/v1", extracted)
+        print("Scoped report review, PDF authorization, and scheduled generation verified")
 
     def test_document_examination_annotations_and_raster_are_scoped(self):
         bearer = {"Authorization": "Bearer " + self.token}
@@ -2065,6 +2066,7 @@ class WorkstationTests(unittest.TestCase):
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
             page.goto(self.url)
+            expect(page.locator("#access")).not_to_have_attribute("inert", "")
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
             page.locator("#compartment").select_option(scope)
@@ -2100,6 +2102,7 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#results")).to_be_empty()
             browser.close()
+        print("Chromium report creation, review, revision, and schedule verified")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1" and os.environ.get("CITADEL_OCR_TEST") == "1",
                          "requires Chromium and the optional OCR worker")
