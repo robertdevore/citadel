@@ -115,6 +115,7 @@ func catalog() {
         command("relay review-receive", "relay-review-receive", [], "Verify the encrypted batch and review its local placement.", {}, ["stdin", "json"]),
         command("relay receive", "relay-receive", [], "Apply the reviewed batch and issue an encrypted receipt.", {}, ["stdin", "json", "confirm"]),
         command("relay ack", "relay-ack", [], "Verify the receipt and clear the pending batch.", {}, ["stdin", "json", "confirm"]),
+        command("relay mailbox-sign", "relay-mailbox-sign", [], "Sign an explicitly scoped mailbox request.", {}, ["stdin", "json", "confirm"]),
         command("overwatch review", "overwatch-review", [], "Authenticate and preview an Overwatch exchange packet.", {}, ["stdin", "json"]),
         command("overwatch import", "overwatch-import", [], "Import a reviewed Overwatch exchange packet.", {}, ["stdin"]),
         command("overwatch evidence", "overwatch-evidence", record, "Find signed evidence packets linked to an imported finding.", {}, []),

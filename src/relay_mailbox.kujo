@@ -1,0 +1,214 @@
+from host import directory, rpc
+from storage import opaque_id, valid_id
+from relay import verify_relay_device_card, verify_relay_transfer
+from relay_mailbox_contract import mailbox_hex, mailbox_challenge, new_mailbox_challenge, mailbox_request_message
+from api_contract import api_take_token
+
+const CONFIG := "citadel-relay-mailbox/v1"
+const DEVICE_LIMIT := 16
+const QUEUE_LIMIT := 8
+const MAX_REQUEST := 140000
+const MAX_QUEUE := 1080000
+
+func storage_root() {
+    let root := env("CITADEL_RELAY_HOME")
+    if !is_string(root) || !starts_with(root, "/") || byte_length(root) > 4096 || root == env("CITADEL_HOME") {
+        throw("set CITADEL_RELAY_HOME to a private absolute directory")
+    }
+    directory(root, false)
+    return root
+}
+
+func config(root) {
+    let data := parse_json(read_file_beneath(root, "routes.json", 12000))
+    if !is_dict(data) || data["format"] != CONFIG || !valid_id(data["audience"]) ||
+        !is_int(data["revision"]) || data["revision"] < 1 || data["revision"] > 2147483647 ||
+        !is_dict(data["routes"]) || !is_dict(data["known"]) || len(keys(data["known"])) > DEVICE_LIMIT {
+        throw("invalid Relay mailbox routing configuration")
+    }
+    for id in keys(data["known"]) {
+        if !mailbox_hex(id, 64) || !mailbox_hex(data["known"][id], 64) {
+            throw("invalid Relay mailbox device pin")
+        }
+    }
+    for id in keys(data["routes"]) {
+        if get_default(data["known"], id, null) != data["routes"][id] ||
+            !mailbox_hex(data["routes"][id], 64) { throw("invalid Relay mailbox route") }
+    }
+    return data
+}
+
+func store(root, name, data, overwrite) {
+    if !write_file_atomic_beneath(root, name, to_json(data), overwrite) {
+        throw("Relay mailbox publication failed")
+    }
+    sync_directory_beneath(root, ".")
+}
+
+export func configure_mailbox(request) {
+    if !is_dict(request) || get_default(request, "confirmed", false) != true ||
+        !is_dict(request["devices"]) || len(keys(request["devices"])) > DEVICE_LIMIT {
+        throw("Relay mailbox provisioning requires explicit confirmation")
+    }
+    let root := storage_root()
+    let lock := file_lock(root + "/.mailbox.lock", 5000)
+    try {
+        let exists := file_exists(root + "/routes.json")
+        mut old := {"audience": opaque_id(), "revision": 0, "known": {}, "routes": {}}
+        if exists { old = config(root) }
+        else {
+            let page := list_dir_page(root, "", 2, "")
+            if page["truncated"] || page["entries"] != [".mailbox.lock"] {
+                throw("initialize Relay mailbox in a dedicated empty directory")
+            }
+        }
+        if request["expected_revision"] != old["revision"] || old["revision"] >= 2147483647 {
+            throw("Relay mailbox configuration changed")
+        }
+        mut known := old["known"]
+        mut routes := {}
+        for fingerprint in keys(request["devices"]) {
+            let key := verify_relay_device_card(fingerprint, request["devices"][fingerprint])
+            if get_default(known, fingerprint, key) != key { throw("Relay mailbox device pin changed") }
+            known[fingerprint] = key
+            routes[fingerprint] = key
+        }
+        if len(keys(known)) > DEVICE_LIMIT { throw("Relay mailbox lifetime route quota reached") }
+        let updated := {"format": CONFIG, "audience": old["audience"], "revision": old["revision"] + 1,
+            "known": known, "routes": routes}
+        store(root, "routes.json", updated, exists)
+        file_unlock(lock)
+        return {"audience": updated["audience"], "revision": updated["revision"], "active_devices": sort(keys(routes))}
+    } except err {
+        file_unlock(lock)
+        throw(err)
+    }
+}
+
+func spool(root, actor) {
+    if !mailbox_hex(actor, 64) { throw("invalid Relay mailbox address") }
+    let name := actor + ".mail.json"
+    if !file_exists(root + "/" + name) { return {} }
+    let parsed := parse_json(read_file_beneath(root, name, MAX_QUEUE))
+    if !is_dict(parsed) || len(keys(parsed)) > QUEUE_LIMIT { throw("invalid Relay mailbox queue") }
+    return parsed
+}
+
+func mailbox_operation(root, routes, actor, op, argument) {
+    if op == "put" {
+        let envelope := argument["envelope"]
+        let target := envelope["recipient"]
+        if envelope["sender"] != actor || target == actor || !mailbox_hex(target, 64) ||
+            has_key(routes, target) == 0 { throw("inactive Relay mailbox destination") }
+        verify_relay_transfer(envelope, routes[actor])
+        let id := sha256(to_json(envelope))
+        mut items := spool(root, target)
+        if has_key(items, id) == 1 {
+            if items[id] != envelope { throw("Relay mailbox item digest conflict") }
+            return {"id": id, "stored": false}
+        }
+        if len(keys(items)) >= QUEUE_LIMIT { throw("Relay mailbox quota reached") }
+        let name := target + ".mail.json"
+        items[id] = envelope
+        store(root, name, items, file_exists(root + "/" + name))
+        return {"id": id, "stored": true}
+    }
+    let items := spool(root, actor)
+    if op == "list" { return {"ids": sort(keys(items))} }
+    let id := argument["id"]
+    let exists := has_key(items, id) == 1
+    if op == "get" {
+        if !exists || sha256(to_json(items[id])) != id || items[id]["recipient"] != actor {
+            throw("Relay mailbox item unavailable")
+        }
+        return {"id": id, "envelope": items[id]}
+    }
+    if exists {
+        mut retained := {}
+        for key in keys(items) {
+            if key != id { retained[key] = items[key] }
+        }
+        store(root, actor + ".mail.json", retained, true)
+    }
+    return {"id": id, "removed": exists}
+}
+
+func respond(status, data) {
+    let response := set_header(json_response(status, data), "Cache-Control", "no-store")
+    return set_header(response, "X-Content-Type-Options", "nosniff")
+}
+
+func reject(status) {
+    return respond(status, {"ok": false, "error": "Relay mailbox request rejected"})
+}
+
+func header(req, lower_key, conventional) {
+    let fields := req["headers"]
+    return get_default(fields, lower_key, get_default(fields, conventional, ""))
+}
+
+export func serve_mailbox(port) {
+    let root := storage_root()
+    config(root)
+    let listener_lock := file_lock(root + "/.mailbox-listener.lock", 0)
+    let authority := "127.0.0.1:" + to_string(port)
+    let challenge_key := reveal(secure_random_token(32))
+    let take := api_take_token(func() { return performance_now() })
+    mut used := {}
+    mut server := http_listen("127.0.0.1", port)
+    server = server.route("POST", "/relay/v1", func(req) {
+        if header(req, "host", "Host") != authority || header(req, "origin", "Origin") != "" { return reject(403) }
+        if header(req, "content-type", "Content-Type") != "application/json" ||
+            byte_length(req["body"]) > MAX_REQUEST { return reject(400) }
+        if !take() { return reject(429) }
+        mut lock := 0
+        try { lock = file_lock(root + "/.mailbox.lock", 0) }
+        except err { return reject(429) }
+        try {
+            let active := config(root)
+            let body := parse_json(req["body"])
+            if !is_dict(body) { throw("invalid Relay mailbox request") }
+            let now := current_timestamp()
+            mut result := {}
+            if get_default(body, "operation", "") == "challenge" {
+                let actor := body["actor"]
+                if len(keys(body)) != 2 || !mailbox_hex(actor, 64) || has_key(active["routes"], actor) == 0 {
+                    throw("Relay mailbox device not provisioned")
+                }
+                let fields := new_mailbox_challenge(active["audience"], active["revision"], actor, now, opaque_id())
+                result = merge(fields, {"proof": hmac_sha256(challenge_key, mailbox_challenge(fields))})
+            } else {
+                if len(keys(body)) != 4 { throw("invalid signed Relay mailbox request") }
+                let fields := body["challenge"]
+                let message := mailbox_request_message(fields, body["operation"], body["argument"])
+                let actor := fields["actor"]
+                if fields["audience"] != active["audience"] || fields["revision"] != active["revision"] ||
+                    now < fields["issued_ms"] || now >= fields["expires_ms"] || has_key(active["routes"], actor) == 0 ||
+                    !mailbox_hex(fields["proof"], 64) || !mailbox_hex(body["signature"], 128) ||
+                    !hmac_sha256_verify(challenge_key, mailbox_challenge(fields), fields["proof"]) {
+                    throw("Relay mailbox challenge rejected")
+                }
+                mut outstanding := {}
+                for nonce in keys(used) {
+                    if used[nonce] > now { outstanding[nonce] = used[nonce] }
+                }
+                let nonce := fields["nonce"]
+                if has_key(outstanding, nonce) == 1 || len(keys(outstanding)) >= 1024 {
+                    throw("Relay mailbox challenge already used or admission reached")
+                }
+                rpc("verify-checkpoint " + active["routes"][actor] + " " + body["signature"] + " " + encode_base64(message))
+                outstanding[nonce] = fields["expires_ms"]
+                used = outstanding
+                result = mailbox_operation(root, active["routes"], actor, body["operation"], body["argument"])
+            }
+            file_unlock(lock)
+            return respond(200, {"ok": true, "result": result})
+        } except err {
+            file_unlock(lock)
+            return reject(400)
+        }
+    })
+    print(to_json({"ok": true, "result": {"url": "http://" + authority + "/relay/v1", "transport": "loopback"}}))
+    server.listen()
+    file_unlock(listener_lock)
+}

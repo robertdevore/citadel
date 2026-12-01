@@ -1,0 +1,39 @@
+const CHALLENGE := "citadel-relay-mailbox-challenge/v1"
+const REQUEST := "citadel-relay-mailbox-request/v1"
+const FLOOR := 2147483647
+const TTL := 60000
+
+export func mailbox_hex(value, length) {
+    return is_string(value) && len(value) == length && regex_match(value, "^[0-9a-f]+$")
+}
+
+func handle(value) {
+    return is_string(value) && regex_match(value, "^[A-Za-z0-9_-]{24}$")
+}
+
+export func mailbox_challenge(fields) {
+    if !is_dict(fields) || len(keys(fields)) != 8 || fields["format"] != CHALLENGE ||
+        !handle(fields["audience"]) || !handle(fields["nonce"]) || !mailbox_hex(fields["actor"], 64) ||
+        !is_int(fields["revision"]) || fields["revision"] < 1 || fields["revision"] > FLOOR ||
+        !is_int(fields["issued_ms"]) || !is_int(fields["expires_ms"]) ||
+        fields["expires_ms"] - fields["issued_ms"] != TTL {
+        throw("invalid Relay mailbox challenge")
+    }
+    return to_json([CHALLENGE, fields["audience"], fields["actor"], fields["nonce"],
+        fields["revision"], fields["issued_ms"], fields["expires_ms"]])
+}
+
+export func new_mailbox_challenge(audience, epoch, actor, now, nonce) {
+    return {"format": CHALLENGE, "audience": audience, "revision": epoch, "actor": actor, "nonce": nonce,
+        "issued_ms": now, "expires_ms": now + TTL, "proof": ""}
+}
+
+export func mailbox_request_message(challenge, op, argument) {
+    if !is_dict(argument) { throw("invalid Relay mailbox argument") }
+    if op == "put" {
+        if len(keys(argument)) != 1 || !is_dict(argument["envelope"]) { throw("invalid Relay mailbox upload") }
+    } else if op == "get" || op == "remove" {
+        if len(keys(argument)) != 1 || !mailbox_hex(argument["id"], 64) { throw("invalid Relay mailbox identifier") }
+    } else if op != "list" || len(keys(argument)) != 0 { throw("invalid Relay mailbox operation") }
+    return to_json([REQUEST, mailbox_challenge(challenge), challenge["proof"], op, sha256(to_json(argument))])
+}

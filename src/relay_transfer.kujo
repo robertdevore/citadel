@@ -1,15 +1,18 @@
-from relay import relay_transfer_context, relay_transfer_member, seal_relay_transfer, open_relay_transfer
+from relay import relay_transfer_context, relay_transfer_member, seal_relay_transfer, open_relay_transfer, sign_relay_mailbox
+from relay_mailbox_contract import mailbox_hex, mailbox_request_message
 from courier_bundle import make_bundle, validate_bundle, bundle_review, prepare_linked_bundle_import, materialize_bundle_record
 from storage import key_for, opaque_id, need_id
 from storage_schema import check_growth
-from protection import require_vault_open
+from protection import require_vault_open, load_protection
 from intelligence import record_for, summary
 
 const SEND := ["relay-review-send", "relay-send", "relay-outbox", "relay-ack"]
 const RECEIVE := ["relay-review-receive", "relay-receive"]
 const PORTABLE := ["document", "note", "entity", "claim", "relationship", "event", "finding", "hypothesis", "gap"]
 
-export func relay_transfer_operation(command) { return contains(concat(SEND, RECEIVE), command) }
+export func relay_transfer_operation(command) {
+    return contains(["relay-mailbox-sign", "relay-mailbox-state"], command) || contains(concat(SEND, RECEIVE), command)
+}
 
 func state(ctx) {
     let stored := get_default(ctx["scope"], "relay_transfers", {})
@@ -240,12 +243,48 @@ func receive(session, ctx, transfer, request, command) {
 }
 
 export func operate_relay_transfer(session, request, command) {
-    if !contains(["relay-review-send", "relay-review-receive"], command) &&
+    if !contains(["relay-review-send", "relay-review-receive", "relay-mailbox-state"], command) &&
         get_default(request, "confirmed", false) != true {
         throw("Relay operation requires explicit confirmation")
     }
     let ctx := relay_transfer_context(session, request["remote_scope"])
+    if command == "relay-mailbox-state" {
+        let protection := load_protection(session["root"])
+        let digest := sha256(to_json([protection["digest"], ctx["head"], ctx["scope"]["policy_version"]]))
+        return result({"device": ctx["device"], "offline": protection["offline"], "authorization_sha256": digest})
+    }
     let transfer := state(ctx)
+    if command == "relay-mailbox-sign" {
+        return result(mailbox_sign(session, ctx, transfer, request))
+    }
     if contains(SEND, command) { return send(session, ctx, transfer, request, command) }
     return receive(session, ctx, transfer, request, command)
+}
+
+func mailbox_sign(session, ctx, transfer, request) {
+    let challenge := request["challenge"]
+    let op := request["mailbox_operation"]
+    let arg := request["argument"]
+    let message := mailbox_request_message(challenge, op, arg)
+    let now := current_timestamp()
+    if challenge["actor"] != ctx["device"] || challenge["audience"] != request["trusted_audience"] ||
+        !mailbox_hex(challenge["proof"], 64) || now < challenge["issued_ms"] || now >= challenge["expires_ms"] {
+        throw("unexpected Relay mailbox challenge")
+    }
+    if op == "put" {
+        let envelope := arg["envelope"]
+        let target := envelope["recipient"]
+        relay_transfer_member(ctx, target, "read")
+        let outgoing := get_default(transfer["outgoing"], target, {})
+        let pending := get_default(outgoing, "envelope", null)
+        let incoming := get_default(transfer["incoming"], target, {})
+        let receipt := get_default(incoming, "receipt", {})
+        let ack := get_default(receipt, "acknowledgement", null)
+        let approved := pending == envelope && outgoing["session_epoch"] == session["epoch"] &&
+            outgoing["policy_version"] == ctx["scope"]["policy_version"]
+        if envelope["sender"] != ctx["device"] || !(approved || ack == envelope) {
+            throw("only a current Relay outbox item or receipt can be mailed")
+        }
+    }
+    return {"challenge": challenge, "operation": op, "argument": arg, "signature": sign_relay_mailbox(ctx, message)}
 }

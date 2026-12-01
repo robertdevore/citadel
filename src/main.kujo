@@ -1,6 +1,7 @@
 from host import rpc
 from service import execute
 from api import serve
+from relay_mailbox import configure_mailbox, serve_mailbox
 from registry import capabilities
 from demo import demo
 from protection import load_protection
@@ -24,6 +25,7 @@ func legacy_help() {
         "citadel automation-tick VAULT COMPARTMENT", "citadel automation-watch VAULT COMPARTMENT SECONDS",
         "citadel automation-cancel VAULT COMPARTMENT ID",
         "citadel research-watch VAULT COMPARTMENT SECONDS", "citadel demo", "citadel serve [PORT]",
+        "citadel relay-mailbox-configure --stdin", "citadel relay-mailbox-serve PORT",
         "citadel terminal-commands VAULT COMPARTMENT", "citadel request < terminal-operation-json",
         "citadel courier-identity VAULT", "citadel request < courier-bundle-operation-json",
         "citadel backup create VAULT DESTINATION", "citadel backup verify|health|restore VAULT SOURCE",
@@ -248,6 +250,23 @@ if command == "serve" || command == "start" {
     } except err {
         failure(1, "operation_failed", "Local API could not start or stopped unexpectedly", json)
     }
+    exit(0)
+}
+if command == "relay-mailbox-configure" {
+    if argv != ["relay-mailbox-configure", "--stdin"] {
+        failure(2, "usage", "Use relay-mailbox-configure --stdin with the dedicated spool root.", legacy_json)
+    }
+    try { output({"ok": true, "result": configure_mailbox(parse_json(rpc("request")))}) }
+    except err { failure(1, "operation_failed", "Relay mailbox configuration was rejected.", true) }
+    exit(0)
+}
+if command == "relay-mailbox-serve" {
+    if len(argv) != 2 || !regex_match(argv[1], "^[0-9]{1,5}$") ||
+        parse_int(argv[1]) < 1024 || parse_int(argv[1]) > 65535 {
+        failure(2, "usage", "Supply a Relay mailbox loopback port from 1024 to 65535.", legacy_json)
+    }
+    try { serve_mailbox(parse_int(argv[1])) }
+    except err { failure(1, "operation_failed", "Relay mailbox could not start or stopped unexpectedly.", true) }
     exit(0)
 }
 if command == "doctor" && len(argv) == 1 {

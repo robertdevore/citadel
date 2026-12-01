@@ -39,16 +39,21 @@ func new_device(signing, exchange) {
         "exchange_key": exchange_key, "proof": sign(signing, message)[1]}
 }
 
-func member_from_request(fingerprint, enrollment) {
-    if !is_dict(enrollment) || len(keys(enrollment)) != 2 { throw("invalid Relay enrollment") }
-    let card := enrollment["card"]
+export func verify_relay_device_card(fingerprint, card) {
     if !is_dict(card) || len(keys(card)) != 5 || card["format"] != DEVICE || card["fingerprint"] != fingerprint {
         throw("Relay device card differs from confirmed fingerprint")
     }
     let message := identity_message(card["signing_key"], card["exchange_key"])
     if sha256(message) != fingerprint { throw("Relay device fingerprint mismatch") }
     verify(card["signing_key"], card["proof"], message)
-    return {"signing_key": card["signing_key"], "exchange_key": card["exchange_key"], "grants": enrollment["grants"]}
+    return card["signing_key"]
+}
+
+func member_from_request(fingerprint, enrollment) {
+    if !is_dict(enrollment) || len(keys(enrollment)) != 2 { throw("invalid Relay enrollment") }
+    let card := enrollment["card"]
+    let signing := verify_relay_device_card(fingerprint, card)
+    return {"signing_key": signing, "exchange_key": card["exchange_key"], "grants": enrollment["grants"]}
 }
 
 func grants_projection(grants) {
@@ -366,15 +371,23 @@ export func seal_relay_transfer(context, target, member, payload) {
     return {"format": TRANSFER, "sender": sender, "recipient": target, "ciphertext": sealed, "signature": proof}
 }
 
-export func open_relay_transfer(context, envelope, access) {
+export func verify_relay_transfer(envelope, key) {
     if !is_dict(envelope) || len(keys(envelope)) != 5 || envelope["format"] != TRANSFER ||
-        envelope["recipient"] != context["device"] || !hex(envelope["sender"], 64) ||
+        !hex(envelope["sender"], 64) || !hex(envelope["recipient"], 64) ||
         !is_string(envelope["ciphertext"]) || byte_length(envelope["ciphertext"]) > 132000 ||
         !regex_match(envelope["ciphertext"], "^[A-Za-z0-9+/]+={0,2}$") { throw("invalid Relay data envelope") }
-    let sender := envelope["sender"]
-    let member := relay_transfer_member(context, sender, access)
+    verify(key, envelope["signature"], transfer_message(envelope["sender"], envelope["recipient"], envelope["ciphertext"]))
+}
+
+export func sign_relay_mailbox(context, message) {
+    return sign(context["relay"]["device_signing_seed"], message)[1]
+}
+
+export func open_relay_transfer(context, envelope, access) {
+    if !is_dict(envelope) || envelope["recipient"] != context["device"] { throw("wrong Relay data recipient") }
+    let member := relay_transfer_member(context, envelope["sender"], access)
+    verify_relay_transfer(envelope, member["signing_key"])
     let sealed := envelope["ciphertext"]
-    verify(member["signing_key"], envelope["signature"], transfer_message(sender, context["device"], sealed))
     let plain := decode_base64_utf8(rpc("courier-decrypt " + context["relay"]["device_exchange_seed"] + " " + sealed))
     let payload := parse_json(plain)
     if !is_dict(payload) || to_json(payload) != plain { throw("invalid Relay data payload") }
