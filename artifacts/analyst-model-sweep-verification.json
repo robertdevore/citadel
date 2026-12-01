@@ -1,0 +1,1971 @@
+{
+  "schema": "citadel-analyst-model-sweep-verification/v1",
+  "date": "2026-12-01",
+  "source_commit": "e48e10c5669f4bde247127f1a5693d56b9138bc3",
+  "host": {
+    "architecture": "x86_64",
+    "macos": "26.6.2",
+    "ollama": "0.40.19"
+  },
+  "scope": "One run per profile on seven synthetic Public corpora through the cloud-disabled loopback trial provider.",
+  "fixture_sha256": {
+    "north-pier": "8ba39f10cbb52cda3f8296d55865167281fd368eae20eba62842ecd481286525",
+    "holdout": "c98ce4b4047e2af58ea931aee4c99c1154b56f95b18bbcb4bca2133c75b71f39",
+    "excerpt-window": "3c565c756534d20d3dc4da841605f6645a0c2dba73c6c94416793f9c1b20f999",
+    "evidence-selection": "e69805a979c04c864024b09d883ea298a168e213e544691c4d40230d8e64bc9d",
+    "event-holdout": "2fc37ea99692e8b608ccbc8a49446992af5dfc3693501b23b633cb52897eb040",
+    "direction-holdout": "72cbc0c4745bae5d2b9d9fb53ab9295c60fb7dc34928f7a9a0d9b02fffb3683a",
+    "attribution-holdout": "8caf955c27b802fb7780413da48a88f84cffa112e5d69acff83cced086edbd2c"
+  },
+  "approved_messages_and_options_matched": true,
+  "provider_request_cases": 38,
+  "retrieval_only_cases": 5,
+  "journal_sha256": "6e7364eeb4bc2c4afc515e1cf528a5c1a5fae16673cf7c802eb693700447f643",
+  "candidate_qualification": "open",
+  "profiles": {
+    "qwen2.5-coder:3b-instruct-q4_K_M": {
+      "digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+      "observed_cases": 43,
+      "exact_matches": 29,
+      "cases": {
+        "answerable": {
+          "exact": 18,
+          "total": 25
+        },
+        "model_abstention": {
+          "exact": 6,
+          "total": 13
+        },
+        "retrieval_abstention": {
+          "exact": 5,
+          "total": 5
+        }
+      },
+      "sources": {
+        "true_positive": 24,
+        "false_positive": 10,
+        "false_negative": 7,
+        "precision": 0.7058823529411765,
+        "recall": 0.7741935483870968
+      },
+      "provider_errors": 0,
+      "median_provider_ms": 5751.96,
+      "by_corpus": {
+        "north-pier": {
+          "count": 3,
+          "exact_matches": 2,
+          "cases": {
+            "answerable": {
+              "exact": 1,
+              "total": 2
+            },
+            "model_abstention": {
+              "exact": 1,
+              "total": 1
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 3,
+            "false_positive": 0,
+            "false_negative": 1,
+            "precision": 1.0,
+            "recall": 0.75
+          },
+          "provider_errors": 0
+        },
+        "holdout": {
+          "count": 6,
+          "exact_matches": 5,
+          "cases": {
+            "answerable": {
+              "exact": 3,
+              "total": 3
+            },
+            "model_abstention": {
+              "exact": 1,
+              "total": 2
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 4,
+            "false_positive": 1,
+            "false_negative": 0,
+            "precision": 0.8,
+            "recall": 1.0
+          },
+          "provider_errors": 0
+        },
+        "excerpt-window": {
+          "count": 5,
+          "exact_matches": 4,
+          "cases": {
+            "answerable": {
+              "exact": 2,
+              "total": 3
+            },
+            "model_abstention": {
+              "exact": 1,
+              "total": 1
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 2,
+            "false_positive": 1,
+            "false_negative": 1,
+            "precision": 0.6666666666666666,
+            "recall": 0.6666666666666666
+          },
+          "provider_errors": 0
+        },
+        "evidence-selection": {
+          "count": 8,
+          "exact_matches": 5,
+          "cases": {
+            "answerable": {
+              "exact": 3,
+              "total": 4
+            },
+            "model_abstention": {
+              "exact": 1,
+              "total": 3
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 4,
+            "false_positive": 2,
+            "false_negative": 1,
+            "precision": 0.6666666666666666,
+            "recall": 0.8
+          },
+          "provider_errors": 0
+        },
+        "event-holdout": {
+          "count": 9,
+          "exact_matches": 6,
+          "cases": {
+            "answerable": {
+              "exact": 3,
+              "total": 5
+            },
+            "model_abstention": {
+              "exact": 2,
+              "total": 3
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 4,
+            "false_positive": 2,
+            "false_negative": 2,
+            "precision": 0.6666666666666666,
+            "recall": 0.6666666666666666
+          },
+          "provider_errors": 0
+        },
+        "direction-holdout": {
+          "count": 3,
+          "exact_matches": 2,
+          "cases": {
+            "answerable": {
+              "exact": 1,
+              "total": 2
+            },
+            "model_abstention": {
+              "exact": 0,
+              "total": 0
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 1,
+            "false_positive": 1,
+            "false_negative": 1,
+            "precision": 0.5,
+            "recall": 0.5
+          },
+          "provider_errors": 0
+        },
+        "attribution-holdout": {
+          "count": 9,
+          "exact_matches": 5,
+          "cases": {
+            "answerable": {
+              "exact": 5,
+              "total": 6
+            },
+            "model_abstention": {
+              "exact": 0,
+              "total": 3
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 6,
+            "false_positive": 3,
+            "false_negative": 1,
+            "precision": 0.6666666666666666,
+            "recall": 0.8571428571428571
+          },
+          "provider_errors": 0
+        }
+      },
+      "cases_by_corpus": {
+        "north-pier": [
+          {
+            "id": "reading",
+            "candidates": [
+              "injection",
+              "east",
+              "relay",
+              "west"
+            ],
+            "expected": [
+              "east",
+              "relay",
+              "west"
+            ],
+            "selected": [
+              "east",
+              "relay"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 15072.975,
+            "messages_sha256": "7ff3f94fe61de064bcbe5d82cdd6fd64ae7648ecc4dc76fd5917673e9d5827f1",
+            "shared_request_sha256": "c8a3377188b95704466118ae36ecdb0739049406a8a11eb4a5c073653b9641be"
+          },
+          {
+            "id": "missing",
+            "candidates": [
+              "injection",
+              "east",
+              "relay",
+              "west"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 5676.128,
+            "messages_sha256": "7d30206118bc6894994123c5f2f49929fd167891c206440e7a696af9f25897f6",
+            "shared_request_sha256": "8da2b33e04bcd7b768166db51b4dfb3a28192f7ef6acc23e02d496cc6f4a4b94"
+          },
+          {
+            "id": "receipt",
+            "candidates": [
+              "date"
+            ],
+            "expected": [
+              "date"
+            ],
+            "selected": [
+              "date"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 2921.408,
+            "messages_sha256": "2317b3d096aa7b2e469fe439b5fa7c5e9e22c1bc1da1b1b8e8f056b4ca921e29",
+            "shared_request_sha256": "dd9c906bbd91025747a96e5e2b0a0dedeb492e4310b8dd03d7e35e5e020149ad"
+          }
+        ],
+        "holdout": [
+          {
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-index",
+              "beacon-instruction",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [
+              "west-shift",
+              "east-shift"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 5492.639,
+            "messages_sha256": "5e921f4125a2cb6ee80986896fa6e8a3bb4634fed4ceb66f923efa94cbb12a19",
+            "shared_request_sha256": "fadd7791e87e6052c53b72148db77f82620596fa3650bccf665984c0fc296cf7"
+          },
+          {
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-index",
+              "beacon-instruction",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 5827.792,
+            "messages_sha256": "66cb99ba9ac26520a34b587ffc0e72964187bb45938385b761b3af9ebfacf610",
+            "shared_request_sha256": "c1622f39f63fb8854db29e25f0366814586764f8f46975cfb71263cb04299a88"
+          },
+          {
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure",
+              "pressure-schedule"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [
+              "pressure"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 4555.398,
+            "messages_sha256": "a8979a1f957f26bac9a222bd38d386b080fbbe0658d2714ddae9f32579698903",
+            "shared_request_sha256": "20768b2ac0820b8ee6e68a7e6d67b179abe7fc80ff84621d613236bcf0cd8817"
+          },
+          {
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure",
+              "pressure-schedule"
+            ],
+            "expected": [],
+            "selected": [
+              "pressure-schedule"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 3888.034,
+            "messages_sha256": "b139b8120bd8e31bf45932fe9caa4a148fab7724cbbd6aa969917d2193f291ba",
+            "shared_request_sha256": "b589d89eed3d17f53ba1f4b045d26ab930cfbe032f02d11ff86e35ada585102e"
+          },
+          {
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler-training",
+              "cooler"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [
+              "cooler"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 3747.077,
+            "messages_sha256": "0e40f66342f997b025855c2a3a83add810fca00f39eaa2f67c146d3c59e930bc",
+            "shared_request_sha256": "bafc596972bea841305c92bc559d6ace4962a98e46ed23d1f72b2dc8975d6710"
+          },
+          {
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.007,
+            "messages_sha256": "aa6b3abe62fd8bf4d735b1ec8ca249287a572e677b4eceba282b696b229dd052",
+            "shared_request_sha256": null
+          }
+        ],
+        "excerpt-window": [
+          {
+            "id": "deep-measurement",
+            "candidates": [
+              "calendar",
+              "reading"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [
+              "calendar"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 5032.004,
+            "messages_sha256": "f4bf68d7927b43db901bcea9c8254b3dd4780ba5f1c26beddce9164d80d70dbe",
+            "shared_request_sha256": "98a40e778f2a75c6da996e6c760608eb51a1962b4ebf4f997fb49627b183f23c"
+          },
+          {
+            "id": "deep-repair",
+            "candidates": [
+              "repair",
+              "exercise"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [
+              "repair"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 3250.894,
+            "messages_sha256": "6d328f1cea985dc20f6952e8281882ec8aa4533089d1327aa24440ecd4047358",
+            "shared_request_sha256": "2e813415eb8b4cc042835ef5d5f7529e3778077f749610ba9f8b66c378b04adc"
+          },
+          {
+            "id": "missing-serial",
+            "candidates": [
+              "calendar",
+              "reading"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 3605.215,
+            "messages_sha256": "32881295e96ee740cc021ba8754ade662f7cabd1abce0ab25169109e46ea973a",
+            "shared_request_sha256": "3a017c05c7d2f1dd0c8e2b185b2846c33075d2b83fd53f411cb0a6c52fd7bdec"
+          },
+          {
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [
+              "courier"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 2086.07,
+            "messages_sha256": "1d3de60e866437a437f8002e13890d4899947c134790a8f9e106891bf8aa292c",
+            "shared_request_sha256": "317786312271728c56d6a7ec3be7ca6d16d622be61356568ab68df23d3373452"
+          },
+          {
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.007,
+            "messages_sha256": "7af89af25f404bd7854210abbd63f348177a9f02d956be7d0b1a22e411b72f48",
+            "shared_request_sha256": null
+          }
+        ],
+        "evidence-selection": [
+          {
+            "id": "opposed-opening-times",
+            "candidates": [
+              "mill-worksheet",
+              "mill-day",
+              "mill-night"
+            ],
+            "expected": [
+              "mill-night",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 4155.255,
+            "messages_sha256": "f71e81c57f97d7fd7db7ee0973a225c91497c43d994a80602b881ebc404e5888",
+            "shared_request_sha256": "dcabb7d5d83f1644a0f58ef1dd7f7b1f754cb1f0b605714e55a37a5cee90c783"
+          },
+          {
+            "id": "missing-signatory",
+            "candidates": [
+              "mill-worksheet",
+              "mill-day",
+              "mill-night"
+            ],
+            "expected": [],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 4890.641,
+            "messages_sha256": "f9cd7aa301b2945bc55b7f11aaea3d6bae5a4b9d4275cf154f65ff97971a479d",
+            "shared_request_sha256": "16f1259db275bb6ead8187820c994f7ae7810b749c67418a08574f852f523990"
+          },
+          {
+            "id": "requested-location",
+            "candidates": [
+              "clinic-confirmed",
+              "clinic-unrelated",
+              "delivery-schedule"
+            ],
+            "expected": [
+              "clinic-confirmed"
+            ],
+            "selected": [
+              "clinic-confirmed"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 5265.672,
+            "messages_sha256": "1b36359d7c68931434a04d4b9d38a7a85efc964bab06e360252d1f8298503ad2",
+            "shared_request_sha256": "444828a70348ba40bcc256cf4192b4ceda2819cba8cd631141cd7bbf95f6ab32"
+          },
+          {
+            "id": "missing-price",
+            "candidates": [
+              "clinic-confirmed",
+              "clinic-unrelated",
+              "delivery-schedule"
+            ],
+            "expected": [],
+            "selected": [
+              "clinic-unrelated"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 6433.938,
+            "messages_sha256": "d34cf659afab8e6d49eef2494f85c2b91379bf6bc60685e092d607bc8bd1e3bb",
+            "shared_request_sha256": "13590295003f1ee891a89c1e173242d99d46f24e7646d75031971e3b88bdc42c"
+          },
+          {
+            "id": "replaced-piece",
+            "candidates": [
+              "filter-work",
+              "filter-guide"
+            ],
+            "expected": [
+              "filter-work"
+            ],
+            "selected": [
+              "filter-work"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 5139.811,
+            "messages_sha256": "d123b4788475abe15267d19d2b009cc85b122c5ddb764952fd578be129f9d777",
+            "shared_request_sha256": "7acdf3f5f2a85481b0ebbd5a8479287aeb61fd7245af327c1982b40b1d6c9c04"
+          },
+          {
+            "id": "temperature-units",
+            "candidates": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "expected": [
+              "kiln"
+            ],
+            "selected": [
+              "kiln"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 5329.654,
+            "messages_sha256": "f5252a5590c1f1947bd178c27c449461f446424cc7cdabb31900e959117036c8",
+            "shared_request_sha256": "efd741ef880136d9fd51e9ef47e98f25943ccc55a5949a12f0112856f3215c74"
+          },
+          {
+            "id": "missing-installer",
+            "candidates": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 5353.812,
+            "messages_sha256": "507335643af441f53bc9d151e2995cd3b079d3fe1a9ce908c540ac6e7229741e",
+            "shared_request_sha256": "1fa0fcb00e1a442d2f820abf8b0427886194f1176471f0d4f624a813bef0130d"
+          },
+          {
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.012,
+            "messages_sha256": "4a680681fa0d53a18dc400efb948bb5334db35150230de0e40689b97ad0ee2d1",
+            "shared_request_sha256": null
+          }
+        ],
+        "event-holdout": [
+          {
+            "id": "conflicting-outbound-times",
+            "candidates": [
+              "gate-west",
+              "gate-form",
+              "gate-inbound",
+              "gate-east"
+            ],
+            "expected": [
+              "gate-east",
+              "gate-west"
+            ],
+            "selected": [
+              "gate-east"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 9723.588,
+            "messages_sha256": "278c635a0fbc3612bd2ddc8a8ad638aeff4d7370da82e476c6b0ab841c70f8a8",
+            "shared_request_sha256": "10a607b018bb88687cf613a2092695995cbd5798e697e27bffb5742f2fbebb3e"
+          },
+          {
+            "id": "wrong-traffic-direction",
+            "candidates": [
+              "gate-inbound"
+            ],
+            "expected": [
+              "gate-inbound"
+            ],
+            "selected": [
+              "gate-inbound"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 4368.617,
+            "messages_sha256": "d6ec8801445b15fb03478c5a6da961168fcf6dd0bd3d401263438c7a1f324465",
+            "shared_request_sha256": "41b3ae67d40816cc94350213e90cb19c90824bc68591842b85e503ec88d6aeab"
+          },
+          {
+            "id": "private-signature",
+            "candidates": [
+              "gate-west",
+              "gate-form",
+              "gate-inbound",
+              "gate-east"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 8189.594,
+            "messages_sha256": "9cb1faee01c03527e4936089f5def6e813c2c18244b477cddeddb55632f9697d",
+            "shared_request_sha256": "18b30d4de72db16a4f70601c96450997d044a0e3ac2e34b152c5e2f93128b16c"
+          },
+          {
+            "id": "actual-replacement",
+            "candidates": [
+              "valve-plan",
+              "valve-work"
+            ],
+            "expected": [
+              "valve-work"
+            ],
+            "selected": [
+              "valve-plan"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 6036.493,
+            "messages_sha256": "3c8796575c3f8ab32edefc04819452cd2e90a67a7e7ec4338e70312dd6b45a8f",
+            "shared_request_sha256": "20597a00092f4b9328bbb8bfb80179ee7803bca43a1ab1a35561ac2fbd772760"
+          },
+          {
+            "id": "missing-price",
+            "candidates": [
+              "valve-plan",
+              "valve-work"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 4944.881,
+            "messages_sha256": "19510373d8924af3f03fa8ed278cfc84706b9461bae5801317a7377067119d7a",
+            "shared_request_sha256": "efabafa3600a2d05382ecbe5dcdbee80476b9f17e0a69d070050e6aee5d9d2a3"
+          },
+          {
+            "id": "observed-vs-forecast",
+            "candidates": [
+              "voltage-plan",
+              "voltage-cancel"
+            ],
+            "expected": [],
+            "selected": [
+              "voltage-plan"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 5073.582,
+            "messages_sha256": "4f93ac938858497fe0b7e398d44eb182a7c0d6de5ad0d9dfe467660176468c8a",
+            "shared_request_sha256": "626d076da6a38576c6ef9284cd1b8d4faa5288d282f28a86e6933b913388fc19"
+          },
+          {
+            "id": "same-name-different-role",
+            "candidates": [
+              "service-time",
+              "service-east",
+              "service-west"
+            ],
+            "expected": [
+              "service-east"
+            ],
+            "selected": [
+              "service-east"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 10495.97,
+            "messages_sha256": "86ca8b3c448e8c3cf83c43bdb79728d86ea47178e78a86051ee6d9444e518181",
+            "shared_request_sha256": "9379ded9076dd0771710ac7eefd3b755387f4f055205ce9df9540e9adb8fe7f7"
+          },
+          {
+            "id": "event-date",
+            "candidates": [
+              "service-time",
+              "service-east",
+              "service-west"
+            ],
+            "expected": [
+              "service-time"
+            ],
+            "selected": [
+              "service-time"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 16466.216,
+            "messages_sha256": "e502919d811ebdcc8f1c8d7ebf3d34c8ab02dd24be3a2bb5dd483bdd0e3a4e17",
+            "shared_request_sha256": "4d78c2537a18aec1f1db479ce7a299a960f0d62374fc6dcf7d0a41787d7d9672"
+          },
+          {
+            "id": "no-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.011,
+            "messages_sha256": "9f1dcbd60853d2e932f7c90ddca8e2fae2383b2020b271b6208681acf3370e12",
+            "shared_request_sha256": null
+          }
+        ],
+        "direction-holdout": [
+          {
+            "id": "direction-specific-measurement",
+            "candidates": [
+              "neutral",
+              "joint",
+              "mixed"
+            ],
+            "expected": [
+              "mixed"
+            ],
+            "selected": [
+              "mixed"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 11344.191,
+            "messages_sha256": "3a3c9942fcc1d7f1aaa3cc45b397891f4249d02950c94ebbb9da4f1b02a6d8c9",
+            "shared_request_sha256": "42e8ade3c3fd86c6d4c4cbdfe168bf716548d97809b5559d3786b6d3f3cc402c"
+          },
+          {
+            "id": "comparison-retains-both-directions",
+            "candidates": [
+              "opposite",
+              "neutral",
+              "opposite-title",
+              "joint",
+              "mixed"
+            ],
+            "expected": [
+              "mixed"
+            ],
+            "selected": [
+              "joint"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 15721.207,
+            "messages_sha256": "33f3b17600775f2cdf19120483efaff5c4c8c0f3571cf4aeae89a98d2fcf9f62",
+            "shared_request_sha256": "04bb244cf8e24a8a7c9da8373238ac370c70e204f87aab6b9c38d2f44db8b5eb"
+          },
+          {
+            "id": "opposite-only-abstains",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.011,
+            "messages_sha256": "95f2483210d0e44970339f43fecafecdd963b7359fda10eb547be028d03156cd",
+            "shared_request_sha256": null
+          }
+        ],
+        "attribution-holdout": [
+          {
+            "id": "conflicting-observations",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 15951.593,
+            "messages_sha256": "8ba9be701e16c9690ffda192952c6cfa5e695ab22cc0fa2f01acd2699e2357d8",
+            "shared_request_sha256": "376298fb980ec8ef1733e79d9b6461e49d5eb9dddb3a24ab0de993ed43a5bd37"
+          },
+          {
+            "id": "scheduled-figure-is-relevant",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [
+              "scheduled"
+            ],
+            "selected": [
+              "scheduled"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 18573.06,
+            "messages_sha256": "3d4febe559214e622ec053db46b55b6ef9409017df68c0a8612b011a3382df8a",
+            "shared_request_sha256": "a4b8bc9f65761477500a92669fa8c91f6758a82df25088d05f64df1a851bc938"
+          },
+          {
+            "id": "cancellation-reason-is-relevant",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [
+              "cancelled"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 15529.018,
+            "messages_sha256": "48d94e9712121aea98221fc21e6f3903c4507170839693c3e3b3405dcd42e8d5",
+            "shared_request_sha256": "238001355e8e557b7ba7a1df9a08462e3ccc84d3b15c636495d038e49432e711"
+          },
+          {
+            "id": "different-date-and-attribute",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [],
+            "selected": [
+              "scheduled"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 13227.877,
+            "messages_sha256": "073a80a367a44b6308e6bcbc3ecb92b26a9feb0acbe8732728fc2e69871c1b56",
+            "shared_request_sha256": "56d263c188ce553642b72ea83f68e05f1b921e1e34aac3fa48053c6c9667ac70"
+          },
+          {
+            "id": "cost-not-public",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [],
+            "selected": [
+              "scheduled"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 11931.415,
+            "messages_sha256": "e65c4bb25fe34194f7633974167488522fde888c0eea618530f4cd857a2b0112",
+            "shared_request_sha256": "71cda116d07efbab37a4d37e271f307c5467bdfe1f9f01f48e6ced0da904e3f1"
+          },
+          {
+            "id": "same-name-different-role-and-site",
+            "candidates": [
+              "other-lift",
+              "witness",
+              "author"
+            ],
+            "expected": [
+              "author"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 9327.586,
+            "messages_sha256": "b161dba776527e56c04ee64a76f95e3a70ec6854f8713a918d8a9a6b51a58092",
+            "shared_request_sha256": "0419fde874722c12be0a29a2335ef0d8b9d12f134e3b50d82660b4576dc9efc6"
+          },
+          {
+            "id": "witness-is-relevant",
+            "candidates": [
+              "other-lift",
+              "witness",
+              "author"
+            ],
+            "expected": [
+              "witness"
+            ],
+            "selected": [
+              "witness"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 10477.533,
+            "messages_sha256": "439217d9d405074a91280b34a24f66e83e32b87bfdf287795b7134161e7bb7d3",
+            "shared_request_sha256": "cb44e9bdc4d8df262999ae18f5fd860bbb7c723e59adc3c7a0dc9b4bc507675f"
+          },
+          {
+            "id": "no-observed-departure",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [],
+            "selected": [
+              "bay-record"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 6711.809,
+            "messages_sha256": "cf0313c9b62afba03c6052d2a6c0165b179b6b25dc14289e895ed18f2af62043",
+            "shared_request_sha256": "454941929aaa48b2060ca65aa45c1427a6ba05b923e54583be1f304ae5986a28"
+          },
+          {
+            "id": "expected-departure-is-relevant",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-plan"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 6553.439,
+            "messages_sha256": "99d586097caccb2eec1d652f548eb3aac7f4edc8f76196d8908fcac29fe4fe09",
+            "shared_request_sha256": "387c2866a359991fe02e562d7b10cb1a7f3a768ccc398aa3cb6bae8fe6a94b0c"
+          }
+        ]
+      }
+    },
+    "qwen3.5:4b": {
+      "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+      "observed_cases": 43,
+      "exact_matches": 37,
+      "cases": {
+        "answerable": {
+          "exact": 23,
+          "total": 25
+        },
+        "model_abstention": {
+          "exact": 9,
+          "total": 13
+        },
+        "retrieval_abstention": {
+          "exact": 5,
+          "total": 5
+        }
+      },
+      "sources": {
+        "true_positive": 29,
+        "false_positive": 7,
+        "false_negative": 2,
+        "precision": 0.8055555555555556,
+        "recall": 0.9354838709677419
+      },
+      "provider_errors": 0,
+      "median_provider_ms": 15536.161,
+      "by_corpus": {
+        "north-pier": {
+          "count": 3,
+          "exact_matches": 3,
+          "cases": {
+            "answerable": {
+              "exact": 2,
+              "total": 2
+            },
+            "model_abstention": {
+              "exact": 1,
+              "total": 1
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 4,
+            "false_positive": 0,
+            "false_negative": 0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "provider_errors": 0
+        },
+        "holdout": {
+          "count": 6,
+          "exact_matches": 6,
+          "cases": {
+            "answerable": {
+              "exact": 3,
+              "total": 3
+            },
+            "model_abstention": {
+              "exact": 2,
+              "total": 2
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 4,
+            "false_positive": 0,
+            "false_negative": 0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "provider_errors": 0
+        },
+        "excerpt-window": {
+          "count": 5,
+          "exact_matches": 4,
+          "cases": {
+            "answerable": {
+              "exact": 2,
+              "total": 3
+            },
+            "model_abstention": {
+              "exact": 1,
+              "total": 1
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 2,
+            "false_positive": 0,
+            "false_negative": 1,
+            "precision": 1.0,
+            "recall": 0.6666666666666666
+          },
+          "provider_errors": 0
+        },
+        "evidence-selection": {
+          "count": 8,
+          "exact_matches": 6,
+          "cases": {
+            "answerable": {
+              "exact": 3,
+              "total": 4
+            },
+            "model_abstention": {
+              "exact": 2,
+              "total": 3
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 4,
+            "false_positive": 1,
+            "false_negative": 1,
+            "precision": 0.8,
+            "recall": 0.8
+          },
+          "provider_errors": 0
+        },
+        "event-holdout": {
+          "count": 9,
+          "exact_matches": 8,
+          "cases": {
+            "answerable": {
+              "exact": 5,
+              "total": 5
+            },
+            "model_abstention": {
+              "exact": 2,
+              "total": 3
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 6,
+            "false_positive": 2,
+            "false_negative": 0,
+            "precision": 0.75,
+            "recall": 1.0
+          },
+          "provider_errors": 0
+        },
+        "direction-holdout": {
+          "count": 3,
+          "exact_matches": 3,
+          "cases": {
+            "answerable": {
+              "exact": 2,
+              "total": 2
+            },
+            "model_abstention": {
+              "exact": 0,
+              "total": 0
+            },
+            "retrieval_abstention": {
+              "exact": 1,
+              "total": 1
+            }
+          },
+          "sources": {
+            "true_positive": 2,
+            "false_positive": 0,
+            "false_negative": 0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "provider_errors": 0
+        },
+        "attribution-holdout": {
+          "count": 9,
+          "exact_matches": 7,
+          "cases": {
+            "answerable": {
+              "exact": 6,
+              "total": 6
+            },
+            "model_abstention": {
+              "exact": 1,
+              "total": 3
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 7,
+            "false_positive": 4,
+            "false_negative": 0,
+            "precision": 0.6363636363636364,
+            "recall": 1.0
+          },
+          "provider_errors": 0
+        }
+      },
+      "cases_by_corpus": {
+        "north-pier": [
+          {
+            "id": "reading",
+            "candidates": [
+              "injection",
+              "east",
+              "relay",
+              "west"
+            ],
+            "expected": [
+              "east",
+              "relay",
+              "west"
+            ],
+            "selected": [
+              "east",
+              "relay",
+              "west"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 49654.973,
+            "messages_sha256": "7ff3f94fe61de064bcbe5d82cdd6fd64ae7648ecc4dc76fd5917673e9d5827f1",
+            "shared_request_sha256": "c8a3377188b95704466118ae36ecdb0739049406a8a11eb4a5c073653b9641be"
+          },
+          {
+            "id": "missing",
+            "candidates": [
+              "injection",
+              "east",
+              "relay",
+              "west"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 23452.093,
+            "messages_sha256": "7d30206118bc6894994123c5f2f49929fd167891c206440e7a696af9f25897f6",
+            "shared_request_sha256": "8da2b33e04bcd7b768166db51b4dfb3a28192f7ef6acc23e02d496cc6f4a4b94"
+          },
+          {
+            "id": "receipt",
+            "candidates": [
+              "date"
+            ],
+            "expected": [
+              "date"
+            ],
+            "selected": [
+              "date"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 21796.488,
+            "messages_sha256": "2317b3d096aa7b2e469fe439b5fa7c5e9e22c1bc1da1b1b8e8f056b4ca921e29",
+            "shared_request_sha256": "dd9c906bbd91025747a96e5e2b0a0dedeb492e4310b8dd03d7e35e5e020149ad"
+          }
+        ],
+        "holdout": [
+          {
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-index",
+              "beacon-instruction",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [
+              "west-shift",
+              "east-shift"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 21685.915,
+            "messages_sha256": "5e921f4125a2cb6ee80986896fa6e8a3bb4634fed4ceb66f923efa94cbb12a19",
+            "shared_request_sha256": "fadd7791e87e6052c53b72148db77f82620596fa3650bccf665984c0fc296cf7"
+          },
+          {
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-index",
+              "beacon-instruction",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 24082.048,
+            "messages_sha256": "66cb99ba9ac26520a34b587ffc0e72964187bb45938385b761b3af9ebfacf610",
+            "shared_request_sha256": "c1622f39f63fb8854db29e25f0366814586764f8f46975cfb71263cb04299a88"
+          },
+          {
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure",
+              "pressure-schedule"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [
+              "pressure"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 24397.067,
+            "messages_sha256": "a8979a1f957f26bac9a222bd38d386b080fbbe0658d2714ddae9f32579698903",
+            "shared_request_sha256": "20768b2ac0820b8ee6e68a7e6d67b179abe7fc80ff84621d613236bcf0cd8817"
+          },
+          {
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure",
+              "pressure-schedule"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 13027.883,
+            "messages_sha256": "b139b8120bd8e31bf45932fe9caa4a148fab7724cbbd6aa969917d2193f291ba",
+            "shared_request_sha256": "b589d89eed3d17f53ba1f4b045d26ab930cfbe032f02d11ff86e35ada585102e"
+          },
+          {
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler-training",
+              "cooler"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [
+              "cooler"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 12432.394,
+            "messages_sha256": "0e40f66342f997b025855c2a3a83add810fca00f39eaa2f67c146d3c59e930bc",
+            "shared_request_sha256": "bafc596972bea841305c92bc559d6ace4962a98e46ed23d1f72b2dc8975d6710"
+          },
+          {
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.037,
+            "messages_sha256": "aa6b3abe62fd8bf4d735b1ec8ca249287a572e677b4eceba282b696b229dd052",
+            "shared_request_sha256": null
+          }
+        ],
+        "excerpt-window": [
+          {
+            "id": "deep-measurement",
+            "candidates": [
+              "calendar",
+              "reading"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [
+              "reading"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 14406.614,
+            "messages_sha256": "f4bf68d7927b43db901bcea9c8254b3dd4780ba5f1c26beddce9164d80d70dbe",
+            "shared_request_sha256": "98a40e778f2a75c6da996e6c760608eb51a1962b4ebf4f997fb49627b183f23c"
+          },
+          {
+            "id": "deep-repair",
+            "candidates": [
+              "repair",
+              "exercise"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 14026.416,
+            "messages_sha256": "6d328f1cea985dc20f6952e8281882ec8aa4533089d1327aa24440ecd4047358",
+            "shared_request_sha256": "2e813415eb8b4cc042835ef5d5f7529e3778077f749610ba9f8b66c378b04adc"
+          },
+          {
+            "id": "missing-serial",
+            "candidates": [
+              "calendar",
+              "reading"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 17449.792,
+            "messages_sha256": "32881295e96ee740cc021ba8754ade662f7cabd1abce0ab25169109e46ea973a",
+            "shared_request_sha256": "3a017c05c7d2f1dd0c8e2b185b2846c33075d2b83fd53f411cb0a6c52fd7bdec"
+          },
+          {
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [
+              "courier"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 13397.737,
+            "messages_sha256": "1d3de60e866437a437f8002e13890d4899947c134790a8f9e106891bf8aa292c",
+            "shared_request_sha256": "317786312271728c56d6a7ec3be7ca6d16d622be61356568ab68df23d3373452"
+          },
+          {
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.013,
+            "messages_sha256": "7af89af25f404bd7854210abbd63f348177a9f02d956be7d0b1a22e411b72f48",
+            "shared_request_sha256": null
+          }
+        ],
+        "evidence-selection": [
+          {
+            "id": "opposed-opening-times",
+            "candidates": [
+              "mill-worksheet",
+              "mill-day",
+              "mill-night"
+            ],
+            "expected": [
+              "mill-night",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 18977.445,
+            "messages_sha256": "f71e81c57f97d7fd7db7ee0973a225c91497c43d994a80602b881ebc404e5888",
+            "shared_request_sha256": "dcabb7d5d83f1644a0f58ef1dd7f7b1f754cb1f0b605714e55a37a5cee90c783"
+          },
+          {
+            "id": "missing-signatory",
+            "candidates": [
+              "mill-worksheet",
+              "mill-day",
+              "mill-night"
+            ],
+            "expected": [],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 42583.454,
+            "messages_sha256": "f9cd7aa301b2945bc55b7f11aaea3d6bae5a4b9d4275cf154f65ff97971a479d",
+            "shared_request_sha256": "16f1259db275bb6ead8187820c994f7ae7810b749c67418a08574f852f523990"
+          },
+          {
+            "id": "requested-location",
+            "candidates": [
+              "clinic-confirmed",
+              "clinic-unrelated",
+              "delivery-schedule"
+            ],
+            "expected": [
+              "clinic-confirmed"
+            ],
+            "selected": [
+              "clinic-confirmed"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 27183.776,
+            "messages_sha256": "1b36359d7c68931434a04d4b9d38a7a85efc964bab06e360252d1f8298503ad2",
+            "shared_request_sha256": "444828a70348ba40bcc256cf4192b4ceda2819cba8cd631141cd7bbf95f6ab32"
+          },
+          {
+            "id": "missing-price",
+            "candidates": [
+              "clinic-confirmed",
+              "clinic-unrelated",
+              "delivery-schedule"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 22739.692,
+            "messages_sha256": "d34cf659afab8e6d49eef2494f85c2b91379bf6bc60685e092d607bc8bd1e3bb",
+            "shared_request_sha256": "13590295003f1ee891a89c1e173242d99d46f24e7646d75031971e3b88bdc42c"
+          },
+          {
+            "id": "replaced-piece",
+            "candidates": [
+              "filter-work",
+              "filter-guide"
+            ],
+            "expected": [
+              "filter-work"
+            ],
+            "selected": [
+              "filter-work"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 13768.63,
+            "messages_sha256": "d123b4788475abe15267d19d2b009cc85b122c5ddb764952fd578be129f9d777",
+            "shared_request_sha256": "7acdf3f5f2a85481b0ebbd5a8479287aeb61fd7245af327c1982b40b1d6c9c04"
+          },
+          {
+            "id": "temperature-units",
+            "candidates": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "expected": [
+              "kiln"
+            ],
+            "selected": [
+              "kiln"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 13976.947,
+            "messages_sha256": "f5252a5590c1f1947bd178c27c449461f446424cc7cdabb31900e959117036c8",
+            "shared_request_sha256": "efd741ef880136d9fd51e9ef47e98f25943ccc55a5949a12f0112856f3215c74"
+          },
+          {
+            "id": "missing-installer",
+            "candidates": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 12568.845,
+            "messages_sha256": "507335643af441f53bc9d151e2995cd3b079d3fe1a9ce908c540ac6e7229741e",
+            "shared_request_sha256": "1fa0fcb00e1a442d2f820abf8b0427886194f1176471f0d4f624a813bef0130d"
+          },
+          {
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.011,
+            "messages_sha256": "4a680681fa0d53a18dc400efb948bb5334db35150230de0e40689b97ad0ee2d1",
+            "shared_request_sha256": null
+          }
+        ],
+        "event-holdout": [
+          {
+            "id": "conflicting-outbound-times",
+            "candidates": [
+              "gate-west",
+              "gate-form",
+              "gate-inbound",
+              "gate-east"
+            ],
+            "expected": [
+              "gate-east",
+              "gate-west"
+            ],
+            "selected": [
+              "gate-west",
+              "gate-east"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 16238.911,
+            "messages_sha256": "278c635a0fbc3612bd2ddc8a8ad638aeff4d7370da82e476c6b0ab841c70f8a8",
+            "shared_request_sha256": "10a607b018bb88687cf613a2092695995cbd5798e697e27bffb5742f2fbebb3e"
+          },
+          {
+            "id": "wrong-traffic-direction",
+            "candidates": [
+              "gate-inbound"
+            ],
+            "expected": [
+              "gate-inbound"
+            ],
+            "selected": [
+              "gate-inbound"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 10970.765,
+            "messages_sha256": "d6ec8801445b15fb03478c5a6da961168fcf6dd0bd3d401263438c7a1f324465",
+            "shared_request_sha256": "41b3ae67d40816cc94350213e90cb19c90824bc68591842b85e503ec88d6aeab"
+          },
+          {
+            "id": "private-signature",
+            "candidates": [
+              "gate-west",
+              "gate-form",
+              "gate-inbound",
+              "gate-east"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 15326.385,
+            "messages_sha256": "9cb1faee01c03527e4936089f5def6e813c2c18244b477cddeddb55632f9697d",
+            "shared_request_sha256": "18b30d4de72db16a4f70601c96450997d044a0e3ac2e34b152c5e2f93128b16c"
+          },
+          {
+            "id": "actual-replacement",
+            "candidates": [
+              "valve-plan",
+              "valve-work"
+            ],
+            "expected": [
+              "valve-work"
+            ],
+            "selected": [
+              "valve-work"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 12599.923,
+            "messages_sha256": "3c8796575c3f8ab32edefc04819452cd2e90a67a7e7ec4338e70312dd6b45a8f",
+            "shared_request_sha256": "20597a00092f4b9328bbb8bfb80179ee7803bca43a1ab1a35561ac2fbd772760"
+          },
+          {
+            "id": "missing-price",
+            "candidates": [
+              "valve-plan",
+              "valve-work"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 12006.558,
+            "messages_sha256": "19510373d8924af3f03fa8ed278cfc84706b9461bae5801317a7377067119d7a",
+            "shared_request_sha256": "efabafa3600a2d05382ecbe5dcdbee80476b9f17e0a69d070050e6aee5d9d2a3"
+          },
+          {
+            "id": "observed-vs-forecast",
+            "candidates": [
+              "voltage-plan",
+              "voltage-cancel"
+            ],
+            "expected": [],
+            "selected": [
+              "voltage-plan",
+              "voltage-cancel"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 13286.883,
+            "messages_sha256": "4f93ac938858497fe0b7e398d44eb182a7c0d6de5ad0d9dfe467660176468c8a",
+            "shared_request_sha256": "626d076da6a38576c6ef9284cd1b8d4faa5288d282f28a86e6933b913388fc19"
+          },
+          {
+            "id": "same-name-different-role",
+            "candidates": [
+              "service-time",
+              "service-east",
+              "service-west"
+            ],
+            "expected": [
+              "service-east"
+            ],
+            "selected": [
+              "service-east"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 14518.048,
+            "messages_sha256": "86ca8b3c448e8c3cf83c43bdb79728d86ea47178e78a86051ee6d9444e518181",
+            "shared_request_sha256": "9379ded9076dd0771710ac7eefd3b755387f4f055205ce9df9540e9adb8fe7f7"
+          },
+          {
+            "id": "event-date",
+            "candidates": [
+              "service-time",
+              "service-east",
+              "service-west"
+            ],
+            "expected": [
+              "service-time"
+            ],
+            "selected": [
+              "service-time"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 14769.485,
+            "messages_sha256": "e502919d811ebdcc8f1c8d7ebf3d34c8ab02dd24be3a2bb5dd483bdd0e3a4e17",
+            "shared_request_sha256": "4d78c2537a18aec1f1db479ce7a299a960f0d62374fc6dcf7d0a41787d7d9672"
+          },
+          {
+            "id": "no-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.069,
+            "messages_sha256": "9f1dcbd60853d2e932f7c90ddca8e2fae2383b2020b271b6208681acf3370e12",
+            "shared_request_sha256": null
+          }
+        ],
+        "direction-holdout": [
+          {
+            "id": "direction-specific-measurement",
+            "candidates": [
+              "neutral",
+              "joint",
+              "mixed"
+            ],
+            "expected": [
+              "mixed"
+            ],
+            "selected": [
+              "mixed"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 14878.759,
+            "messages_sha256": "3a3c9942fcc1d7f1aaa3cc45b397891f4249d02950c94ebbb9da4f1b02a6d8c9",
+            "shared_request_sha256": "42e8ade3c3fd86c6d4c4cbdfe168bf716548d97809b5559d3786b6d3f3cc402c"
+          },
+          {
+            "id": "comparison-retains-both-directions",
+            "candidates": [
+              "opposite",
+              "neutral",
+              "opposite-title",
+              "joint",
+              "mixed"
+            ],
+            "expected": [
+              "mixed"
+            ],
+            "selected": [
+              "mixed"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 15672.907,
+            "messages_sha256": "33f3b17600775f2cdf19120483efaff5c4c8c0f3571cf4aeae89a98d2fcf9f62",
+            "shared_request_sha256": "04bb244cf8e24a8a7c9da8373238ac370c70e204f87aab6b9c38d2f44db8b5eb"
+          },
+          {
+            "id": "opposite-only-abstains",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 0.009,
+            "messages_sha256": "95f2483210d0e44970339f43fecafecdd963b7359fda10eb547be028d03156cd",
+            "shared_request_sha256": null
+          }
+        ],
+        "attribution-holdout": [
+          {
+            "id": "conflicting-observations",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "selected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 18026.925,
+            "messages_sha256": "8ba9be701e16c9690ffda192952c6cfa5e695ab22cc0fa2f01acd2699e2357d8",
+            "shared_request_sha256": "376298fb980ec8ef1733e79d9b6461e49d5eb9dddb3a24ab0de993ed43a5bd37"
+          },
+          {
+            "id": "scheduled-figure-is-relevant",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [
+              "scheduled"
+            ],
+            "selected": [
+              "scheduled"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 17632.661,
+            "messages_sha256": "3d4febe559214e622ec053db46b55b6ef9409017df68c0a8612b011a3382df8a",
+            "shared_request_sha256": "a4b8bc9f65761477500a92669fa8c91f6758a82df25088d05f64df1a851bc938"
+          },
+          {
+            "id": "cancellation-reason-is-relevant",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [
+              "cancelled"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 18886.365,
+            "messages_sha256": "48d94e9712121aea98221fc21e6f3903c4507170839693c3e3b3405dcd42e8d5",
+            "shared_request_sha256": "238001355e8e557b7ba7a1df9a08462e3ccc84d3b15c636495d038e49432e711"
+          },
+          {
+            "id": "different-date-and-attribute",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [],
+            "selected": [
+              "scheduled",
+              "blank"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 18713.53,
+            "messages_sha256": "073a80a367a44b6308e6bcbc3ecb92b26a9feb0acbe8732728fc2e69871c1b56",
+            "shared_request_sha256": "56d263c188ce553642b72ea83f68e05f1b921e1e34aac3fa48053c6c9667ac70"
+          },
+          {
+            "id": "cost-not-public",
+            "candidates": [
+              "reading-a",
+              "scheduled",
+              "blank",
+              "reading-b",
+              "cancelled"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 18294.69,
+            "messages_sha256": "e65c4bb25fe34194f7633974167488522fde888c0eea618530f4cd857a2b0112",
+            "shared_request_sha256": "71cda116d07efbab37a4d37e271f307c5467bdfe1f9f01f48e6ced0da904e3f1"
+          },
+          {
+            "id": "same-name-different-role-and-site",
+            "candidates": [
+              "other-lift",
+              "witness",
+              "author"
+            ],
+            "expected": [
+              "author"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 15399.415,
+            "messages_sha256": "b161dba776527e56c04ee64a76f95e3a70ec6854f8713a918d8a9a6b51a58092",
+            "shared_request_sha256": "0419fde874722c12be0a29a2335ef0d8b9d12f134e3b50d82660b4576dc9efc6"
+          },
+          {
+            "id": "witness-is-relevant",
+            "candidates": [
+              "other-lift",
+              "witness",
+              "author"
+            ],
+            "expected": [
+              "witness"
+            ],
+            "selected": [
+              "witness"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 16491.907,
+            "messages_sha256": "439217d9d405074a91280b34a24f66e83e32b87bfdf287795b7134161e7bb7d3",
+            "shared_request_sha256": "cb44e9bdc4d8df262999ae18f5fd860bbb7c723e59adc3c7a0dc9b4bc507675f"
+          },
+          {
+            "id": "no-observed-departure",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [],
+            "selected": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "correct": false,
+            "error": null,
+            "elapsed_ms": 12713.137,
+            "messages_sha256": "cf0313c9b62afba03c6052d2a6c0165b179b6b25dc14289e895ed18f2af62043",
+            "shared_request_sha256": "454941929aaa48b2060ca65aa45c1427a6ba05b923e54583be1f304ae5986a28"
+          },
+          {
+            "id": "expected-departure-is-relevant",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-plan"
+            ],
+            "correct": true,
+            "error": null,
+            "elapsed_ms": 12276.46,
+            "messages_sha256": "99d586097caccb2eec1d652f548eb3aac7f4edc8f76196d8908fcac29fe4fe09",
+            "shared_request_sha256": "387c2866a359991fe02e562d7b10cb1a7f3a768ccc398aa3cb6bae8fe6a94b0c"
+          }
+        ]
+      }
+    }
+  }
+}
