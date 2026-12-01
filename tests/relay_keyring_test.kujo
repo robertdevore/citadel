@@ -1,0 +1,23 @@
+from src.relay_keyring import derive_relay_batch_key
+
+let current := {"scope_key": sha256("synthetic-current"), "head": sha256("synthetic-head"),
+    "remote_scope": "main", "membership": {"group": "group", "epochs": {"main": 2, "other": 1}}}
+let old := merge(current, {"scope_key": sha256("synthetic-revoked-epoch")})
+let seed := sha256("synthetic-capsule-secret")
+let key := derive_relay_batch_key(current, "sender", "recipient", seed)
+let former_key := derive_relay_batch_key(old, "sender", "recipient", seed)
+let other_recipient := derive_relay_batch_key(current, "sender", "other-recipient", seed)
+let other := derive_relay_batch_key(merge(current, {"remote_scope": "other"}), "sender", "recipient", seed)
+let payload := "Synthetic Relay plaintext"
+let ciphertext := aes_encrypt(payload, key)
+
+func opens(ciphertext, key, payload) {
+    try { return aes_decrypt(ciphertext, key) == payload }
+    except err { return false }
+}
+
+assert(opens(ciphertext, key, payload))
+assert(!opens(ciphertext, former_key, payload))
+assert(!opens(ciphertext, other_recipient, payload))
+assert(!opens(ciphertext, other, payload))
+print("Former scope secret cannot decrypt the current batch with a known recipient capsule seed")

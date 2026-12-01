@@ -115,7 +115,8 @@ class RelayMailboxTests(unittest.TestCase):
         sender, recipient = source["fingerprint"], destination["fingerprint"]
         members = {sender: {"card": source, "grants": {self.scope: "write"}},
                    recipient: {"card": destination, "grants": {self.scope: "read"}}}
-        membership = authority("relay-publish", members=members, expected_previous="genesis", confirmed=True)
+        membership = authority("relay-publish", members=members, expected_previous="genesis",
+                               enable_content_keys=True, confirmed=True)
         enrollment = authority("relay-envelope", recipient=recipient, confirmed=True)
         peer("relay-accept", envelope=enrollment, trusted_authority=membership["membership"]["authority_key"],
              trusted_membership_sha256=membership["membership_sha256"], confirmed=True)
@@ -231,6 +232,8 @@ class RelayMailboxTests(unittest.TestCase):
 
         sent = authority("relay-send", **options, batch_id=preview["batch_id"], **approval(preview), confirmed=True)
         envelope = sent["envelope"]
+        self.assertEqual(envelope["format"], "citadel-relay-transfer/v2")
+        self.assertIn("key_capsule", envelope)
         command = sign(authority, sender, "put", {"envelope": envelope})
         sign(authority, sender, "put", {"envelope": {**envelope, "signature": "0" * 128}}, success=False)
         post({**command, "operation": "list", "argument": {}}, expected=400)

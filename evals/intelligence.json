@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -22,6 +22,7 @@
     "python3 tests/intelligence_quality.py --dataset excerpt-window",
     "python3 tests/intelligence_quality.py --dataset evidence-selection",
     "python3 tests/relay_membership.py",
+    "python3 tests/relay_keys.py",
     "python3 tests/relay_transfer.py",
     "python3 tests/relay_mailbox.py",
     "python3 tests/workstation.py WorkstationTests.test_analyst_workstation_review_is_bound_to_confirmed_cli_execution",
@@ -201,6 +202,14 @@
       "timeout_seconds": 90
     },
     {
+      "name": "Relay rotates only affected scope keys and rejects stale and downgraded transfers",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/relay_keys.py"
+      },
+      "timeout_seconds": 90
+    },
+    {
       "name": "Reviewed Relay batches, reconciliation and encrypted deletion conflict handling",
       "check": "command_succeeds",
       "params": {
@@ -272,6 +281,7 @@
         "python3 tests/intelligence_quality.py --dataset excerpt-window",
         "python3 tests/intelligence_quality.py --dataset evidence-selection",
         "python3 tests/relay_membership.py",
+        "python3 tests/relay_keys.py",
         "python3 tests/relay_transfer.py",
         "python3 tests/relay_mailbox.py",
         "python3 tests/workstation.py WorkstationTests.test_analyst_workstation_review_is_bound_to_confirmed_cli_execution",
@@ -315,6 +325,7 @@
         "python3 tests/intelligence_quality.py --dataset excerpt-window",
         "python3 tests/intelligence_quality.py --dataset evidence-selection",
         "python3 tests/relay_membership.py",
+        "python3 tests/relay_keys.py",
         "python3 tests/relay_transfer.py",
         "python3 tests/relay_mailbox.py",
         "python3 tests/workstation.py WorkstationTests.test_analyst_workstation_review_is_bound_to_confirmed_cli_execution",
