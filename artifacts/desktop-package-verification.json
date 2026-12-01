@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-30",
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "candidate": "94d7a2a8e455baf61c79a4f83fd0bbcfecee01c7",
+  "maturity": "unsigned development bundle",
+  "package_file_manifest_sha256": "a3bcd5a468f50e1e85487b1e92eb74beb17812cb391667d9eb14cc8270f0e6f8",
+  "observations": {
+    "manifest_files_verified": 58,
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "libraries": [
+      "libarchive.13.dylib",
+      "libb2.1.dylib",
+      "liblz4.1.dylib",
+      "liblzma.5.dylib",
+      "libsodium.26.dylib",
+      "libzstd.1.dylib"
+    ],
+    "packaged_office_worker_verified": true,
+    "webview_loaded": true,
+    "isolated_listener_group": true,
+    "listener_port_closed": true,
+    "listener_closed_after_abrupt_parent_exit": true,
+    "vault_verified_after_exit": true
+  },
+  "eval": {
+    "run_id": "eval-ef87f0b4-2c7f-4541-9259-ca0f6cd0a901",
+    "suite_version": "1.0.0",
+    "active_policy_stage": "release",
+    "passed": 1,
+    "total": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  "verified_eval_manifest": {
+    "algorithm": "sha256",
+    "path": ".state/citadel-desktop-eval-verified/artifact-manifest.json",
+    "verified_count": 8
+  },
+  "open": [
+    "Apple Silicon",
+    "Clean disconnected host",
+    "Signing and notarization",
+    "Independent security review"
+  ]
+}

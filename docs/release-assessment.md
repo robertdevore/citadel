@@ -181,6 +181,10 @@ kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/ci
 
 The release overlay admits only the checked-in fixture commands and named project paths. The worker and keyboard cases require observed completion markers, so skipped fixtures fail their cases. The suite runs without a live model. The annotated fixture measures text and candidate extraction, scoped retrieval, citations, and report grounding. Live Ollama scores are recorded separately. [Eval suite](../evals/intelligence.json), [intelligence evaluation](intelligence-evaluation.md)
 
+## macOS desktop development gate
+
+The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, a synthetic Office import with verified original evidence, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json)
+
 ## Unmet production gates
 
 - Independently review format details, key management, API/session boundary, file-export crash residue, backup behavior, dependency integrity, and model egress. Establish automated custody of external checkpoint state or explicitly operationalize manual custody.

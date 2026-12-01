@@ -13,7 +13,7 @@ From the project directory, run:
 ./citadel version
 ```
 
-For headless use, run the named commands in [the CLI reference](cli.md). For desktop use, run `./citadel start` and open the printed loopback URL in a local browser. Stop the foreground process with Ctrl+C. A launcher that starts Citadel from Finder would need to preserve the same loopback authority, per-launch credentials, protected inputs and clean shutdown.
+For headless use, run the named commands in [the CLI reference](cli.md). For browser use, run `./citadel start` and open the printed loopback URL in a local browser. Stop the foreground process with Ctrl+C.
 
 ## Staged offline installation
 
@@ -34,8 +34,26 @@ Verify an encrypted backup and keep its credentials and an independently stored 
 
 Stop the listener and remove the source installation after preserving backups. Confirm the location of the data root first, especially if you placed `CITADEL_HOME` under the installation directory. Keep the vault directory private and separately owned by the operator.
 
-## Desktop distribution strategy
+## Intel macOS desktop development bundle
 
-Use a macOS application bundle for a packaged desktop candidate. Tauri supports bundling per-target sidecars and producing a macOS application bundle. The Kujo runtime and native adapter could remain sidecars, with the desktop layer restricted to startup, trusted loopback navigation and shutdown. Verify packaged library resolution, low-privilege worker behavior, absence of general shell capabilities, credential handling and close-time lock before selecting the packaging approach. Signing and notarization require separate release evidence. [Tauri sidecars](https://v2.tauri.app/develop/sidecar/), [macOS application bundles](https://v2.tauri.app/distribute/macos-application-bundle/)
+Build the native adapter and the local application bundle with the pinned Kujo runtime installed. Use a fresh output path when rebuilding. The package script publishes the complete bundle without overwriting a prior build.
+
+```sh
+./scripts/build
+python3 scripts/package-macos.py
+python3 tests/desktop_package.py .build/Citadel.app
+open .build/Citadel.app
+```
+
+The bundle contains Kujo 1.10.0, Citadel's native adapter and relocated non-system libraries, the workstation, and a file checksum manifest. The AppKit wrapper uses a nonpersistent WebKit data store and opens a per-launch loopback listener. Before loading the workstation, it verifies the listener's one-time startup proof through a credential-free request. WebKit checks the exact origin and proof on navigation. Closing the window or choosing Quit stops the supervised listener and discards the browser session. The native host also watches the desktop process so its listener closes after an abrupt parent exit. Display preferences in that session are temporary. The wrapper uses the same private vault location as the CLI. [Desktop verification receipt](../artifacts/desktop-package-verification.json), [Apple WebKit data stores](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent())
+
+Use the packaged CLI from a terminal with the bundle's runtime on `PATH`.
+
+```sh
+contents="$PWD/.build/Citadel.app/Contents"
+PATH="$contents/Resources/bin:/usr/bin:/bin" "$contents/Resources/workstation/citadel" doctor
+```
+
+The development bundle uses AppKit and WebKit, which are provided by macOS. Tauri remains a distribution option for further supported platforms. Independent review, Apple Silicon and clean-host execution, signing, and notarization remain open. [Tauri sidecars](https://v2.tauri.app/develop/sidecar/), [macOS application bundles](https://v2.tauri.app/distribute/macos-application-bundle/)
 
 Kennel handles Kujo project dependencies with a manifest and lockfile. Citadel currently has no separately installed Kujo project dependencies. Native adapter compilation and deployment require a platform-specific build and dependency inventory. If a future Citadel component is published through Kennel, validate its exact package digest and source policy in the release build. [Kujo package workflows](https://docs.kujolang.ai/learn/packages/)
