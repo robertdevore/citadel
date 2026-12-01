@@ -178,6 +178,18 @@ def structured_fixtures(resource="http://example.invalid/dataset-image"):
     return document, table
 
 
+def markup_datasets(resource="http://example.invalid/markup-image"):
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\r\n'
+           '<survey xmlns:s="urn:citadel:samples">\r\n'
+           '<s:station label="🌊 > 北">Meridian &amp; café</s:station>\r\n'
+           '<reading><![CDATA[Harbor gauge 42]]></reading>\r\n'
+           f'<img src="{resource}"/>\r\n</survey>\r\n')
+    yaml = ('label: 🧭 café\r\n'
+            'readings:\r\n  - first station\r\n  - "Harbor gauge 42"\r\n'
+            f'attachment: \'<img src="{resource}">\'\r\n'
+            '---\r\n- {station: south, reading: 17}\r\n- "Second survey"\r\n')
+    return xml, yaml
+
 def office_bundle(format_name, members):
     main = {
         "docx": ("word/document.xml", "wordprocessingml.document"),
@@ -1923,6 +1935,79 @@ class CitadelTests(unittest.TestCase):
         large = self.location / "large.csv"
         large.write_bytes(b"x" * (256 * 1024 + 1))
         kept = self.call("import-file", title="Large CSV", source=str(large))
+        self.assertEqual(kept["details"]["processing"]["status"], "structured-size-limit")
+        self.assertTrue(self.call("evidence-verify", id=kept["id"])["verified"])
+
+    def test_xml_yaml_validate_bounded_originals_and_cite_exact_source(self):
+        xml, yaml = markup_datasets()
+        xml_file = self.location / "survey.xml"
+        xml_file.write_bytes(b"\xef\xbb\xbf" + xml.encode())
+        document = self.call("import-file", title="XML survey", source=str(xml_file), classification=0)
+        self.assertEqual(document["classification"], 1)
+        self.assertEqual(document["object"]["sha256"], hashlib.sha256(xml_file.read_bytes()).hexdigest())
+        self.assertEqual(self.call("inspect", id=document["id"])["body"], xml)
+        processing = document["details"]["processing"]
+        self.assertEqual(processing["processor"], "xml-structured/v1")
+        xml_spans = processing["segments"]
+        self.assertEqual([part["part"] for part in xml_spans], [f"XML element {i:04}" for i in range(1, 4)])
+        self.assertEqual(xml[xml_spans[0]["start"]:xml_spans[0]["end"]],
+                         '<s:station label="🌊 > 北">Meridian &amp; café</s:station>')
+        self.assertEqual(xml[xml_spans[1]["start"]:xml_spans[1]["end"]], "<reading><![CDATA[Harbor gauge 42]]></reading>")
+        self.assertTrue(xml[xml_spans[2]["start"]:xml_spans[2]["end"]].endswith("/>"))
+        hit = self.call("search", query="Harbor gauge 42", document_type="xml")["hits"][0]
+        self.assertEqual((hit["id"], hit["source"]["part"]), (document["id"], "XML element 0002"))
+        self.assertEqual(hit["source"]["original_sha256"], document["object"]["sha256"])
+        self.assertTrue(self.call("evidence-verify", id=document["id"])["verified"])
+
+        definition = self.call("import-selected-file", title="YAML survey", filename="survey.yml",
+                               source=base64.b64encode(yaml.encode()).decode())
+        self.assertEqual(definition["details"]["processing"]["processor"], "yaml-structured/v1")
+        self.assertEqual(definition["object"]["sha256"], hashlib.sha256(yaml.encode()).hexdigest())
+        self.assertEqual(self.call("inspect", id=definition["id"])["body"], yaml)
+        yaml_spans = definition["details"]["processing"]["segments"]
+        self.assertEqual([part["part"] for part in yaml_spans], [f"YAML section {i:04}" for i in range(1, 6)])
+        self.assertEqual(yaml[yaml_spans[1]["start"]:yaml_spans[1]["end"]],
+                         'readings:\r\n  - first station\r\n  - "Harbor gauge 42"\r\n')
+        self.assertEqual(yaml[yaml_spans[3]["start"]:yaml_spans[3]["end"]], "{station: south, reading: 17}")
+        hit = self.call("search", query="Harbor gauge 42", document_type="yml")["hits"][0]
+        self.assertEqual((hit["id"], hit["source"]["part"]), (definition["id"], "YAML section 0002"))
+        self.assertEqual(self.call("search", query="Harbor gauge 42", compartment=self.other)["hits"], [])
+        self.assertTrue(self.call("evidence-verify", id=definition["id"])["verified"])
+
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(0.1)
+            url = f"http://127.0.0.1:{listener.getsockname()[1]}/xml-input-fixture"
+            external = f'<!DOCTYPE survey SYSTEM "{url}"><survey/>'.encode()
+            denied = [
+                ("external.xml", external),
+                ("internal.xml", b'<!DOCTYPE survey [<!ENTITY test "Hidden fixture">]><survey>&test;</survey>'),
+                ("namespace.xml", b"<survey><x:missing/></survey>"),
+                ("attribute.xml", b'<survey name="first" name="second"/>'),
+                ("deep.xml", b"<n>" * 33 + b"</n>" * 33),
+                ("anchor.yaml", b"source: &sample value\ncopy: *sample\n"),
+                ("alias.yaml", b"source: *unknown\n"),
+                ("tag.yaml", b"source: !custom value\n"),
+                ("merge.yaml", b"<<: {value: hidden}\n"),
+                ("duplicate.yaml", 'reading: {é: 1, "\\u00e9": 2}\n'.encode()),
+                ("complex.yaml", b"? [first, second]\n: value\n"),
+                ("deep.yaml", b"[" * 33 + b"0" + b"]" * 33),
+            ]
+            for filename, payload in denied:
+                with self.subTest(filename=filename):
+                    record = self.call("import-selected-file", title=filename, filename=filename,
+                                       source=base64.b64encode(payload).decode())
+                    self.assertEqual(record["details"]["processing"]["status"], "structured-rejected")
+                    self.assertEqual(record["object"]["sha256"], hashlib.sha256(payload).hexdigest())
+                    self.assertEqual(self.call("inspect", id=record["id"])["body"], "")
+                    self.assertTrue(self.call("evidence-verify", id=record["id"])["verified"])
+            with self.assertRaises(TimeoutError):
+                listener.accept()
+
+        source = self.location / "oversized.yaml"
+        source.write_bytes(b"reading: " + b"x" * (256 * 1024))
+        kept = self.call("import-file", title="Oversized YAML", source=str(source))
         self.assertEqual(kept["details"]["processing"]["status"], "structured-size-limit")
         self.assertTrue(self.call("evidence-verify", id=kept["id"])["verified"])
 

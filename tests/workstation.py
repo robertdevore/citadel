@@ -15,7 +15,7 @@ import unittest
 import zlib
 
 from integration import (
-    jpeg_scan_pdf, mail_fixture, movie_fixture, office_bundle, saved_page_archive, saved_page_fixture,
+    jpeg_scan_pdf, mail_fixture, markup_datasets, movie_fixture, office_bundle, saved_page_archive, saved_page_fixture,
     structured_fixtures, synthetic_pdf, wave_fixture, word_document, zip_bundle,
 )
 
@@ -1653,6 +1653,57 @@ class WorkstationTests(unittest.TestCase):
             self.assertTrue(call("evidence-verify", compartment=scope, id=hits[0]["id"])["verified"])
             browser.close()
         print("Chromium verified inert structured data and record provenance")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_examines_xml_and_yaml_as_inert_evidence(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "fictional markup datasets password"}
+
+        def call(operation, **fields):
+            deadline = time.monotonic() + 5
+            while True:
+                status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+                if status != 429 or json.loads(body).get("code") != "busy" or time.monotonic() >= deadline:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Markup workstation fixture")["vault"]
+        scope = call("compartment-create", name="Survey files", classification=1)["id"]
+        url = "http://127.0.0.1:49826/markup-canary"
+        xml, yaml = markup_datasets(url)
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            requests = []
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.get_by_role("button", name="Import file", exact=True).click()
+            page.locator("#document-file").set_input_files([
+                {"name": "survey.xml", "mimeType": "application/xml", "buffer": xml.encode()},
+                {"name": "survey.yaml", "mimeType": "application/yaml", "buffer": yaml.encode()},
+            ])
+            page.locator("#editor").get_by_role("button", name="Save", exact=True).click()
+            inspector = page.locator(".record-view")
+            for name, text in (("survey.xml", "Meridian &amp; café"), ("survey.yaml", "Harbor gauge 42")):
+                page.get_by_role("button", name=name, exact=True).click()
+                expect(inspector.get_by_text(text, exact=False).first).to_be_visible(timeout=15000)
+                expect(inspector.locator('img[src*="markup-canary"]')).to_have_count(0)
+            self.assertNotIn(url, requests)
+            for extension, part in (("xml", "XML element 0002"), ("yaml", "YAML section 0002")):
+                hits = call("search", compartment=scope, query="Harbor gauge 42", document_type=extension)["hits"]
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(hits[0]["source"]["part"], part)
+                self.assertTrue(call("evidence-verify", compartment=scope, id=hits[0]["id"])["verified"])
+            browser.close()
+        print("Chromium verified inert XML and YAML with source provenance")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):

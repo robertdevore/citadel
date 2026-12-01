@@ -14,7 +14,7 @@ import time
 import unicodedata
 
 from integration import (
-    REPO, jpeg_scan_pdf, mail_fixture, movie_fixture, office_bundle, saved_page_archive, saved_page_fixture,
+    REPO, jpeg_scan_pdf, mail_fixture, markup_datasets, movie_fixture, office_bundle, saved_page_archive, saved_page_fixture,
     structured_fixtures, synthetic_pdf, wave_fixture, word_document, zip_bundle,
 )
 
@@ -82,6 +82,12 @@ def main():
     if observed != manifest["sha256"]:
         raise SystemExit("Package file manifest did not verify")
     workstation = resources / "workstation"
+    yaml_libraries = [name for name in manifest["libraries"] if name.startswith("libyaml-")]
+    assert len(yaml_libraries) == 1
+    host = workstation / ".build/citadel-host"
+    yaml_path = os.path.relpath(contents / "Frameworks" / yaml_libraries[0], host.parent)
+    linked = subprocess.check_output(["/usr/bin/otool", "-L", host], text=True, timeout=20)
+    assert f"@loader_path/{yaml_path} (" in linked
     assert (workstation / ".build/citadel-ocr-worker").is_file() == args.expect_ocr
     with tempfile.TemporaryDirectory(prefix="citadel-bundle-") as private:
         directory = Path(private)
@@ -131,7 +137,7 @@ def main():
                        source=base64.b64encode(saved_page_archive(saved_page_fixture())).decode())
         assert webpage["details"]["processing"]["processor"] == "mhtml-text/v1"
         assert call("evidence-verify", compartment=scope, id=webpage["id"])["verified"]
-        for extension, text in zip(("json", "csv"), structured_fixtures()):
+        for extension, text in zip(("json", "csv", "xml", "yaml"), structured_fixtures() + markup_datasets()):
             dataset = call("import-selected-file", compartment=scope, title=f"Packaged {extension}",
                            filename=f"survey.{extension}", source=base64.b64encode(text.encode()).decode())
             assert dataset["details"]["processing"]["processor"] == f"{extension}-structured/v1"
@@ -192,7 +198,7 @@ def main():
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 16
+        assert call("verify")["objects_verified"] == 18
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
@@ -206,6 +212,7 @@ def main():
                       "packaged_media_metadata_verified": True,
                       "packaged_web_page_processing_verified": True,
                       "packaged_structured_processing_verified": True,
+                      "packaged_xml_yaml_processing_verified": True,
                       "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,
