@@ -40,6 +40,19 @@
     "verified_artifacts": 8
   },
   "focused_pdf_after_lazy_load": "passed",
+  "final_release_eval": {
+    "run_id": "eval-74be32d5-ec8a-46d8-968b-ba0ef56b8805",
+    "passed": 12,
+    "total": 12,
+    "verified_artifacts": 8
+  },
+  "final_desktop_eval": {
+    "run_id": "eval-91836813-010f-4b32-bc90-3172898a04dc",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8,
+    "verified_package_files": 58
+  },
   "open": [
     "Font compatibility",
     "OCR",

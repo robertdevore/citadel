@@ -187,7 +187,7 @@ The macOS worker extracts bounded text from eligible PDFs and ties search hits t
 
 ## macOS desktop development gate
 
-The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, a synthetic Office import with verified original evidence, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json)
+The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office and PDF imports with verified original evidence, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [PDF package evidence](../artifacts/pdf-extraction-verification.json)
 
 ## Unmet production gates
 
