@@ -4,6 +4,7 @@
 #include "crypto.h"
 #include "mail.h"
 #include "media.h"
+#include "web-page.h"
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -168,6 +169,7 @@ static size_t raster_number(const char *format) {
 static int supported(const char *format) {
     return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
         equal(format, "zip") || equal(format, "eml") || equal(format, "mbox") ||
+        equal(format, "html") || equal(format, "mhtml") ||
         media_format(format) || raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
 }
 
@@ -175,12 +177,14 @@ static size_t document_limit(const char *format) {
     if (media_format(format)) return MEDIA_SAMPLE_LIMIT;
     if (equal(format, "eml")) return MAIL_LIMIT;
     if (equal(format, "mbox")) return MBOX_LIMIT;
+    if (equal(format, "html")) return HTML_LIMIT;
+    if (equal(format, "mhtml")) return MHTML_LIMIT;
     return ARCHIVE_LIMIT;
 }
 
 static int matches_format(const char *format, const unsigned char *data, size_t length) {
     if (media_format(format)) return length > 8;
-    if (equal(format, "eml") || equal(format, "mbox")) return length > 0;
+    if (equal(format, "eml") || equal(format, "mbox") || equal(format, "html") || equal(format, "mhtml")) return length > 0;
     if (equal(format, "pdf") || equal(format, "ocr-pdf") || raster_number(format) != 0 || pdf_mask_format(format))
         return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
     if (equal(format, "ocr-png")) return length >= 8 && memcmp(data, "\x89PNG\r\n\x1a\n", 8) == 0;
@@ -209,6 +213,8 @@ int document_worker_main(const char *format) {
         else if (redact) ok = redact_pdf(archive, size, format, stdout);
         else if (text_pdf) ok = collect_pdf_pages(archive, size, stdout);
         else if (equal(format, "eml") || equal(format, "mbox")) ok = collect_mail(format, archive, size, stdout);
+        else if (equal(format, "html")) ok = collect_html(archive, size, NULL, stdout);
+        else if (equal(format, "mhtml")) ok = collect_mhtml(archive, size, stdout);
         else if (media_format(format)) ok = collect_media(format, archive, size, stdout);
         else ok = collect(format, archive, size, stdout);
     }

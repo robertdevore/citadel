@@ -1,5 +1,6 @@
 #include "mail.h"
 #include "crypto.h"
+#include "web-page.h"
 
 #include <sodium.h>
 #include <stdlib.h>
@@ -15,10 +16,12 @@
 
 struct span { const unsigned char *bytes; size_t size; };
 
-enum field { FROM, TO, DATE, SUBJECT, MESSAGE_ID, TYPE, DISPOSITION, ENCODING, CONTENT_LENGTH, FIELD_COUNT };
+enum field {
+    FROM, TO, DATE, SUBJECT, MESSAGE_ID, TYPE, DISPOSITION, ENCODING, CONTENT_LENGTH, CONTENT_ID, FIELD_COUNT
+};
 static const char *const header_names[] = {
     "From", "To", "Date", "Subject", "Message-ID", "Content-Type",
-    "Content-Disposition", "Content-Transfer-Encoding", "Content-Length"
+    "Content-Disposition", "Content-Transfer-Encoding", "Content-Length", "Content-ID"
 };
 
 struct headers {
@@ -124,6 +127,7 @@ struct mime {
     char value[64];
     char boundary[71];
     char charset[40];
+    char start[256];
     int named;
 };
 
@@ -177,6 +181,9 @@ static int parse_mime(const char *value, struct mime *mime) {
         } else if (equal(key, "charset")) {
             if (*mime->charset || !*parameter || strlen(parameter) >= sizeof mime->charset) return 0;
             strcpy(mime->charset, parameter);
+        } else if (equal(key, "start")) {
+            if (*mime->start || !*parameter || strlen(parameter) >= sizeof mime->start) return 0;
+            strcpy(mime->start, parameter);
         } else if (equal(key, "filename") || equal(key, "name") ||
                    (key.size >= 9 && strncasecmp(name, "filename*", 9) == 0) ||
                    (key.size >= 5 && strncasecmp(name, "name*", 5) == 0)) {
@@ -501,4 +508,71 @@ int collect_mail(const char *format, const unsigned char *data, size_t size, FIL
         ok = collect_message(input, &out);
     }
     return ok && out.emitted && fflush(output) == 0;
+}
+
+static int mhtml_page(struct span body, const struct headers *headers, FILE *output) {
+    struct mime type = {0};
+    if (!parse_mime(headers->values[TYPE], &type) ||
+        (strcasecmp(type.value, "text/html") && strcasecmp(type.value, "application/xhtml+xml"))) return 0;
+    if (!supported_charset(type.charset) && strcasecmp(type.charset, "windows-1252")) return 0;
+    const char *charset = *type.charset ? type.charset : NULL;
+    const char *encoding = headers->values[ENCODING];
+    if (ordinary_encoding(encoding) || !strcasecmp(encoding, "binary")) {
+        return collect_html(body.bytes, body.size, charset, output);
+    }
+    unsigned char *decoded = malloc(body.size ? body.size : 1);
+    if (decoded == NULL) return 0;
+    size_t used = 0;
+    int ok = 0;
+    if (!strcasecmp(encoding, "base64")) {
+        ok = base64_text(body, " \t\r\n", decoded, &used);
+    } else if (!strcasecmp(encoding, "quoted-printable")) {
+        ok = quoted_printable(body, decoded, body.size, &used);
+    }
+    if (ok) ok = collect_html(decoded, used, charset, output);
+    sodium_memzero(decoded, body.size);
+    free(decoded);
+    return ok;
+}
+
+static int related_root(struct span input, const struct mime *type, FILE *output) {
+    const unsigned char *start = NULL;
+    struct span root = {0};
+    struct headers root_headers = {0};
+    unsigned entries = 0;
+    int closed = 0, ok = 1;
+    while (input.size) {
+        const unsigned char *end = input.bytes;
+        int mark = delimiter(line(&input), type->boundary);
+        if (!mark) continue;
+        if (start != NULL) {
+            struct span part = {start, (size_t)(end - start)};
+            struct headers headers = {0};
+            ok = ++entries <= ENTITY_LIMIT && parse_headers(&part, &headers);
+            if (ok && (*type->start ? !strcmp(type->start, headers.values[CONTENT_ID]) : entries == 1)) {
+                if (root.bytes != NULL) ok = 0;
+                else { root = part; root_headers = headers; }
+            }
+            sodium_memzero(&headers, sizeof headers);
+            if (!ok) break;
+        }
+        if (mark == 2) { closed = 1; break; }
+        start = input.bytes;
+    }
+    if (ok) ok = closed && root.bytes != NULL && mhtml_page(root, &root_headers, output);
+    sodium_memzero(&root_headers, sizeof root_headers);
+    return ok;
+}
+
+int collect_mhtml(const unsigned char *data, size_t size, FILE *output) {
+    if (!size || size > MHTML_LIMIT) return 0;
+    struct headers headers = {0};
+    struct mime type = {0};
+    struct span input = {data, size};
+    int ok = parse_headers(&input, &headers) && parse_mime(headers.values[TYPE], &type)
+        && !strcasecmp(type.value, "multipart/related") && *type.boundary &&
+        (ordinary_encoding(headers.values[ENCODING]) || !strcasecmp(headers.values[ENCODING], "binary"));
+    if (ok) ok = related_root(input, &type, output);
+    sodium_memzero(&headers, sizeof headers);
+    return ok;
 }
