@@ -5,6 +5,7 @@
   "policy_profile": "release-gate",
   "require_command_policy": true,
   "allowed_commands": ["python3"],
+  "allowed_env_vars": ["CITADEL_OFFLINE_NATIVE_PREFIX", "CITADEL_OFFLINE_PREVIOUS_NATIVE_PREFIX", "CITADEL_OFFLINE_NOTICES"],
   "allowed_command_patterns": ["python3 tests/offline_install.py --candidate HEAD --previous 7f48604ba2a38dc8ee29b82e5b038b46495c04ca"],
   "command_pattern_match_mode": "token",
   "allowed_paths": ["./tests", "./.state"],
@@ -14,6 +15,7 @@
     "release": {
       "require_command_policy": true,
       "allowed_commands": ["python3"],
+      "allowed_env_vars": ["CITADEL_OFFLINE_NATIVE_PREFIX", "CITADEL_OFFLINE_PREVIOUS_NATIVE_PREFIX", "CITADEL_OFFLINE_NOTICES"],
       "allowed_command_patterns": ["python3 tests/offline_install.py --candidate HEAD --previous 7f48604ba2a38dc8ee29b82e5b038b46495c04ca"],
       "command_pattern_match_mode": "token",
       "allowed_paths": ["./tests", "./.state"],

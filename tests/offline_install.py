@@ -241,9 +241,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", default="HEAD")
     parser.add_argument("--previous", required=True)
-    parser.add_argument("--native-prefix", type=Path, help="Use a staged dependency prefix for the candidate.")
-    parser.add_argument("--previous-native-prefix", type=Path, help="Use a separate prefix for the previous build.")
-    parser.add_argument("--notices", type=Path, help="Embed this notice manifest in the candidate package.")
+    parser.add_argument("--native-prefix", type=Path, default=os.environ.get("CITADEL_OFFLINE_NATIVE_PREFIX") or None,
+                        help="Use a staged dependency prefix for the candidate.")
+    parser.add_argument("--previous-native-prefix", type=Path,
+                        default=os.environ.get("CITADEL_OFFLINE_PREVIOUS_NATIVE_PREFIX") or None,
+                        help="Use a separate prefix for the previous build.")
+    parser.add_argument("--notices", type=Path, default=os.environ.get("CITADEL_OFFLINE_NOTICES") or None,
+                        help="Embed this notice manifest in the candidate package.")
     args = parser.parse_args()
     candidate = git("rev-parse", "--verify", "--end-of-options", args.candidate + "^{commit}").decode().strip()
     previous = git("rev-parse", "--verify", "--end-of-options", args.previous + "^{commit}").decode().strip()
