@@ -1,0 +1,231 @@
+"""Rehearse an Intel macOS source install and packaged backup restore with networking denied."""
+import argparse
+import errno
+import gzip
+import hashlib
+import io
+import json
+import os
+from pathlib import Path, PurePosixPath
+import platform
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+REPO = Path(__file__).resolve().parents[1]
+NO_NETWORK = "(version 1)(allow default)(deny network*)"
+PASSPHRASE = "Synthetic offline installation rehearsal"
+MARKER = "Offline candidate source text amberharbor."
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=REPO, timeout=30)
+
+
+def command(args, cwd, environment, payload=None, profile=NO_NETWORK):
+    return subprocess.run(["/usr/bin/sandbox-exec", "-p", profile, *map(str, args)], cwd=cwd, env=environment, input=payload,
+                          capture_output=True, text=True, check=True, timeout=90)
+
+
+def archive(revision):
+    return gzip.compress(git("archive", "--format=tar", "--prefix=citadel/", revision), mtime=0)
+
+
+def extract(data, destination, revision):
+    tracked = set(git("ls-tree", "-rz", "--name-only", revision).decode().strip("\x00").split("\x00"))
+    destination.mkdir(mode=0o700)
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as stream:
+        paths = set()
+        for entry in stream.getmembers():
+            path = PurePosixPath(entry.name)
+            if not path.parts or path.parts[0] != "citadel" or ".." in path.parts:
+                raise ValueError("source archive path is outside the checkout")
+            if entry.isfile():
+                relative = PurePosixPath(*path.parts[1:]).as_posix()
+                if relative in paths:
+                    raise ValueError("duplicate archive entry")
+                paths.add(relative)
+            elif not entry.isdir():
+                raise ValueError("source archive contains a special entry")
+        if paths != tracked:
+            raise ValueError("source archive differs from the tracked tree")
+        stream.extractall(destination)
+    return destination / "citadel"
+
+
+def environment(home, tools, temp):
+    home.mkdir(mode=0o700)
+    return {"HOME": str(home), "PATH": tools, "TMPDIR": str(temp), "LANG": "en_US.UTF-8"}
+
+
+def assert_network_denied(root, env, profile=NO_NETWORK):
+    script = ("import socket,sys; s=socket.socket(); "
+              "print(s.connect_ex(('127.0.0.1',int(sys.argv[1]))))")
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        address = server.getsockname()
+        with socket.create_connection(address, timeout=2), server.accept()[0]:
+            pass
+        denied = command([Path(sys.executable).resolve(), "-c", script, address[1]], root, env, profile=profile)
+        assert int(denied.stdout) in {errno.EACCES, errno.EPERM}, denied.stdout
+
+
+def operations(launcher, cwd, env, profile=NO_NETWORK):
+    def request(operation, *, success=True, **fields):
+        payload = json.dumps({"operation": operation, "passphrase": PASSPHRASE, **fields}) + "\n"
+        try:
+            output = command([launcher, "request"], cwd, env, payload, profile).stdout
+            assert success, f"{operation} unexpectedly succeeded"
+        except subprocess.CalledProcessError as error:
+            if success:
+                raise
+            output = error.stdout
+        response = json.loads(output)
+        assert response["ok"] == success, (operation, response)
+        if not success:
+            return None
+        return response["result"]
+
+    for args in (["doctor"], ["init"], ["offline", "on"]):
+        command([launcher, *args], cwd, env, profile=profile)
+    assert request("protection-status")["offline"]
+    assert stat.S_IMODE((Path(env["HOME"]) / ".citadel").stat().st_mode) == 0o700
+    return request
+
+
+def verify_bundle(contents):
+    manifest = contents / "Resources/manifest.json"
+    expected = json.loads(manifest.read_text())["sha256"]
+    found = {path.relative_to(contents).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+             for path in contents.rglob("*") if path.is_file() and path != manifest}
+    assert found == expected, "installed package differs from its checksum manifest"
+    return hashlib.sha256(manifest.read_bytes()).hexdigest(), len(found)
+
+
+def rehearse(candidate, previous, root):
+    runtime = shutil.which("kujo")
+    pkg_config = shutil.which("pkg-config")
+    if not runtime or not pkg_config:
+        raise ValueError("stage Kujo 1.10.0 and pkg-config before running this fixture")
+    tools = os.pathsep.join(dict.fromkeys([str(Path(runtime).parent), str(Path(pkg_config).parent),
+                                          "/usr/bin", "/bin", "/usr/sbin", "/sbin"]))
+    source_data = archive(candidate)
+    assert source_data == archive(candidate), "candidate archives differ"
+    candidate_source = extract(source_data, root / "candidate-source", candidate)
+    prior_source = extract(archive(previous), root / "previous-source", previous)
+    prior_env = environment(root / "prior-user", tools, root)
+    candidate_env = environment(root / "candidate-source-user", tools, root)
+    assert_network_denied(root, prior_env)
+    for source, env in ((prior_source, prior_env), (candidate_source, candidate_env)):
+        command([source / "scripts/build"], source, env)
+    candidate_request = operations(candidate_source / "citadel", candidate_source, candidate_env)
+    assert candidate_request("vault-list")["vaults"] == []
+    prior = operations(prior_source / "citadel", prior_source, prior_env)
+    vault = prior("vault-create", name="Synthetic upgrade vault")["vault"]
+    scope = prior("compartment-create", vault=vault, name="Synthetic research", classification=1)["id"]
+    document = prior("import-text", vault=vault, compartment=scope, title="Preserved fixture", source=MARKER)
+    backup = root / "encrypted-backup"
+    backup.mkdir(mode=0o700)
+    prior("backup-create", vault=vault, destination=str(backup))
+    prior("backup-verify", vault=vault, source=str(backup))
+    assert all(MARKER.encode() not in path.read_bytes() for path in backup.rglob("*") if path.is_file())
+
+    staged_app = root / "Citadel.app"
+    command([sys.executable, candidate_source / "scripts/package-macos.py", "--output", staged_app],
+            candidate_source, candidate_env)
+    installed_home = root / "Clean Install User"
+    contents = installed_home / "Applications/Citadel.app/Contents"
+    install_path = f"{contents / 'Resources/bin'}:/usr/bin:/bin:/usr/sbin:/sbin"
+    installed_env = environment(installed_home, install_path, root)
+    contents.parent.parent.mkdir(mode=0o700)
+    shutil.copytree(staged_app, contents.parent)
+    manifest_digest, manifest_files = verify_bundle(contents)
+    info = contents / "Info.plist"
+    info.write_bytes(info.read_bytes() + b"\n")
+    try:
+        verify_bundle(contents)
+    except AssertionError:
+        shutil.copy2(staged_app / "Contents/Info.plist", info)
+    else:
+        raise AssertionError("package verification accepted a changed file")
+    assert verify_bundle(contents) == (manifest_digest, manifest_files)
+    runtime_path = Path(runtime).resolve(strict=True)
+    denied_roots = ("/usr/local", "/opt/homebrew", str(candidate_source), str(prior_source))
+    install_profile = NO_NETWORK + "".join(f"(deny file-read* (subpath {json.dumps(path)}))"
+                                            for path in denied_roots)
+    install_profile += f"(deny file-read* (literal {json.dumps(str(runtime_path))}))"
+    assert_network_denied(installed_home, installed_env, install_profile)
+    # An actual read may be denied even when a platform access check reports permission bits.
+    probe = "import sys\ntry:\n open(sys.argv[1], 'rb').close()\nexcept OSError as e:\n print(e.errno)"
+    assert runtime_path.is_file()
+    denied = command([Path(sys.executable).resolve(), "-c", probe, runtime_path], installed_home, installed_env,
+                     profile=install_profile)
+    assert denied.stdout.strip() in {str(errno.EPERM), str(errno.EACCES)}, denied.stdout
+    bundled_version = command([contents / "Resources/bin/kujo", "--version"], installed_home, installed_env,
+                              profile=install_profile).stdout
+    assert bundled_version.strip() == "kujo 1.10.0"
+    installed = operations(contents / "Resources/workstation/citadel", installed_home, installed_env, install_profile)
+    assert installed("vault-list")["vaults"] == []
+    installed("backup-restore", vault=vault, source=str(backup))
+    installed("backup-restore", vault=vault, source=str(backup), success=False)
+    restored = installed("inspect", vault=vault, compartment=scope, id=document["id"])
+    assert restored["body"] == MARKER and restored["object"]["sha256"] == document["object"]["sha256"]
+    hits = installed("search", vault=vault, compartment=scope, query="amberharbor")["hits"]
+    assert [hit["id"] for hit in hits] == [document["id"]]
+    assert installed("storage-validate", vault=vault)["objects_verified"] == 1
+    assert installed("activity-verify", vault=vault)["verified"]
+    assert installed("protection-status")["offline"]
+    assert prior("inspect", vault=vault, compartment=scope, id=document["id"])["body"] == MARKER
+    return {
+        "schema": "citadel-offline-installer-verification/v1",
+        "candidate_commit": candidate,
+        "previous_commit": previous,
+        "system": platform.machine(),
+        "macos_version": platform.mac_ver()[0],
+        "macos_build": subprocess.check_output(["/usr/bin/sw_vers", "-buildVersion"], text=True).strip(),
+        "runtime": bundled_version.strip(),
+        "archive_sha256": hashlib.sha256(source_data).hexdigest(),
+        "archive_identical_on_repeat": True,
+        "source_archives_matched_git_tree": True,
+        "source_builds_without_process_network": True,
+        "offline_package_manifest_sha256": manifest_digest,
+        "offline_package_files_verified": manifest_files,
+        "tampered_bundle_file_rejected": True,
+        "offline_network_probe": "A reachable IPv4 loopback socket was denied to both sandboxed environments.",
+        "packaged_path": "Clean Install User/Applications/Citadel.app",
+        "packaged_cli_uses_bundled_runtime": True,
+        "packaged_developer_dependency_roots_denied": list(denied_roots[:2]),
+        "restored_originals_verified": 1,
+        "existing_restore_destination_rejected": True,
+        "restored_ledger_search_and_offline_verified": True,
+        "prior_vault_preserved": True,
+        "limits": ["Same Intel macOS host with preinstalled staging dependencies.",
+                   "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."]
+    }
+
+
+def main():
+    if not __debug__ or platform.system() != "Darwin" or platform.machine() != "x86_64":
+        raise SystemExit("Run on Intel macOS with Python assertions enabled.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--candidate", default="HEAD")
+    parser.add_argument("--previous", required=True)
+    args = parser.parse_args()
+    candidate = git("rev-parse", "--verify", "--end-of-options", args.candidate + "^{commit}").decode().strip()
+    previous = git("rev-parse", "--verify", "--end-of-options", args.previous + "^{commit}").decode().strip()
+    if previous == candidate:
+        parser.error("provide two distinct commits")
+    try:
+        with tempfile.TemporaryDirectory(prefix="citadel-install-") as root:
+            print(json.dumps(rehearse(candidate, previous, Path(root).resolve()), indent=2))
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(f"Offline fixture command failed ({error.returncode}): {error.stderr}") from None
+
+
+if __name__ == "__main__":
+    main()
