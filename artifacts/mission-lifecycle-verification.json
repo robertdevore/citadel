@@ -1,0 +1,37 @@
+{
+  "schema": "citadel-mission-lifecycle-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "candidate_commit": "68fb978c244db0c19fb3f97cbd0dc5f3fb0a7c66",
+  "release_eval": {
+    "run_id": "eval-9a391f55-0cc8-4894-bec7-0b1b567686ae",
+    "suite_version": "1.25.0",
+    "duration_ms": 670543,
+    "passed": 31,
+    "failed": 0,
+    "skipped": 0,
+    "execution_errors": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "1baceacd1357f51a1382164c978e09b68c4a622479d54e3d1c380ba1dd256639"
+  },
+  "mission_checks": [
+    "All nine lifecycle states and rejection of invalid transitions.",
+    "Evidence classification inheritance, foreign record and workflow rejection, and an independently authorized linked workflow receipt.",
+    "Single successful writer in a two-request race, rejection of generic revisions on managed history, and a scoped briefing with verified references.",
+    "Chromium mission plan edit, task assignment and completion, and read-only historical inspection."
+  ],
+  "api_compatibility_checks_passed": 3,
+  "packaged_upgrade_and_restore": {
+    "package_architecture": "x86_64",
+    "manifest_sha256": "389787d2c41bab59e7ebab015a7ccaf310ac080396b72f7c4f1e3ded37e5f67e",
+    "module_digest_verified": true,
+    "previous_commit": "df1a10a07e4ad9e33d874d8e53f7585de04d0451",
+    "legacy_mission_adopted": true,
+    "verified_originals_in_backup": 1,
+    "restored_task_history_and_evidence_verified": true
+  },
+  "remaining": [
+    "Parallel mission orchestration remains open.",
+    "Independent review signatures and cross-vault transfer of task state remain open."
+  ]
+}

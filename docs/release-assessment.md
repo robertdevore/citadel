@@ -84,7 +84,7 @@ Provider process telemetry, workstation Courier exchange and backup workflows, a
 
 ## Mission lifecycle
 
-The CLI and workstation manage plans, task assignment and resolution, review, and archival. Each accepted edit writes a new scoped revision and ledger entry. The integration fixture checks all nine lifecycle states, same-compartment workflow and evidence links, classification inheritance, concurrent edits from the same version, and generation of a briefing from the linked evidence. Chromium verifies editing and opening immutable history. Mission lifecycle state and task metadata stay local to the vault. Parallel mission orchestration and independently signed review decisions remain open.
+The CLI and workstation manage plans, task assignment and resolution, review, and archival. Each accepted edit writes a new scoped revision and ledger entry. The integration fixture checks all nine lifecycle states, same-compartment workflow and evidence links, classification inheritance, concurrent edits from the same version, and generation of a briefing from the linked evidence. Chromium verifies editing and opening immutable history. The Intel package opened a draft from an earlier build and restored its updated task history and verified original from backup. Mission lifecycle state and task metadata stay local to the vault. Parallel mission orchestration and independently signed review decisions remain open. [Mission verification](../artifacts/mission-lifecycle-verification.json)
 
 ## Intelligence visualizations and boards
 
