@@ -196,6 +196,14 @@ Import UTF-8 `.xml`, `.yaml` and `.yml` files through the regular file workflow.
 
 The isolated worker validates namespaces and rejects document type declarations in XML. YAML uses parser events with scalar mapping keys. It rejects anchors, aliases, explicit tags, tag directives, plain merge keys and repeated decoded key names. Both processors accept up to 256 KiB, 32 levels of nesting and 512 cited sections. XML is limited to 8,192 elements and 128 attributes per element, excluding namespace declarations. YAML is limited to 8,192 node events, 32 documents and 512 entries per mapping. When validation fails, the encrypted original remains verifiable.
 
+### Importing Markdown and source code
+
+UTF-8 Markdown imports use numbered sections based on unquoted ATX and Setext headings. The scanner skips heading markers in fenced code, supported HTML blocks, comments and mapping-style front matter. Markdown and code are displayed as literal text, including any links or embedded HTML. [CommonMark block syntax](https://spec.commonmark.org/0.31.2/)
+
+Recognized source filenames include common language extensions and extensionless names such as `Makefile`, `Dockerfile` and `Gemfile`. The worker starts with 32-line groups and increases the group size as needed to stay within 512 sections. The last group can be shorter. Search gives exact inclusive match line numbers, including matches that span section boundaries. Clicking a result with a section citation opens and highlights its verified source text. The file and section digests travel with that citation.
+
+Both processors accept up to 256 KiB. The text view preserves original spelling and line endings apart from an optional leading UTF-8 byte-order mark. Invalid or over-budget inputs keep their encrypted originals.
+
 ### Reviewed redaction
 
 Open **Redaction** in the document inspector. Select source text as an excerpt or as an exact replacement target. You can enter additional exact strings, regular expressions, or scoped entity record IDs. An entity selector uses its current title. Every occurrence of a matched string within the excerpt is removed, including overlaps. Review all text and the title before saving. A selector that matches nothing is rejected.

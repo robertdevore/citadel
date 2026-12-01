@@ -1,0 +1,51 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "f8416fb",
+    "77a27c7",
+    "9c9e1e1"
+  ],
+  "verified": [
+    "Markdown preserved exact text and original evidence. Heading boundaries excluded fenced content, recognized HTML blocks and leading mapping metadata.",
+    "Source imports preserved Unicode and mixed line endings. Search identified inclusive line numbers within and across sections. Scope and original evidence checks passed.",
+    "Chromium displayed inert source text, opened the authenticated segments from search and highlighted the match. Keyboard workflow and document examination regression tests passed.",
+    "CLI JSON and CSV, XML and YAML, and the native document sandbox checks passed. The sandbox denied fresh file opens and loopback connections."
+  ],
+  "native_limit_probes": {
+    "markdown_long_fence_and_indented_code": true,
+    "markdown_leading_thematic_break": true,
+    "source_code_full_byte_and_section_budgets": true,
+    "markdown_section_budget_rejected": true,
+    "source_code_byte_budget_rejected": true
+  },
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "source_citations_eval": {
+    "run_id": "eval-892b43cc-6a94-43ba-bc41-1cb1c135718e",
+    "passed": 2,
+    "total": 2,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-23069748-487d-4670-842a-662c503f7cf9",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 61,
+    "packaged_source_citations_verified": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 72,
+    "packaged_source_citations_verified": true,
+    "packaged_ocr_status": "extracted"
+  }
+}

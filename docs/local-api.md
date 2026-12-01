@@ -44,6 +44,8 @@ Validated UTF-8 datasets use `json-structured/v1` or `csv-structured/v1`. The re
 
 The same receipt and failure statuses apply to `xml-structured/v1` and `yaml-structured/v1`. XML citations identify source elements. YAML citations identify top-level mapping or sequence entries.
 
+Markdown uses `markdown-sections/v1`. Recognized code files use `source-code-lines/v1` with one-based inclusive `line_start` and `line_end` values on each source section. For code hits, `search` returns the matched lines in `source`. A match inside one section also carries `part`, `part_sha256` and the section-relative offsets.
+
 The redaction operations use the selected `compartment` and document `id`. `document-redaction-preview` returns the exact candidate text, inherited classification and receipt. It accepts an optional `title`, an `excerpt` with zero-based Unicode `start` and exclusive `end`, and arrays named `ranges`, `literals`, `patterns`, `entities`, and `fields`. Manual ranges use offsets within the excerpt. `entities` contains scoped entity record IDs. `fields` contains paths into a complete JSON document, with string object keys and zero-based integer array indexes. Review JSON field redaction separately from text selections.
 
 Send the same selectors to `document-redaction-save` with `confirmed: true` and the preview's `receipt.review_sha256`. Saving a matching review again returns the same record. `document-redaction-history` lists the selected source's saved copies. `document-redaction-verify` takes a redacted copy ID, checks its object and text digests, and reports `source_verified` when the original is still present and verifies. Export uses the existing authorized procedures.
