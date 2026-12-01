@@ -67,5 +67,31 @@
       "manifest_files_verified": 8,
       "manifest_sha256": "36497dfca3a2c91297e499824b4c10028ac03f8f01a36091b78f5a2263d3dc2e"
     }
+  },
+  "gif_timed_preview": {
+    "date": "2026-12-01",
+    "implementation_candidate": "b9c52b70843a81eab55f11385ae0eba734f355ea",
+    "final_browser_candidate": "a78c0cfbd498b9c49b1e24bf65f109d27c866fdc",
+    "browser": "Google Chrome 158.0.8127.38",
+    "verified": [
+      "Authenticated GIF frames return 400 ms and 600 ms source delays and clamp a 60 ms delay to 150 ms",
+      "Playback is started by the operator, advances all three frames, and leaves the last authenticated canvas visible",
+      "The stop control, selecting another document, and workstation lock end playback",
+      "Foreground selection resumes after any in-flight frame releases the listener gate",
+      "Existing PDF, TIFF, JPEG and dashboard comparison flows pass"
+    ],
+    "initial_eval": {
+      "run_id": "eval-e70692ce-eaea-40a3-b8b0-168dd7b17f54",
+      "passed": 1,
+      "failed": 1,
+      "note": "Chromium completion marker was missing in the initial Eval. The direct recheck and full Eval rerun passed."
+    },
+    "release_eval_rerun": {
+      "run_id": "eval-4c526fb4-143e-40d0-adaf-1237e16f4d80",
+      "passed": 2,
+      "failed": 0,
+      "manifest_files_verified": 8,
+      "manifest_sha256": "eb99809c84f685355ab5bdb8bf32abe1b872fdebbbc67b83025862725e1ffdf7"
+    }
   }
 }
