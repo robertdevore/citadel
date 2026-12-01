@@ -27,6 +27,8 @@ from rotation import rotate_compartment_objects, retire_ciphertext, vault_retire
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from activity_feed import activity_feed
 from recovery import verify_contents, backup, recover
+from workstation_backup import workstation_backup_operation, workstation_backup_list, workstation_backup_review,
+    workstation_backup_health, workstation_backup_authorize
 from analyst import plan, invoke_guarded, analyst_profile
 from conversations import managed_conversation, require_conversation_head, new_conversation, branch_conversation,
     operator_turn, conversation_read, conversation_export, list_conversations, conversation_owned_ids, conversation_model_scope, model_turn
@@ -1375,9 +1377,23 @@ func terminal_action(session, request, operation, surface, channel) {
         "receipt": terminal_receipt(updated, compartment, plan, result, status, started)}
 }
 
-func authenticated(session, request, command) {
+func authenticated(session, request, command, channel) {
     if command == "vault-info" { return vault_information(session) }
     if command == "workstation-overview" { return workstation_overview(session, request) }
+    if workstation_backup_operation(command) {
+        for key in ["source", "destination", "recovery_token", "new_passphrase", "resume", "max_bytes"] {
+            if has_key(request, key) == 1 { throw("workstation backup accepts only configured storage slots") }
+        }
+        if command == "workstation-backup-list" { return workstation_backup_list(session) }
+        if command == "workstation-backup-health" { return workstation_backup_health(session, request) }
+        let workspace := merge(session, {"channel": channel})
+        if command == "workstation-backup-review" { return workstation_backup_review(workspace, request) }
+        let plan := workstation_backup_authorize(workspace, request)
+        if plan["rehearse"] {
+            return recover(session["root"], plan, "backup-rehearse", session["epoch"])
+        }
+        return backup_with_status(session, plan)
+    }
     if command == "model-read" && request["type"] == "vault" {
         if get_default(request, "id", session["vault"]) != session["vault"] { throw("information vault mismatch") }
         return information_vault(session)
@@ -1506,6 +1522,9 @@ export func execute(request) { return execute_as(request, "cli", "local") }
 export func execute_as(request, surface, channel) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
+    if workstation_backup_operation(command) && surface != "workstation" {
+        throw("managed backup review requires the workstation")
+    }
     if (relay_operation(command) || relay_transfer_operation(command)) && surface != "cli" {
         throw("Relay requires the local CLI")
     }
@@ -1599,7 +1618,7 @@ export func execute_as(request, surface, channel) {
         if terminal_operation(command) {
             if session["catalog"]["archived"] { throw("vault archived") }
             result = terminal_action(session, request, command, surface, channel)
-        } else { result = authenticated(session, request, command) }
+        } else { result = authenticated(session, request, command, channel) }
         require_vault_open(root, vault, epoch)
         file_unlock(handle)
         return result
