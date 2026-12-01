@@ -411,11 +411,21 @@ async function inspect(id, initial, source) {
     }));
     const controls = element("div", undefined, "actions record-actions");
     controls.append(verify, action("Import text version", () => openEditor("text", item)),
-      action("Import file version", () => openEditor("file", item)));
+      action("Import file version", () => openEditor("file", item)),
+      action("Start conversation", () => run(() => saveConversation(compartment, {
+        title: "Conversation · " + Array.from(item.title).slice(0, 40).join(""), subject: item.id
+      }))));
     article.append(controls, renderDocumentExamination(item, compartment, marker, initial, source));
+  } else if (item.kind === "conversation") {
+    const conversation = await api("conversation-read", {compartment, id});
+    if (marker !== generation) return;
+    article.append(renderConversation(conversation, compartment, marker));
   } else if (item.report_review) article.append(renderReport(item, compartment, marker));
   else {
     article.append(element("p", item.body || "No text available."));
+    if (item.kind === "mission") article.append(action("Start conversation", () => run(() => saveConversation(compartment, {
+      title: "Conversation · " + Array.from(item.title).slice(0, 40).join(""), subject: item.id
+    }))));
     if (item.information_origin === "overwatch-projection" && item.details?.source_document) {
       article.append(action("Open Overwatch source packet", () => run(() => inspect(item.details.source_document))));
     }
@@ -758,22 +768,22 @@ function showSettings(target) {
   target.append(pane);
 }
 
-function showAnalystReview(target, scope, profile, marker) {
-  const pane = section("Review a local model request");
+function showAnalystReview(target, scope, profile, marker, conversation = null) {
+  const pane = section(conversation ? "Review a conversation turn" : "Review a local model request");
   const form = element("form", undefined, "analyst-review");
   const fields = element("fieldset");
   const query = element("textarea");
-  query.id = "analyst-review-query";
+  query.id = conversation ? "conversation-review-query" : "analyst-review-query";
   query.required = true;
   query.maxLength = 500;
   const retrieval = element("input");
-  retrieval.id = "analyst-review-retrieval";
+  retrieval.id = conversation ? "conversation-review-retrieval" : "analyst-review-retrieval";
   retrieval.required = true;
   retrieval.maxLength = 300;
   const model = element("select");
-  model.id = "analyst-review-model";
+  model.id = conversation ? "conversation-review-model" : "analyst-review-model";
   const draft = element("input");
-  draft.id = "analyst-review-draft";
+  draft.id = conversation ? "conversation-review-draft" : "analyst-review-draft";
   draft.maxLength = 160;
   for (const id of profile.models) model.append(new Option(id, id));
   for (const [control, title] of [[query, "Public question"], [retrieval, "Source search phrase"],
@@ -797,7 +807,8 @@ function showAnalystReview(target, scope, profile, marker) {
     event.preventDefault();
     run(async () => {
       const proposed = await api("analyst-review", {compartment: scope.id, query: query.value.trim(),
-        retrieval_query: retrieval.value.trim(), model: model.value, report_draft_title: draft.value.trim()});
+        retrieval_query: retrieval.value.trim(), model: model.value, report_draft_title: draft.value.trim(),
+        conversation: conversation?.id});
       if (marker !== generation || !pane.isConnected) return;
       fields.disabled = true;
       const count = proposed.sources.length;
@@ -814,6 +825,7 @@ function showAnalystReview(target, scope, profile, marker) {
       handoff.setAttribute("aria-label", "Terminal approval command");
       const metadata = [["Destination", proposed.destination], ["Payload SHA-256", proposed.sha256],
         ["Expires", new Date(proposed.expires_ms).toLocaleTimeString()]];
+      if (conversation) metadata.push(["Save turn to", conversation.title]);
       if (proposed.report_draft_title) metadata.push(["Draft note", proposed.report_draft_title]);
       output.replaceChildren(facts(metadata), payload);
       if (count) output.append(element("h3", "Public source originals"),
@@ -864,6 +876,8 @@ async function showAnalyst(target, scope, marker) {
   });
   pane.append(form, output);
   target.append(pane);
+  await showConversationList(target, scope, marker);
+  if (marker !== generation || !pane.isConnected) return;
   if (scope.analyst === "local-provider-permitted") {
     const profile = await api("analyst-profile", {}, null);
     if (marker === generation && pane.isConnected) showAnalystReview(target, scope, profile, marker);
