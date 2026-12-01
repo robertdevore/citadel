@@ -273,11 +273,120 @@ function renderDocumentExamination(item, compartment, marker, initial) {
     ["Processing", () => processingHistory(item)],
     ["Related records", () => examinationRelations(item)],
     ["Annotations", () => annotateDocument(item, compartment, marker)],
+    ["Redaction", () => redactDocument(item, compartment, marker)],
     ["Versions", () => documentVersions(item, compartment, marker)],
     ["Compare", () => comparisonPicker(item, compartment, marker)],
   ];
   const active = tabs.findIndex(([name]) => name === initial);
   return documentTabs(tabs, Math.max(0, active));
+}
+
+function redactDocument(item, compartment, marker) {
+  const panel = element("div");
+  const access = {compartment, id: item.id};
+  const outcome = element("div");
+  const history = element("div");
+  const selectionStatus = element("p", "Whole document selected.", "muted");
+  selectionStatus.setAttribute("role", "status");
+  const source = documentTextRegion(item.body);
+  source.setAttribute("aria-label", "Source text for redaction");
+  const form = element("form", undefined, "annotation-form");
+  const title = element("input");
+  title.value = "Redacted document";
+  title.maxLength = 80;
+  title.required = true;
+  const literals = element("textarea");
+  const patterns = element("textarea");
+  const entities = element("textarea");
+  const fields = element("textarea");
+  for (const input of [literals, patterns, entities, fields]) {
+    input.rows = 2;
+    input.maxLength = 4096;
+  }
+  const options = element("details");
+  fields.placeholder = '["customer", "email"]';
+  options.append(element("summary", "Additional selectors"),
+    labeledField("Regular expressions, one per line", patterns, "redaction-patterns"),
+    labeledField("Entity record IDs, one per line", entities, "redaction-entities"),
+    labeledField("JSON field paths, one array per line", fields, "redaction-fields"));
+  let excerpt;
+  let ranges = [];
+  function clearPreview() { outcome.replaceChildren(); }
+  function selectedRange() {
+    const selection = window.getSelection();
+    if (selection.rangeCount !== 1) return null;
+    const range = selection.getRangeAt(0);
+    if (range.collapsed || range.startContainer !== source.firstChild || range.endContainer !== source.firstChild) return null;
+    const start = Array.from(item.body.slice(0, range.startOffset)).length;
+    return {start, end: start + Array.from(range.toString()).length};
+  }
+  function selectionButton(label, apply) {
+    const button = action(label, () => {
+      const range = selectedRange();
+      if (!range) { notice("Select a range in the source text first."); return; }
+      apply(range);
+      selectionStatus.textContent = `${excerpt ? "Excerpt selected" : "Whole document selected"}. ${ranges.length} manual selections.`;
+      clearPreview();
+    });
+    button.addEventListener("pointerdown", event => event.preventDefault());
+    return button;
+  }
+  const controls = element("div", undefined, "actions");
+  controls.append(selectionButton("Use selected excerpt", range => { excerpt = range; ranges = []; }),
+    selectionButton("Redact selected text", range => ranges.push(range)), action("Clear selection rules", () => {
+      excerpt = undefined;
+      ranges = [];
+      selectionStatus.textContent = "Whole document selected.";
+      clearPreview();
+    }));
+  const submit = element("button", "Preview redacted text");
+  submit.type = "submit";
+  form.append(labeledField("Redacted copy title", title, "redaction-title"),
+    labeledField("Exact text to redact, one item per line", literals, "redaction-literals"), options, submit);
+  form.addEventListener("input", clearPreview);
+  const lines = value => value.split("\n").filter(line => line.trim());
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      clearPreview();
+      const offset = excerpt?.start ?? 0;
+      const request = {...access, title: title.value, excerpt, literals: lines(literals.value),
+        patterns: lines(patterns.value), entities: lines(entities.value).map(line => line.trim()),
+        fields: lines(fields.value).map(line => JSON.parse(line)),
+        ranges: ranges.map(({start, end}) => ({start: start - offset, end: end - offset}))};
+      const preview = await api("document-redaction-preview", request);
+      if (marker !== generation || !outcome.isConnected) return;
+      const text = documentTextRegion(preview.text);
+      text.setAttribute("aria-label", "Verified redaction preview");
+      const save = action("Confirm and save redacted copy", () => run(async () => {
+        const saved = await api("document-redaction-save", {...request, confirmed: true,
+          review_sha256: preview.receipt.review_sha256});
+        if (marker === generation && outcome.isConnected) await inspect(saved.id, "Redaction");
+      }));
+      outcome.append(element("h3", "Redacted text preview"), text,
+        facts([["Redactions", String(preview.receipt.redactions)], ["SHA-256", preview.receipt.output_sha256]]), save);
+    });
+  });
+  if (item.body) panel.append(source, controls, selectionStatus, form, outcome);
+  const receipt = item.details?.redaction;
+  if (receipt) {
+    const proof = element("p");
+    proof.setAttribute("role", "status");
+    panel.append(facts([["Source record", receipt.source_record], ["Redacted copy SHA-256", receipt.output_sha256]]),
+      action("Verify redacted copy", () => run(async () => {
+        const result = await api("document-redaction-verify", access);
+        if (marker === generation && proof.isConnected) {
+          proof.textContent = result.source_verified ? "Redacted copy and source verified." : "Redacted copy verified.";
+        }
+      })), proof);
+  }
+  panel.append(action("Show redaction history", () => run(async () => {
+    const result = await api("document-redaction-history", access);
+    if (marker !== generation || !history.isConnected) return;
+    history.replaceChildren();
+    populateRows(history, result.records.map(record => row(record)), "No saved redacted copies.");
+  })), history);
+  return panel;
 }
 
 function lineChanges(left, right) {
