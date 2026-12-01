@@ -26,6 +26,24 @@ def install_names(binary):
     return [line.split(" (compatibility version", 1)[0].strip() for line in lines if line.startswith("\t")]
 
 
+def loader_path(value, source):
+    if value.startswith("@loader_path/"):
+        return source.parent / value.removeprefix("@loader_path/")
+    return Path(value)
+
+
+def native_dependency(name, source):
+    candidates = [loader_path(name, source)]
+    if name.startswith("@rpath/"):
+        load_commands = command("/usr/bin/otool", "-l", source)
+        rpaths = re.findall(r"\bcmd LC_RPATH\n\s*cmdsize \d+\n\s*path (.*?) \(offset \d+\)", load_commands)
+        candidates = [loader_path(path, source) / name.removeprefix("@rpath/") for path in rpaths]
+    for candidate in candidates:
+        if candidate.is_absolute() and candidate.is_file():
+            return candidate
+    raise ValueError(f"Unsupported native install name: {name} ({source.name})")
+
+
 def digest(path):
     result = hashlib.sha256()
     with path.open("rb") as stream:
@@ -34,16 +52,14 @@ def digest(path):
     return result.hexdigest()
 
 
-def bundle_dependencies(host, frameworks):
+def bundle_dependencies(binaries, frameworks):
     copies = {}
 
-    def relocate(binary, identity=None):
-        for name in install_names(binary):
+    def relocate(source, binary, identity=None):
+        for name in install_names(source):
             if name == identity or name.startswith(SYSTEM_PREFIXES):
                 continue
-            original = Path(name)
-            if not original.is_absolute() or not original.is_file():
-                raise ValueError(f"Unsupported native install name: {name}")
+            original = native_dependency(name, source)
             target = frameworks / original.name
             resolved = original.resolve(strict=True)
             if target.name in copies:
@@ -54,12 +70,13 @@ def bundle_dependencies(host, frameworks):
                 install_id = command("/usr/bin/otool", "-D", original).splitlines()[1]
                 shutil.copyfile(resolved, target)
                 target.chmod(0o644)
-                relocate(target, install_id)
+                relocate(original, target, install_id)
                 command("/usr/bin/install_name_tool", "-id", "@loader_path/" + target.name, target)
             relative = os.path.relpath(target, binary.parent)
             command("/usr/bin/install_name_tool", "-change", name, "@loader_path/" + relative, binary)
 
-    relocate(host)
+    for source, binary in binaries:
+        relocate(source, binary)
     return list(copies)
 
 
@@ -73,16 +90,20 @@ def publish(candidate, destination):
         raise OSError(error, os.strerror(error), destination)
 
 
-def package(destination, runtime):
+def package(destination, runtime, with_ocr):
     host = REPO / ".build/citadel-host"
     if not host.is_file():
         raise ValueError("Run ./scripts/build before packaging Citadel.")
+    ocr = REPO / ".build/citadel-ocr-worker"
+    if with_ocr and not ocr.is_file():
+        raise ValueError("Run ./scripts/build-ocr before packaging with OCR.")
+    native = [host, ocr] if with_ocr else [host]
     if command(runtime, "--version") != "kujo 1.10.0":
         raise ValueError("Citadel requires the Kujo 1.10.0 runtime.")
     if any(not name.startswith(SYSTEM_PREFIXES) for name in install_names(runtime)):
         raise ValueError("The selected Kujo executable depends on libraries outside macOS.")
     architecture = platform.machine()
-    for binary in (host, runtime):
+    for binary in [*native, runtime]:
         if architecture not in command("/usr/bin/lipo", "-archs", binary).split():
             raise ValueError(f"{binary.name} does not support the current build architecture.")
     version = re.search(r'const VERSION := "([0-9.]+)(?:-[^"]+)?"', (REPO / "src/main.kujo").read_text())
@@ -102,9 +123,9 @@ def package(destination, runtime):
         for name in ("src", "ui"):
             shutil.copytree(REPO / name, workstation / name)
         shutil.copy2(REPO / "citadel", workstation / "citadel")
-        bundled_host = Path(shutil.copy2(host, workstation / ".build/citadel-host"))
+        bundled_native = [Path(shutil.copy2(binary, workstation / ".build" / binary.name)) for binary in native]
         shutil.copy2(runtime, bin_dir / "kujo")
-        libraries = bundle_dependencies(bundled_host, frameworks)
+        libraries = bundle_dependencies(zip(native, bundled_native), frameworks)
         command("/usr/bin/cc", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror",
                 REPO / "desktop/Citadel.m", "-framework", "AppKit", "-framework", "WebKit",
                 "-framework", "Security", "-o", macos / "Citadel")
@@ -131,6 +152,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=REPO / ".build/Citadel.app")
     parser.add_argument("--runtime", type=Path, default=shutil.which("kujo"))
+    parser.add_argument("--with-ocr", action="store_true", help="Include the locally built optional OCR worker.")
     args = parser.parse_args()
     destination = args.output.expanduser().absolute()
     if platform.system() != "Darwin" or destination.suffix != ".app":
@@ -138,7 +160,7 @@ def main():
     if not args.runtime or not destination.parent.is_dir() or destination.exists() or destination.is_symlink():
         parser.error("provide an installed Kujo runtime and a new .app path inside an existing directory")
     try:
-        print(package(destination, Path(args.runtime).resolve(strict=True)))
+        print(package(destination, Path(args.runtime).resolve(strict=True), args.with_ocr))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, str(error) + "\n")
 

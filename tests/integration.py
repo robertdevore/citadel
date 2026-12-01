@@ -16,6 +16,7 @@ import shutil
 import signal
 import socket
 import stat
+import struct
 import subprocess
 import tempfile
 import threading
@@ -71,7 +72,7 @@ def word_document(text):
     return f'<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>'
 
 
-def synthetic_pdf(pages, action_url=None, *, drawings=(), rotations=()):
+def synthetic_pdf(pages, action_url=None, *, drawings=(), rotations=(), image=None):
     """Write a small PDF with controlled ASCII text, preserving actual page numbers."""
     action = f" /OpenAction << /S /URI /URI ({action_url}) >>" if action_url else ""
     objects = [
@@ -81,14 +82,21 @@ def synthetic_pdf(pages, action_url=None, *, drawings=(), rotations=()):
         b"<< /Type /FontDescriptor /FontName /Helvetica /Flags 32 /FontBBox [-200 -250 1000 900] "
         b"/ItalicAngle 0 /Ascent 750 /Descent -250 /CapHeight 700 /StemV 80 >>",
     ]
+    image_resource = f" /XObject << /Scan {5 + 2 * len(pages)} 0 R >>" if image else ""
     for index, text in enumerate(pages):
         content = f"BT /F1 12 Tf 30 110 Td ({text}) Tj ET".encode() if text else b""
         if drawings:
             content += b"\n" + drawings[index]
         rotation = f"/Rotate {rotations[index]} " if rotations else ""
         objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 160] {rotation}"
-                       f"/Resources << /Font << /F1 3 0 R >> >> /Contents {6 + index * 2} 0 R >>".encode())
+                       f"/Resources << /Font << /F1 3 0 R >>{image_resource} >> /Contents {6 + index * 2} 0 R >>".encode())
         objects.append(f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"\nendstream")
+    if image:
+        width, height, compressed = image
+        header = (f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceRGB "
+                  f"/BitsPerComponent 8 /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 "
+                  f"/BitsPerComponent 8 /Columns {width} >> /Length {len(compressed)} >>\nstream\n")
+        objects.append(header.encode() + compressed + b"\nendstream")
     data = bytearray(b"%PDF-1.4\n")
     offsets = [0]
     for number, value in enumerate(objects, 1):
@@ -100,6 +108,21 @@ def synthetic_pdf(pages, action_url=None, *, drawings=(), rotations=()):
         data.extend(f"{offset:010d} 00000 n \n".encode())
     data.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
     return bytes(data)
+
+
+def scanned_pdf(scan, action_url=None):
+    """Place the fixture's filtered RGB PNG pixels on page two, without a text layer."""
+    assert scan[24:26] == b"\x08\x02"  # 8-bit RGB
+    width, height = struct.unpack(">II", scan[16:24])
+    offset, idat = 8, []
+    while offset < len(scan):
+        length, kind = struct.unpack(">I4s", scan[offset:offset + 8])
+        if kind == b"IDAT":
+            idat.append(scan[offset + 8:offset + 8 + length])
+        offset += length + 12
+    return synthetic_pdf(["Verified native dispatch 61", ""], action_url,
+                         drawings=(b"", b"q 200 0 0 57 0 51 cm /Scan Do Q"),
+                         image=(width, height, b"".join(idat)))
 
 
 class CitadelTests(unittest.TestCase):
@@ -1823,6 +1846,57 @@ class CitadelTests(unittest.TestCase):
             self.assertEqual((preview["page"], preview["pages"]), (1, 1))
             with self.assertRaises(TimeoutError):
                 listener.accept()
+
+    @unittest.skipUnless(os.environ.get("CITADEL_OCR_TEST") == "1", "set CITADEL_OCR_TEST=1 with the optional worker installed")
+    def test_optional_ocr_keeps_native_text_and_cites_scanned_pages(self):
+        scan = (REPO / "fixtures/ocr/calibration.png").read_bytes()
+        path = self.location / "scanned.pdf"
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(0.1)
+            payload = scanned_pdf(scan, f"http://127.0.0.1:{listener.getsockname()[1]}/")
+            path.write_bytes(payload)
+            regular = self.call("import-file", source=str(path), title="Ordinary PDF intake")
+            self.assertNotIn("ocr", regular["details"]["processing"])
+            self.assertEqual(self.call("search", query="MERIDIAN CALIBRATION 42")["hits"], [])
+            result = self.call("import-file", source=str(path), title="PDF with requested OCR", ocr=True)
+            with self.assertRaises(TimeoutError):
+                listener.accept()
+        receipt = result["details"]["processing"]
+        self.assertEqual((receipt["processor"], receipt["ocr"]), ("pdfkit-tesseract-eng/v1", "extracted"))
+        self.assertEqual(receipt["source_sha256"], hashlib.sha256(payload).hexdigest())
+        self.assertEqual([(item["part"], item.get("method")) for item in receipt["segments"]],
+                         [("Page 1", None), ("Page 2", "ocr")])
+        match = self.call("search", query="MERIDIAN CALIBRATION 42")["hits"][0]
+        self.assertEqual((match["id"], match["source"]["part"], match["source"]["method"]), (result["id"], "Page 2", "ocr"))
+        self.assertEqual(self.call("search", compartment=self.other, query="MERIDIAN CALIBRATION 42")["hits"], [])
+        self.assertTrue(self.call("evidence-verify", id=result["id"])["verified"])
+        classified = self.call("inspect", id=result["id"], include_examination=True)
+        self.assertIn("Verified native dispatch 61", classified["body"])
+        self.assertEqual(classified["classification"], 1)
+        for existing in (self.home / self.vault).rglob("*"):
+            if existing.is_file():
+                self.assertNotIn(b"MERIDIAN CALIBRATION 42", existing.read_bytes())
+
+        path.write_bytes(synthetic_pdf(["Ordinary native text", "", "", "", ""]))
+        limited = self.call("import-file", source=str(path), title="Scan over the page budget", ocr=True)
+        self.assertEqual(limited["details"]["processing"]["ocr"], "limit")
+        self.assertIn("Ordinary native text", self.call("inspect", id=limited["id"])["body"])
+        path.write_bytes(b"%PDF-1.4\nmalformed scan")
+        rejected = self.call("import-file", source=str(path), title="Unreadable scan", ocr=True)
+        self.assertEqual(rejected["details"]["processing"]["ocr"], "rejected")
+        self.assertTrue(self.call("evidence-verify", id=rejected["id"])["verified"])
+        named = subprocess.run([REPO / "citadel", "--json", "import", "scan", "--stdin"], text=True, capture_output=True,
+                               input=json.dumps({"vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD,
+                                                 "source": str(REPO / "fixtures/ocr/calibration.png"),
+                                                 "title": "Named CLI OCR"}) + "\n", timeout=30,
+                               env={**os.environ, "CITADEL_HOME": str(self.home)})
+        self.assertEqual(named.returncode, 0, named.stderr)
+        self.assertEqual(json.loads(named.stdout)["result"]["details"]["processing"]["ocr"], "extracted")
+        self.call("import-file", source=str(path), title="Invalid OCR option", ocr="true", success=False)
+        self.call("import-text", source="fictional content", title="OCR does not apply", ocr=True, success=False)
+        print("Scoped optional OCR and original evidence verified")
 
     def test_ranked_and_boolean_search_preserves_scope_filters_and_source_spans(self):
         original_text = "☀️ Calibration alpha, alpha alpha beta. Literal [detail]."

@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import time
 
-from integration import office_bundle, synthetic_pdf, word_document
+from integration import REPO, office_bundle, synthetic_pdf, word_document
 
 
 def verify_abrupt_parent_exit(launcher, environment):
@@ -68,7 +68,9 @@ def main():
         raise SystemExit("Run desktop verification with Python assertions enabled.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
-    contents = parser.parse_args().app.resolve(strict=True) / "Contents"
+    parser.add_argument("--expect-ocr", action="store_true")
+    args = parser.parse_args()
+    contents = args.app.resolve(strict=True) / "Contents"
     resources = contents / "Resources"
     manifest = json.loads((resources / "manifest.json").read_text())
     observed = {path.relative_to(contents).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -76,6 +78,7 @@ def main():
     if observed != manifest["sha256"]:
         raise SystemExit("Package file manifest did not verify")
     workstation = resources / "workstation"
+    assert (workstation / ".build/citadel-ocr-worker").is_file() == args.expect_ocr
     with tempfile.TemporaryDirectory(prefix="citadel-bundle-") as private:
         directory = Path(private)
         home = directory / "vaults"
@@ -109,6 +112,15 @@ def main():
         raster = call("document-preview", compartment=scope, id=imported_pdf["id"], page=1)
         assert (raster["page"], raster["pages"], raster["type"]) == (1, 1, "image/png")
         assert base64.b64decode(raster["encoded"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
+        scan = (REPO / "fixtures/ocr/calibration.png").read_bytes()
+        imported_scan = call("import-selected-file", compartment=scope, title="Packaged OCR evidence", filename="calibration.png",
+                             source=base64.b64encode(scan).decode(), ocr=True)
+        ocr_status = imported_scan["details"]["processing"]["ocr"]
+        assert ocr_status == ("extracted" if args.expect_ocr else "unavailable"), ocr_status
+        if args.expect_ocr:
+            scanned = call("inspect", compartment=scope, id=imported_scan["id"])
+            assert "MERIDIAN CALIBRATION 42" in scanned["body"]
+        assert call("evidence-verify", compartment=scope, id=imported_scan["id"])["verified"]
         result = subprocess.run([contents / "MacOS/Citadel", "--verify"], text=True, capture_output=True,
                                 env=environment, timeout=30)
         if result.returncode:
@@ -121,11 +133,12 @@ def main():
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 2
+        assert call("verify")["objects_verified"] == 3
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
                       "packaged_pdf_preview_verified": True,
+                      "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,
                       "listener_closed_after_abrupt_parent_exit": True,

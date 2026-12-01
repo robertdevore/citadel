@@ -1191,6 +1191,54 @@ class WorkstationTests(unittest.TestCase):
             expect(page.locator("#results")).to_be_empty()
             browser.close()
 
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1" and os.environ.get("CITADEL_OCR_TEST") == "1",
+                         "requires Chromium and the optional OCR worker")
+    def test_browser_opt_in_ocr_of_selected_image(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic OCR browser passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Scanned document archive")["vault"]
+        scope = call("compartment-create", name="Synthetic scans", classification=1)["id"]
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            with page.expect_response(lambda response: response.url.endswith("/api/v1/operations") and
+                                      response.request.post_data_json.get("operation") == "vault-unlock") as unlocked:
+                page.get_by_role("button", name="Unlock vault").click()
+            envelope = unlocked.value.json()
+            self.assertTrue(envelope["ok"], envelope.get("error"))
+            page.locator("#compartment").select_option(scope)
+            page.locator("#add-file").click()
+            page.locator("#document-file").set_input_files(REPO / "fixtures/ocr/calibration.png")
+            option = page.get_by_role("checkbox", name="Recognize text locally (English)")
+            expect(option).to_be_visible()
+            expect(option).not_to_be_checked()
+            expect(page.locator("#title")).to_have_value("calibration.png")
+            option.check()
+            with page.expect_response(lambda response: response.url.endswith("/api/v1/operations") and
+                                      response.request.post_data_json.get("operation") == "import-selected-file") as imported:
+                page.locator("#editor").get_by_role("button", name="Save", exact=True).click()
+            envelope = imported.value.json()
+            self.assertTrue(envelope["ok"], envelope.get("error"))
+            self.assertEqual(envelope["result"]["details"]["processing"]["ocr"], "extracted")
+            page.get_by_role("button", name="calibration.png", exact=True).click()
+            inspector = page.locator(".record-view")
+            expect(inspector.locator(".document-text")).to_contain_text("MERIDIAN CALIBRATION 42")
+            inspector.get_by_role("button", name="Processing", exact=True).click()
+            expect(inspector.get_by_text("Image · OCR", exact=True)).to_be_visible()
+            browser.close()
+        print("Workstation OCR opt-in and provenance verified")
+
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):
         from playwright.sync_api import expect, sync_playwright

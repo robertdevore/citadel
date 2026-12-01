@@ -1,6 +1,6 @@
 {
   "name": "citadel-macos-desktop",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Verify a prebuilt unsigned macOS package with a disposable synthetic vault.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -21,7 +21,7 @@
   },
   "tests": [
     {
-      "name": "Packaged CLI, Office and PDF workers, WebKit and listener shutdown",
+      "name": "Packaged CLI, Office and PDF workers, OCR omission, WebKit and listener shutdown",
       "check": "output_contains",
       "params": {
         "command": "python3 tests/desktop_package.py .build/Citadel.app",
