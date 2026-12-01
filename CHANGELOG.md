@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Mission plans have scoped task updates, workflow links, and immutable lifecycle history. [Mission verification](artifacts/mission-lifecycle-verification.json)
+- Courier supports workstation review of passphrase and pinned-recipient packages, with provenance and duplicate import checks. [Courier workstation verification](artifacts/courier-workstation-verification.json)
+- The Recovery panel reviews managed backup creation, resume, and rehearsal. It verifies restored evidence in a separate copy and moves keyboard focus to each review and receipt. [Recovery verification](artifacts/workstation-recovery-verification.json), [keyboard verification](artifacts/workstation-accessibility-verification.json)
+- Intel builds support offline staging of reviewed native libraries. The desktop packager checks bundled library versions and accepts notices tied to exact dependency hashes. [Dependency verification](artifacts/native-dependency-upgrade-verification.json), [notice verification](artifacts/dependency-notices-verification.json)
+- Optional Intel OCR has a verified private library directory for the checkout and a packaged notice for the exact embedded English model. [Checkout evidence](artifacts/checkout-ocr-dependency-verification.json), [OCR bundle evidence](artifacts/ocr-notices-verification.json)
 - Optional Relay synchronization supports signed device enrollment, reviewed encrypted batches, an authenticated mailbox with optional TLS, sibling reconciliation, and reviewed deletion. Groups can opt into scoped content keys that rotate when access changes.
 - The Intel offline installation gate builds archived commits with process networking denied and restores a prior vault through a freshly copied desktop bundle's CLI.
 - Analyst results and saved model turns include scoped timing and provider token counts when available.
@@ -49,6 +54,8 @@
 - Batch file, folder and drag-and-drop import with one catalogue commit and per-file provenance.
 
 - Compartment and vault storage-key rotation with streaming re-encryption, format v2 migration and retryable retirement.
+
+The current build is for synthetic-data development on Intel macOS. Both tested Analyst tags remain below the live relevance and abstention gate. Independent review, signing, notarization, clean-host installation, and other platform checks remain open. [Compatibility](docs/compatibility.md), [intelligence evaluation](docs/intelligence-evaluation.md), [release gates](docs/release-gates.md)
 
 ## 0.1.0-dev
 

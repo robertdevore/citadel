@@ -1,6 +1,6 @@
 # Security assurance
 
-Citadel is a synthetic-data development milestone on Intel macOS. Independent review, packaging and production release remain open.
+Citadel is a synthetic-data development milestone on Intel macOS. Development builds have verified packaging and staging evidence. Independent review and production release remain open. [Release assessment](release-assessment.md)
 
 | Implemented property | Verified method and boundary | Residual risk or unverified assumption |
 |---|---|---|
@@ -9,6 +9,7 @@ Citadel is a synthetic-data development milestone on Intel macOS. Independent re
 | Local handling and reduced plaintext persistence | Synthetic canaries examine persisted vault and backup files and text evidence. The workstation clears protected views on lock. | OS caches, process memory, crash capture, plaintext exports and copies outside Citadel require separate review and operator controls. |
 | Supervised provider and research access | Loopback and transport fixtures exercise exact approval, bounded concurrency, revocation, and offline cancellation. Model responses must resolve to approved excerpts. | Both approved model tags failed the live semantic relevance gate. One selected an irrelevant instruction-bearing memo for an answerable question, and the other cited it when abstention was expected. |
 | Recovery and durability | Fresh-root restores, checkpoint validation, interrupted staging, and a disposable disk-pressure run exercised recovery. | Systematic interruption testing and supported-filesystem matrices remain open. |
-| Bounded Office parsing | The macOS fixture verifies post-sandbox denial of new file and loopback access, input limits, and archive validation. | The tested pure-computation profile is deprecated. Independent confinement, platform coverage and packaged behavior remain open. |
+| Bounded Office parsing | The macOS fixture verifies post-sandbox denial of new file and loopback access, input limits, and archive validation. The Intel development bundle passed packaged Office processing. | The tested pure-computation profile is deprecated. Independent confinement and additional platform coverage remain open. |
+| Native dependencies and notices | The Intel build verifies pinned source archive checksums before extraction. The packager checks relocated library versions and binds supplied notice files to exact source binary hashes. The checkout OCR fixture traces the libraries actually loaded. [Dependency evidence](../artifacts/native-dependency-upgrade-verification.json), [notice evidence](../artifacts/dependency-notices-verification.json), [OCR loader evidence](../artifacts/checkout-ocr-dependency-verification.json) | Independent review of static dependencies, signing, notarization, and redistribution remains open. |
 
 Production signoff requires independent cryptography, application security, storage and recovery, and model quality reviews. Record the exact supported target and verification evidence before updating maturity. [Formal gates](release-gates.md), [threat model](threat-model.md), [privacy audit](privacy-audit.md), [intelligence evaluation](intelligence-evaluation.md)
