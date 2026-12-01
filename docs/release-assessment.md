@@ -6,7 +6,7 @@ Current maturity is a development milestone on Intel macOS. Production release g
 
 | Area | Evidence |
 |---|---|
-| Runtime and dependencies | Kujo 1.10.0 default VM with isolated imports and explicit capabilities. Apple Clang 17 builds the C adapter against libsodium 1.0.20, libarchive 3.8.5, and libcurl 8.7.1 with compiler warnings treated as errors. |
+| Runtime and dependencies | Kujo 1.10.0 default VM with isolated imports and explicit capabilities. Apple Clang 17 builds the C adapter with compiler warnings treated as errors. The initial development build used libsodium 1.0.20, libarchive 3.8.5, and libcurl 8.7.1. [Updated native dependency evidence](../artifacts/native-dependency-upgrade-verification.json) |
 | Cryptography and isolation | Tests exercise wrong passphrases, tampering, truncation, trailing bytes, object context mismatch, missing originals, passphrase rewrap, one-time recovery, signed checkpoints, recipient exchange, key pinning, and cross-compartment requests. |
 | Storage and recovery | Synthetic multi-frame binary import, duplicate receipts, mode-0600 storage, encrypted backup with restoration into a new root, two serialized concurrent imports, and orphan detection. Checkpoint exercise includes complete rollback with and without the external anchor. |
 | Policy and egress | Tests bind approvals to the payload, destination, scope, operation, policy version, and expiry. APIs reject a missing bearer, wrong authority or origin, and operations that require local filesystem or provider access. |
@@ -206,6 +206,8 @@ The saved conversation fixture verifies independent, document-linked and mission
 On an Intel Core i7-9750H with 16 GiB RAM and Ollama 0.40.19, one approved synthetic request per model used one excerpt, a 2,048-token context setting, a 160-token generation limit, and `keep_alive: 0`. Ollama reported 118 input tokens and six output tokens for each run. Citadel measured 4.009 seconds for the 1.5B tag and 9.533 seconds for the 3B tag. Reported model load took 2.591 and 6.403 seconds respectively. These single-request measurements describe the tested host and payload. [Analyst timing receipts](../artifacts/analyst-performance-verification.json)
 
 An optional Intel macOS check verifies installed executable and library digests against a trusted manifest and checks the platform volume seal. Tests used a generated inventory to check exact matching and rejection of modified or missing digests. Provenance for distributable dependencies and signed release artifacts remains open. [Verification procedure](operations.md#verify-installed-executable-dependencies)
+
+The earlier native adapter linked XZ 5.8.3 through libarchive. The upstream advisory identifies 5.8.4 as the fixed release. The Intel follow-up staged XZ 5.8.4, libarchive 3.8.11, and libsodium 1.0.22 from checksum-pinned archives under process network denial. The packager checks the bundled versions of all three and rejects versions below their floors. The rebuilt app passed the standard desktop smoke and the packaged CLI restored a vault backed up by the separately linked previous build. The installation sandbox denied access to the staging and Homebrew dependency paths. [Dependency verification receipt](../artifacts/native-dependency-upgrade-verification.json), [XZ advisory](https://github.com/tukaani-project/xz/security/advisories/GHSA-5qpq-xqfv-j9pg)
 
 ## Measurements
 

@@ -1,0 +1,138 @@
+{
+  "schema": "citadel-intel-native-dependency-verification/v1",
+  "date": "2026-12-01",
+  "candidate_commit": "d77dabfe66945bb6829ebd36888276f3ec547f03",
+  "recovery_fixture_commit": "70ce205fe4141988eeb301be8c22918a63a84b7c",
+  "host": {
+    "architecture": "x86_64",
+    "macos": "26.6.2",
+    "build": "25G83",
+    "runtime": "kujo 1.10.0"
+  },
+  "prior_native_dependencies": {
+    "libsodium": "1.0.20",
+    "libarchive": "3.8.5",
+    "XZ": "5.8.3"
+  },
+  "prior_inventory_sha256": "fa00860cf5d690aac94ae4057a5d18eed1685c29c1840efc7b268f64791210b7",
+  "staged_inventory_sha256": "fb74e9e5b6c331d3617018e0b497f595b142047242803353fa1884b8fc7b387a",
+  "staged_adapter_sha256": "b0b96914d83ebb5160307394e6d7c36a71994a5b61a85d28ea5c86573f68a8c7",
+  "staged_sources": [
+    {
+      "component": "XZ",
+      "version": "5.8.4",
+      "archive": "xz-5.8.4.tar.gz",
+      "license": "0BSD for liblzma",
+      "source": "https://github.com/tukaani-project/xz/releases/download/v5.8.4/xz-5.8.4.tar.gz",
+      "checksum_reference": "https://github.com/Homebrew/homebrew-core/blob/806fe00d7debb73356a1990de8f0b438b3140f91/Formula/x/xz.rb",
+      "sha256": "0014c7886930454fe8bd4228665b51af55eeae560ea135c9c4cd33f55b2591d9"
+    },
+    {
+      "component": "libsodium",
+      "version": "1.0.22",
+      "archive": "libsodium-1.0.22.tar.gz",
+      "license": "ISC",
+      "source": "https://download.libsodium.org/libsodium/releases/libsodium-1.0.22.tar.gz",
+      "checksum_reference": "https://github.com/Homebrew/homebrew-core/blob/941d91655a0dc68205f2ffe5cbed2f5c3e28cd4e/Formula/lib/libsodium.rb",
+      "sha256": "adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349"
+    },
+    {
+      "component": "libarchive",
+      "version": "3.8.11",
+      "archive": "libarchive-3.8.11.tar.xz",
+      "license": "BSD-style, see upstream COPYING",
+      "source": "https://www.libarchive.org/downloads/libarchive-3.8.11.tar.xz",
+      "checksum_reference": "https://github.com/Homebrew/homebrew-core/blob/b2513988658f3ac5cce7fa8983d80602b6bc392d/Formula/lib/libarchive.rb",
+      "sha256": "a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2"
+    }
+  ],
+  "bundled_versions_observed_with_staging_denied": {
+    "libarchive": {
+      "file": "libarchive.13.dylib",
+      "sha256": "b2a87427aa9a8d25895e6f668a4fd7f4c9f4fa5cbf718e589d793237443d9213",
+      "version": "libarchive 3.8.11"
+    },
+    "liblzma": {
+      "file": "liblzma.5.dylib",
+      "sha256": "d1671191f30465a814fc06c18155ef4e237bd2c6739eac7f32e180664a1d9a84",
+      "version": "5.8.4"
+    },
+    "libsodium": {
+      "file": "libsodium.26.dylib",
+      "sha256": "896254bef4156d466899fd52551c59423b36f7e3104c671a5e3ed2d95d904ddf",
+      "version": "1.0.22"
+    }
+  },
+  "desktop": {
+    "package_manifest_sha256": "76bd6f9262b0d97bed75c8472dfb37c5946af3cc8dfc66d6b323709c639545a7",
+    "manifest_files_verified": 77,
+    "libraries": [
+      "libarchive.13.dylib",
+      "libb2.1.dylib",
+      "liblz4.1.dylib",
+      "liblzma.5.dylib",
+      "libsodium.26.dylib",
+      "libyaml-0.2.dylib",
+      "libzstd.1.dylib"
+    ],
+    "office_and_zip_intake_verified": true,
+    "webview_and_listener_shutdown_verified": true
+  },
+  "document_worker_sandbox": "Document profile denied fresh file opens and loopback connections after graphics initialization.",
+  "recovery_release_eval": {
+    "run_id": "eval-ceb45e37-d2fc-4655-8f01-b8c5b78769c7",
+    "suite_version": "1.27.0",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 35,
+    "verified_artifacts": 8,
+    "initial_browser_result": "Focus assertion timed out at sign-in before the fixture awaited interactive access controls."
+  },
+  "offline_install_verified": true,
+  "offline_previous_linked_platform_development_libraries": true,
+  "offline_installed_candidate": {
+    "schema": "citadel-offline-installer-verification/v1",
+    "candidate_commit": "d77dabfe66945bb6829ebd36888276f3ec547f03",
+    "previous_commit": "7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
+    "system": "x86_64",
+    "macos_version": "26.6.2",
+    "macos_build": "25G83",
+    "runtime": "kujo 1.10.0",
+    "archive_sha256": "d4978d05d2ab6a5077e6c06438545dada4c6e20fd1a85b3b2ac46e16e75181d7",
+    "archive_identical_on_repeat": true,
+    "source_archives_matched_git_tree": true,
+    "source_builds_without_process_network": true,
+    "offline_package_manifest_sha256": "1ce7ab0e94e417c53faea1a30e782b9bddedb899a1eedcab2b8d9d64a28e54f1",
+    "offline_package_files_verified": 77,
+    "tampered_bundle_file_rejected": true,
+    "offline_network_probe": "A reachable IPv4 loopback socket was denied to both sandboxed environments.",
+    "packaged_path": "Clean Install User/Applications/Citadel.app",
+    "packaged_cli_uses_bundled_runtime": true,
+    "packaged_developer_dependency_roots_denied": [
+      "/usr/local",
+      "/opt/homebrew"
+    ],
+    "packaged_supplied_native_prefix_denied": true,
+    "restored_originals_verified": 1,
+    "existing_restore_destination_rejected": true,
+    "restored_ledger_search_and_offline_verified": true,
+    "prior_vault_preserved": true,
+    "limits": [
+      "Same Intel macOS host with preinstalled staging dependencies.",
+      "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."
+    ]
+  },
+  "checks": [
+    "Staged the checksum-pinned archives with process networking denied.",
+    "Rejected a changed XZ archive before creating the requested prefix.",
+    "Rejected the older installed libarchive on an ordinary source build and before desktop publication.",
+    "Rejected old bundled versions of both XZ and libsodium with the other updated libraries present.",
+    "Native RFC 8032 and authenticated stream checks passed.",
+    "The staged source API and browser verified backup and separate rehearsal."
+  ],
+  "limits": [
+    "Intel macOS standard development package without optional OCR, signing, or notarization.",
+    "Staged source hashes were checked against the pinned Homebrew formula records.",
+    "Full distribution notices, the bundled Kujo runtime dependency review and independent release approval remain open."
+  ]
+}
