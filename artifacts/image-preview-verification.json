@@ -47,5 +47,25 @@
     "manifest_files_verified": 72,
     "packaged_image_preview_verified": true,
     "packaged_ocr_status": "extracted"
+  },
+  "gif_still_frame_navigation": {
+    "date": "2026-12-01",
+    "candidate": "79934583c1adeb919bc3d619cfc4bbc709e3026c",
+    "browser": "Google Chrome 158.0.8127.38",
+    "verified": [
+      "Three explicit still frames return distinct normalized PNGs at the full logical canvas size",
+      "Offset-frame compositing and restore-to-previous disposal match expected canvas pixels",
+      "Legacy GIF first-frame bytes remain identical for the fixture",
+      "Scope, lock state, position and logical canvas limits are enforced",
+      "Keyboard controls preserve focus and announce frame position",
+      "Existing PDF, TIFF and JPEG browser flows pass"
+    ],
+    "release_eval": {
+      "run_id": "eval-022a4384-f476-453f-beb3-e01aace7ffe6",
+      "passed": 2,
+      "failed": 0,
+      "manifest_files_verified": 8,
+      "manifest_sha256": "36497dfca3a2c91297e499824b4c10028ac03f8f01a36091b78f5a2263d3dc2e"
+    }
   }
 }
