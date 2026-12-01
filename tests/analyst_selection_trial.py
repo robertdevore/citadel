@@ -8,6 +8,8 @@ from contextlib import closing
 from integration import CitadelTests
 from intelligence_quality import DATASETS, MODELS, load_documents
 
+LOCAL_COMPARISON_MODEL = "qwen3.5:4b"
+
 PROMPTS = {
     "direct": (
         "You are a fact-checking evidence selector. For each numbered excerpt, ask whether its text supplies "
@@ -246,11 +248,21 @@ def main():
     parser.add_argument("--models", nargs="+", choices=MODELS, default=MODELS)
     parser.add_argument("--compare-candidate-order", action="store_true",
                         help="compare ranked and reversed sources from the same synthetic approval previews")
+    parser.add_argument("--include-local-4b", action="store_true",
+                        help="compare the installed 4B model with the approved 3B baseline on synthetic previews")
     args = parser.parse_args()
     if "without-ordinal-example" in args.variants and args.models != [MODELS[0]]:
         parser.error(f"without-ordinal-example requires --models {MODELS[0]}")
+    if args.include_local_4b and (args.models != [MODELS[1]] or args.variants != ["baseline"]):
+        parser.error(f"--include-local-4b requires --models {MODELS[1]} --variants baseline")
     cases = build_cases(args.datasets)
-    for model in args.models:
+    models = args.models
+    if args.include_local_4b:
+        for case in cases:
+            approved = case["payloads"][MODELS[1]]
+            case["payloads"][LOCAL_COMPARISON_MODEL] = dict(approved, model=LOCAL_COMPARISON_MODEL, think=False)
+        models = [*models, LOCAL_COMPARISON_MODEL]
+    for model in models:
         for name in args.variants:
             ranked = evaluate(cases, model, name)
             if args.compare_candidate_order:
