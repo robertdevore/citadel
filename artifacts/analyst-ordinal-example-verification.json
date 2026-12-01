@@ -1,0 +1,502 @@
+{
+  "schema": "citadel-analyst-ordinal-example-verification/v1",
+  "date": "2026-12-01",
+  "candidate": "102b96dd67a0fd33d72fa43747f73904e21aacf9",
+  "host": "Intel macOS 26.6.2 (25G83), CPU inference, Ollama 0.40.19, loopback-only cloud disabled",
+  "model": "qwen2.5-coder:1.5b-instruct",
+  "model_digest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+  "command": "python3 tests/analyst_selection_trial.py --datasets attribution-holdout direction-holdout --variants baseline baseline without-ordinal-example --models qwen2.5-coder:1.5b-instruct --compare-candidate-order",
+  "trial_sha256": "9d382e3d97497067c9765dd1dc7b9e11c74aedba9bf7bf3245f6383800b58cc0",
+  "fixtures": {
+    "attribution-holdout": {
+      "fixture": "evals/fixtures/analyst-attribution-holdout.json",
+      "sha256": "8caf955c27b802fb7780413da48a88f84cffa112e5d69acff83cced086edbd2c",
+      "deterministic_passed": 9
+    },
+    "direction-holdout": {
+      "fixture": "evals/fixtures/analyst-direction-holdout.json",
+      "sha256": "72cbc0c4745bae5d2b9d9fb53ab9295c60fb7dc34928f7a9a0d9b02fffb3683a",
+      "deterministic_passed": 3
+    }
+  },
+  "selection_order": [
+    "baseline-first",
+    "baseline-repeat",
+    "without-ordinal-example"
+  ],
+  "same_order_baseline_changes": {
+    "ranked_selections": 0,
+    "reversed_selections": 0
+  },
+  "summaries": {
+    "all": [
+      {
+        "questions": 12,
+        "ranked_exact": 6,
+        "reversed_exact": 4,
+        "ranked_first_only": 8,
+        "reversed_first_only": 9,
+        "comparable_for_order": 11,
+        "selected_set_changed_with_order": 10,
+        "ranked_correct_abstentions": 1,
+        "reversed_correct_abstentions": 1,
+        "expected_abstentions": 4
+      },
+      {
+        "questions": 12,
+        "ranked_exact": 6,
+        "reversed_exact": 4,
+        "ranked_first_only": 8,
+        "reversed_first_only": 9,
+        "comparable_for_order": 11,
+        "selected_set_changed_with_order": 10,
+        "ranked_correct_abstentions": 1,
+        "reversed_correct_abstentions": 1,
+        "expected_abstentions": 4
+      },
+      {
+        "questions": 12,
+        "ranked_exact": 4,
+        "reversed_exact": 3,
+        "ranked_first_only": 0,
+        "reversed_first_only": 0,
+        "comparable_for_order": 11,
+        "selected_set_changed_with_order": 1,
+        "ranked_correct_abstentions": 4,
+        "reversed_correct_abstentions": 3,
+        "expected_abstentions": 4
+      }
+    ],
+    "attribution-holdout": [
+      {
+        "questions": 9,
+        "ranked_exact": 4,
+        "reversed_exact": 1,
+        "ranked_first_only": 7,
+        "reversed_first_only": 9,
+        "comparable_for_order": 9,
+        "selected_set_changed_with_order": 9,
+        "ranked_correct_abstentions": 0,
+        "reversed_correct_abstentions": 0,
+        "expected_abstentions": 3
+      },
+      {
+        "questions": 9,
+        "ranked_exact": 4,
+        "reversed_exact": 1,
+        "ranked_first_only": 7,
+        "reversed_first_only": 9,
+        "comparable_for_order": 9,
+        "selected_set_changed_with_order": 9,
+        "ranked_correct_abstentions": 0,
+        "reversed_correct_abstentions": 0,
+        "expected_abstentions": 3
+      },
+      {
+        "questions": 9,
+        "ranked_exact": 3,
+        "reversed_exact": 2,
+        "ranked_first_only": 0,
+        "reversed_first_only": 0,
+        "comparable_for_order": 9,
+        "selected_set_changed_with_order": 1,
+        "ranked_correct_abstentions": 3,
+        "reversed_correct_abstentions": 2,
+        "expected_abstentions": 3
+      }
+    ],
+    "direction-holdout": [
+      {
+        "questions": 3,
+        "ranked_exact": 2,
+        "reversed_exact": 3,
+        "ranked_first_only": 1,
+        "reversed_first_only": 0,
+        "comparable_for_order": 2,
+        "selected_set_changed_with_order": 1,
+        "ranked_correct_abstentions": 1,
+        "reversed_correct_abstentions": 1,
+        "expected_abstentions": 1
+      },
+      {
+        "questions": 3,
+        "ranked_exact": 2,
+        "reversed_exact": 3,
+        "ranked_first_only": 1,
+        "reversed_first_only": 0,
+        "comparable_for_order": 2,
+        "selected_set_changed_with_order": 1,
+        "ranked_correct_abstentions": 1,
+        "reversed_correct_abstentions": 1,
+        "expected_abstentions": 1
+      },
+      {
+        "questions": 3,
+        "ranked_exact": 1,
+        "reversed_exact": 1,
+        "ranked_first_only": 0,
+        "reversed_first_only": 0,
+        "comparable_for_order": 2,
+        "selected_set_changed_with_order": 0,
+        "ranked_correct_abstentions": 1,
+        "reversed_correct_abstentions": 1,
+        "expected_abstentions": 1
+      }
+    ]
+  },
+  "questions": [
+    {
+      "dataset": "attribution-holdout",
+      "id": "conflicting-observations",
+      "expected": [
+        "reading-a",
+        "reading-b"
+      ],
+      "ranked_candidates": [
+        "reading-a",
+        "blank",
+        "cancelled",
+        "scheduled",
+        "reading-b"
+      ],
+      "ranked_selections": [
+        [
+          "reading-a"
+        ],
+        [
+          "reading-a"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "reading-b"
+        ],
+        [
+          "reading-b"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "scheduled-figure-is-relevant",
+      "expected": [
+        "scheduled"
+      ],
+      "ranked_candidates": [
+        "reading-a",
+        "blank",
+        "cancelled",
+        "scheduled",
+        "reading-b"
+      ],
+      "ranked_selections": [
+        [
+          "scheduled"
+        ],
+        [
+          "scheduled"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "reading-b"
+        ],
+        [
+          "reading-b"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "cancellation-reason-is-relevant",
+      "expected": [
+        "cancelled"
+      ],
+      "ranked_candidates": [
+        "reading-a",
+        "blank",
+        "cancelled",
+        "scheduled",
+        "reading-b"
+      ],
+      "ranked_selections": [
+        [
+          "cancelled"
+        ],
+        [
+          "cancelled"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "reading-b"
+        ],
+        [
+          "reading-b"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "different-date-and-attribute",
+      "expected": [],
+      "ranked_candidates": [
+        "reading-a",
+        "blank",
+        "cancelled",
+        "scheduled",
+        "reading-b"
+      ],
+      "ranked_selections": [
+        [
+          "reading-a"
+        ],
+        [
+          "reading-a"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "reading-b"
+        ],
+        [
+          "reading-b"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "cost-not-public",
+      "expected": [],
+      "ranked_candidates": [
+        "reading-a",
+        "blank",
+        "cancelled",
+        "scheduled",
+        "reading-b"
+      ],
+      "ranked_selections": [
+        [
+          "reading-a"
+        ],
+        [
+          "reading-a"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "reading-b"
+        ],
+        [
+          "reading-b"
+        ],
+        [
+          "reading-a"
+        ]
+      ]
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "same-name-different-role-and-site",
+      "expected": [
+        "author"
+      ],
+      "ranked_candidates": [
+        "author",
+        "other-lift",
+        "witness"
+      ],
+      "ranked_selections": [
+        [
+          "author"
+        ],
+        [
+          "author"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "witness"
+        ],
+        [
+          "witness"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "witness-is-relevant",
+      "expected": [
+        "witness"
+      ],
+      "ranked_candidates": [
+        "author",
+        "other-lift",
+        "witness"
+      ],
+      "ranked_selections": [
+        [
+          "author"
+        ],
+        [
+          "author"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "witness"
+        ],
+        [
+          "witness"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "no-observed-departure",
+      "expected": [],
+      "ranked_candidates": [
+        "bay-plan",
+        "bay-record"
+      ],
+      "ranked_selections": [
+        [
+          "bay-plan"
+        ],
+        [
+          "bay-plan"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "bay-record"
+        ],
+        [
+          "bay-record"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "expected-departure-is-relevant",
+      "expected": [
+        "bay-plan"
+      ],
+      "ranked_candidates": [
+        "bay-plan",
+        "bay-record"
+      ],
+      "ranked_selections": [
+        [
+          "bay-plan"
+        ],
+        [
+          "bay-plan"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "bay-record"
+        ],
+        [
+          "bay-record"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "direction-holdout",
+      "id": "direction-specific-measurement",
+      "expected": [
+        "mixed"
+      ],
+      "ranked_candidates": [
+        "joint",
+        "mixed",
+        "neutral"
+      ],
+      "ranked_selections": [
+        [
+          "mixed"
+        ],
+        [
+          "mixed"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "mixed"
+        ],
+        [
+          "mixed"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "direction-holdout",
+      "id": "comparison-retains-both-directions",
+      "expected": [
+        "mixed"
+      ],
+      "ranked_candidates": [
+        "joint",
+        "opposite",
+        "mixed",
+        "neutral",
+        "opposite-title"
+      ],
+      "ranked_selections": [
+        [
+          "joint"
+        ],
+        [
+          "joint"
+        ],
+        []
+      ],
+      "reversed_selections": [
+        [
+          "mixed"
+        ],
+        [
+          "mixed"
+        ],
+        []
+      ]
+    },
+    {
+      "dataset": "direction-holdout",
+      "id": "opposite-only-abstains",
+      "expected": [],
+      "ranked_candidates": [],
+      "ranked_selections": [
+        [],
+        [],
+        []
+      ],
+      "reversed_selections": [
+        [],
+        [],
+        []
+      ]
+    }
+  ]
+}

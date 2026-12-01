@@ -88,3 +88,17 @@ Run `python3 tests/analyst_selection_trial.py --datasets attribution-holdout --v
 This trial sends only synthetic Public excerpts directly to the local provider and keeps each model resident. The ordinary approval flow uses the ranked payload. Reversing a list is one controlled perturbation. Repeated runs and additional corpora are required to measure the general effect.
 
 On Larch, reversing the excerpts changed the selected source set for 8 of 9 questions on 1.5B and 5 of 9 on 3B. Exact scores were 2/9 in both orders for 1.5B and 4/9 ranked versus 3/9 reversed for 3B. The 1.5B model selected only the first excerpt for all nine ranked questions and seven reversed questions. Keeping only sources selected in both orders would have scored 4/9 and 6/9, respectively, in this diagnostic. Both models still missed expected answers under that rule. The qualification gate remains open. [Candidate-order verification](../artifacts/analyst-candidate-order-verification.json)
+
+### Removing the literal ordinal example
+
+The 1.5B baseline system prompt includes a JSON example that selects source 1. The `without-ordinal-example` variant replaces that clause with an instruction to return the relevant excerpt numbers. It preserves the rest of the prompt, including the empty array example, and uses the same exact source excerpts and response schema.
+
+```sh
+python3 tests/analyst_selection_trial.py --datasets attribution-holdout direction-holdout \
+  --variants baseline baseline without-ordinal-example \
+  --models qwen2.5-coder:1.5b-instruct --compare-candidate-order
+```
+
+The two baseline runs measure same-order repeatability on identical previews. The ranked and reversed evaluations distinguish positional choices from exact source selection, including choosing both observations when they disagree and abstaining when the requested evidence is absent.
+
+Both baseline runs returned identical sets at each fixed order. Across Larch and Raven, reversing the excerpts changed the baseline selection on 10 of 11 multi-source questions. Removing the ordinal example reduced that to 1 of 11 and eliminated first-only selections on those questions. The variant correctly abstained on 4 of 4 ranked and 3 of 4 reversed questions requiring abstention. It selected the full expected source set on zero of the eight answerable questions in either order. Overall exact scores fell from 6/12 to 4/12 ranked and from 4/12 to 3/12 reversed. Citadel retained the existing prompt and the qualification gate remains open. [Ordinal example verification](../artifacts/analyst-ordinal-example-verification.json)
