@@ -1,0 +1,64 @@
+{
+  "schema": "citadel-relay-membership-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "source_commit": "29be7c1d919c3cb6349ab418f2c7d039bf476416",
+  "method": "One authority and two independent client vault roots with offline mode enabled. An authenticated backup was restored into a fourth root to exercise challenge reset and divergent signed successors.",
+  "commands": [
+    "python3 tests/relay_membership.py",
+    "./scripts/verify-vm-fixtures",
+    "../spec/scripts/spec ci specs --strict"
+  ],
+  "focused_elapsed_seconds": 25.88,
+  "verified": [
+    "Device Ed25519 and X25519 identities distinct from Courier, with a separate authority signing key.",
+    "Rejected altered card proof, locked grant publication, absent or incorrect independent pins, a different recipient, modified ciphertext, unauthorized grants, stale predecessor, generation gaps, and a validly signed same-generation fork.",
+    "Sealed envelopes differed after repeated encryption and exposed no plaintext scope handles or roster.",
+    "Different compartment grants for the two devices, stable digest on exact repeats, selective epoch increments and denial of new envelopes or challenges to a removed device.",
+    "Device proof verification, tampered request denial, cross-device denial, one-use verification, prior-vault-session denial, membership-change denial, and locked-compartment denial.",
+    "Restoration kept the authenticated head, denied activity until confirmation, rejected a wrong head, and discarded outstanding device challenges.",
+    "No matching public pin or device fingerprint was found in the live authority vault files inspected by the fixture. Activity ledger remained valid."
+  ],
+  "initial_release_eval": {
+    "run_id": "eval-7cf15ef1-459b-4b6c-b548-8ff8a6e2383e",
+    "passed": 21,
+    "failed": 1,
+    "verified_artifacts": 8,
+    "manifest_sha256": "d0d111969b138a869d77102b1c75faadad2f511138ae0470e140c20c1801b2c0",
+    "failed_case": "Bounded PDF extraction, page provenance, inert preview and preservation on rejection",
+    "failure_context": "Large PDF synthetic import returned operation_failed on the near-full APFS host. A previous run had traced the same fixture symptom to ENOSPC. The focused check was rerun after reclaiming space while retaining identical generated runtime paths.",
+    "available_bytes_before_and_after_reclaim": [
+      130822144,
+      411123712
+    ]
+  },
+  "release_eval": {
+    "run_id": "eval-927db4d9-44e3-4c6e-bbd9-434bb2b62f4d",
+    "passed": 22,
+    "failed": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "87a0c5161f6ab3b7ab61494b154023473d07b32af5fb2a0bbdf630d2141d3988"
+  },
+  "vm_fixtures": {
+    "passed": 5,
+    "failed": 0
+  },
+  "strict_spec": {
+    "passed": 2,
+    "failed": 0
+  },
+  "package": {
+    "packaging_commit": "535b986",
+    "command": "python3 tests/desktop_package.py .state/relay-membership/Citadel.app",
+    "manifest_files_verified": 65,
+    "runtime_sha256_matched": true,
+    "runtime_separate_filesystem_entry": true,
+    "runtime_bytes": 44885296,
+    "packaged_relay_identity_and_status_verified": true
+  },
+  "limits": [
+    "Membership handoff and authentication use the local CLI. Network relay, record synchronization and content-key rotation remain open.",
+    "Enrolled recipients can see whole-group metadata after decrypting their envelopes. A revoked device retains earlier state.",
+    "Resumption trusts the independently supplied current head. Independent protocol and key-custody review remain open."
+  ]
+}

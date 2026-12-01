@@ -175,7 +175,7 @@ Larger snapshots, independent native containment review, and platform packaging 
 
 ## Extension interfaces and synchronization
 
-The extension architecture defines dependencies and future product interfaces without advertising unimplemented modules. The synchronization design defines scope, membership, authentication, encrypted manifests, reconciliation, revocation, and metadata leakage. Device enrollment and the relay require protocol implementation and independent verification before release. [Extension boundaries](extension-architecture.md), [Relay design](synchronization.md)
+The Relay CLI verified separate device and authority identities, compartment grants, encrypted membership handoff, and signed one-use device challenges on three synthetic vault roots. The test rejects replay, divergent generations, missing history, locked compartments and stale proofs. A restored authority must confirm an externally trusted membership head before acting, and restored challenges are discarded. Content-key distribution, the relay service, and synchronization of records remain open. [Membership verification](../artifacts/relay-membership-verification.json), [Relay design](synchronization.md)
 
 ## Threat and privacy review
 
@@ -236,7 +236,7 @@ The axe-core scan uses desktop and 320-pixel viewports on four synthetic states.
 
 ## Deterministic evaluation gate
 
-Build Citadel and install Python Playwright and Chrome before running the 21-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+Build Citadel and install Python Playwright and Chrome before running the 22-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 ```sh
 eval_entry=/absolute/path/to/eval/main.kujo
