@@ -1,4 +1,5 @@
 #include "crypto.h"
+#include "intake.h"
 #include "job.h"
 #include "office.h"
 #include "research.h"
@@ -324,6 +325,12 @@ static int rpc(char *line, FILE *reply) {
     if (remaining != NULL || count == 0) return 0;
     const char *op = fields[0];
     if (count == 1 && strcmp(op, "request") == 0) return request(reply);
+    if (count == 2 && strcmp(op, "import-tree") == 0) {
+        char *source = decode_absolute_path(fields[1]);
+        int ok = source != NULL && list_import_tree(source, reply);
+        free(source);
+        return ok;
+    }
     if (count == 1 && strcmp(op, "ocr-available") == 0) {
         fputs(document_ocr_available(program_path) ? "OK yes\n" : "OK no\n", reply);
         return 1;
@@ -419,7 +426,7 @@ static int rpc(char *line, FILE *reply) {
     }
     if ((count == 4 && (strcmp(op, "verify") == 0 || strcmp(op, "preview") == 0)) ||
         ((count == 5 || count == 6) && (strcmp(op, "seal") == 0 || strcmp(op, "seal-text") == 0 ||
-                        strcmp(op, "seal-bytes") == 0))) {
+                        strcmp(op, "seal-bytes") == 0 || strcmp(op, "seal-import") == 0))) {
         unsigned long long limit = MAX_OBJECT;
         if (count == 6) {
             if (strlen(fields[5]) == 0 || strlen(fields[5]) > 10 ||

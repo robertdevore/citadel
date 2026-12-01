@@ -7,6 +7,6 @@ trap 'rm -r "$workspace"' EXIT HUP INT TERM
 # pkg-config emits separate compiler arguments.
 # shellcheck disable=SC2046
 cc -std=c11 -D_DARWIN_C_SOURCE -O2 -Wall -Wextra -Werror \
-    $(pkg-config --cflags libsodium) tests/native_crypto.c adapters/crypto.c \
+    $(pkg-config --cflags libsodium) tests/native_crypto.c adapters/crypto.c adapters/intake.c \
     $(pkg-config --libs libsodium) -o "$workspace/native-crypto"
 "$workspace/native-crypto" "$workspace"

@@ -20,7 +20,9 @@ mkdir "$evidence_root/.build"
 # shellcheck disable=SC2046
 cc -fobjc-arc -std=c11 -D_DARWIN_C_SOURCE -O2 -Wall -Wextra -Werror \
     $(pkg-config --cflags libsodium libarchive libcurl) "$evidence_root/host.o" \
-    adapters/crypto.c adapters/office.c adapters/pdf.m adapters/job.c adapters/research.c tests/research_worker_fixture.c \
-    $(pkg-config --libs libsodium libarchive libcurl) -framework Foundation -o "$evidence_root/.build/citadel-host"
+    adapters/crypto.c adapters/intake.c adapters/office.c adapters/document-sandbox.c adapters/pdf.m adapters/pdf-redaction.m \
+    adapters/job.c adapters/research.c tests/research_worker_fixture.c \
+    $(pkg-config --libs libsodium libarchive libcurl) -lz -framework CoreFoundation -framework Foundation \
+    -framework CoreGraphics -framework ImageIO -o "$evidence_root/.build/citadel-host"
 cp -R citadel src "$evidence_root"
 python3 tests/research_snapshot.py "$evidence_root/citadel"

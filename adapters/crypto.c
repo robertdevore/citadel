@@ -1,4 +1,5 @@
 #include "crypto.h"
+#include "intake.h"
 
 #include <fcntl.h>
 #include <sodium.h>
@@ -136,9 +137,11 @@ int seal_object(const char *mode, const char *encoded_key, const char *context,
     unsigned char key[32];
     size_t size = 0;
     int inline_text = strcmp(mode, "seal-text") == 0 || strcmp(mode, "seal-bytes") == 0;
+    int batch_file = strcmp(mode, "seal-import") == 0;
     FILE *source = NULL, *output = NULL;
     int ok = 0, created = 0;
     char *value = NULL;
+    struct stat before = {0};
     unsigned long long total = 0;
     crypto_hash_sha256_state digest;
     crypto_hash_sha256_init(&digest);
@@ -150,9 +153,11 @@ int seal_object(const char *mode, const char *encoded_key, const char *context,
         source = fmemopen(value, size > 0 ? size : 1, "rb");
         if (source != NULL && size == 0) goto done;
     } else if (strlen(value) == size) {
-        source = open_regular(value);
+        source = batch_file ? open_import_file(value) : open_regular(value);
     }
     if (source == NULL) goto done;
+    if (batch_file && (fstat(fileno(source), &before) != 0 || before.st_size < 0 ||
+                      (unsigned long long)before.st_size > limit)) goto done;
     int fd = open(destination, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (fd < 0) goto done;
     created = 1;
@@ -163,6 +168,15 @@ int seal_object(const char *mode, const char *encoded_key, const char *context,
     }
     ok = encrypt_stream(source, output, key, context, &digest, &total, limit) &&
          fflush(output) == 0 && fsync(fd) == 0;
+    if (ok && batch_file) {
+        struct stat after;
+        ok = fstat(fileno(source), &after) == 0 && total == (unsigned long long)before.st_size &&
+            after.st_size == before.st_size &&
+            after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec &&
+            after.st_mtimespec.tv_nsec == before.st_mtimespec.tv_nsec &&
+            after.st_ctimespec.tv_sec == before.st_ctimespec.tv_sec &&
+            after.st_ctimespec.tv_nsec == before.st_ctimespec.tv_nsec;
+    }
     if (fclose(output) != 0) ok = 0;
 done:
     if (source != NULL) fclose(source);
