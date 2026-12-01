@@ -3,7 +3,10 @@
   "candidate": "003d4ad9d025df27038f3309ff1759fdcfa72dcd",
   "host": "Intel macOS 26.6.2 (25G83)",
   "fixture": "tests/workstation.py",
-  "viewport_px": [320, 660],
+  "viewport_px": [
+    320,
+    660
+  ],
   "reduced_motion": true,
   "checks": [
     "Unlock error feedback and visible keyboard focus after unlock",
@@ -39,9 +42,44 @@
     "manifest_files_verified": 8,
     "retry_reason": "The initial invocation omitted CITADEL_BROWSER_TEST=1. The fixture skipped and Eval detected the missing pass marker."
   },
+  "managed_recovery": {
+    "candidate": "c10d2ff26c70dc6b99d61d5f46a6acedd483ed65",
+    "viewport_px": [
+      320,
+      660
+    ],
+    "reduced_motion": true,
+    "chromium_test": "WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
+    "webkit_test": "WorkstationTests.test_webkit_creates_verifies_and_rehearses_managed_backup",
+    "webkit_focus_keys": [
+      "Option+Tab",
+      "Option+Shift+Tab"
+    ],
+    "checks": [
+      "Discarding a backup review leaves the backup directory empty and restores focus",
+      "Confirming a backup focuses its completion heading",
+      "Selecting the resulting slot and verifying the backup focuses the verification heading",
+      "Rehearsal leaves its destination untouched until confirmation",
+      "A confirmed separate restore exposes the verified originals result",
+      "Locking by keyboard clears the protected rehearsal result"
+    ],
+    "direct_run": {
+      "passed": 2,
+      "failed": 0,
+      "elapsed_seconds": 40.775
+    },
+    "chromium_release_stage_eval": {
+      "run_id": "eval-4c34a391-b612-4bec-a90a-368cc1ff1db4",
+      "selected_check": "Chromium creates, verifies, and rehearses an encrypted backup in Recovery",
+      "passed": 1,
+      "failed": 0,
+      "unselected": 36,
+      "manifest_files_verified": 8,
+      "manifest_sha256": "0cc5064253f7aea48ec6463fe70e33917b7de938ebcea4ef60ae8731ec98a5ab"
+    }
+  },
   "remaining_coverage": [
-    "Safari and embedded WKWebView keyboard task flow",
-    "VoiceOver and full accessibility conformance",
-    "Recovery workflow in WebKit"
+    "Safari and embedded WKWebView keyboard task flow, including Recovery",
+    "VoiceOver and full accessibility conformance"
   ]
 }
