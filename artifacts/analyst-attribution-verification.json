@@ -1421,5 +1421,17 @@
         ]
       }
     ]
+  },
+  "final_release_eval": {
+    "run_id": "eval-3f44b058-9af0-4e7d-b9a7-73bda330e927",
+    "suite_version": "1.24.0",
+    "duration_ms": 665838,
+    "passed": 29,
+    "failed": 0,
+    "skipped": 0,
+    "execution_errors": 0,
+    "candidate_commit": "1c45f1b8bda5d6047ddf2eb57fb5b4062d0ca235",
+    "verified_artifacts": 8,
+    "manifest_sha256": "1da1a3b3ceca89ed386d5fdd57ca6e5fb6cde1942fe76383dfeb91f2036e0995"
   }
 }
