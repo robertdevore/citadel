@@ -16,6 +16,7 @@ DATASETS = {
     "evidence-selection": REPO / "evals/fixtures/analyst-evidence-selection.json",
     "event-holdout": REPO / "evals/fixtures/analyst-event-holdout.json",
     "direction-holdout": REPO / "evals/fixtures/analyst-direction-holdout.json",
+    "attribution-holdout": REPO / "evals/fixtures/analyst-attribution-holdout.json",
 }
 MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
 
@@ -77,8 +78,12 @@ def evaluate_retrieval(call, scope, questions, originals, documents, model, prev
             value = definition["title"] if source["field"] == "title" else original["body"]
             start = source["offset"]
             excerpt = source["excerpt"]
+            reference = source.get("source", {})
             invalid_excerpts += (type(start) is not int or start < 0 or not 1 <= len(excerpt) <= 240
-                                 or excerpt != value[start:start + len(excerpt)])
+                                 or excerpt != value[start:start + len(excerpt)]
+                                 or reference.get("record") != source["id"]
+                                 or reference.get("original_sha256") !=
+                                 hashlib.sha256(original["body"].encode()).hexdigest())
         observed_candidates = {aliases.get(identifier, "unknown") for identifier in candidates}
         expected = set(question["relevant"])
         row = {
@@ -288,7 +293,7 @@ def main():
         harness.setUp()
         scope = harness.call("compartment-create", name="Synthetic evaluation sources", classification=0)["id"]
         originals = load_documents(harness.call, data["documents"], scope, harness.other)
-        preview = args.dataset in ("excerpt-window", "evidence-selection", "event-holdout", "direction-holdout")
+        preview = args.dataset not in ("north-pier", "holdout")
         if args.model or preview:
             harness.call("compartment-policy", compartment=scope, model_enabled=True)
         questions = evaluate_retrieval(

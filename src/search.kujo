@@ -473,18 +473,23 @@ export func analyst_directional_excerpt(record, found, question, direction) {
 
 export func analyst_excerpt(record, found, question) {
     let text := record["body"]
-    if len(text) <= ANALYST_EXCERPT_WIDTH { return found }
+    let short_body := len(text) <= ANALYST_EXCERPT_WIDTH
+    if short_body && found["field"] == "body" && found["offset"] == 0 { return found }
     mut terms := {}
     for token in words(question) {
         if !contains(QUESTION_STOP_WORDS, token) { terms[token] = true }
     }
     if len(keys(terms)) < 2 { return found }
+    mut windows := [text]
+    if !short_body {
+        # Adjacent half-windows overlap so evidence can appear near a window boundary.
+        windows = regex_find_all(text, "(?s).{1,120}")
+    }
     mut best_score := max(1, question_matches(found["excerpt"], terms))
     mut best := null
     mut position := 0
     mut previous := ""
-    # Adjacent half-windows overlap so evidence can appear near a window boundary.
-    for next in regex_find_all(text, "(?s).{1,120}") {
+    for next in windows {
         let start := position - len(previous)
         let window := previous + next
         let score := question_matches(window, terms)
