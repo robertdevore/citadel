@@ -199,6 +199,7 @@ class WorkstationTests(unittest.TestCase):
             def focused_heading(name):
                 expect(page.get_by_role("heading", name=name, exact=True)).to_be_focused()
 
+            expect(page.locator("#access")).not_to_have_attribute("inert", "")
             page.locator("#vault").select_option(vault)
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
