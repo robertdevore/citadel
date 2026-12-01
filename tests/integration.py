@@ -2932,6 +2932,17 @@ class CitadelTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("CITADEL_OCR_TEST") == "1", "set CITADEL_OCR_TEST=1 with the optional worker installed")
     def test_optional_ocr_keeps_native_text_and_cites_scanned_pages(self):
         scan = (REPO / "fixtures/ocr/calibration.png").read_bytes()
+        worker = REPO / ".build/citadel-ocr-worker"
+        frameworks = worker.resolve().parent / "Frameworks"
+        traced = subprocess.run([worker, "ocr-png"], input=scan, capture_output=True, timeout=15,
+                                env={**os.environ, "DYLD_PRINT_LIBRARIES": "1"})
+        self.assertEqual(traced.returncode, 0, traced.stderr.decode(errors="replace"))
+        dylibs = [line.partition("> ")[2] for line in traced.stderr.decode().splitlines() if line.startswith("dyld[")]
+        native_libraries = [Path(path).resolve() for path in dylibs
+                            if path.startswith("/") and path.endswith(".dylib")
+                            and not path.startswith(("/usr/lib/", "/System/Library/"))]
+        self.assertTrue(any(library.name.startswith("libtesseract.") for library in native_libraries))
+        self.assertTrue(all(library.parent == frameworks for library in native_libraries), native_libraries)
         path = self.location / "scanned.pdf"
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
