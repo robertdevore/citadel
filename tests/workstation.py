@@ -128,7 +128,11 @@ class WorkstationTests(unittest.TestCase):
 
             def do_POST(self):
                 captured.append((self.path, self.rfile.read(int(self.headers["Content-Length"]))))
-                response = b'{"done":true,"message":{"content":"{\\"choices\\":[1]}"}}'
+                response = json.dumps({"done": True, "message": {"content": '{"choices":[1]}'},
+                    "prompt_eval_count": 153, "prompt_eval_cached_count": 12, "eval_count": 8,
+                    "total_duration": 327350023, "load_duration": 1000000,
+                    "prompt_eval_duration": 7000000, "eval_duration": 4000000,
+                    "debug": "provider-only diagnostic fixture"}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(response)))
@@ -192,6 +196,11 @@ class WorkstationTests(unittest.TestCase):
         approved = cli(["analyst", "run-reviewed", "--stdin"], {**handoff, "confirmed": True})
         self.assertTrue(approved["ok"], approved)
         self.assertEqual(approved["result"]["sources"], reviewed["sources"])
+        measured = approved["result"]["performance"]
+        self.assertTrue(measured["provider_contacted"])
+        self.assertGreaterEqual(measured["elapsed_ms"], 0)
+        self.assertEqual(measured["usage"], {"input_tokens": 153, "cached_input_tokens": 12, "output_tokens": 8,
+            "provider_total_ns": 327350023, "model_load_ns": 1000000, "prompt_eval_ns": 7000000, "token_eval_ns": 4000000})
         draft = call("inspect", compartment=scope, id=approved["result"]["report_draft"])
         self.assertEqual(draft["title"], reviewed["report_draft_title"])
         self.assertEqual(draft["details"]["approved_payload_sha256"], reviewed["sha256"])
@@ -200,6 +209,7 @@ class WorkstationTests(unittest.TestCase):
         evidence = conversation["turns"][1]["model_receipt"]
         self.assertEqual(evidence["approved_payload_sha256"], reviewed["sha256"])
         self.assertEqual(evidence["citations"][0]["id"], public["id"])
+        self.assertEqual(evidence["performance"], measured)
         self.assertEqual(captured, [("/api/chat", reviewed["payload"].encode())])
         self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {**handoff, "confirmed": True})["ok"])
         new_head = approved["result"]["conversation"]
@@ -215,6 +225,14 @@ class WorkstationTests(unittest.TestCase):
         state = call("conversation-read", compartment=scope, id=abstained["conversation"])
         self.assertEqual(state["context_after"], reset["id"])
         self.assertEqual(state["turns"][-1]["model_receipt"]["status"], "insufficient-evidence")
+        empty_performance = state["turns"][-1]["model_receipt"]["performance"]
+        self.assertFalse(empty_performance["provider_contacted"])
+        self.assertEqual(empty_performance["usage"], {})
+        performance = call("analyst-performance", compartment=scope)["runs"]
+        self.assertEqual(performance, [empty_performance, measured])
+        self.assertEqual(call("analyst-performance", compartment=other)["runs"], [])
+        self.assertNotIn("provider-only", json.dumps(performance))
+        self.assertNotIn(question["query"], json.dumps(performance))
         discarded = call("analyst-review", **question)
         self.assertTrue(call("analyst-discard-review", compartment=scope, id=discarded["id"])["discarded"])
         self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {"id": discarded["id"],

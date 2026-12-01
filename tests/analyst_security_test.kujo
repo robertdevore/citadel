@@ -38,4 +38,15 @@ assert(rejected(func() { provider_selection(response("```{\"choices\":[1]}```", 
 let invented := merge(approved[0], {"excerpt": "Unverified model-authored instruction"})
 assert(rejected(func() { verified_worker_selection(merge(selected, {"sources": [invented]}), approved) }))
 assert(rejected(func() { verified_worker_selection(merge(selected, {"sources": []}), approved) }))
+
+let provider := {"done": true, "message": {"content": "{\"choices\":[1]}"},
+    "prompt_eval_count": 32, "prompt_eval_cached_count": 99, "eval_count": 0,
+    "total_duration": 735000001, "load_duration": -2, "eval_duration": "123",
+    "prompt_eval_duration": 1.25, "debug": "untrusted provider diagnostic"}
+let measured := provider_selection(to_json(provider), approved)
+assert(measured["usage"] == {"input_tokens": 32, "output_tokens": 0, "provider_total_ns": 735000001})
+assert(verified_worker_selection(measured, approved) == measured)
+assert(rejected(func() { verified_worker_selection(merge(measured, {"usage": {"private": "untrusted"}}), approved) }))
+assert(rejected(func() { verified_worker_selection(merge(measured, {"usage": {"input_tokens": -1}}), approved) }))
+assert(has_key(selected, "usage") == 0)
 print("analyst evidence and adversarial response checks passed")
