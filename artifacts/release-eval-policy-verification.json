@@ -1,0 +1,131 @@
+{
+  "schema": "citadel-release-eval-policy-verification/v1",
+  "date": "2026-12-01",
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "runtime": "kujo 1.10.0",
+  "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+  "candidate": "05fb77b842739ce4dd427374199be2c16f9c6e4a",
+  "reporting_suite_candidate": "e0353843cc8aabe01b99f518ca3caf4d63e5d165",
+  "suite_policy_admission": [
+    {
+      "suite": "evals/desktop.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/image-previews.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/intake.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/intelligence.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/mail.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/media.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/ocr.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/offline-install.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/redaction.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/reporting.json",
+      "command_policy_before": true,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/source-citations.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/structured.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/web-pages.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/xml-yaml.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    },
+    {
+      "suite": "evals/zip-intake.json",
+      "command_policy_before": false,
+      "command_policy_after": true,
+      "path_policy": true,
+      "policy_admitted": true
+    }
+  ],
+  "policy_admission_executed_cases": 0,
+  "reporting_release_run": {
+    "run_id": "eval-fc09f193-7506-4277-a96c-d8d827789b14",
+    "passed": 2,
+    "skipped": 0,
+    "execution_percent": 100,
+    "verified_artifacts": 8,
+    "manifest_sha256": "8b14da85f1a79e5f22ef2e6585fc173b3f0e81f866c820757cdfc29e700bf6d4"
+  },
+  "disabled_browser_control": {
+    "run_id": "eval-7979cc4a-fc57-4aa3-a504-3232eb2b4977",
+    "browser_case": "failed as expected",
+    "verified_artifacts": 8,
+    "manifest_sha256": "3fd0255d326f39d607a001db4eca99111d7ad0747010aee173a08144295b8a6e"
+  }
+}
