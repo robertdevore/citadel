@@ -186,5 +186,57 @@
       "listener_port_closed": true,
       "webview_loaded": true
     }
+  },
+  "offline_media_and_redaction_reruns": {
+    "date": "2026-12-01",
+    "candidate": "c5ac30908b9c453e4b97c76283f94d1c21b3ab67",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "source_release_suites": [
+      {
+        "suite": "evals/offline-install.json",
+        "run_id": "eval-d4fdcaa1-fe2e-4c62-9e3f-5dd6afde4c48",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "verified_artifacts": 8,
+        "manifest_sha256": "cfeac10b12c403e3542127f1224d1659616e6c890ba7c047aac846c25d36408e"
+      },
+      {
+        "suite": "evals/media.json",
+        "run_id": "eval-8e72d510-9883-447a-8e8c-e7bc907036bc",
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "verified_artifacts": 8,
+        "manifest_sha256": "3d8f02dfe0e787309c4d60f6119a8d1645a70f1bffea69adf1c4f4669a3f6963"
+      },
+      {
+        "suite": "evals/redaction.json",
+        "run_id": "eval-4c7f842c-a2a5-49ef-99b5-9b7422880772",
+        "passed": 7,
+        "failed": 0,
+        "skipped": 0,
+        "verified_artifacts": 8,
+        "manifest_sha256": "cebd00c7800f74481e1b9cd3674064c8fef18e6137e726ddac36e61e7d5c25de"
+      }
+    ],
+    "offline_install": {
+      "previous_commit": "7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
+      "archive_sha256": "bad1ebe6cbbb90fbc60b9a53efe399f7670c395cf71e78379c54c5c56e3685b1",
+      "archive_identical_on_repeat": true,
+      "source_archives_matched_git_tree": true,
+      "source_builds_without_process_network": true,
+      "packaged_supplied_native_prefix_denied": true,
+      "packaged_notice_source_denied": true,
+      "packaged_notice_components_verified": 8,
+      "packaged_cli_uses_bundled_runtime": true,
+      "offline_package_files_verified": 90,
+      "offline_package_manifest_sha256": "2939abf5daec56a02ef6587ba558d703d5c72cffd268890eab0065e5aa1645c8",
+      "restored_originals_verified": 1,
+      "restored_ledger_search_and_offline_verified": true,
+      "existing_restore_destination_rejected": true,
+      "tampered_bundle_file_rejected": true,
+      "prior_vault_preserved": true
+    }
   }
 }

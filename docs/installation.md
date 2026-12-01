@@ -60,9 +60,11 @@ python3 tests/offline_install.py --candidate HEAD --previous 7f48604ba2a38dc8ee2
 
 The previous build uses the host's installed development libraries. Pass `--previous-native-prefix` when rehearsing an upgrade from a previous installation built with a separate staged prefix.
 
+For the release-stage Eval, set `CITADEL_OFFLINE_NATIVE_PREFIX` to the staged candidate prefix before running `evals/offline-install.json`. Set `CITADEL_OFFLINE_PREVIOUS_NATIVE_PREFIX` to use a separate prior-build prefix and `CITADEL_OFFLINE_NOTICES` to embed a matching notice manifest. The equivalent command-line options take precedence when invoking the fixture directly.
+
 The fixture compares repeated archives, verifies their tracked file lists, builds both commits with process networking denied, and installs a copy of the candidate bundle under a fresh synthetic home. It tests the installed CLI with Homebrew roots, the source checkouts, and the staging runtime denied. It verifies a prior-version backup restore through the bundled runtime, confirms the original digest and search result, checks the activity ledger, and tests refusal to overwrite the restored vault. [Offline installation receipt](../artifacts/offline-install-verification.json), [Release-stage Eval](../evals/offline-install.json)
 
-The rehearsal uses the Intel development machine and exercises the headless path. A physically disconnected clean host, Apple Silicon, signing, and notarization remain open. The macOS sandbox profile is a fixture control for process access.
+The rehearsal uses the Intel development machine and exercises the headless path. The release-stage rerun verified the candidate's eight notice components and restored the prior vault while denying access to the supplied native prefix and the notice staging directory. A physically disconnected clean host, Apple Silicon, signing, and notarization remain open. The macOS sandbox profile is a fixture control for process access. [Release-stage rerun](../artifacts/release-eval-policy-verification.json)
 
 ## Upgrade and removal
 
