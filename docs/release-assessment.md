@@ -260,6 +260,8 @@ The axe-core scan uses desktop and 320-pixel viewports on six synthetic states, 
 
 ## Deterministic evaluation gate
 
+On December 1, 2026, the archived Intel candidate at `2320d63` built without process networking and passed all 37 deterministic checks in one release-stage run. The run used the checksum-verified Caddy TLS gateway. A separate offline installation rehearsal consumed the same archived source, verified the noticed bundle, and restored an original and its ledger through the installed CLI. [Intel candidate verification](../artifacts/intel-development-candidate-verification.json)
+
 The Intel offline installation gate builds an archived candidate and an archived prior commit under process network denial. It installs the candidate bundle under a fresh synthetic home and restores a prior encrypted vault using the bundled runtime. The fixture also denies the installed process access to the source trees and Homebrew roots, rejects a changed bundle file, and verifies refusal to replace the restored vault. This is a same-host headless rehearsal. [Offline installation verification](../artifacts/offline-install-verification.json)
 
 Build Citadel and install Python Playwright and Chrome before running the release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.

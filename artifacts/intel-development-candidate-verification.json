@@ -1,0 +1,67 @@
+{
+  "schema": "citadel-intel-development-candidate-verification/v1",
+  "date": "2026-12-01",
+  "candidate_commit": "2320d63bd495df7e46e690fdd0af6d452d02cbae",
+  "platform": "Intel macOS 26.6.2 (25G83)",
+  "kujo": "1.10.0",
+  "eval_tool": "2.0.0",
+  "eval_policy_stage": "release",
+  "recorded_runtime_dependency_inventory_sha256": "98db8e78bc767aa6687bb83f47d1726e77dffad1bce08703101d237d439b884b",
+  "gateway": {
+    "version": "2.11.9",
+    "archive_sha256": "22af256a2cc45606f6bfa8786cd89130529331319665926f4e972234a658fb30"
+  },
+  "initial_eval": {
+    "run_id": "eval-b8ec9713-47de-46d7-bfee-2e3497760a9b",
+    "suite_version": "1.27.0",
+    "definition_sha256": "fe086590e0a22a990ca7010be1034ceb9581b75d0c5e87bfe60bce39607be89c",
+    "duration_ms": 798804,
+    "total": 37,
+    "passed": 37,
+    "failed": 0,
+    "skipped": 0,
+    "execution_errors": 0,
+    "manifest_sha256": "699f1990f461226cf77eb52712e7367697fa4bf20701521f1c5b7b2f8ec1517e",
+    "verified_artifacts": 8,
+    "other_outcomes": []
+  },
+  "rechecks": [],
+  "distinct_cases_passed": 37,
+  "outstanding_cases": [],
+  "offline_installation": {
+    "schema": "citadel-offline-installer-verification/v1",
+    "candidate_commit": "2320d63bd495df7e46e690fdd0af6d452d02cbae",
+    "previous_commit": "7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
+    "system": "x86_64",
+    "macos_version": "26.6.2",
+    "macos_build": "25G83",
+    "runtime": "kujo 1.10.0",
+    "archive_sha256": "05165c0d3aceeffc976f27e28562709f4aebf19fdaa4314975c96400bbc4463c",
+    "archive_identical_on_repeat": true,
+    "source_archives_matched_git_tree": true,
+    "source_builds_without_process_network": true,
+    "offline_package_manifest_sha256": "079c7ac59aae4c3ce85ab74db812475ce27f5d9ef67f892be0281a5b9a12d2c8",
+    "offline_package_files_verified": 90,
+    "tampered_bundle_file_rejected": true,
+    "offline_network_probe": "A reachable IPv4 loopback socket was denied to both sandboxed environments.",
+    "packaged_path": "Clean Install User/Applications/Citadel.app",
+    "packaged_cli_uses_bundled_runtime": true,
+    "packaged_developer_dependency_roots_denied": [
+      "/usr/local",
+      "/opt/homebrew"
+    ],
+    "packaged_supplied_native_prefix_denied": true,
+    "packaged_notice_source_denied": true,
+    "packaged_notice_components_verified": 8,
+    "restored_originals_verified": 1,
+    "existing_restore_destination_rejected": true,
+    "restored_ledger_search_and_offline_verified": true,
+    "prior_vault_preserved": true,
+    "limits": [
+      "Same Intel macOS host with preinstalled staging dependencies.",
+      "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."
+    ]
+  },
+  "production_gates": "docs/release-gates.md",
+  "runtime_advisory_audit": "artifacts/kujo-runtime-dependency-verification.json"
+}

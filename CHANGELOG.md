@@ -55,7 +55,7 @@
 
 - Compartment and vault storage-key rotation with streaming re-encryption, format v2 migration and retryable retirement.
 
-The current build is for synthetic-data development on Intel macOS. Both tested Analyst tags remain below the live relevance and abstention gate. Independent review, signing, notarization, clean-host installation, and other platform checks remain open. [Compatibility](docs/compatibility.md), [intelligence evaluation](docs/intelligence-evaluation.md), [release gates](docs/release-gates.md)
+The current Intel macOS development candidate passed all 37 deterministic release checks in one run and restored a previous vault through the packaged CLI offline. Both tested Analyst tags remain below the live relevance and abstention gate. A verified patched Kujo runtime, independent review, signing, notarization, clean-host installation, and other platform checks remain open. [Candidate verification](artifacts/intel-development-candidate-verification.json), [intelligence evaluation](docs/intelligence-evaluation.md), [release gates](docs/release-gates.md)
 
 ## 0.1.0-dev
 
