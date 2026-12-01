@@ -440,5 +440,18 @@
     "Literal English direction words only. The filter preserves neutral and inseparable mixed evidence.",
     "Granite was used to identify the defect. Its before and after model results are independent runs, and overall scores include other questions.",
     "The Raven holdout is synthetic. Relevance on open-ended questions, general event roles and other languages remains unverified."
-  ]
+  ],
+  "relay_deadline_recheck": {
+    "suite_version": "1.23.1",
+    "run_id": "eval-e03a63fb-193e-4cf6-9717-841044fa40c4",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 27,
+    "execution_errors": 0,
+    "duration_ms": 76556,
+    "previous_timeout_seconds": 110,
+    "timeout_seconds": 160,
+    "verified_artifacts": 8,
+    "manifest_sha256": "d080380faf0a753c014b5af6f57fb028ca0698058c4444314e9e5fb72d8d1712"
+  }
 }
