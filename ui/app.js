@@ -141,6 +141,7 @@ async function run(work) {
 }
 
 function lock() {
+  releaseDocumentAudio();
   generation++;
   sessionRequests.abort();
   sessionRequests = new AbortController();
@@ -425,6 +426,7 @@ async function inspect(id, initial, source) {
       article.append(evidence);
     }
   }
+  releaseDocumentAudio();
   byId("results").querySelector(".record-view")?.remove();
   byId("results").prepend(article);
   if (initial) heading.focus();
@@ -872,6 +874,7 @@ async function administration(target, data, marker) {
 
 async function render(query, offset = 0, mode = byId("search-mode").value) {
   if (!session) return;
+  releaseDocumentAudio();
   const marker = ++generation;
   const current = byId("compartment");
   const compartment = current.value;

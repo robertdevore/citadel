@@ -1,5 +1,17 @@
 "use strict";
 
+let activeDocumentAudio;
+
+function releaseDocumentAudio() {
+  if (!activeDocumentAudio) return;
+  const {player, url} = activeDocumentAudio;
+  player.pause();
+  player.removeAttribute("src");
+  player.load();
+  URL.revokeObjectURL(url);
+  activeDocumentAudio = undefined;
+}
+
 const documentFields = item => {
   const metadata = item.examination.metadata;
   const fields = [["Title", item.title], ["Record ID", item.id], ["Classification", classifications[item.classification]],
@@ -23,6 +35,7 @@ function documentTabs(tabs, initial = 0) {
   const content = element("div", undefined, "examination-panel");
   const buttons = tabs.map(([title], index) => action(title, () => select(index)));
   function select(index) {
+    releaseDocumentAudio();
     buttons.forEach((button, position) => button.setAttribute("aria-pressed", String(index === position)));
     content.replaceChildren(tabs[index][1]());
   }
@@ -99,6 +112,56 @@ function pdfPreview(compartment, id, marker) {
   return panel;
 }
 
+function audioPreview(compartment, id, marker) {
+  const panel = element("div");
+  const output = element("div");
+  const status = element("p");
+  status.setAttribute("role", "status");
+  const show = action("Load audio preview", () => load(0));
+  const previous = action("Previous excerpt", () => load(Math.max(0, excerpt.start_frame - excerpt.window_frames)));
+  const next = action("Next excerpt", () => load(excerpt.end_frame));
+  const controls = element("div", undefined, "actions");
+  controls.hidden = true;
+  controls.append(previous, next);
+  panel.append(show, status, controls, output);
+  let excerpt;
+
+  function load(start) {
+    return run(async () => {
+      releaseDocumentAudio();
+      output.replaceChildren();
+      status.textContent = "Loading verified audio.";
+      try {
+        const response = await api("document-preview", {compartment, id, start_frame: start});
+        if (marker !== generation || !panel.isConnected) return;
+        excerpt = response;
+        const bytes = Uint8Array.from(atob(excerpt.encoded), character => character.charCodeAt(0));
+        delete excerpt.encoded;
+        const url = URL.createObjectURL(new Blob([bytes], {type: "audio/wav"}));
+        const player = element("audio");
+        player.controls = true;
+        player.preload = "metadata";
+        player.setAttribute("aria-label", "Verified audio excerpt");
+        player.controlsList?.add("nodownload", "noremoteplayback");
+        player.disableRemotePlayback = true;
+        activeDocumentAudio = {player, url};
+        player.src = url;
+        output.append(player);
+        show.hidden = true;
+        controls.hidden = false;
+        previous.disabled = excerpt.start_frame === 0;
+        next.disabled = excerpt.end_frame === excerpt.total_frames;
+        const seconds = frames => (frames / excerpt.sample_rate).toFixed(2);
+        status.textContent = `${seconds(excerpt.start_frame)}–${seconds(excerpt.end_frame)} s of ${seconds(excerpt.total_frames)} s`;
+      } catch (failure) {
+        if (failure.status === 403 || failure.name === "AbortError") throw failure;
+        if (marker === generation && panel.isConnected) status.textContent = "The audio excerpt is unavailable.";
+      }
+    });
+  }
+  return panel;
+}
+
 function documentTextRegion(text) {
   const pre = element("pre", text || "No extracted text available.", "document-text");
   pre.tabIndex = 0;
@@ -151,6 +214,7 @@ function documentPreview(item, compartment, marker, source) {
     panel.append(action("Show image preview", () => run(() => drawDocumentRaster(image, compartment, item.id, marker))), image);
   }
   if (item.examination.pdf_preview) panel.append(pdfPreview(compartment, item.id, marker));
+  if (item.examination.audio_preview) panel.append(audioPreview(compartment, item.id, marker));
   return panel;
 }
 
