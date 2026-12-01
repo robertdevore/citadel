@@ -17,7 +17,7 @@ class RelayTransferTests(unittest.TestCase):
     def call(self, *args, **kwargs):
         return integration.CitadelTests.call(self, *args, executable=LAUNCHER, **kwargs)
 
-    def named_reconciliation(self, action, **fields):
+    def named_relay(self, action, **fields):
         request = {"vault": self.vault, "passphrase": integration.PASSWORD, **fields}
         result = subprocess.run([LAUNCHER, "--json", "relay", action, "--stdin"],
                                 input=json.dumps(request), capture_output=True, text=True, timeout=15,
@@ -157,14 +157,14 @@ class RelayTransferTests(unittest.TestCase):
                     "body": "Preserve the earlier measurement and its original reference.", "classification": 0}
         peer("relay-review-reconcile", **{**proposal, "parents": remote_branches}, success=False)
         authority("relay-review-reconcile", **{**proposal, "parents": [note["id"], sibling["id"]]}, success=False)
-        review = self.named_reconciliation("review-reconcile", **proposal)
+        review = self.named_relay("review-reconcile", **proposal)
         self.assertEqual(review["proposal"]["classification"], 1)
         self.assertEqual(review["proposal"]["parents"], local_branches)
         self.assertEqual(set(review["proposal"]["refs"]), {*local_branches, note["id"], doc["id"]})
         fields = {**proposal, **review_fields(review), "confirmed": True}
         authority("relay-reconcile", **{**fields, "body": "Different text"}, success=False)
         authority("relay-reconcile", **{**fields, "confirmed": False}, success=False)
-        merged = self.named_reconciliation("reconcile", **fields)
+        merged = self.named_relay("reconcile", **fields)
         authority("relay-reconcile", **fields, success=False)
         resolved = authority("inspect", compartment=scope, id=merged["id"], include_model=True)
         self.assertEqual(resolved["model"]["revision"]["parent_version_ids"], local_branches)
@@ -183,6 +183,76 @@ class RelayTransferTests(unittest.TestCase):
         self.assertEqual(imported_record["details"]["relay"]["merge_origin"], local_branches[1])
         acknowledge(imported)
         print("Reviewed reconciliation preserved both scoped revision parents across Relay", flush=True)
+
+        protected = {**addressed, "ids": [doc["id"]]}
+        blocked_source = self.named_relay("review-delete", **protected)
+        self.assertEqual(blocked_source["blocked_ids"], [doc["id"]])
+        authority("relay-send-delete", **protected, **review_fields(blocked_source), confirmed=True, success=False)
+
+        disposable = authority("import-text", compartment=scope, classification=0, title="Disposable record",
+                               source="Tombstone search marker caravanfalcon.")
+        disputed = authority("record-add", compartment=scope, kind="note", title="Disputed record",
+                            body="Retain any concurrent local evidence.")
+        deletion = {**addressed, "ids": [disposable["id"]]}
+        authority("relay-review-delete", **deletion, success=False)
+        sent = send([{"id": disposable["id"], "include_original": True}, {"id": disputed["id"]}])
+        _, copied_for_deletion = receive(sent["envelope"])
+        authority("relay-review-delete", **deletion, success=False)
+        acknowledge(copied_for_deletion)
+        copies = {entry["title"]: entry["id"] for entry in copied_for_deletion["records"]}
+        peer("index-rebuild", compartment=target, confirmed=True)
+        deleted_doc = copies["Disposable record"]
+        peer("inspect", compartment=target, id=deleted_doc)
+        self.assertEqual([hit["id"] for hit in peer("search", compartment=target, query="caravanfalcon")["hits"]],
+                         [deleted_doc])
+        preview = self.named_relay("review-delete", **deletion)
+        self.assertEqual(preview["ids"], [disposable["id"]])
+        self.assertEqual(preview["blocked_ids"], [])
+        self.call("relay-send-delete", **{**deletion, "ids": [disputed["id"]]},
+                  **review_fields(preview), confirmed=True, success=False)
+        tombstone = self.named_relay("send-delete", **deletion, **review_fields(preview), confirmed=True)
+        authority("inspect", compartment=scope, id=disposable["id"], success=False)
+        self.assertNotIn(disposable["id"], json.dumps(tombstone))
+        self.assertEqual(authority("relay-outbox", **addressed, confirmed=True), tombstone)
+        issued = {"remote_scope": scope, "envelope": tombstone["envelope"]}
+        peer("relay-review-receive", **{**issued, "remote_scope": local_other}, success=False)
+        receipt_preview = peer("relay-review-receive", **issued)
+        self.assertEqual(receipt_preview["ids"], [deleted_doc])
+        before_delete = peer("activity-verify")["entries"]
+        receipt = peer("relay-receive", **issued, **review_fields(receipt_preview), confirmed=True)
+        self.assertEqual(receipt["deleted"], [deleted_doc])
+        self.assertEqual(peer("relay-receive", **issued, confirmed=True), receipt)
+        self.assertEqual(peer("activity-verify")["entries"], before_delete + 1)
+        peer("inspect", compartment=target, id=deleted_doc, success=False)
+        self.assertEqual(peer("search", compartment=target, query="caravanfalcon")["hits"], [])
+        acknowledge(receipt)
+        absent = self.named_relay("review-delete", **deletion)
+        self.assertEqual(absent["ids"], [])
+        retry = self.named_relay("send-delete", **deletion, **review_fields(absent), confirmed=True)
+        _, already_absent = receive(retry["envelope"])
+        self.assertEqual(already_absent["already_absent"], [deleted_doc])
+        self.assertEqual(already_absent["deleted"], [])
+        acknowledge(already_absent)
+        before_conflict = {**addressed, "ids": [disputed["id"]]}
+        preview = self.named_relay("review-delete", **before_conflict)
+        pending = self.named_relay("send-delete", **before_conflict, **review_fields(preview), confirmed=True)
+        disputed_id = copies["Disputed record"]
+        issued = {"remote_scope": scope, "envelope": pending["envelope"]}
+        before_edit = peer("relay-review-receive", **issued)
+        local_edit = peer("record-revise", compartment=target, id=disputed_id, body="New local finding")
+        peer("relay-receive", **issued, **review_fields(before_edit), confirmed=True, success=False)
+        blocked = peer("relay-review-receive", **issued)
+        self.assertEqual(blocked["blocked_ids"], [disputed_id])
+        peer("relay-receive", **issued, **review_fields(blocked), confirmed=True, success=False)
+        retain = {"deletion_resolution": "retain"}
+        peer("relay-receive", **issued, **review_fields(blocked), **retain, confirmed=True, success=False)
+        retain_preview = peer("relay-review-receive", **issued, **retain)
+        kept = peer("relay-receive", **issued, **review_fields(retain_preview), **retain, confirmed=True)
+        self.assertEqual(kept["retained"], [disputed_id])
+        self.assertEqual(kept["conflicting_ids"], [disputed_id])
+        self.assertEqual(peer("inspect", compartment=target, id=local_edit["id"])["body"], "New local finding")
+        acknowledge(kept)
+        print("Reviewed Relay tombstones deleted matched versions and retained concurrent edits", flush=True)
 
         authority("compartment-policy", compartment=scope, classification=1)
         conflict = send([selection[0]])

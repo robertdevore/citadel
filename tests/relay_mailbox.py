@@ -297,6 +297,23 @@ class RelayMailboxTests(unittest.TestCase):
         self.assertTrue(perform(peer, recipient, "remove", {"id": identifier})["removed"])
         self.assertFalse(perform(peer, recipient, "remove", {"id": identifier})["removed"])
         self.assertTrue(perform(authority, sender, "remove", {"id": ack["id"]})["removed"])
+        deletion = {"remote_scope": self.scope, "recipient": recipient, "ids": [note["id"]]}
+        decision = authority("relay-review-delete", **deletion)
+        tombstone = authority("relay-send-delete", **deletion, **approval(decision), confirmed=True)
+        delivery = perform(authority, sender, "put", {"envelope": tombstone["envelope"]})
+        for path in root.glob("*.mail.json"):
+            self.assertNotIn(note["id"].encode(), path.read_bytes())
+        fetched = perform(peer, recipient, "get", {"id": delivery["id"]})
+        incoming = {"remote_scope": self.scope, "envelope": fetched["envelope"]}
+        decision = peer("relay-review-receive", **incoming)
+        removed = peer("relay-receive", **incoming, **approval(decision), confirmed=True)
+        self.assertEqual(removed["deleted"], [receipt["records"][0]["id"]])
+        ack = perform(peer, recipient, "put", {"envelope": removed["acknowledgement"]})
+        returned = perform(authority, sender, "get", {"id": ack["id"]})
+        self.assertTrue(authority("relay-ack", remote_scope=self.scope, recipient=recipient,
+                                  envelope=returned["envelope"], confirmed=True)["acknowledged"])
+        self.assertTrue(perform(peer, recipient, "remove", {"id": delivery["id"]})["removed"])
+        self.assertTrue(perform(authority, sender, "remove", {"id": ack["id"]})["removed"])
         local_client = [sys.executable, launcher.parent / "scripts/relay-mailbox-client.py", str(port)]
         request = json.dumps({"vault": remote_vault, "passphrase": integration.PASSWORD,
                               "remote_scope": self.scope, "trusted_audience": audience,
@@ -315,6 +332,8 @@ class RelayMailboxTests(unittest.TestCase):
         self.assertEqual(updated["audience"], audience)
         post(stale, expected=400)
         post({"operation": "challenge", "actor": recipient}, expected=400)
+        later = authority("record-add", kind="note", title="Another portable note", body=marker)
+        options["selection"] = [{"id": later["id"]}]
         renewed = authority("relay-review-send", **options)
         queued = authority("relay-send", **options, batch_id=renewed["batch_id"], **approval(renewed), confirmed=True)
         post(sign(authority, sender, "put", {"envelope": queued["envelope"]}), expected=400)
