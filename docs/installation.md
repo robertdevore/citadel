@@ -79,7 +79,7 @@ Build the regular host first. With Tesseract 5.5 or later, Leptonica, and a trus
 ./scripts/build-ocr /absolute/path/to/eng.traineddata
 ```
 
-Build the worker with the same staged libsodium prefix as the regular host. To include it in a local development app, use `python3 scripts/package-macos.py --with-ocr --output .build/Citadel-OCR.app`. The packager checks the interfaces before reusing the host's reviewed libarchive and liblzma for OCR dependencies. It records the SHA-256 of the model bytes embedded in the packaged worker. A standard package omits the OCR worker. To verify the OCR variant, use `python3 tests/desktop_package.py .build/Citadel-OCR.app --expect-ocr`.
+Build the worker with the same staged libsodium prefix as the regular host. The builder stages a private dependency directory and checks its library versions before switching the checkout to the new worker. It retains previous directories so already launched workers can finish. Rebuild after updating native dependencies. To include the worker in a local development app, use `python3 scripts/package-macos.py --with-ocr --output .build/Citadel-OCR.app`. The checkout builder and the packager both check the interfaces before reusing the host's libarchive and liblzma for OCR dependencies. The package records the SHA-256 of the model bytes embedded in its worker. A standard package omits the OCR worker. To verify the OCR variant, use `python3 tests/desktop_package.py .build/Citadel-OCR.app --expect-ocr`.
 
 ## Intel macOS desktop development bundle
 
