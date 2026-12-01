@@ -107,6 +107,8 @@ Both baseline runs returned identical sets at each fixed order. Across Larch and
 
 The local trial gave `qwen3.5:4b` the approved 3B model's exact synthetic messages, candidate order, generation options, and response schema. It requested the 4B model with `think: false`. Both profiles used the cloud-disabled loopback Ollama service. [Ollama thinking controls](https://docs.ollama.com/capabilities/thinking)
 
+The trial output separates exact matches for answerable questions, model abstention, and cases that ended at retrieval. It also reports source precision, recall, and provider errors. A provider error receives no credit for abstention.
+
 ```sh
 python3 tests/analyst_selection_trial.py --datasets attribution-holdout direction-holdout \
   --models qwen2.5-coder:3b-instruct-q4_K_M --variants baseline --include-local-4b

@@ -3,10 +3,11 @@ import argparse
 import http.client
 import json
 import time
+from collections import Counter
 from contextlib import closing
 
 from integration import CitadelTests
-from intelligence_quality import DATASETS, MODELS, load_documents
+from intelligence_quality import DATASETS, MODELS, load_documents, rates, score
 
 LOCAL_COMPARISON_MODEL = "qwen3.5:4b"
 
@@ -171,6 +172,30 @@ def reversed_payload(payload):
     return dict(payload, messages=[messages[0], user_message])
 
 
+def selection_metrics(rows):
+    cases = {
+        "answerable": {"exact": 0, "total": 0},
+        "model_abstention": {"exact": 0, "total": 0},
+        "retrieval_abstention": {"exact": 0, "total": 0},
+    }
+    sources = Counter(true_positive=0, false_positive=0, false_negative=0)
+    for row in rows:
+        if row["expected"]:
+            group = cases["answerable"]
+        elif row["candidates"]:
+            group = cases["model_abstention"]
+        else:
+            group = cases["retrieval_abstention"]
+        group["exact"] += row["correct"]
+        group["total"] += 1
+        sources.update(score(set(row["expected"]), set(row["selected"])))
+    return {
+        "cases": cases,
+        "sources": rates(sources),
+        "provider_errors": sum(row["error"] is not None for row in rows),
+    }
+
+
 def evaluate(cases, model, name, reverse_candidates=False):
     results = []
     for case in cases:
@@ -220,7 +245,7 @@ def evaluate(cases, model, name, reverse_candidates=False):
                         "invalid_quotes": invalid_quotes,
                         "elapsed_ms": round((time.monotonic() - start) * 1000, 3)})
     return {"model": model, "variant": name, "correct": sum(case["correct"] for case in results),
-            "total": len(results), "rows": results}
+            "total": len(results), "metrics": selection_metrics(results), "rows": results}
 
 
 def compare_orders(ranked, reversed_order):
