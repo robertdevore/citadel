@@ -15,6 +15,11 @@ import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
 SYSTEM_PREFIXES = ("/System/Library/", "/usr/lib/")
+NATIVE_VERSION_FLOORS = {
+    "libarchive": ("archive_version_string", "libarchive ", (3, 8, 11)),
+    "libsodium": ("sodium_version_string", "", (1, 0, 21)),
+    "liblzma": ("lzma_version_string", "", (5, 8, 4)),
+}
 
 
 def command(*args):
@@ -80,6 +85,30 @@ def bundle_dependencies(binaries, frameworks):
     return list(copies)
 
 
+def verify_native_versions(libraries, frameworks):
+    versions = {}
+    for component, (symbol, prefix, minimum) in NATIVE_VERSION_FLOORS.items():
+        matches = [name for name in libraries if name.startswith(component + ".")]
+        if not matches and component == "liblzma":
+            continue
+        if len(matches) != 1:
+            raise ValueError(f"Expected one bundled {component} library.")
+        name = matches[0]
+        version_function = getattr(ctypes.CDLL(str(frameworks / name)), symbol, None)
+        if version_function is None:
+            raise ValueError(f"Unable to inspect the bundled {component} version.")
+        version_function.argtypes = []
+        version_function.restype = ctypes.c_char_p
+        value = version_function()
+        version = value.decode("ascii").removeprefix(prefix) if value else ""
+        parsed = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-stable)?", version)
+        if not parsed or tuple(map(int, parsed.groups())) < minimum:
+            required = ".".join(map(str, minimum))
+            raise ValueError(f"Bundled {component} {required} or newer is required. Found {version!r}.")
+        versions[name] = version
+    return versions
+
+
 def publish(candidate, destination):
     # RENAME_EXCL provides atomic publication and preserves an existing package.
     rename = ctypes.CDLL(None, use_errno=True).renamex_np
@@ -130,6 +159,7 @@ def package(destination, runtime, with_ocr):
         bundled_native = [Path(shutil.copy2(binary, workstation / ".build" / binary.name)) for binary in native]
         command("/bin/cp", "-c", "-p", runtime, bin_dir / "kujo")
         libraries = bundle_dependencies(zip(native, bundled_native), frameworks)
+        native_versions = verify_native_versions(libraries, frameworks)
         command("/usr/bin/cc", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror",
                 REPO / "desktop/Citadel.m", "-framework", "AppKit", "-framework", "WebKit",
                 "-framework", "Security", "-o", macos / "Citadel")
@@ -144,6 +174,7 @@ def package(destination, runtime, with_ocr):
         manifest = {
             "version": version.group(1), "architecture": architecture, "runtime": "kujo 1.10.0",
             "libraries": sorted(libraries),
+            "native_versions": native_versions,
             "sha256": {path.relative_to(contents).as_posix(): digest(path)
                        for path in sorted(contents.rglob("*")) if path.is_file()},
         }

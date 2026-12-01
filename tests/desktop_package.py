@@ -82,6 +82,10 @@ def main():
                 for path in contents.rglob("*") if path.is_file() and path != resources / "manifest.json"}
     if observed != manifest["sha256"]:
         raise SystemExit("Package file manifest did not verify")
+    native_versions = manifest["native_versions"]
+    assert set(native_versions).issubset(manifest["libraries"])
+    for component in ("libarchive", "libsodium"):
+        assert len([name for name in native_versions if name.startswith(component + ".")]) == 1
     workstation = resources / "workstation"
     yaml_libraries = [name for name in manifest["libraries"] if name.startswith("libyaml-")]
     assert len(yaml_libraries) == 1
@@ -234,6 +238,7 @@ def main():
         assert semantic["hits"][0]["source"]["original_sha256"] == original["object"]["sha256"]
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
+                      "native_versions": native_versions,
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
                       "packaged_pdf_preview_verified": True,
                       "packaged_redaction_verified": True,

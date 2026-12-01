@@ -34,7 +34,7 @@ export PKG_CONFIG_PATH="/absolute/path/to/native-prefix/lib/pkgconfig${PKG_CONFI
 ./scripts/verify-dependencies --inventory
 ```
 
-An existing build or app bundle keeps its original dependencies until rebuilt. XZ 5.8.4 fixes an issue in earlier releases. Use the staged XZ or verify the version selected by your libarchive package when building from a different prefix. [XZ advisory](https://github.com/tukaani-project/xz/security/advisories/GHSA-5qpq-xqfv-j9pg)
+An existing build or app bundle keeps its original dependencies until rebuilt. The packager checks the copied libarchive, libsodium, and any bundled liblzma against their minimum versions, then records the observed versions in the bundle manifest. XZ 5.8.4 fixes an issue in earlier releases. [XZ advisory](https://github.com/tukaani-project/xz/security/advisories/GHSA-5qpq-xqfv-j9pg)
 
 ## Staged offline installation
 
