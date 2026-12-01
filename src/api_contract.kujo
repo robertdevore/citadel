@@ -5,7 +5,7 @@ const API := {
     "records": ["records", "inspect", "record-add", "record-revise", "document-preview", "document-annotate"],
     "redaction": ["document-redaction-preview", "document-redaction-save", "document-redaction-history", "document-redaction-verify"],
     "information": ["model-schema", "model-read", "model-list", "claim-assess", "graph", "timeline"],
-    "retrieval": ["search", "analyst-sources", "import-text", "import-selected-file", "import-selected-files", "evidence-verify"],
+    "retrieval": ["search", "analyst-sources", "import-text", "import-selected-file", "import-selected-files", "import-selected-archive", "evidence-verify"],
     "activity": ["activity", "activity-feed"],
     "workflow": ["automation-list", "terminal-commands", "terminal-plan", "terminal-run"],
     "workstation": ["workstation-overview", "courier-identity", "dashboard-save", "visualization",

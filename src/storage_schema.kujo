@@ -151,6 +151,22 @@ func valid_record(record, id, scope, records) {
         throw("invalid record revision")
     }
     let details := record["details"]
+    if get_default(details, "acquisition", "") == "archive-member" {
+        let intake := details["intake"]
+        if !is_dict(intake) || !is_string(intake["relative_path"]) ||
+            byte_length(intake["relative_path"]) < 1 || byte_length(intake["relative_path"]) > 240 {
+            throw("invalid ZIP member path")
+        }
+        let archive := identifier(intake["archive_id"])
+        let parent := records[archive]
+        if record["kind"] != "document" || record["refs"] != [archive] || parent["kind"] != "document" ||
+            parent["details"]["document_type"] != "zip" ||
+            get_default(parent["details"], "acquisition", "") == "archive-member" ||
+            parent["details"]["intake"]["batch_id"] != identifier(intake["batch_id"]) ||
+            parent["object"]["sha256"] != intake["archive_sha256"] {
+            throw("invalid ZIP archive provenance")
+        }
+    }
     if origin == "overwatch-projection" {
         let source := identifier(details["source_document"])
         if record["refs"] != [source] || has_key(records, source) == 0 ||

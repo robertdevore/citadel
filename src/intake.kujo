@@ -1,9 +1,10 @@
 from host import rpc
-from storage import label
+from storage import check_object, document_worker_receipt, label
 
 const FILES_LIMIT := 16
 const LOCAL_BYTES := 16777216
 const SELECTED_BYTES := 327680
+const ARCHIVE_EXPANDED_BYTES := 294912
 
 func absolute_path(value) {
     if !is_string(value) || !starts_with(value, "/") || byte_length(value) > 4096 ||
@@ -29,6 +30,56 @@ func item_path(path, origin) {
     let full := absolute_path(path)
     let name := relative_name(basename(full))
     return {"source": full, "title": label(name), "relative_path": origin}
+}
+
+export func archive_source(request, command) {
+    if get_default(request, "ocr", false) != false || get_default(request, "previous_revision", "") != "" {
+        throw("ZIP archive intake does not accept OCR or revisions")
+    }
+    mut input := {}
+    mut filename := ""
+    mut acquisition := "batch-file"
+    mut limit := LOCAL_BYTES
+    if command == "import-selected-archive" {
+        filename = relative_name(request["filename"])
+        if contains(filename, "/") { throw("invalid ZIP filename") }
+        input = {"source": request["source"], "filename": filename,
+            "title": label(get_default(request, "title", filename)), "relative_path": filename}
+        acquisition = "selected-file"
+        limit = 262144
+    } else {
+        let path := absolute_path(request["source"])
+        filename = relative_name(basename(path))
+        input = item_path(path, filename)
+    }
+    if !ends_with(lower(filename), ".zip") { throw("select a ZIP archive") }
+    return {"input": input, "acquisition": acquisition, "maximum_bytes": limit}
+}
+
+export func archive_inputs(session, compartment, object) {
+    mut encoded := ""
+    try {
+        encoded = document_worker_receipt(session, compartment, object, "zip")
+    } except err {
+        check_object(session, compartment, object, false)
+        throw("ZIP archive rejected or exceeds intake limits")
+    }
+    let parts := split(encoded, ";")
+    if len(parts) == 0 || len(parts) > FILES_LIMIT { throw("invalid ZIP member count") }
+    mut files := []
+    mut seen := {}
+    for entry in parts {
+        let pair := split(entry, ",")
+        if len(pair) != 2 { throw("invalid ZIP member receipt") }
+        let path := relative_name(decode_base64_utf8(pair[0]))
+        if has_key(seen, path) == 1 { throw("duplicate ZIP member path") }
+        seen[path] = true
+        let filename := basename(path)
+        mut source := pair[1]
+        if source == "" { source = "-" }
+        files = push(files, {"source": source, "filename": filename, "title": label(filename), "relative_path": path})
+    }
+    return {"files": files, "maximum_bytes": ARCHIVE_EXPANDED_BYTES, "acquisition": "archive-member"}
 }
 
 export func batch_inputs(request, command) {

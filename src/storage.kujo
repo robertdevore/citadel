@@ -215,6 +215,7 @@ export func seal_bounded(session, compartment, id, source, acquisition, maximum)
     if acquisition == "pasted-text" { op = "seal-text" }
     else if acquisition == "selected-file" { op = "seal-bytes" }
     else if acquisition == "batch-file" { op = "seal-import" }
+    else if acquisition == "archive-member" { op = "seal-member" }
     let receipt := seal_stream(op, object_key(compartment, id), object_context(session, compartment, id),
         source, temporary, min(maximum, object_allowance(session["catalog"])))
     publish_object(temporary, path)
@@ -258,7 +259,7 @@ export func rotate_object(session, current, replacement, object) {
     return next
 }
 
-func document_worker_receipt(session, compartment, object, format) {
+export func document_worker_receipt(session, compartment, object, format) {
     let binding := stream_binding(session, compartment, object)
     let receipt := stream_receipt(rpc("document-parts " + format + " " + binding["key"] + " " +
         binding["context"] + " " + encode_base64(binding["path"])))

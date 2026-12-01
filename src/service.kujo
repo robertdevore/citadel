@@ -20,7 +20,7 @@ from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation, exchange_document
 from examination import document_examination, document_annotation, document_raster_preview
 from redaction import document_redaction, document_pdf_redaction, redaction_history, verify_redaction
-from intake import batch_inputs
+from intake import archive_inputs, archive_source, batch_inputs
 from reports import make_report, report_listing, report_review, change_report_review, report_export, is_report,
     require_report_approval
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
@@ -96,9 +96,10 @@ func prepare_document_object(session, compartment, request, acquisition, provena
     mut filename := ""
     if acquisition == "pasted-text" {
         if byte_length(source) > 262144 { throw("text import exceeds 256 KiB") }
-    } else if acquisition == "selected-file" {
+    } else if acquisition == "selected-file" || acquisition == "archive-member" {
         filename = request["filename"]
-        if byte_length(source) > 349528 || !regex_match(source, "^[A-Za-z0-9+/]+={0,2}$") {
+        let empty_member := acquisition == "archive-member" && source == "-"
+        if byte_length(source) > 349528 || (!empty_member && !regex_match(source, "^[A-Za-z0-9+/]+={0,2}$")) {
             throw("invalid selected file data")
         }
         if !is_string(filename) || byte_length(filename) < 1 || byte_length(filename) > 240 ||
@@ -167,27 +168,55 @@ func import_document(session, compartment, request, acquisition, provenance) {
 }
 
 func import_batch(session, compartment, request, command) {
-    let plan := batch_inputs(request, command)
-    let entries := plan["files"]
-    check_growth(session["catalog"], len(entries), 0)
+    let is_archive := contains(["import-archive", "import-selected-archive"], command)
     let batch := opaque_id()
     let classification := effective(get_default(request, "classification", 1), compartment["floor"], [])
     let tags := get_default(request, "tags", [])
-    mut remaining := plan["maximum_bytes"]
+    mut bytes := 0
+    mut archive := null
     mut tracked := []
     mut records := []
     mut updated := compartment
     mut catalog := session["catalog"]
     try {
+        mut plan := {}
+        if is_archive {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            let source := archive_source(request, command)
+            let id := opaque_id()
+            tracked = push(tracked, id)
+            let fields := merge(source["input"], {"classification": classification, "tags": tags})
+            let intake := {"batch_id": batch, "relative_path": fields["relative_path"]}
+            archive = prepare_document_object(session, compartment, fields, source["acquisition"], {"intake": intake},
+                null, id, source["maximum_bytes"])
+            let object := archive["object"]
+            plan = archive_inputs(session, compartment, object)
+            bytes = object["bytes"]
+            records = [archive]
+            mut next := updated["records"]
+            next[id] = archive
+            updated = merge(updated, {"records": next})
+            catalog = with_compartment(session, updated)
+        } else {
+            plan = batch_inputs(request, command)
+        }
+        let entries := plan["files"]
+        check_growth(catalog, len(entries), 0)
+        mut remaining := plan["maximum_bytes"]
         for item in entries {
             require_vault_open(session["root"], session["vault"], session["epoch"])
             let id := opaque_id()
             tracked = push(tracked, id)
             let fields := merge(item, {"classification": classification, "tags": tags})
-            let provenance := {"intake": {"batch_id": batch, "relative_path": item["relative_path"]}}
+            mut intake := {"batch_id": batch, "relative_path": item["relative_path"]}
+            if is_archive {
+                intake = merge(intake, {"archive_id": archive["id"], "archive_sha256": archive["object"]["sha256"]})
+            }
             let working := merge(session, {"catalog": catalog})
-            let record := prepare_document_object(working, updated, fields, plan["acquisition"], provenance, null, id, remaining)
+            mut record := prepare_document_object(working, updated, fields, plan["acquisition"], {"intake": intake}, null, id, remaining)
+            if is_archive { record["refs"] = [archive["id"]] }
             remaining -= record["object"]["bytes"]
+            bytes += record["object"]["bytes"]
             records = push(records, record)
             mut next := updated["records"]
             next[id] = record
@@ -205,8 +234,10 @@ func import_batch(session, compartment, request, command) {
         require_vault_open(session["root"], session["vault"], session["epoch"])
         commit(session, catalog, "document.import-batch", compartment["id"], batch)
     })
-    return {"batch_id": batch, "original_bytes": plan["maximum_bytes"] - remaining,
+    mut result := {"batch_id": batch, "original_bytes": bytes,
         "records": map(records, func(record) { return merge(summary(record), {"object": record["object"], "details": record["details"]}) })}
+    if is_archive { result["archive_id"] = archive["id"] }
+    return result
 }
 
 func review_redaction(session, compartment, request, artifact) {
@@ -928,7 +959,7 @@ func scoped(session, request, command) {
     }
     if command == "claim-assess" { return assess_claim(compartment, request["id"]) }
     if command == "import-file" { return import_document(session, compartment, request, "local-file", {}) }
-    if contains(["import-files", "import-directory", "import-selected-files"], command) {
+    if contains(["import-files", "import-directory", "import-selected-files", "import-archive", "import-selected-archive"], command) {
         return import_batch(session, compartment, request, command)
     }
     if command == "import-text" { return import_document(session, compartment, request, "pasted-text", {}) }
@@ -1035,6 +1066,11 @@ func scoped(session, request, command) {
         if record["kind"] != "document" { throw("record contains no original artifact") }
         verify_derivation(record)
         let evidence := check_object(session, compartment, record["object"], false)
+        if get_default(record["details"], "acquisition", "") == "archive-member" {
+            let archive := record_for(compartment, record["details"]["intake"]["archive_id"])
+            check_object(session, compartment, archive["object"], false)
+            return {"verified": true, "evidence": evidence, "archive_verified": true}
+        }
         return {"verified": true, "evidence": evidence}
     }
     throw("unknown operation")
@@ -1263,7 +1299,7 @@ export func execute_as(request, surface, channel) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
     if (research_operation(command) || command == "diagnostics-watchdog") && surface != "cli" { throw("operation requires the local CLI") }
-    if contains(["import-files", "import-directory"], command) && surface != "cli" { throw("local paths require the CLI") }
+    if contains(["import-files", "import-directory", "import-archive"], command) && surface != "cli" { throw("local paths require the CLI") }
     if command == "model-schema" { return information_contract() }
     if command == "automation-workflows" { return automation_workflows() }
     if command == "analyst-profile" { return analyst_profile() }

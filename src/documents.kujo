@@ -323,6 +323,7 @@ func image_ocr(session, compartment, object, format) {
 }
 
 export func process_document(session, compartment, object, format, ocr) {
+    if format == "zip" { return stored(object, "archive-original") }
     if format == "pdf" {
         if object["bytes"] > 16777216 {
             let limited := stored(object, "pdf-size-limit")
