@@ -356,8 +356,10 @@ func source_reference(record, position) {
     let processing := get_default(record["details"], "processing", {})
     for part in get_default(processing, "segments", []) {
         if part["start"] <= position["start"] && part["end"] >= position["end"] {
-            return merge(original, {"part": part["part"], "part_sha256": part["sha256"],
+            mut span := merge(original, {"part": part["part"], "part_sha256": part["sha256"],
                 "part_start": position["start"] - part["start"], "part_end": position["end"] - part["start"]})
+            if has_key(part, "method") == 1 { span["method"] = part["method"] }
+            return span
         }
     }
     return original

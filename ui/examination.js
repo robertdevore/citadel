@@ -143,9 +143,10 @@ function processingHistory(item) {
   panel.append(facts([["Status", caption(processing.status)], ["Processor", processing.processor],
     ["Receipt format", processing.schema], ["Source SHA-256", processing.source_sha256],
     ["Text SHA-256", processing.text_sha256]]));
+  if (processing.ocr) panel.append(facts([["OCR", caption(processing.ocr)]]));
   for (const part of processing.segments) {
     const details = element("details");
-    details.append(element("summary", part.part),
+    details.append(element("summary", part.method === "ocr" ? `${part.part} · OCR` : part.part),
       facts([["Character range", part.start + "–" + part.end], ["Part SHA-256", part.sha256]]));
     panel.append(details);
   }

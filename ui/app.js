@@ -1006,6 +1006,7 @@ function openEditor(mode, previous) {
   byId("record-kind").hidden = mode !== "record";
   byId("editor-text").hidden = mode === "file";
   byId("editor-file").hidden = mode !== "file";
+  byId("document-ocr-option").hidden = true;
   byId("document-file").required = mode === "file";
   byId("editor").querySelector("[data-dialog-notice]").textContent = "";
   byId("editor").showModal();
@@ -1015,6 +1016,8 @@ function openEditor(mode, previous) {
 function labelSelectedFile() {
   const file = byId("document-file").files[0];
   if (file && !byId("title").value) byId("title").value = file.name.slice(0, 80);
+  byId("document-ocr").checked = false;
+  byId("document-ocr-option").hidden = !file || !/\.(pdf|png|jpe?g)$/i.test(file.name);
 }
 byId("document-file").addEventListener("change", labelSelectedFile);
 byId("editor-file").addEventListener("dragover", event => event.preventDefault());
@@ -1051,6 +1054,7 @@ byId("editor-form").addEventListener("submit", event => {
       const file = byId("document-file").files[0];
       const source = await encodeSelectedFile(file);
       if (marker !== generation) return;
+      if (byId("document-ocr").checked) fields.ocr = true;
       await api("import-selected-file", { ...fields, filename: file.name, source });
     } else if (editorMode === "text") {
       await api("import-text", { ...fields, source: body });

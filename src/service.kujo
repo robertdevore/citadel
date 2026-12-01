@@ -106,6 +106,13 @@ func prepare_document(session, compartment, request, acquisition, provenance, pr
         filename = source
     }
     let tags := get_default(request, "tags", [])
+    let ocr := get_default(request, "ocr", false)
+    if !is_bool(ocr) { throw("OCR opt-in must be a boolean") }
+    let extension := lower(path_extension(filename))
+    if ocr && (!contains(["local-file", "selected-file"], acquisition) ||
+        !contains(["pdf", "png", "jpg", "jpeg"], extension) || projection != null || len(keys(provenance)) != 0) {
+        throw("OCR requires an operator-imported PDF, PNG or JPEG")
+    }
     if !is_array(tags) || len(tags) > 32 { throw("invalid document tags") }
     for tag in tags {
         if !is_string(tag) || byte_length(tag) > 80 || trim(tag) == "" { throw("invalid document tag") }
@@ -123,9 +130,8 @@ func prepare_document(session, compartment, request, acquisition, provenance, pr
     let receipt := seal(session, compartment, id, source, acquisition)
     let object := {"id": id, "bytes": receipt["bytes"], "sha256": receipt["sha256"]}
     mut derived := {}
-    if projection == null { derived = process_document(session, compartment, object, filename) }
+    if projection == null { derived = process_document(session, compartment, object, extension, ocr) }
     else { derived = exchange_document(object, projection) }
-    let extension := lower(path_extension(filename))
     mut document_type := "opaque"
     if regex_match(extension, "^[a-z0-9][a-z0-9_-]{0,31}$") { document_type = extension }
     else if derived["extraction"] == "utf8" { document_type = "text" }

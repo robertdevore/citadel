@@ -25,6 +25,8 @@ func catalog() {
         command("compartment lock", "compartment-lock", scope, "Lock a compartment.", {}, ["confirm"]),
         command("compartment unlock", "compartment-unlock", scope, "Unlock a compartment.", {}, []),
         command("import file", "import-file", concat(scope, ["source:path"]), "Import a local document.", {}, ["file-title"]),
+        command("import scan", "import-file", concat(scope, ["source:path"]), "Import a PDF, PNG or JPEG with optional local OCR.",
+            {"ocr": true}, ["file-title"]),
         command("import text", "import-text", [], "Import document text from a protected request.", {}, ["stdin"]),
         command("documents list", "records", scope, "List document summaries.", {"kind": "document"}, []),
         command("documents inspect", "model-read", record, "Inspect a document by record ID.", {"type": "document"}, []),

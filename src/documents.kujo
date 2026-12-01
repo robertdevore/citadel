@@ -1,4 +1,5 @@
 from storage import check_object, document_members
+from host import rpc
 
 const WORD := "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 const SHEET := "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -254,8 +255,9 @@ func receipt(object, processor, sections) {
         let start := len(body)
         body = body + text
         if byte_length(body) > 131072 { throw("derived document exceeds text budget") }
-        segments = push(segments, {"part": section["part"], "start": start, "end": len(body),
-            "sha256": sha256(text)})
+        mut segment := {"part": section["part"], "start": start, "end": len(body), "sha256": sha256(text)}
+        if has_key(section, "method") == 1 { segment["method"] = section["method"] }
+        segments = push(segments, segment)
     }
     mut status := "extracted"
     if body == "" { status = "no-text" }
@@ -274,24 +276,73 @@ export func exchange_document(object, text) {
     return receipt(object, "overwatch-citadel-exchange/v1", [{"part": "approved-aggregate", "text": text}])
 }
 
-export func process_document(session, compartment, object, filename) {
-    let format := lower(path_extension(filename))
+func ocr_outcome(derived, status) {
+    return merge(derived, {"processing": merge(derived["processing"], {"ocr": status})})
+}
+
+func pdf_sections(parts, recognized) {
+    mut pages := []
+    for number in range(1, len(keys(parts)) + 1) {
+        let name := "Page " + to_string(number)
+        mut section := {"part": name, "text": parts[name]}
+        if has_key(recognized, name) == 1 && trim(safe_text(parts[name])) == "" {
+            section = {"part": name, "text": recognized[name], "method": "ocr"}
+        }
+        pages = push(pages, section)
+    }
+    return pages
+}
+
+func pdf_ocr(session, compartment, object, parts, native) {
+    if len(keys(parts)) == len(native["processing"]["segments"]) { return ocr_outcome(native, "not-needed") }
+    if len(keys(parts)) > 4 { return ocr_outcome(native, "limit") }
+    if rpc("ocr-available") != "yes" { return ocr_outcome(native, "unavailable") }
+    let recognized := document_members_or_empty(session, compartment, object, "ocr-pdf")
+    if sort(keys(recognized)) != sort(keys(parts)) { return ocr_outcome(native, "rejected") }
+    try {
+        let combined := receipt(object, "pdfkit-tesseract-eng/v1", pdf_sections(parts, recognized))
+        if len(combined["processing"]["segments"]) == len(native["processing"]["segments"]) {
+            return ocr_outcome(native, "no-text")
+        }
+        return ocr_outcome(combined, "extracted")
+    } except err { return ocr_outcome(native, "rejected") }
+}
+
+func image_ocr(session, compartment, object, format) {
+    let opaque := stored(object, "opaque")
+    if object["bytes"] > 16777216 { return ocr_outcome(opaque, "limit") }
+    if rpc("ocr-available") != "yes" { return ocr_outcome(opaque, "unavailable") }
+    mut worker := "ocr-jpg"
+    if format == "png" { worker = "ocr-png" }
+    let parts := document_members_or_empty(session, compartment, object, worker)
+    if len(keys(parts)) != 1 || has_key(parts, "Image") == 0 { return ocr_outcome(opaque, "rejected") }
+    try {
+        let result := receipt(object, "tesseract-eng/v1", [{"part": "Image", "text": parts["Image"], "method": "ocr"}])
+        return ocr_outcome(result, result["processing"]["status"])
+    } except err { return ocr_outcome(opaque, "rejected") }
+}
+
+export func process_document(session, compartment, object, format, ocr) {
     if format == "pdf" {
-        if object["bytes"] > 16777216 { return stored(object, "pdf-size-limit") }
+        if object["bytes"] > 16777216 {
+            let limited := stored(object, "pdf-size-limit")
+            if ocr { return ocr_outcome(limited, "limit") }
+            return limited
+        }
         let parts := document_members_or_empty(session, compartment, object, format)
         let page_count := len(keys(parts))
-        if page_count == 0 || page_count > 64 { return stored(object, "pdf-rejected") }
         try {
-            mut pages := []
-            for number in range(1, page_count + 1) {
-                let name := "Page " + to_string(number)
-                pages = push(pages, {"part": name, "text": parts[name]})
+            if page_count > 0 && page_count <= 64 {
+                let native := receipt(object, "pdfkit-text/v1", pdf_sections(parts, {}))
+                if ocr { return pdf_ocr(session, compartment, object, parts, native) }
+                return native
             }
-            return receipt(object, "pdfkit-text/v1", pages)
-        } except err {
-            return stored(object, "pdf-rejected")
-        }
+        } except err { check_object(session, compartment, object, false) }
+        let rejected := stored(object, "pdf-rejected")
+        if ocr { return ocr_outcome(rejected, "rejected") }
+        return rejected
     }
+    if ocr { return image_ocr(session, compartment, object, format) }
     if has_key(FORMATS, format) == 1 {
         if object["bytes"] > 16777216 { return stored(object, "office-size-limit") }
         let parts := document_members_or_empty(session, compartment, object, format)
