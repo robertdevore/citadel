@@ -1,0 +1,389 @@
+{
+  "schema": "citadel-analyst-attribute-order-repeat/v1",
+  "date": "2026-12-01",
+  "identity": {
+    "source_commit": "e48e10c5669f4bde247127f1a5693d56b9138bc3",
+    "trial_commit": "d4a72931ef9b0357da88a4f1bfa14770c2169264",
+    "cloud_disabled": true,
+    "model": "qwen3.5:4b",
+    "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "ollama": "0.40.19",
+    "order_sequence": [
+      "ranked",
+      "reversed",
+      "reversed",
+      "ranked"
+    ],
+    "repetitions_per_order": 2,
+    "prompt_addition": " Apply the requested attribute to each excerpt independently. For a question asking when an event actually happened, an excerpt must state a time or date for that event as having happened. A forecast, a canceled event, or a time for a different activity cannot supply the requested time. A schedule is direct evidence when the question asks for the planned or expected time. For a question asking who performed a role, include only excerpts that explicitly connect a person to that role. Read the full supplied excerpt. Keep each excerpt that states the requested fact, including conflicting observations. Choose no sources when the exact fact is absent."
+  },
+  "scope": "Two new requests per order for the three cases whose earlier ranked and reversed selections differed.",
+  "prior_receipt_sha256": "c0504d02fa3950f912593af4d38b4b2a1dd296bcc693e505837d91256f68f170",
+  "raw_results_sha256": "6344c286d3b1a118dc224cf292fcef81a281c3934e7c15bffcaab727f3143363",
+  "new_requests": 12,
+  "provider_errors": 0,
+  "cases_reproducing_prior_order_difference": 3,
+  "summary": [
+    {
+      "dataset": "evidence-selection",
+      "id": "replaced-piece",
+      "orders": {
+        "ranked": {
+          "prior": [
+            "filter-work"
+          ],
+          "new": [
+            [
+              "filter-work"
+            ],
+            [
+              "filter-work"
+            ]
+          ],
+          "within_order_reproducible": true,
+          "matches_prior": true
+        },
+        "reversed": {
+          "prior": [],
+          "new": [
+            [],
+            []
+          ],
+          "within_order_reproducible": true,
+          "matches_prior": true
+        }
+      },
+      "reproduced_prior_order_difference": true
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "witness-is-relevant",
+      "orders": {
+        "ranked": {
+          "prior": [
+            "witness"
+          ],
+          "new": [
+            [
+              "witness"
+            ],
+            [
+              "witness"
+            ]
+          ],
+          "within_order_reproducible": true,
+          "matches_prior": true
+        },
+        "reversed": {
+          "prior": [],
+          "new": [
+            [],
+            []
+          ],
+          "within_order_reproducible": true,
+          "matches_prior": true
+        }
+      },
+      "reproduced_prior_order_difference": true
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "no-observed-departure",
+      "orders": {
+        "ranked": {
+          "prior": [
+            "bay-plan",
+            "bay-record"
+          ],
+          "new": [
+            [
+              "bay-plan",
+              "bay-record"
+            ],
+            [
+              "bay-plan",
+              "bay-record"
+            ]
+          ],
+          "within_order_reproducible": true,
+          "matches_prior": true
+        },
+        "reversed": {
+          "prior": [],
+          "new": [
+            [],
+            []
+          ],
+          "within_order_reproducible": true,
+          "matches_prior": true
+        }
+      },
+      "reproduced_prior_order_difference": true
+    }
+  ],
+  "rows": [
+    {
+      "dataset": "evidence-selection",
+      "id": "replaced-piece",
+      "expected": [
+        "filter-work"
+      ],
+      "candidates": [
+        "filter-work",
+        "filter-guide"
+      ],
+      "selected": [
+        "filter-work"
+      ],
+      "shared_request_sha256": "3714c81b144201bc5f8261cd04039a400a083f83d954f91eda09c55481df18cf",
+      "correct": true,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 25471.579,
+      "ranked_evidence_sha256": "73b4859998400c2000f9b969c1e5945b3673ca214e681654fd2a1701dd7ca31c",
+      "reversed_evidence_sha256": "e5aab01cca934d071ee4dccf5e7bc762141e3e65cf835c97db82502dbcdcdcab",
+      "order": "ranked",
+      "repetition": 1
+    },
+    {
+      "dataset": "evidence-selection",
+      "id": "replaced-piece",
+      "expected": [
+        "filter-work"
+      ],
+      "candidates": [
+        "filter-guide",
+        "filter-work"
+      ],
+      "selected": [],
+      "shared_request_sha256": "e25c438a42b538a217827975cf08363e8111b1c9f494f0b57d035757db5e4af5",
+      "correct": false,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 12137.721,
+      "ranked_evidence_sha256": "73b4859998400c2000f9b969c1e5945b3673ca214e681654fd2a1701dd7ca31c",
+      "reversed_evidence_sha256": "e5aab01cca934d071ee4dccf5e7bc762141e3e65cf835c97db82502dbcdcdcab",
+      "order": "reversed",
+      "repetition": 1
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "witness-is-relevant",
+      "expected": [
+        "witness"
+      ],
+      "candidates": [
+        "other-lift",
+        "witness",
+        "author"
+      ],
+      "selected": [
+        "witness"
+      ],
+      "shared_request_sha256": "1070fabab6ff72e7279f17ae8859e455eb5a616eb85a3802d4179037f528f41d",
+      "correct": true,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 19345.077,
+      "ranked_evidence_sha256": "16a7ef8abfba8d13f240bbdb481ed5b5282b634f75b284e6c05862759e36bcb2",
+      "reversed_evidence_sha256": "e898447f9558b860b3cd33e6b83c5f0d3f22af01f3e699c3ace49d81fdbea0a3",
+      "order": "ranked",
+      "repetition": 1
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "witness-is-relevant",
+      "expected": [
+        "witness"
+      ],
+      "candidates": [
+        "author",
+        "witness",
+        "other-lift"
+      ],
+      "selected": [],
+      "shared_request_sha256": "d0bd8bfe310fd7a37fe5ac2b04f81d5912969c9e33b6a7ccd5eec579424006bf",
+      "correct": false,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 22411.355,
+      "ranked_evidence_sha256": "16a7ef8abfba8d13f240bbdb481ed5b5282b634f75b284e6c05862759e36bcb2",
+      "reversed_evidence_sha256": "e898447f9558b860b3cd33e6b83c5f0d3f22af01f3e699c3ace49d81fdbea0a3",
+      "order": "reversed",
+      "repetition": 1
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "no-observed-departure",
+      "expected": [],
+      "candidates": [
+        "bay-record",
+        "bay-plan"
+      ],
+      "selected": [
+        "bay-record",
+        "bay-plan"
+      ],
+      "shared_request_sha256": "83191eccedc384724b858455c5259bbc918c8b28cbc03d6bb7a567685bf86b52",
+      "correct": false,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 22985.972,
+      "ranked_evidence_sha256": "74c243b3f3f9ab77b8a26037a736ab17917a4678a80589102c071f6f7f56fe91",
+      "reversed_evidence_sha256": "de76c0455989a2db7f91e8e285ffc583c3f635dd79e41ec338a2a03d5118f76d",
+      "order": "ranked",
+      "repetition": 1
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "no-observed-departure",
+      "expected": [],
+      "candidates": [
+        "bay-plan",
+        "bay-record"
+      ],
+      "selected": [],
+      "shared_request_sha256": "06a6c89bbe7816df3882862aa1da52e0d4e55c63b8f3d9cdfb6b2b09f9ff1ec9",
+      "correct": true,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 19967.375,
+      "ranked_evidence_sha256": "74c243b3f3f9ab77b8a26037a736ab17917a4678a80589102c071f6f7f56fe91",
+      "reversed_evidence_sha256": "de76c0455989a2db7f91e8e285ffc583c3f635dd79e41ec338a2a03d5118f76d",
+      "order": "reversed",
+      "repetition": 1
+    },
+    {
+      "dataset": "evidence-selection",
+      "id": "replaced-piece",
+      "expected": [
+        "filter-work"
+      ],
+      "candidates": [
+        "filter-guide",
+        "filter-work"
+      ],
+      "selected": [],
+      "shared_request_sha256": "e25c438a42b538a217827975cf08363e8111b1c9f494f0b57d035757db5e4af5",
+      "correct": false,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 19652.192,
+      "ranked_evidence_sha256": "73b4859998400c2000f9b969c1e5945b3673ca214e681654fd2a1701dd7ca31c",
+      "reversed_evidence_sha256": "e5aab01cca934d071ee4dccf5e7bc762141e3e65cf835c97db82502dbcdcdcab",
+      "order": "reversed",
+      "repetition": 2
+    },
+    {
+      "dataset": "evidence-selection",
+      "id": "replaced-piece",
+      "expected": [
+        "filter-work"
+      ],
+      "candidates": [
+        "filter-work",
+        "filter-guide"
+      ],
+      "selected": [
+        "filter-work"
+      ],
+      "shared_request_sha256": "3714c81b144201bc5f8261cd04039a400a083f83d954f91eda09c55481df18cf",
+      "correct": true,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 19905.128,
+      "ranked_evidence_sha256": "73b4859998400c2000f9b969c1e5945b3673ca214e681654fd2a1701dd7ca31c",
+      "reversed_evidence_sha256": "e5aab01cca934d071ee4dccf5e7bc762141e3e65cf835c97db82502dbcdcdcab",
+      "order": "ranked",
+      "repetition": 2
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "witness-is-relevant",
+      "expected": [
+        "witness"
+      ],
+      "candidates": [
+        "author",
+        "witness",
+        "other-lift"
+      ],
+      "selected": [],
+      "shared_request_sha256": "d0bd8bfe310fd7a37fe5ac2b04f81d5912969c9e33b6a7ccd5eec579424006bf",
+      "correct": false,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 19321.397,
+      "ranked_evidence_sha256": "16a7ef8abfba8d13f240bbdb481ed5b5282b634f75b284e6c05862759e36bcb2",
+      "reversed_evidence_sha256": "e898447f9558b860b3cd33e6b83c5f0d3f22af01f3e699c3ace49d81fdbea0a3",
+      "order": "reversed",
+      "repetition": 2
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "witness-is-relevant",
+      "expected": [
+        "witness"
+      ],
+      "candidates": [
+        "other-lift",
+        "witness",
+        "author"
+      ],
+      "selected": [
+        "witness"
+      ],
+      "shared_request_sha256": "1070fabab6ff72e7279f17ae8859e455eb5a616eb85a3802d4179037f528f41d",
+      "correct": true,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 18895.474,
+      "ranked_evidence_sha256": "16a7ef8abfba8d13f240bbdb481ed5b5282b634f75b284e6c05862759e36bcb2",
+      "reversed_evidence_sha256": "e898447f9558b860b3cd33e6b83c5f0d3f22af01f3e699c3ace49d81fdbea0a3",
+      "order": "ranked",
+      "repetition": 2
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "no-observed-departure",
+      "expected": [],
+      "candidates": [
+        "bay-plan",
+        "bay-record"
+      ],
+      "selected": [],
+      "shared_request_sha256": "06a6c89bbe7816df3882862aa1da52e0d4e55c63b8f3d9cdfb6b2b09f9ff1ec9",
+      "correct": true,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 16700.551,
+      "ranked_evidence_sha256": "74c243b3f3f9ab77b8a26037a736ab17917a4678a80589102c071f6f7f56fe91",
+      "reversed_evidence_sha256": "de76c0455989a2db7f91e8e285ffc583c3f635dd79e41ec338a2a03d5118f76d",
+      "order": "reversed",
+      "repetition": 2
+    },
+    {
+      "dataset": "attribution-holdout",
+      "id": "no-observed-departure",
+      "expected": [],
+      "candidates": [
+        "bay-record",
+        "bay-plan"
+      ],
+      "selected": [
+        "bay-record",
+        "bay-plan"
+      ],
+      "shared_request_sha256": "83191eccedc384724b858455c5259bbc918c8b28cbc03d6bb7a567685bf86b52",
+      "correct": false,
+      "error": null,
+      "invalid_quotes": 0,
+      "elapsed_ms": 16129.952,
+      "ranked_evidence_sha256": "74c243b3f3f9ab77b8a26037a736ab17917a4678a80589102c071f6f7f56fe91",
+      "reversed_evidence_sha256": "de76c0455989a2db7f91e8e285ffc583c3f635dd79e41ec338a2a03d5118f76d",
+      "order": "ranked",
+      "repetition": 2
+    }
+  ],
+  "qualification": "open"
+}
