@@ -98,6 +98,8 @@ The bundle contains Kujo 1.10.0, Citadel's native adapter and relocated non-syst
 
 The desktop app also closes when it receives a macOS sleep, session deactivation, or screen-lock notification. It releases the WebKit session and stops its listener. Open Citadel again and enter the vault passphrase to resume. These settings apply to the desktop app's own listener. Foreground CLI listeners use their configured inactivity and visibility policies. [Apple sleep notification](https://developer.apple.com/documentation/appkit/nsworkspace/willsleepnotification), [Apple session notification](https://developer.apple.com/documentation/appkit/nsworkspace/sessiondidresignactivenotification)
 
+The Intel development bundle from `dd7830c` includes the citation review prompt. Verification matched all 90 packaged file digests and eight notice components, and exercised WebKit startup, normal close, and simulated sleep, session deactivation, and screen lock. The listener closed and the protected view was discarded in each case. [Desktop verification receipt](../artifacts/desktop-package-verification.json)
+
 Both desktop settings default to enabled. Open **Citadel → Session Protection** to toggle **Lock on Sleep** or **Lock on Screen Lock or Session Switch**. The check marks show the active settings. Changes apply immediately and persist across launches. For a scripted installation, use the corresponding command and restart the app. Use `YES` to enable it again.
 
 ```sh

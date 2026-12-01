@@ -42,5 +42,50 @@
     "Clean disconnected host",
     "Signing and notarization",
     "Independent security review"
-  ]
+  ],
+  "citation_review_development_bundle": {
+    "date": "2026-12-01",
+    "scope": "Manifest, notices, runtime, updated script, and WebKit lifecycle checks",
+    "candidate": "dd7830cb0b60e497514335f400bf3229410c37b0",
+    "architecture": "x86_64",
+    "runtime": "kujo 1.10.0",
+    "manifest_sha256": "65072747f8c5bb4fdab283de462ab7990712b8545555bdfe391bb1cd8062eb4a",
+    "manifest_files_verified": 90,
+    "notice_components_verified": 8,
+    "packaged_citation_review_script_sha256": "dff2151bda7f5c2d4870f9923df3c3ab5f23c6844bfc9d0971eb675723d93a12",
+    "desktop_scenarios": {
+      "normal-close": {
+        "webview_loaded": true,
+        "listener_group_isolated": true,
+        "listener_stopped": true,
+        "protected_state_discarded": true,
+        "system_lock_triggered": false,
+        "system_lock_settings_verified": false
+      },
+      "sleep": {
+        "webview_loaded": true,
+        "listener_group_isolated": true,
+        "listener_stopped": true,
+        "protected_state_discarded": true,
+        "system_lock_triggered": true,
+        "system_lock_settings_verified": true
+      },
+      "session": {
+        "webview_loaded": true,
+        "listener_group_isolated": true,
+        "listener_stopped": true,
+        "protected_state_discarded": true,
+        "system_lock_triggered": true,
+        "system_lock_settings_verified": true
+      },
+      "screen": {
+        "webview_loaded": true,
+        "listener_group_isolated": true,
+        "listener_stopped": true,
+        "protected_state_discarded": true,
+        "system_lock_triggered": true,
+        "system_lock_settings_verified": true
+      }
+    }
+  }
 }
