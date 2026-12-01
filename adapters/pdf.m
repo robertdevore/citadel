@@ -92,7 +92,7 @@ static int write_png(CGImageRef image, size_t pages, FILE *output) {
             if (CFDataGetLength(png) > RASTER_PNG_LIMIT) {
                 ok = -1;
             } else {
-                fprintf(output, "%zu,", pages);
+                if (pages != 0) fprintf(output, "%zu,", pages);
                 print_encoded(output, CFDataGetBytePtr(png), (size_t)CFDataGetLength(png));
                 ok = fflush(output) == 0 && !ferror(output);
             }
@@ -101,6 +101,65 @@ static int write_png(CGImageRef image, size_t pages, FILE *output) {
     }
     CFRelease(png);
     return ok;
+}
+
+static CGImageRef draw_image_thumbnail(CGImageSourceRef source, size_t edge) {
+    NSDictionary *options = @{
+        (__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+        (__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+        (__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @(edge)
+    };
+    CGImageRef decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
+    if (!decoded) return NULL;
+    size_t width = CGImageGetWidth(decoded), height = CGImageGetHeight(decoded);
+    CGColorSpaceRef colors = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef bitmap = NULL;
+    if (colors && width > 0 && height > 0 && width <= edge && height <= edge) {
+        bitmap = CGBitmapContextCreate(NULL, width, height, 8, 0, colors,
+                                       (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    }
+    if (colors) CGColorSpaceRelease(colors);
+    if (bitmap) CGContextDrawImage(bitmap, CGRectMake(0, 0, width, height), decoded);
+    CGImageRelease(decoded);
+    if (!bitmap) return NULL;
+    // Encode newly drawn pixels without copying source metadata.
+    CGImageRef preview = CGBitmapContextCreateImage(bitmap);
+    CGContextRelease(bitmap);
+    return preview;
+}
+
+static int image_preview_allowed(CGImageSourceRef source, NSString *expected) {
+    if (![expected isEqualToString:(__bridge NSString *)CGImageSourceGetType(source)] ||
+        CGImageSourceGetStatus(source) != kCGImageStatusComplete ||
+        CGImageSourceGetCount(source) > 128 ||
+        CGImageSourceGetStatusAtIndex(source, 0) != kCGImageStatusComplete) return 0;
+    NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+    size_t width = [properties[(__bridge NSString *)kCGImagePropertyPixelWidth] unsignedLongLongValue];
+    size_t height = [properties[(__bridge NSString *)kCGImagePropertyPixelHeight] unsignedLongLongValue];
+    return width > 0 && width <= 8192 && height > 0 && height <= 8192 && width * height <= 16000000;
+}
+
+int raster_image(const unsigned char *data, size_t length, const char *type, FILE *output) {
+    @autoreleasepool {
+        NSData *input = [NSData dataWithBytesNoCopy:(void *)data length:length freeWhenDone:NO];
+        NSDictionary *options = @{(__bridge NSString *)kCGImageSourceShouldCache: @NO};
+        CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)input,
+                                                              (__bridge CFDictionaryRef)options);
+        if (!source) return 0;
+        int ok = 0;
+        if (image_preview_allowed(source, [NSString stringWithUTF8String:type])) {
+            const size_t edges[] = {RASTER_EDGE, RASTER_FALLBACK_EDGE};
+            for (size_t index = 0; index < sizeof(edges) / sizeof(edges[0]); ++index) {
+                CGImageRef preview = draw_image_thumbnail(source, edges[index]);
+                if (!preview) break;
+                ok = write_png(preview, 0, output);
+                CGImageRelease(preview);
+                if (ok >= 0) break;
+            }
+        }
+        CFRelease(source);
+        return ok == 1;
+    }
 }
 
 int raster_pdf_page(const unsigned char *data, size_t length, size_t number, FILE *output) {

@@ -167,11 +167,20 @@ static size_t raster_number(const char *format) {
     return page <= PDF_PAGE_LIMIT ? page : 0;
 }
 
+static const char *image_type(const char *format) {
+    if (equal(format, "image-png")) return "public.png";
+    if (equal(format, "image-jpeg")) return "public.jpeg";
+    if (equal(format, "image-gif")) return "com.compuserve.gif";
+    if (equal(format, "image-tiff")) return "public.tiff";
+    return NULL;
+}
+
 static int supported(const char *format) {
     return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
         equal(format, "zip") || equal(format, "eml") || equal(format, "mbox") ||
         equal(format, "html") || equal(format, "mhtml") ||
-        structured_format(format) || media_format(format) || raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
+        structured_format(format) || media_format(format) || raster_number(format) != 0 ||
+        image_type(format) != NULL || is_ocr(format) || pdf_mask_format(format);
 }
 
 static size_t document_limit(const char *format) {
@@ -190,8 +199,14 @@ static int matches_format(const char *format, const unsigned char *data, size_t 
     if (equal(format, "eml") || equal(format, "mbox") || equal(format, "html") || equal(format, "mhtml")) return length > 0;
     if (equal(format, "pdf") || equal(format, "ocr-pdf") || raster_number(format) != 0 || pdf_mask_format(format))
         return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
-    if (equal(format, "ocr-png")) return length >= 8 && memcmp(data, "\x89PNG\r\n\x1a\n", 8) == 0;
-    if (equal(format, "ocr-jpg")) return length >= 3 && memcmp(data, "\xff\xd8\xff", 3) == 0;
+    if (equal(format, "ocr-png") || equal(format, "image-png"))
+        return length >= 8 && memcmp(data, "\x89PNG\r\n\x1a\n", 8) == 0;
+    if (equal(format, "ocr-jpg") || equal(format, "image-jpeg"))
+        return length >= 3 && memcmp(data, "\xff\xd8\xff", 3) == 0;
+    if (equal(format, "image-gif"))
+        return length >= 6 && (memcmp(data, "GIF87a", 6) == 0 || memcmp(data, "GIF89a", 6) == 0);
+    if (equal(format, "image-tiff"))
+        return length >= 8 && (memcmp(data, "II\x2a\0", 4) == 0 || memcmp(data, "MM\0\x2a", 4) == 0);
     return length >= 4 && memcmp(data, "PK\003\004", 4) == 0;
 }
 
@@ -202,10 +217,11 @@ int document_worker_main(const char *format) {
     int text_pdf = equal(format, "pdf");
     size_t page = raster_number(format);
     int redact = pdf_mask_format(format);
+    const char *image = image_type(format);
     // Load only trusted process dependencies before isolation. Input is read after sandboxing.
     if (text_pdf && !load_pdf_processor()) return 2;
     if (equal(format, "zip") && setlocale(LC_CTYPE, "en_US.UTF-8") == NULL) return 2;
-    if (!sandbox_document_worker(text_pdf || page != 0 || redact)) return 2;
+    if (!sandbox_document_worker(text_pdf || page != 0 || redact || image != NULL)) return 2;
     size_t limit = document_limit(format);
     unsigned char *archive = malloc(limit + 1);
     if (archive == NULL) return 2;
@@ -213,6 +229,7 @@ int document_worker_main(const char *format) {
     int ok = 0;
     if (!ferror(stdin) && size <= limit && matches_format(format, archive, size)) {
         if (page != 0) ok = raster_pdf_page(archive, size, page, stdout);
+        else if (image != NULL) ok = raster_image(archive, size, image, stdout);
         else if (redact) ok = redact_pdf(archive, size, format, stdout);
         else if (text_pdf) ok = collect_pdf_pages(archive, size, stdout);
         else if (equal(format, "eml") || equal(format, "mbox")) ok = collect_mail(format, archive, size, stdout);

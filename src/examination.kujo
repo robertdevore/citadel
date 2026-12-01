@@ -1,12 +1,19 @@
 from intelligence import intelligence_record, record_for, summary
 from documents import verify_derivation
-from storage import check_object, render_pdf_page
+from storage import check_object, document_worker_receipt, render_pdf_page
 
 const GROUP_LIMIT := 24
+const IMAGE_WORKERS := {"png": "image-png", "jpg": "image-jpeg", "jpeg": "image-jpeg",
+    "gif": "image-gif", "tif": "image-tiff", "tiff": "image-tiff"}
 
 export func png_preview_available(document) {
     return document["kind"] == "document" && get_default(document["details"], "document_type", "") == "png" &&
         document["object"]["bytes"] <= 131072
+}
+
+export func image_preview_available(document) {
+    return document["kind"] == "document" && document["object"]["bytes"] <= 16777216 &&
+        has_key(IMAGE_WORKERS, get_default(document["details"], "document_type", "")) == 1
 }
 
 func pdf_preview_available(document) {
@@ -119,7 +126,8 @@ export func document_examination(scope, document, root) {
         "source_label": get_default(details, "source_label", document["title"]),
         "acquisition": get_default(details, "acquisition", "unknown"), "tags": get_default(details, "tags", [])},
         "groups": groups, "versions": lineage_documents(records, root), "extracted": evidence_terms(document["body"]),
-        "png_preview": png_preview_available(document), "pdf_preview": pdf_preview_available(document)}
+        "png_preview": png_preview_available(document), "image_preview": image_preview_available(document),
+        "pdf_preview": pdf_preview_available(document)}
 }
 
 export func document_annotation(scope, request) {
@@ -150,8 +158,14 @@ export func document_raster_preview(session, scope, request) {
         return render_pdf_page(session, scope, document["object"], get_default(request, "page", 1))
     }
     if has_key(request, "page") == 1 { throw("page number requires a PDF document") }
-    if !png_preview_available(document) { throw("raster preview unavailable") }
-    let result := check_object(session, scope, document["object"], true)
-    if !starts_with(result["encoded"], "iVBORw0KGgoAAAANSUhEUg") { throw("invalid PNG preview signature") }
-    return {"type": "image/png", "encoded": result["encoded"]}
+    if !image_preview_available(document) { throw("raster preview unavailable") }
+    if png_preview_available(document) && get_default(request, "rendered", false) != true {
+        let result := check_object(session, scope, document["object"], true)
+        if !starts_with(result["encoded"], "iVBORw0KGgoAAAANSUhEUg") { throw("invalid PNG preview signature") }
+        return {"type": "image/png", "encoded": result["encoded"]}
+    }
+    let worker := IMAGE_WORKERS[document["details"]["document_type"]]
+    let encoded := document_worker_receipt(session, scope, document["object"], worker)
+    if !starts_with(encoded, "iVBORw0KGgoAAAANSUhEUg") { throw("invalid image preview receipt") }
+    return {"type": "image/png", "encoded": encoded, "rendered": true}
 }
