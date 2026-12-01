@@ -274,7 +274,7 @@ def main():
         harness.setUp()
         scope = harness.call("compartment-create", name="Synthetic evaluation sources", classification=0)["id"]
         originals = load_documents(harness.call, data["documents"], scope, harness.other)
-        preview = args.dataset == "excerpt-window"
+        preview = args.dataset in ("excerpt-window", "evidence-selection")
         if args.model or preview:
             harness.call("compartment-policy", compartment=scope, model_enabled=True)
         questions = evaluate_retrieval(

@@ -17,6 +17,16 @@ assert(has_key(payload, "tools") == 0)
 let approved := proposal["sources"]
 assert(len(approved) == 1)
 assert(approved[0]["id"] == "public")
+let examples := plan({"records": {"public": public, "private": private}},
+    "Which source covers Meridian?", "Meridian", "qwen2.5-coder:3b-instruct-q4_K_M")
+let example_payload := parse_json(examples["payload"])
+assert(contains(example_payload["messages"][0]["content"], "Keep all directly relevant numbers"))
+assert(contains(example_payload["messages"][0]["content"], directive) == 0)
+assert(example_payload["messages"][1] == payload["messages"][1])
+assert(example_payload["format"] == payload["format"])
+assert(examples["destination"] == proposal["destination"])
+assert(examples["sources"] == approved)
+assert(has_key(example_payload, "tools") == 0)
 
 func response(content, done) {
     return to_json({"done": done, "message": {"content": content}})
