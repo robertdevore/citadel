@@ -88,7 +88,7 @@ The document inspector presents processing receipts and source-part text, metada
 
 The inspector renders individual PDF pages on request with previous and next controls. Each response contains rasterized page content from the authenticated original. The API sends the image with `Cache-Control: no-store`, and Citadel creates no disk cache for page previews. The optional OCR worker marks recognized segments in the processing receipt. Broader entity and claim extraction remains open.
 
-The image preview worker uses Image I/O after sandbox activation to read a bounded first frame or page. It redraws the pixels into an sRGB bitmap and encodes a new PNG without copying source metadata. Tests covered normalized PNG, JPEG, GIF and TIFF, source verification, oversized and malformed input, and scoped inspector and board display. Animated and multipage navigation and audio or video playback remain open. [Apple Image I/O](https://developer.apple.com/documentation/imageio/cgimagesource), [image preview Eval suite](../evals/image-previews.json), [image preview verification](../artifacts/image-preview-verification.json)
+The image preview worker uses Image I/O after sandbox activation to read a bounded first frame or page. It redraws the pixels into an sRGB bitmap and encodes a new PNG without copying source metadata. Tests covered normalized PNG, JPEG, GIF and TIFF, source verification, oversized and malformed input, and scoped inspector and board display. Animated and multipage navigation remain open. [Apple Image I/O](https://developer.apple.com/documentation/imageio/cgimagesource), [image preview Eval suite](../evals/image-previews.json), [image preview verification](../artifacts/image-preview-verification.json)
 
 ## File and directory batch intake
 
@@ -102,7 +102,9 @@ The document worker extracts selected headers and bounded, inline plain text fro
 
 ## Audio and video metadata
 
-The host authenticates every frame of a media original, including bytes outside the parser's samples. The isolated worker receives bounded file edges and emits searchable audio or container and track sections. One synthetic MP4 placed its movie header after a 17 MiB media payload. The native fixture rejected tampering in the unsampled region. The release covers metadata from supported WAV, MOV, MP4 and M4A sources. Playback, broader formats and media derivatives remain open. [Media release Eval suite](../evals/media.json), [Media metadata verification](../artifacts/media-metadata-verification.json)
+The host authenticates every frame of a media original, including bytes outside the parser's samples. The isolated worker receives bounded file edges and emits searchable audio or container and track sections. One synthetic MP4 placed its movie header after a 17 MiB media payload. The native fixture rejected tampering in the unsampled region. The release covers metadata from supported WAV, MOV, MP4 and M4A sources. [Media release Eval suite](../evals/media.json), [media metadata verification](../artifacts/media-metadata-verification.json)
+
+For WAV playback, the isolated worker receives the authenticated original and builds a fresh PCM excerpt from the requested frame range. The workstation restricts its media source to in-memory blob URLs and revokes the active URL when the excerpt changes, the inspector closes, or the workstation locks. Chromium exercised playback and revocation. Both Intel package variants returned the expected canonical WAV. Video and compressed audio playback remain open. [Content Security Policy media sources](https://www.w3.org/TR/CSP3/#directive-media-src), [WAV preview verification](../artifacts/audio-preview-verification.json)
 
 ## Saved web pages
 

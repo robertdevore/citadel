@@ -1,0 +1,45 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "6b44c34",
+    "0827d3a",
+    "accc8bc"
+  ],
+  "verified": [
+    "The CLI returned consecutive sample-accurate ranges of an authenticated stereo original as bounded 16-bit PCM and removed unrelated source chunks.",
+    "Synthetic 8-, 16-, 24- and 32-bit PCM and 32- and 64-bit float samples normalized as expected. The fixture exercised float clipping and NaN handling.",
+    "The CLI rejected invalid ranges, foreign compartment reads, and tail tampering even when requesting the first excerpt.",
+    "Chromium loaded audio on request, advanced playback, fetched the next excerpt, and revoked preview URLs when leaving the document and locking.",
+    "The local API and document examination regressions passed. The native sandbox still rejected fresh file opens and loopback connections."
+  ],
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "media_eval": {
+    "run_id": "eval-bbe1d129-cc89-48ba-b9b6-65bc04aa78ee",
+    "passed": 3,
+    "total": 3,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-dac13d67-f8b2-4274-a935-1e9ca845fe8a",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 61,
+    "packaged_audio_preview_verified": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 72,
+    "packaged_audio_preview_verified": true,
+    "packaged_ocr_status": "extracted"
+  }
+}

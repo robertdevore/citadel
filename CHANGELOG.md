@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The document inspector plays bounded, authenticated WAV excerpts on demand with next and previous navigation.
 - The inspector and image cards render bounded PNG, JPEG, GIF and TIFF previews on request from verified originals.
 - Markdown search cites source sections, and code search cites exact lines. The workstation can open and highlight a matching verified section.
 - XML and YAML imports now validate bounded input and cite exact source elements or top-level entries.
