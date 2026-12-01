@@ -1,6 +1,7 @@
 from host import rpc
 from storage import check_object, label, need_id, opaque_id, seal
 from intelligence import intelligence_record, record_for
+from revision import sibling_parent
 from documents import verify_derivation, process_document
 from redaction import verify_redaction
 from policy import effective, level
@@ -279,14 +280,26 @@ export func prepare_linked_bundle_import(scope, bundle, sender, history, relay_g
         mut saved := merge(draft, {"details": merge(draft["details"], {"courier": provenance}),
             "information_origin": "courier-import"})
         if relay_group != "" {
-            let relay := merge(provenance, {"group": relay_group, "version_sha256": version, "previous_origin": parent})
+            mut first := parent
+            mut second := ""
+            if is_array(parent) { first = parent[0]; second = parent[1] }
+            mut relay := merge(provenance, {"group": relay_group, "version_sha256": version, "previous_origin": first})
+            if second != "" { relay["merge_origin"] = second }
             saved = merge(draft, {"details": merge(draft["details"], {"relay": relay}),
                 "information_origin": "relay-import"})
-            if parent != "" {
-                if !contains(entry["refs"], parent) || record_for(prepared, need_id(mapping[parent]))["kind"] != kind {
+            if first != "" {
+                if !contains(entry["refs"], first) || record_for(prepared, need_id(mapping[first]))["kind"] != kind {
                     throw("invalid Relay revision parent")
                 }
-                saved = merge(saved, {"previous_revision": mapping[parent]})
+                saved = merge(saved, {"previous_revision": mapping[first]})
+            }
+            if second != "" {
+                let left := record_for(prepared, need_id(mapping[first]))
+                let right := record_for(prepared, need_id(mapping[second]))
+                if kind == "document" || !contains(entry["refs"], second) || sibling_parent(left, right) == "" {
+                    throw("invalid Relay merge ancestry")
+                }
+                saved["merge_revision"] = mapping[second]
             }
         }
         mapping[entry["origin"]] = id

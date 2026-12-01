@@ -78,7 +78,8 @@ func network(scope, dataset, selected, request) {
             relation = item["details"]["relation"]
         }
         for target in targets {
-            let is_revision := get_default(item, "previous_revision", "") == target
+            let is_revision := get_default(item, "previous_revision", "") == target ||
+                get_default(item, "merge_revision", "") == target
             if dataset == "versions" && !is_revision { continue }
             if dataset == "lineage" && !is_revision && records[target]["kind"] != "document" { continue }
             if window != null {

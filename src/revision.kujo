@@ -1,0 +1,13 @@
+export func revision_parents(record) {
+    let first := get_default(record, "previous_revision", "")
+    if first == "" { return [] }
+    let second := get_default(record, "merge_revision", "")
+    if second == "" { return [first] }
+    return [first, second]
+}
+
+export func sibling_parent(left, right) {
+    let parents := revision_parents(left)
+    if left["kind"] != right["kind"] || len(parents) != 1 || revision_parents(right) != parents { return "" }
+    return parents[0]
+}

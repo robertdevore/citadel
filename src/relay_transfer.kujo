@@ -4,14 +4,17 @@ from courier_bundle import make_bundle, validate_bundle, bundle_review, prepare_
 from storage import key_for, opaque_id, need_id
 from storage_schema import check_growth
 from protection import require_vault_open, load_protection
-from intelligence import record_for, summary
+from intelligence import intelligence_record, record_for, summary
+from revision import revision_parents, sibling_parent
 
 const SEND := ["relay-review-send", "relay-send", "relay-outbox", "relay-ack"]
 const RECEIVE := ["relay-review-receive", "relay-receive"]
+const RECONCILE := ["relay-review-reconcile", "relay-reconcile"]
 const PORTABLE := ["document", "note", "entity", "claim", "relationship", "event", "finding", "hypothesis", "gap"]
 
 export func relay_transfer_operation(command) {
-    return contains(["relay-mailbox-sign", "relay-mailbox-state"], command) || contains(concat(SEND, RECEIVE), command)
+    return contains(["relay-mailbox-sign", "relay-mailbox-state"], command) ||
+        contains(SEND, command) || contains(RECEIVE, command) || contains(RECONCILE, command)
 }
 
 func state(ctx) {
@@ -86,8 +89,9 @@ func export_bundle(session, ctx, request, destination, id, time) {
 func revision_links(scope, bundle) {
     mut parents := {}
     for entry in bundle["records"] {
-        let previous := get_default(record_for(scope, entry["origin"]), "previous_revision", "")
-        if previous != "" { parents[entry["origin"]] = previous }
+        let previous := revision_parents(record_for(scope, entry["origin"]))
+        if len(previous) == 1 { parents[entry["origin"]] = previous[0] }
+        if len(previous) == 2 { parents[entry["origin"]] = previous }
     }
     return parents
 }
@@ -98,23 +102,36 @@ func validate_links(bundle, parents) {
     for entry in bundle["records"] { children[entry["origin"]] = entry["refs"] }
     for child in keys(parents) {
         let references := get_default(children, child, [])
-        if !contains(references, need_id(parents[child])) { throw("unbound Relay revision parent") }
+        let link := parents[child]
+        mut ids := [link]
+        if is_array(link) {
+            if len(link) != 2 || link[0] == link[1] { throw("invalid Relay merge parents") }
+            ids = link
+        }
+        for id in ids {
+            if !contains(references, need_id(id)) { throw("unbound Relay revision parent") }
+        }
     }
 }
 
 func branch_conflicts(scope, pending) {
     mut seen := {}
     for record in values(scope["records"]) {
-        let parent := get_default(record, "previous_revision", "")
-        if parent != "" { seen[parent] = true }
+        for parent in revision_parents(record) { seen[parent] = true }
     }
     mut branches := {}
     for item in pending {
         let record := item["record"]
-        let parent := get_default(record, "previous_revision", "")
-        if parent == "" { continue }
-        if has_key(seen, parent) == 1 { branches[record["details"]["relay"]["previous_origin"]] = true }
-        seen[parent] = true
+        let parents := revision_parents(record)
+        let source := record["details"]["relay"]
+        mut origins := [source["previous_origin"]]
+        if len(parents) == 2 { origins = [source["previous_origin"], source["merge_origin"]] }
+        mut index := 0
+        for parent in parents {
+            if has_key(seen, parent) == 1 { branches[origins[index]] = true }
+            seen[parent] = true
+            index += 1
+        }
     }
     return sort(keys(branches))
 }
@@ -123,6 +140,51 @@ func result(output) { return {"scope": null, "result": output} }
 
 func changed(ctx, transfer, output) {
     return {"scope": merge(ctx["scope"], {"relay_transfers": transfer}), "result": output}
+}
+
+func reconcile(session, ctx, request, preview) {
+    if ctx["membership"]["members"][ctx["device"]]["grants"][ctx["remote_scope"]] != "write" {
+        throw("Relay reconciliation requires a write grant")
+    }
+    let scope := ctx["scope"]
+    let selected := request["parents"]
+    if !is_array(selected) || len(selected) != 2 || selected[0] == selected[1] {
+        throw("select two distinct Relay branch heads")
+    }
+    let ids := sort(map(selected, func(id) { return need_id(id) }))
+    let left := record_for(scope, ids[0])
+    let right := record_for(scope, ids[1])
+    let kind := left["kind"]
+    portable_kind(kind)
+    let common := sibling_parent(left, right)
+    if kind == "document" || common == "" {
+        throw("select two sibling revisions of one editable record")
+    }
+    for item in values(scope["records"]) {
+        for id in revision_parents(item) {
+            if contains(ids, id) { throw("Relay branch head changed") }
+        }
+    }
+    if !is_string(request["body"]) { throw("provide the reviewed replacement body") }
+    mut refs := ids
+    for id in concat(left["refs"], right["refs"]) {
+        if !contains(refs, id) { refs = push(refs, id) }
+    }
+    let draft := intelligence_record(scope, {"kind": kind, "title": request["title"], "body": request["body"],
+        "classification": get_default(request, "classification", 0), "refs": refs,
+        "details": get_default(request, "details", {})})
+    let proposal := {"parents": ids, "common_parent": common, "kind": kind, "title": draft["title"],
+        "body": draft["body"], "classification": draft["classification"], "refs": draft["refs"],
+        "details": draft["details"]}
+    if preview {
+        return result(merge(review(session, ctx, "reconcile", proposal, current_timestamp()),
+            {"proposal": proposal, "branches": [summary(left), summary(right)]}))
+    }
+    confirm_review(session, ctx, "reconcile", proposal, request)
+    check_growth(session["catalog"], 1, 0)
+    let resolved := merge(draft, {"previous_revision": ids[0], "merge_revision": ids[1]})
+    return {"scope": scope, "additions": [resolved],
+        "result": merge(summary(resolved), {"parents": ids, "common_parent": common})}
 }
 
 func send(session, ctx, transfer, request, command) {
@@ -243,11 +305,12 @@ func receive(session, ctx, transfer, request, command) {
 }
 
 export func operate_relay_transfer(session, request, command) {
-    if !contains(["relay-review-send", "relay-review-receive", "relay-mailbox-state"], command) &&
+    if !contains(["relay-review-send", "relay-review-receive", "relay-review-reconcile", "relay-mailbox-state"], command) &&
         get_default(request, "confirmed", false) != true {
         throw("Relay operation requires explicit confirmation")
     }
     let ctx := relay_transfer_context(session, request["remote_scope"])
+    if contains(RECONCILE, command) { return reconcile(session, ctx, request, command == "relay-review-reconcile") }
     if command == "relay-mailbox-state" {
         let protection := load_protection(session["root"])
         let digest := sha256(to_json([protection["digest"], ctx["head"], ctx["scope"]["policy_version"]]))

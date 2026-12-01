@@ -1,4 +1,5 @@
 from policy import level
+from revision import sibling_parent
 
 const KINDS := ["document", "note", "entity", "claim", "relationship", "event", "finding",
     "hypothesis", "gap", "dossier", "mission", "conversation"]
@@ -151,6 +152,16 @@ func valid_record(record, id, scope, records) {
     let prior := get_default(record, "previous_revision", "")
     if prior != "" && (!contains(record["refs"], prior) || records[prior]["kind"] != record["kind"]) {
         throw("invalid record revision")
+    }
+    let other := get_default(record, "merge_revision", "")
+    if other != "" {
+        if prior == "" || prior == other || !contains(record["refs"], other) ||
+            record["kind"] == "document" || records[other]["kind"] != record["kind"] {
+            throw("invalid merged revision reference")
+        }
+        if sibling_parent(records[prior], records[other]) == "" {
+            throw("invalid merged revision ancestry")
+        }
     }
     let details := record["details"]
     if get_default(details, "acquisition", "") == "archive-member" {
