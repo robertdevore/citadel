@@ -11,6 +11,15 @@ from integration import CitadelTests
 from intelligence_quality import DATASETS, MODELS, load_documents, rates, score
 
 LOCAL_COMPARISON_MODEL = "qwen3.5:4b"
+EXACT_ATTRIBUTE_INSTRUCTIONS = (
+    " Apply the requested attribute to each excerpt independently. For a question asking when an event actually "
+    "happened, an excerpt must state a time or date for that event as having happened. A forecast, a canceled "
+    "event, or a time for a different activity cannot supply the requested time. A schedule is direct evidence "
+    "when the question asks for the planned or expected time. For a question asking who performed a role, "
+    "include only excerpts that explicitly connect a person to that role. Read the full supplied excerpt. "
+    "Keep each excerpt that states the requested fact, including conflicting observations. "
+    "Choose no sources when the exact fact is absent."
+)
 
 PROMPTS = {
     "direct": (
@@ -157,6 +166,8 @@ ORDINAL_NEUTRAL = 'Return a choices array containing the relevant excerpt number
 
 
 def trial_prompt(system, variant):
+    if variant == "exact-attribute":
+        return system + EXACT_ATTRIBUTE_INSTRUCTIONS
     if variant == "without-ordinal-example":
         if system.count(ORDINAL_EXAMPLE) != 1:
             raise RuntimeError("the approved system prompt must contain one ordinal example")
@@ -280,11 +291,15 @@ def main():
                         help="compare ranked and reversed sources from the same synthetic approval previews")
     parser.add_argument("--include-local-4b", action="store_true",
                         help="compare the installed 4B model with the approved 3B baseline on synthetic previews")
+    parser.add_argument("--local-4b-exact-attribute", action="store_true",
+                        help="append exact requested-attribute instructions to the synthetic 4B trial")
     args = parser.parse_args()
     if "without-ordinal-example" in args.variants and args.models != [MODELS[0]]:
         parser.error(f"without-ordinal-example requires --models {MODELS[0]}")
     if args.include_local_4b and (args.models != [MODELS[1]] or args.variants != ["baseline"]):
         parser.error(f"--include-local-4b requires --models {MODELS[1]} --variants baseline")
+    if args.local_4b_exact_attribute and not args.include_local_4b:
+        parser.error("--local-4b-exact-attribute requires --include-local-4b")
     cases = build_cases(args.datasets)
     models = args.models
     if args.include_local_4b:
@@ -293,7 +308,10 @@ def main():
             case["payloads"][LOCAL_COMPARISON_MODEL] = dict(approved, model=LOCAL_COMPARISON_MODEL, think=False)
         models = [*models, LOCAL_COMPARISON_MODEL]
     for model in models:
-        for name in args.variants:
+        variants = args.variants
+        if model == LOCAL_COMPARISON_MODEL and args.local_4b_exact_attribute:
+            variants = ["exact-attribute"]
+        for name in variants:
             ranked = evaluate(cases, model, name)
             if args.compare_candidate_order:
                 reversed_order = evaluate(cases, model, name, reverse_candidates=True)
