@@ -8,6 +8,7 @@ import select
 import signal
 from pathlib import Path
 import socket
+import struct
 import subprocess
 import tempfile
 import time
@@ -17,7 +18,7 @@ from integration import (
     REPO, jpeg_scan_pdf, mail_fixture, markup_datasets, movie_fixture, office_bundle, saved_page_archive, saved_page_fixture,
     source_citation_fixtures, structured_fixtures, synthetic_pdf, wave_fixture, word_document, zip_bundle,
 )
-from workstation import convert_raster
+from workstation import convert_raster, tiff_fixture
 
 
 def verify_abrupt_parent_exit(launcher, environment):
@@ -204,6 +205,20 @@ def main():
         assert thumbnail["rendered"] and thumbnail["type"] == "image/png"
         assert base64.b64decode(thumbnail["encoded"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
         assert call("evidence-verify", compartment=scope, id=original_image["id"])["verified"]
+        tiff = call("import-selected-file", compartment=scope, title="Packaged TIFF original",
+                    filename="synthetic.tiff", source=base64.b64encode(tiff_fixture()).decode())
+        default_raster = call("document-preview", compartment=scope, id=tiff["id"])
+        for page in (1, 2):
+            selected = call("document-preview", compartment=scope, id=tiff["id"], image_page=page)
+            assert (selected["page"], selected["pages"], selected["type"], selected["rendered"]) == (
+                page, 2, "image/png", True)
+            png = base64.b64decode(selected["encoded"], validate=True)
+            assert png.startswith(b"\x89PNG\r\n\x1a\n")
+            width, height = struct.unpack(">II", png[16:24])
+            assert (width > height) == (page == 1) and width != height
+            if page == 1:
+                assert selected["encoded"] == default_raster["encoded"]
+        assert call("evidence-verify", compartment=scope, id=tiff["id"])["verified"]
         rules = {"compartment": scope, "id": imported_pdf["id"], "literals": ["packaged PDF"], "title": "Reviewed copy"}
         redaction = call("document-redaction-preview", **rules)
         assert redaction["text"].strip() == "Synthetic [REDACTED] text"
@@ -250,7 +265,7 @@ def main():
                 probe.settimeout(2)
                 assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 22
+        assert call("verify")["objects_verified"] == 23
         semantic_scope = call("compartment-create", name="Packaged semantic fixture", classification=2)["id"]
         original = call("import-text", compartment=semantic_scope, title="Operating room notes",
                         source="Doctors perform surgery and nurses monitor recovery.")
@@ -278,6 +293,7 @@ def main():
                       "packaged_xml_yaml_processing_verified": True,
                       "packaged_source_citations_verified": True,
                       "packaged_image_preview_verified": True,
+                      "packaged_tiff_preview_verified": True,
                       "packaged_audio_preview_verified": True,
                       "packaged_movie_preview_verified": True,
                       "packaged_semantic_search_verified": True,
