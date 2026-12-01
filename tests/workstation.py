@@ -1139,7 +1139,7 @@ class WorkstationTests(unittest.TestCase):
         access["vault"] = call("vault-create", name="Reporting fixture")["vault"]
         scope = call("compartment-create", name="Report scope", classification=0)["id"]
         other = call("compartment-create", name="Other scope", classification=0)["id"]
-        doc = call("import-text", compartment=scope, title="<img src=https://example.invalid/test>",
+        doc = call("import-text", compartment=scope, title="<img src=https://example.invalid/test> Café Ω 測量",
                    source="The reference measured 42.", classification=0)
         alternative = call("import-text", compartment=scope, title="Second evidence", source="Measurement 43.", classification=0)
         call("import-text", compartment=other, title="Hidden outside source", source="Outside text", classification=3)
@@ -1169,6 +1169,7 @@ class WorkstationTests(unittest.TestCase):
         call("inspect", compartment=other, id=report, expected=400)
         call("report-review", compartment=scope, id=report, state="approved", expected_revision=0, confirmed=True, expected=400)
         cli("report-export-propose", scope, id=report, format="json", destination="local-stdout", success=False)
+        cli("report-export-propose", scope, id=report, format="pdf", destination="local-stdout", success=False)
         cli("export-propose", scope, id=report, destination="local-stdout", success=False)
         selection = [{"id": report}, *({"id": item} for item in reports["daily"]["refs"])]
         cli("courier-bundle-propose", scope, selection=selection, destination="local-stdout", success=False)
@@ -1177,11 +1178,14 @@ class WorkstationTests(unittest.TestCase):
         call("report-review", compartment=scope, id=report, state="approved", expected_revision=0, confirmed=True, expected=400)
         call("report-review", compartment=scope, id=report, state="approved", expected_revision=1, confirmed=True)
 
-        for format in ["markdown", "json", "csv", "html"]:
+        for format in ["markdown", "json", "csv", "html", "pdf"]:
             ticket = cli("report-export-propose", scope, id=report, format=format, destination="local-stdout")
             approval = {"id": ticket["id"], "sha256": ticket["sha256"], "format": format, "destination": "local-stdout"}
             proof = cli("report-export-approve", scope, **{**approval, "format": "other"}, success=False)
             self.assertIsNone(proof)
+            if format == "pdf":
+                encoded_digest = hashlib.sha256(ticket["preview"].encode()).hexdigest()
+                cli("report-export-approve", scope, **{**approval, "sha256": encoded_digest}, success=False)
             exported = cli("report-export-approve", scope, **approval)
             self.assertEqual(exported["payload"], ticket["preview"])
             cli("report-export-approve", scope, **approval, success=False)
@@ -1193,7 +1197,21 @@ class WorkstationTests(unittest.TestCase):
                 self.assertEqual(json.loads(exported["payload"])["id"], report)
             if format == "markdown":
                 self.assertIn("## Executive summary", exported["payload"])
+            if format == "pdf":
+                self.assertEqual((ticket["encoding"], exported["media_type"]), ("base64", "application/pdf"))
+                pdf_bytes = base64.b64decode(exported["payload"], validate=True)
+                self.assertEqual(exported["sha256"], hashlib.sha256(pdf_bytes).hexdigest())
+                self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+                self.assertNotIn(b"/Annots", pdf_bytes)
+                imported_pdf = call("import-selected-file", compartment=scope, title="Exported PDF copy",
+                                    filename="report.pdf", source=exported["payload"])
+                document = call("inspect", compartment=scope, id=imported_pdf["id"])
+                self.assertIn("Executive summary", document["body"])
+                self.assertIn("=SUM(1,2)", document["body"])
+                self.assertIn("Café Ω 測量", document["body"])
+                self.assertNotIn("Hidden outside source", document["body"])
         ticket = cli("report-export-propose", scope, id=report, format="json", destination="local-stdout")
+        pdf_ticket = cli("report-export-propose", scope, id=report, format="pdf", destination="local-stdout")
         bundle_ticket = cli("courier-bundle-propose", scope, selection=selection, destination="local-stdout")
         bundle = cli("courier-bundle-export", scope, id=bundle_ticket["id"], sha256=bundle_ticket["sha256"],
                      selection=selection, destination="local-stdout", confirmed=True,
@@ -1203,6 +1221,8 @@ class WorkstationTests(unittest.TestCase):
             call("report-review", compartment=scope, id=report, state=state, expected_revision=revision, confirmed=True)
         cli("report-export-approve", scope, id=ticket["id"], sha256=ticket["sha256"],
             format="json", destination="local-stdout", success=False)
+        cli("report-export-approve", scope, id=pdf_ticket["id"], sha256=pdf_ticket["sha256"],
+            format="pdf", destination="local-stdout", success=False)
         successor = call("report-create", compartment=scope, type="daily", title="Successor", previous=report)
         call("record-revise", compartment=scope, id=report, title="Ordinary revision", expected=400)
         revised = call("inspect", compartment=scope, id=successor["id"], include_model=True)
@@ -1212,6 +1232,7 @@ class WorkstationTests(unittest.TestCase):
         for state, revision in [("in-review", 0), ("approved", 1)]:
             call("report-review", compartment=scope, id=protected["id"], state=state, expected_revision=revision, confirmed=True)
         cli("report-export-propose", scope, id=protected["id"], format="json", destination="local-stdout", success=False)
+        cli("report-export-propose", scope, id=protected["id"], format="pdf", destination="local-stdout", success=False)
         schedule = call("report-schedule", compartment=scope, name="Scheduled digest", enabled=True, confirmed=True,
                         interval_ms=86400000, start_ms=int(time.time() * 1000), input={"type": "daily", "title": "Scheduled output"})
         receipt = cli("automation-run", scope, id=schedule["id"], confirmed=True)
@@ -1219,6 +1240,28 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(call("inspect", compartment=scope, id=receipt["receipt"]["result"]["id"])["title"], "Scheduled output")
         call("report-schedule", compartment=scope, expected=400, name="Unsafe report", confirmed=True,
              interval_ms=86400000, input={"type": "daily", "draft": "external"})
+
+        long_scope = call("compartment-create", name="Long report source", classification=0)["id"]
+        call("import-selected-files", compartment=long_scope, files=[
+            {"filename": f"reading-{i}.txt", "title": f"Evidence {i} " + "Traceable measurement record " * 5,
+             "source": base64.b64encode(f"Synthetic reading {i}.".encode()).decode("ascii")}
+            for i in range(12)
+        ])
+        long_report = call("report-create", compartment=long_scope, type="collection", title="Long PDF report")["id"]
+        for state, revision in [("in-review", 0), ("approved", 1)]:
+            call("report-review", compartment=long_scope, id=long_report, state=state,
+                 expected_revision=revision, confirmed=True)
+        ticket = cli("report-export-propose", long_scope, id=long_report, format="pdf", destination="local-stdout")
+        long_pdf = cli("report-export-approve", long_scope, id=ticket["id"], sha256=ticket["sha256"],
+                       format="pdf", destination="local-stdout")
+        self.assertEqual(ticket["preview"], long_pdf["payload"])
+        imported = call("import-selected-file", compartment=long_scope, title="Long PDF copy", filename="long.pdf",
+                        source=long_pdf["payload"])
+        pages = call("document-preview", compartment=long_scope, id=imported["id"], page=2)
+        self.assertGreaterEqual(pages["pages"], 2)
+        extracted = call("inspect", compartment=long_scope, id=imported["id"])["body"]
+        self.assertIn("Long PDF report", extracted)
+        self.assertIn("citadel-report/v1", extracted)
 
     def test_document_examination_annotations_and_raster_are_scoped(self):
         bearer = {"Authorization": "Bearer " + self.token}

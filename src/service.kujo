@@ -531,6 +531,12 @@ func courier_bundle_operation(session, compartment, request, command) {
     return {"package": package, "package_id": id, "sha256": digest}
 }
 
+func export_representation(compartment, record, operation, format) {
+    if operation == "report-export" { return report_export(compartment, record, format) }
+    let payload := preview_export(compartment, record, operation)
+    return {"payload": payload, "sha256": sha256(payload), "representation": {}}
+}
+
 func propose_export(session, compartment, request, operation) {
     let record := record_for(compartment, request["id"])
     let destination := request["destination"]
@@ -541,16 +547,13 @@ func propose_export(session, compartment, request, operation) {
     mut review_revision := null
     if is_report(record) { review_revision = require_report_approval(compartment, record) }
     mut report_format := ""
-    mut payload := ""
-    if operation == "report-export" {
-        report_format = request["format"]
-        payload = report_export(compartment, record, report_format)
-    } else { payload = preview_export(compartment, record, operation) }
+    if operation == "report-export" { report_format = request["format"] }
+    let formatted := export_representation(compartment, record, operation, report_format)
     let id := opaque_id()
     let now := current_timestamp()
     mut ticket := {"id": id, "scope": compartment["id"], "record": record["id"], "operation": operation,
         "destination": destination, "classification": record["classification"], "state": "pending",
-        "sha256": sha256(payload), "created_ms": now, "modified_ms": now, "expires_ms": now + 300000,
+        "sha256": formatted["sha256"], "created_ms": now, "modified_ms": now, "expires_ms": now + 300000,
         "policy_version": compartment["policy_version"], "session_epoch": current_session_epoch(session)}
     if operation == "report-export" {
         ticket = merge(ticket, {"format": report_format})
@@ -560,7 +563,7 @@ func propose_export(session, compartment, request, operation) {
     approvals[id] = ticket
     commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
         "export.propose", compartment["id"], id)
-    return merge(ticket, {"preview": payload})
+    return merge(merge(ticket, {"preview": formatted["payload"]}), formatted["representation"])
 }
 
 func consume_export(session, compartment, request, operation) {
@@ -575,18 +578,18 @@ func consume_export(session, compartment, request, operation) {
         throw("report export review no longer matches")
     }
     let format := get_default(ticket, "format", "")
-    mut payload := ""
     if operation == "report-export" {
         if ticket["operation"] != operation || request["format"] != format ||
             !destination_allowed(record["classification"], request["destination"], operation) {
             throw("report export review no longer matches")
         }
-        payload = report_export(compartment, record, format)
-    } else { payload = preview_export(compartment, record, operation) }
+    }
+    let formatted := export_representation(compartment, record, operation, format)
+    let payload := formatted["payload"]
     if get_default(ticket, "session_epoch", "initial") != current_session_epoch(session) ||
         ticket["destination"] != request["destination"] ||
         ticket["sha256"] != request["sha256"] || ticket["classification"] != record["classification"] ||
-        !authorized(ticket, operation, compartment["id"], sha256(payload), compartment["policy_version"], current_timestamp()) {
+        !authorized(ticket, operation, compartment["id"], formatted["sha256"], compartment["policy_version"], current_timestamp()) {
         throw("authorization denied")
     }
     mut package := null
@@ -601,7 +604,8 @@ func consume_export(session, compartment, request, operation) {
             if ticket["expires_ms"] <= current_timestamp() { throw("report export authorization expired") }
             commit(session, catalog, "export.consume", compartment["id"], id)
         })
-        return {"destination": ticket["destination"], "sha256": ticket["sha256"], "format": format, "payload": payload}
+        return merge({"destination": ticket["destination"], "sha256": ticket["sha256"], "format": format, "payload": payload},
+            formatted["representation"])
     }
     commit(session, catalog, "export.consume", compartment["id"], id)
     if operation != "export-text" { return {"package": package, "sha256": ticket["sha256"]} }

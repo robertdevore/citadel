@@ -3,6 +3,7 @@
 #include "intake.h"
 #include "job.h"
 #include "office.h"
+#include "pdf.h"
 #include "research.h"
 
 #include <errno.h>
@@ -326,6 +327,7 @@ static int rpc(char *line, FILE *reply) {
     if (remaining != NULL || count == 0) return 0;
     const char *op = fields[0];
     if (count == 1 && strcmp(op, "request") == 0) return request(reply);
+    if (count == 2 && strcmp(op, "report-pdf") == 0) return render_report_pdf(fields[1], reply);
     if (count == 2 && strcmp(op, "import-tree") == 0) {
         char *source = decode_absolute_path(fields[1]);
         int ok = source != NULL && list_import_tree(source, reply);

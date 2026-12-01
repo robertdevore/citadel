@@ -273,6 +273,21 @@ def main():
         semantic = call("search", compartment=semantic_scope, mode="semantic", query="Surgeons operate on injured patients.")
         assert semantic["hits"][0]["id"] == original["id"]
         assert semantic["hits"][0]["source"]["original_sha256"] == original["object"]["sha256"]
+        report_scope = call("compartment-create", name="Packaged report fixture", classification=0)["id"]
+        report = call("report-create", compartment=report_scope, type="daily", title="Packaged report · Café")["id"]
+        for revision, state in enumerate(("in-review", "approved")):
+            call("report-review", compartment=report_scope, id=report, state=state,
+                 expected_revision=revision, confirmed=True)
+        ticket = call("report-export-propose", compartment=report_scope, id=report, format="pdf",
+                      destination="local-stdout")
+        exported = call("report-export-approve", compartment=report_scope, id=ticket["id"], sha256=ticket["sha256"],
+                        format="pdf", destination="local-stdout")
+        pdf = base64.b64decode(exported["payload"], validate=True)
+        assert exported["payload"] == ticket["preview"] and pdf.startswith(b"%PDF-")
+        assert exported["sha256"] == hashlib.sha256(pdf).hexdigest()
+        imported = call("import-selected-file", compartment=report_scope, title="Packaged PDF copy",
+                        filename="report.pdf", source=exported["payload"])
+        assert "Packaged report · Café" in call("inspect", compartment=report_scope, id=imported["id"])["body"]
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "native_versions": native_versions,
@@ -292,6 +307,7 @@ def main():
                       "packaged_structured_processing_verified": True,
                       "packaged_xml_yaml_processing_verified": True,
                       "packaged_source_citations_verified": True,
+                      "packaged_report_pdf_verified": True,
                       "packaged_image_preview_verified": True,
                       "packaged_tiff_preview_verified": True,
                       "packaged_audio_preview_verified": True,

@@ -5,6 +5,7 @@ from ledger import verify_ledger
 from protection import load_protection
 from storage import check_object, label
 from policy import level
+from host import rpc
 
 const DAY := 86400000
 const EVIDENCE_GAPS := {
@@ -182,8 +183,9 @@ func scoped_reference_ids(items, previous, draft) {
     return ids
 }
 
-func safe_markdown(text) {
+func report_inline(text, plain) {
     let inline := replace(replace(replace(text, "\r", " "), "\n", " "), "\t", " ")
+    if plain { return inline }
     let masked := replace(replace(replace(inline, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
     return regex_replace(masked, "([\\\\`*_{}\\[\\]()#+.!|~])", "\\\\$1")
 }
@@ -220,25 +222,26 @@ func template_metrics(session, scope, kind, sample) {
     return {}
 }
 
-func report_body(title, details) {
+func report_body(title, details, plain) {
+    let inline := func(text) { return report_inline(text, plain) }
     let period := details["period"]
     let data := details["assessment"]
-    mut lines := ["# " + safe_markdown(title), "", "## Executive summary", details["summary"],
-        "", "## Scope and period", "Compartment: " + safe_markdown(details["compartment"]),
+    mut lines := ["# " + inline(title), "", "## Executive summary", details["summary"],
+        "", "## Scope and period", "Compartment: " + inline(details["compartment"]),
         "Period, UTC epoch milliseconds: " + to_string(period["from_ms"]) + " through " + to_string(period["to_ms"]),
         "Classification level: " + to_string(details["classification"]),
         "", "## Relevant sources"]
-    for item in details["sources"] { lines = push(lines, "- " + safe_markdown(item["title"]) + " [" + item["id"] + "] · " + item["kind"]) }
+    for item in details["sources"] { lines = push(lines, "- " + inline(item["title"]) + " [" + item["id"] + "] · " + item["kind"]) }
     if len(details["sources"]) == 0 { lines = push(lines, "No source records in the sampled period.") }
     for key in sort(keys(details["counts"])) { lines = push(lines, "- " + key + " records: " + to_string(details["counts"][key])) }
     for key in sort(keys(details["acquisitions"])) {
-        lines = push(lines, "- " + safe_markdown(key) + " documents: " + to_string(details["acquisitions"][key]))
+        lines = push(lines, "- " + inline(key) + " documents: " + to_string(details["acquisitions"][key]))
     }
     for key in sort(keys(details["metrics"])) {
         lines = push(lines, "- " + key + ": " + to_string(details["metrics"][key]))
     }
     lines = concat(lines, ["", "## Significant findings"])
-    for item in data["findings"] { lines = push(lines, "- " + safe_markdown(item)) }
+    for item in data["findings"] { lines = push(lines, "- " + inline(item)) }
     if len(data["findings"]) == 0 { lines = push(lines, "No finding records in the sample.") }
     lines = concat(lines, ["", "## Supporting evidence and confidence", "Counts group identical original digests. Source independence remains unverified."])
     for item in data["assessments"] {
@@ -247,7 +250,7 @@ func report_body(title, details) {
             item["confidence"])
     }
     lines = concat(lines, ["", "## Contradictions and unresolved questions"])
-    for item in data["gaps"] { lines = push(lines, "- " + safe_markdown(item)) }
+    for item in data["gaps"] { lines = push(lines, "- " + inline(item)) }
     mut has_open_assessment := false
     for item in data["assessments"] {
         let guidance := get_default(EVIDENCE_GAPS, item["status"], "")
@@ -262,7 +265,7 @@ func report_body(title, details) {
     if details["ledger"] != null {
         lines = concat(lines, ["", "## Activity evidence", "Scoped action counts: " + to_json(details["ledger"]["counts"])])
         for item in details["ledger"]["recent"] {
-            lines = push(lines, "- " + safe_markdown(item["action"]) + " · ledger sequence " + to_string(item["sequence"]))
+            lines = push(lines, "- " + inline(item["action"]) + " · ledger sequence " + to_string(item["sequence"]))
         }
     }
     let proof := details["integrity"]
@@ -276,10 +279,10 @@ func report_body(title, details) {
     if details["draft"] != null {
         let draft := details["draft"]
         lines = concat(lines, ["", "## AI-selected candidate excerpts",
-            safe_markdown(draft["title"]) + " [" + draft["id"] + "]",
+            inline(draft["title"]) + " [" + draft["id"] + "]",
             "Review the relevance of each excerpt against the question and its original source."])
         let question := get_default(draft, "question", "")
-        if question != "" { lines = push(lines, "Reviewed question: " + safe_markdown(question)) }
+        if question != "" { lines = push(lines, "Reviewed question: " + inline(question)) }
     }
     return join(concat(lines, ["", "## Recommendation", details["recommendation"], "", "## Generation",
         "citadel-report/v1 · deterministic · " + to_string(details["generated_ms"])]), "\n")
@@ -331,7 +334,7 @@ export func make_report(session, scope, request, check) {
         "sources": selected, "assessment": assess, "recommendation": recommendation(kind, assess),
         "ledger": ledger, "integrity": proof, "draft": draft_source, "metrics": template_metrics(session, scope, kind, sample)}
     let result := intelligence_record(scope, {"kind": "dossier", "title": input["title"],
-        "classification": classification, "body": report_body(input["title"], data), "refs": references, "details": {"report": data}})
+        "classification": classification, "body": report_body(input["title"], data, false), "refs": references, "details": {"report": data}})
     mut record := merge(result, {"information_origin": "deterministic-intelligence-report"})
     if previous != "" { record = merge(record, {"previous_revision": previous}) }
     return record
@@ -388,9 +391,7 @@ export func require_report_approval(scope, record) {
     return review["revision"]
 }
 
-export func report_export(scope, record, format) {
-    if !is_report(record) { throw("intelligence report unavailable") }
-    require_report_approval(scope, record)
+func report_text_export(scope, record, format) {
     if format == "markdown" { return record["body"] }
     if format == "html" {
         return "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>" + safe_html(record["title"]) +
@@ -407,4 +408,20 @@ export func report_export(scope, record, format) {
         return join(lines, "\r\n") + "\r\n"
     }
     throw("unsupported report export format")
+}
+
+export func report_export(scope, record, format) {
+    if !is_report(record) { throw("intelligence report unavailable") }
+    require_report_approval(scope, record)
+    if format == "pdf" {
+        let text := report_body(record["title"], record["details"]["report"], true)
+        let reply := split(rpc("report-pdf " + encode_base64(text)), ":")
+        if len(reply) != 2 || !regex_match(reply[0], "^[0-9a-f]{64}$") || !starts_with(reply[1], "JVBERi0") {
+            throw("invalid PDF report receipt")
+        }
+        return {"payload": reply[1], "sha256": reply[0],
+            "representation": {"encoding": "base64", "media_type": "application/pdf"}}
+    }
+    let text := report_text_export(scope, record, format)
+    return {"payload": text, "sha256": sha256(text), "representation": {}}
 }
