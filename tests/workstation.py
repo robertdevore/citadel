@@ -185,30 +185,46 @@ class WorkstationTests(unittest.TestCase):
         call("import-text", compartment=scope, title="Field card", source="A fictional depth reading.")
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
-            page = browser.new_page()
+            page = browser.new_page(viewport={"width": 320, "height": 660}, reduced_motion="reduce")
             page.goto(self.url)
+
+            def activate(control, tab="Tab"):
+                for _ in range(36):
+                    if control.evaluate("node => document.activeElement === node"):
+                        break
+                    page.keyboard.press(tab)
+                expect(control).to_be_focused()
+                page.keyboard.press("Enter")
+
+            def focused_heading(name):
+                expect(page.get_by_role("heading", name=name, exact=True)).to_be_focused()
+
             page.locator("#vault").select_option(vault)
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
-            workstation = page.locator("#workstation")
-            expect(workstation).to_be_visible()
-            expect(workstation).not_to_have_attribute("inert", "")
-            page.get_by_role("button", name="Recovery", exact=True).click()
-            expect(page.get_by_role("heading", name="Managed encrypted backups")).to_be_visible()
-            page.get_by_role("button", name="Review new vault backup").click()
-            expect(page.get_by_role("heading", name="Reviewed encrypted vault backup")).to_be_visible()
+            focused_heading("Command Center")
+            activate(page.get_by_role("button", name="Modules", exact=True))
+            activate(page.get_by_role("button", name="Recovery", exact=True))
+            focused_heading("Recovery")
+            start = page.get_by_role("button", name="Review new vault backup", exact=True)
+            activate(start)
+            focused_heading("Reviewed encrypted vault backup")
+            activate(page.get_by_role("button", name="Discard recovery review", exact=True))
+            expect(start).to_be_focused()
             self.assertEqual(list(backup.iterdir()), [])
-            page.get_by_role("button", name="Create encrypted backup", exact=True).click()
-            expect(page.get_by_role("heading", name="Encrypted backup completed")).to_be_visible()
+            activate(start)
+            focused_heading("Reviewed encrypted vault backup")
+            activate(page.get_by_role("button", name="Create encrypted backup", exact=True))
+            focused_heading("Encrypted backup completed")
             slot = call("workstation-backup-list")["slots"][0]["id"]
-            page.get_by_text(slot + " · Complete", exact=True).click()
-            page.get_by_role("button", name="Verify backup", exact=True).click()
-            expect(page.get_by_role("heading", name="Backup verification")).to_be_visible()
-            page.get_by_role("button", name="Review rehearsal", exact=True).click()
-            expect(page.get_by_role("heading", name="Reviewed recovery rehearsal")).to_be_visible()
+            activate(page.get_by_text(slot + " · Complete", exact=True), "Shift+Tab")
+            activate(page.get_by_role("button", name="Verify backup", exact=True))
+            focused_heading("Backup verification")
+            activate(page.get_by_role("button", name="Review rehearsal", exact=True), "Shift+Tab")
+            focused_heading("Reviewed recovery rehearsal")
             self.assertEqual(list(rehearsal.iterdir()), [])
-            page.get_by_role("button", name="Restore and verify separate copy").click()
-            expect(page.get_by_role("heading", name="Rehearsal copy verified")).to_be_visible()
+            activate(page.get_by_role("button", name="Restore and verify separate copy", exact=True))
+            focused_heading("Rehearsal copy verified")
             expect(page.get_by_text("Verified restored originals", exact=True)).to_be_visible()
             page.locator("#lock").click()
             expect(page.get_by_role("heading", name="Rehearsal copy verified")).to_have_count(0)
@@ -1631,6 +1647,7 @@ class WorkstationTests(unittest.TestCase):
     def test_browser_axe_task_states(self):
         from playwright.sync_api import expect, sync_playwright
 
+        self.managed_recovery_roots()
         password = "synthetic axe fixture passphrase"
         bearer = {"Authorization": "Bearer " + self.token}
 
@@ -1686,6 +1703,16 @@ class WorkstationTests(unittest.TestCase):
                 page.get_by_role("button", name="Synthetic evidence", exact=True).click()
                 expect(page.get_by_role("heading", name="Synthetic evidence", exact=True)).to_be_focused()
                 scan("document-examination")
+                if label == "mobile":
+                    page.get_by_role("button", name="Modules", exact=True).click()
+                page.locator('nav button[data-view="recovery"]').click()
+                expect(page.locator("#view-title")).to_have_text("Recovery")
+                page.get_by_role("button", name="Review new vault backup", exact=True).click()
+                expect(page.get_by_role("heading", name="Reviewed encrypted vault backup")).to_be_focused()
+                scan("recovery-review")
+                page.get_by_role("button", name="Create encrypted backup", exact=True).click()
+                expect(page.get_by_role("heading", name="Encrypted backup completed")).to_be_focused()
+                scan("recovery-backup-receipt")
                 page.close()
             browser.close()
         print(json.dumps({"axe_task_states": results}, sort_keys=True))

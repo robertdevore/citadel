@@ -7,6 +7,22 @@ async function showRecovery(target, marker) {
   const outcome = element("div");
   target.append(pane);
 
+  async function runRecovery(work) {
+    let heading;
+    await run(async () => { heading = await work(); });
+    if (marker === generation && heading?.isConnected) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  }
+
+  function reviewAction(label, actionName, sourceSlot = "") {
+    return action(label, event => {
+      const opener = event.currentTarget;
+      return runRecovery(() => prepare(actionName, sourceSlot, opener));
+    });
+  }
+
   function backupPassphrase(parent) {
     const label = element("label", "Backup passphrase (optional)");
     const input = element("input");
@@ -37,7 +53,7 @@ async function showRecovery(target, marker) {
     if (listing.last_completed) {
       locations.push(["Last recorded backup", new Date(listing.last_completed.completed_ms).toLocaleString()]);
     }
-    slots.append(facts(locations), action("Review new vault backup", () => run(() => prepare("create"))));
+    slots.append(facts(locations), reviewAction("Review new vault backup", "create"));
     slots.append(element("h3", "Backup slots"));
     if (!listing.slots.length) slots.append(element("p", "No backups at this location."));
     for (const slot of listing.slots) {
@@ -45,21 +61,23 @@ async function showRecovery(target, marker) {
       line.append(element("summary", slot.id + " · " + caption(slot.state)));
       if (slot.state === "complete") {
         const password = backupPassphrase(line);
-        line.append(action("Verify backup", () => run(async () => {
+        line.append(action("Verify backup", () => runRecovery(async () => {
           review.replaceChildren();
           outcome.replaceChildren();
           const result = await api("workstation-backup-health", {slot: slot.id, ...credentials(password)});
           if (marker !== generation) return;
-          outcome.append(element("h3", "Backup verification"),
+          const heading = element("h3", "Backup verification");
+          outcome.append(heading,
             facts([
               ["Slot", slot.id], ["Health", caption(result.health)], ["Backup format", result.backup_format],
               ["Verified originals", String(result.objects_verified)],
               ["Created", result.created_ms ? new Date(result.created_ms).toLocaleString() : "Unavailable"],
             ]));
+          return heading;
         })));
-        if (listing.rehearsal_home) line.append(action("Review rehearsal", () => run(() => prepare("rehearse", slot.id))));
+        if (listing.rehearsal_home) line.append(reviewAction("Review rehearsal", "rehearse", slot.id));
       }
-      if (slot.state === "staged") line.append(action("Review resume", () => run(() => prepare("resume", slot.id))));
+      if (slot.state === "staged") line.append(reviewAction("Review resume", "resume", slot.id));
       slots.append(line);
     }
     if (listing.rehearsals.length) {
@@ -69,7 +87,7 @@ async function showRecovery(target, marker) {
     }
   }
 
-  async function prepare(actionName, sourceSlot = "") {
+  async function prepare(actionName, sourceSlot, opener) {
     review.replaceChildren();
     outcome.replaceChildren();
     const plan = await api("workstation-backup-review", {action: actionName, source_slot: sourceSlot});
@@ -85,7 +103,7 @@ async function showRecovery(target, marker) {
     if (plan.source_location) details.push(["Backup source", plan.source_location]);
     const controls = element("div", undefined, "annotation-form");
     const password = isRehearsal && backupPassphrase(controls);
-    controls.append(action(isRehearsal ? "Restore and verify separate copy" : "Create encrypted backup", () => run(async () => {
+    controls.append(action(isRehearsal ? "Restore and verify separate copy" : "Create encrypted backup", () => runRecovery(async () => {
       const result = await api("workstation-backup-run", {
         action: plan.action, source_slot: plan.source_slot, slot: plan.slot, approval: plan.approval,
         expires_ms: plan.expires_ms, confirmed: true, ...(password ? credentials(password) : {}),
@@ -96,13 +114,19 @@ async function showRecovery(target, marker) {
       if (marker !== generation) return;
       const receipt = [["Destination", result.path], ["Ciphertext bytes", sizeLabel(result.ciphertext_bytes)]];
       if (isRehearsal) receipt.push(["Verified restored originals", String(result.restored_verification.objects_verified)]);
-      outcome.append(element("h3", isRehearsal ? "Rehearsal copy verified" : "Encrypted backup completed"),
-        facts(receipt));
-    })), action("Discard recovery review", () => review.replaceChildren()));
-    review.append(element("h3", title), facts(details),
+      const heading = element("h3", isRehearsal ? "Rehearsal copy verified" : "Encrypted backup completed");
+      outcome.append(heading, facts(receipt));
+      return heading;
+    })), action("Discard recovery review", () => {
+      review.replaceChildren();
+      opener.focus();
+    }));
+    const heading = element("h3", title);
+    review.append(heading, facts(details),
       element("p", isRehearsal ? "Restore and verify a copy in the separate rehearsal location." :
         "Save the encrypted catalog and original ciphertext to the reviewed location."),
       controls);
+    return heading;
   }
 
   pane.append(slots, review, outcome);
