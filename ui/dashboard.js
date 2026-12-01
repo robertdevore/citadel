@@ -47,37 +47,71 @@ function chooseDocuments(pane, scope, marker) {
     fields.append(field);
     return select;
   });
+  function addChoices(records) {
+    for (const record of records) {
+      if (listed.has(record.id)) continue;
+      listed.add(record.id);
+      for (const input of inputs) input.append(option(record));
+    }
+  }
   const submit = element("button", "Compare documents");
   submit.type = "submit";
   form.append(fields, submit);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    run(() => showDocumentPair(output, scope.id, inputs[0].value, inputs[1].value, marker));
+  });
+  pane.append(form);
   if (listed.size < total) {
     const status = element("p", undefined, "muted");
     status.setAttribute("role", "status");
     status.tabIndex = -1;
-    status.textContent = `${listed.size} of ${total} documents available`;
+    function showCount(count) {
+      status.textContent = `${listed.size} of ${count} documents available`;
+    }
+    showCount(total);
     const more = action("Load more documents", async () => {
       const retainFocus = document.activeElement === more;
       await run(async () => {
         const page = await api("records", {compartment: scope.id, kind: "document", offset, limit: 20});
         if (marker !== generation || !form.isConnected) return;
         offset += page.records.length;
-        for (const document of page.records) {
-          if (listed.has(document.id)) continue;
-          listed.add(document.id);
-          for (const input of inputs) input.append(option(document));
-        }
-        status.textContent = `${listed.size} of ${page.total} documents available`;
+        addChoices(page.records);
+        showCount(page.total);
         more.hidden = page.records.length === 0 || offset >= page.total || listed.size >= page.total;
       });
       if (retainFocus && more.hidden && status.isConnected && document.activeElement === document.body) status.focus();
     });
     form.append(more, status);
+    const lookup = element("form", undefined, "compare-form");
+    const term = element("input");
+    term.type = "search";
+    term.required = true;
+    term.maxLength = 180;
+    const find = element("button", "Find by title");
+    find.type = "submit";
+    const matches = element("p", undefined, "muted");
+    matches.setAttribute("role", "status");
+    lookup.append(labeledField("Document title contains", term, "compare-title"), find, matches);
+    lookup.addEventListener("submit", event => {
+      event.preventDefault();
+      const title = term.value.trim();
+      if (!title) return;
+      run(async () => {
+        const found = await api("records", {compartment: scope.id, kind: "document", title_contains: title, limit: 20});
+        if (marker !== generation || !lookup.isConnected) return;
+        if (found.title_contains !== title) throw new Error("Restart Citadel to use document title lookup.");
+        addChoices(found.records);
+        showCount(total);
+        more.hidden = listed.size >= total;
+        matches.textContent = found.total === 0 ? "No matching document titles." :
+          found.total > found.records.length ? `Added up to 20 of ${found.total} matching choices. Narrow the title to find others.` :
+          `${found.total} matching document ${found.total === 1 ? "choice is" : "choices are"} available.`;
+      });
+    });
+    pane.append(lookup);
   }
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    run(() => showDocumentPair(output, scope.id, inputs[0].value, inputs[1].value, marker));
-  });
-  pane.append(form, output);
+  pane.append(output);
 }
 
 function panelFor(configuration, data, marker) {

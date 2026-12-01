@@ -1287,6 +1287,14 @@ class WorkstationTests(unittest.TestCase):
              details={"annotation": {"document": root, "quote": "untrusted marker"}})
         future = call("import-text", compartment=scope, title="Valve revision", source="Entity: Harbor Valve",
                       previous_revision=root)["id"]
+        matched = call("records", compartment=scope, kind="document", title_contains="  vALVe  ", limit=1)
+        self.assertEqual((matched["total"], matched["title_contains"]), (2, "  vALVe  "))
+        remaining = call("records", compartment=scope, kind="document", title_contains="valve", offset=1, limit=1)
+        self.assertEqual({matched["records"][0]["id"], remaining["records"][0]["id"]}, {root, future})
+        self.assertEqual(call("records", compartment=scope, kind="document", title_contains="station")["records"], [])
+        self.assertEqual(call("records", compartment=other, kind="document", title_contains="valve")["total"], 0)
+        for invalid_title in (True, "x" * 181):
+            call("records", compartment=scope, kind="document", title_contains=invalid_title, expected=400)
         annotation = call("document-annotate", compartment=scope, id=root, title="Initial symbol",
                           body="Check the signal marker.", start=0, end=1)
         self.assertEqual(annotation["classification"], 2)
@@ -2875,6 +2883,16 @@ class WorkstationTests(unittest.TestCase):
             first, second = page.get_by_label("First document"), page.get_by_label("Second document")
             expect(first.locator("option")).to_have_count(6)
             expect(first.locator("option").filter(has_text="Reference")).to_have_count(0)
+            title_lookup = page.get_by_role("searchbox", name="Document title contains")
+            title_lookup.fill("Excluded comparison source")
+            title_lookup.press("Enter")
+            expect(page.get_by_text("No matching document titles.", exact=True)).to_be_visible()
+            title_lookup.fill("rEfEReNCe")
+            title_lookup.press("Enter")
+            expect(page.get_by_text("1 matching document choice is available.", exact=True)).to_be_visible()
+            expect(first.locator("option")).to_have_count(7)
+            expect(second.locator("option")).to_have_count(7)
+            first.select_option(label="Reference")
             initial_choice = first.input_value()
             more = page.get_by_role("button", name="Load more documents")
             more.press("Enter")

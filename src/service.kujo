@@ -1109,9 +1109,13 @@ func scoped(session, request, command) {
         return import_document(session, compartment, request, "selected-file", {})
     }
     if command == "records" {
-        return list_records(compartment, get_default(request, "kind", ""),
+        let title := get_default(request, "title_contains", "")
+        if !is_string(title) || byte_length(title) > 180 { throw("invalid title search") }
+        let records := list_records(compartment, get_default(request, "kind", ""),
             bounded_integer(request, "offset", 0, 0, 100000),
-            bounded_integer(request, "limit", 40, 1, 100))
+            bounded_integer(request, "limit", 40, 1, 100), lower(trim(title)))
+        if title != "" { return merge(records, {"title_contains": title}) }
+        return records
     }
     if command == "inspect" {
         mut record := record_for(compartment, request["id"])
@@ -1227,7 +1231,7 @@ func scoped(session, request, command) {
             records[record["id"]] = merge(record, {"status": mission_status(record)})
         }
         return list_records(merge(compartment, {"records": records}), "mission",
-            bounded_integer(request, "offset", 0, 0, 100000), bounded_integer(request, "limit", 40, 1, 100))
+            bounded_integer(request, "offset", 0, 0, 100000), bounded_integer(request, "limit", 40, 1, 100), "")
     }
     if command == "mission-read" { return read_mission(compartment, need_id(request["id"])) }
     if command == "mission-update" {

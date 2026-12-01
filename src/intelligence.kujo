@@ -93,12 +93,13 @@ export func summary(record) {
         "status": record["status"]}
 }
 
-export func list_records(compartment, kind, offset, limit) {
+export func list_records(compartment, kind, offset, limit, title_filter) {
     mut result := []
     mut skipped := 0
     for id in sort(keys(compartment["records"])) {
         let record := compartment["records"][id]
-        if kind == "" || record["kind"] == kind {
+        if (kind == "" || record["kind"] == kind) &&
+            (title_filter == "" || contains(lower(record["title"]), title_filter)) {
             if skipped >= offset && len(result) < limit { result = push(result, summary(record)) }
             skipped += 1
         }
