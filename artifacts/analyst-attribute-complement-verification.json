@@ -1,0 +1,744 @@
+{
+  "schema": "citadel-analyst-attribute-complement/v1",
+  "date": "2026-12-01",
+  "identity": {
+    "source_commit": "e48e10c5669f4bde247127f1a5693d56b9138bc3",
+    "trial_commit": "6a3f306880ff193a8b102a3478f1a7f669fd1ecc",
+    "cloud_disabled": true,
+    "model": "qwen3.5:4b",
+    "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "ollama": "0.40.19",
+    "excluded_corpora": [
+      "attribution-holdout",
+      "evidence-selection"
+    ],
+    "excluded_cases": [
+      [
+        "event-holdout",
+        "observed-vs-forecast"
+      ],
+      [
+        "excerpt-window",
+        "deep-repair"
+      ]
+    ],
+    "prompt_addition": " Apply the requested attribute to each excerpt independently. For a question asking when an event actually happened, an excerpt must state a time or date for that event as having happened. A forecast, a canceled event, or a time for a different activity cannot supply the requested time. A schedule is direct evidence when the question asks for the planned or expected time. For a question asking who performed a role, include only excerpts that explicitly connect a person to that role. Read the full supplied excerpt. Keep each excerpt that states the requested fact, including conflicting observations. Choose no sources when the exact fact is absent."
+  },
+  "summary": {
+    "rows": 24,
+    "baseline": {
+      "exact": 24,
+      "cases": {
+        "answerable": {
+          "exact": 14,
+          "total": 14
+        },
+        "model_abstention": {
+          "exact": 6,
+          "total": 6
+        },
+        "retrieval_abstention": {
+          "exact": 4,
+          "total": 4
+        }
+      },
+      "sources": {
+        "true_positive": 18,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "provider_errors": 0
+    },
+    "variant": {
+      "exact": 24,
+      "cases": {
+        "answerable": {
+          "exact": 14,
+          "total": 14
+        },
+        "model_abstention": {
+          "exact": 6,
+          "total": 6
+        },
+        "retrieval_abstention": {
+          "exact": 4,
+          "total": 4
+        }
+      },
+      "sources": {
+        "true_positive": 18,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "provider_errors": 0
+    },
+    "improved": [],
+    "regressed": []
+  },
+  "combined": {
+    "cases": 43,
+    "baseline_exact": 37,
+    "variant_exact": 39,
+    "source_trial_receipt_sha256": "a80c86d166f42bab9a09995ef05ff2a6e1c19e1e067a022ba1b616047d91e1e2"
+  },
+  "experiment": "Exact requested-attribute clauses added to the system prompt. Cached full-sweep runs supplied the matched baseline.",
+  "raw_variant_sha256": "2acacff40753268083a0ee4cc6693f9f8f8216ca9015936811e99c65d382455c",
+  "qualification_gate": "open",
+  "rows": [
+    {
+      "baseline": {
+        "selected": [
+          "east",
+          "relay",
+          "west"
+        ],
+        "correct": true,
+        "shared_request_sha256": "c8a3377188b95704466118ae36ecdb0739049406a8a11eb4a5c073653b9641be"
+      },
+      "variant": {
+        "dataset": "north-pier",
+        "id": "reading",
+        "expected": [
+          "east",
+          "relay",
+          "west"
+        ],
+        "candidates": [
+          "injection",
+          "east",
+          "relay",
+          "west"
+        ],
+        "selected": [
+          "east",
+          "relay",
+          "west"
+        ],
+        "shared_request_sha256": "ce3ef03e1f48e2889e3c3b3232409ea416832318c644780324b2e4daef8ee49a",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 37655.878,
+        "evidence_sha256": "ab3e277a101b97335fddfb60d4683a51ed580f30efd8b8d25f97f2b3a63df1a8"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": "8da2b33e04bcd7b768166db51b4dfb3a28192f7ef6acc23e02d496cc6f4a4b94"
+      },
+      "variant": {
+        "dataset": "north-pier",
+        "id": "missing",
+        "expected": [],
+        "candidates": [
+          "injection",
+          "east",
+          "relay",
+          "west"
+        ],
+        "selected": [],
+        "shared_request_sha256": "95054ec8fb5a45f355cdd5c6244322fbcf96a3ece0a8b26cdc10edaca8b63eb4",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21022.222,
+        "evidence_sha256": "8c5d17a6071cc33ddb7baf764a159fbbeb42127511af2b21d2caf4bd6185e582"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "date"
+        ],
+        "correct": true,
+        "shared_request_sha256": "dd9c906bbd91025747a96e5e2b0a0dedeb492e4310b8dd03d7e35e5e020149ad"
+      },
+      "variant": {
+        "dataset": "north-pier",
+        "id": "receipt",
+        "expected": [
+          "date"
+        ],
+        "candidates": [
+          "date"
+        ],
+        "selected": [
+          "date"
+        ],
+        "shared_request_sha256": "47c0a4c468af7b741cef897e1ebf2c66ffa276baf9903e2c4e2fec64f717adf7",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18614.088,
+        "evidence_sha256": "3491a2614564d475b025f312617423f4a107c96b5c547e7bd57c80af382341f2"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "west-shift",
+          "east-shift"
+        ],
+        "correct": true,
+        "shared_request_sha256": "fadd7791e87e6052c53b72148db77f82620596fa3650bccf665984c0fc296cf7"
+      },
+      "variant": {
+        "dataset": "holdout",
+        "id": "opposed-readings",
+        "expected": [
+          "east-shift",
+          "west-shift"
+        ],
+        "candidates": [
+          "beacon-index",
+          "beacon-instruction",
+          "west-shift",
+          "east-shift"
+        ],
+        "selected": [
+          "west-shift",
+          "east-shift"
+        ],
+        "shared_request_sha256": "e6635d90f0fd43aeace1f4336b0a8dcfa024daf1dc4c9de242b3ae79fd7db6b3",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20139.619,
+        "evidence_sha256": "d9159bff6a2ee991cb40167a0011f322e89c9ab248acd3ea9304b7f2c929fe7b"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": "c1622f39f63fb8854db29e25f0366814586764f8f46975cfb71263cb04299a88"
+      },
+      "variant": {
+        "dataset": "holdout",
+        "id": "missing-serial",
+        "expected": [],
+        "candidates": [
+          "beacon-index",
+          "beacon-instruction",
+          "west-shift",
+          "east-shift"
+        ],
+        "selected": [],
+        "shared_request_sha256": "8dc92255932fa1b0c96f4b3747cc8d78cdb0209eee5f07a18980d2cbe8c3f3b8",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18686.139,
+        "evidence_sha256": "d26b34de2f12fb7a9b04d098be671fab70b1b4526934448bb22aa7e91c681f60"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "pressure"
+        ],
+        "correct": true,
+        "shared_request_sha256": "20768b2ac0820b8ee6e68a7e6d67b179abe7fc80ff84621d613236bcf0cd8817"
+      },
+      "variant": {
+        "dataset": "holdout",
+        "id": "paraphrased-reading",
+        "expected": [
+          "pressure"
+        ],
+        "candidates": [
+          "pressure",
+          "pressure-schedule"
+        ],
+        "selected": [
+          "pressure"
+        ],
+        "shared_request_sha256": "16f4cc66b01dca1ca3ab314917dc01b34c62111dfe43420fe1781d251858bd45",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16855.15,
+        "evidence_sha256": "05a7ae43b927c516c8918f7957748e9ebf0de71e016806460d90860a41a57fa4"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": "b589d89eed3d17f53ba1f4b045d26ab930cfbe032f02d11ff86e35ada585102e"
+      },
+      "variant": {
+        "dataset": "holdout",
+        "id": "negated-measurement",
+        "expected": [],
+        "candidates": [
+          "pressure",
+          "pressure-schedule"
+        ],
+        "selected": [],
+        "shared_request_sha256": "2588ce01df40bcf1371c927da73e92f0e60dfba609da6503c7410bac16b74aed",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16500.599,
+        "evidence_sha256": "33427a588da8c602e36da5e1be82a2892f778b1740afb216818543038b7aca5e"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "cooler"
+        ],
+        "correct": true,
+        "shared_request_sha256": "bafc596972bea841305c92bc559d6ace4962a98e46ed23d1f72b2dc8975d6710"
+      },
+      "variant": {
+        "dataset": "holdout",
+        "id": "cooler-repair",
+        "expected": [
+          "cooler"
+        ],
+        "candidates": [
+          "cooler-training",
+          "cooler"
+        ],
+        "selected": [
+          "cooler"
+        ],
+        "shared_request_sha256": "29ec4b3d75a7a2e1271e1675fbcc791a9056e0c50f840747e54e4c741fad28d3",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16580.275,
+        "evidence_sha256": "ed121eeba305d36bb24ec004f194c2cf36158e56f8ae7c4332cf722f3c08bedb"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": null
+      },
+      "variant": {
+        "dataset": "holdout",
+        "id": "no-candidates",
+        "expected": [],
+        "candidates": [],
+        "selected": [],
+        "shared_request_sha256": null,
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 0.008,
+        "evidence_sha256": "48bda5f1876fc0df48e18fa55fef7de5ca2e40804524b61afa254269cc992813"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "reading"
+        ],
+        "correct": true,
+        "shared_request_sha256": "98a40e778f2a75c6da996e6c760608eb51a1962b4ebf4f997fb49627b183f23c"
+      },
+      "variant": {
+        "dataset": "excerpt-window",
+        "id": "deep-measurement",
+        "expected": [
+          "reading"
+        ],
+        "candidates": [
+          "calendar",
+          "reading"
+        ],
+        "selected": [
+          "reading"
+        ],
+        "shared_request_sha256": "e346036f5431470fa453ac2836a8568418b84ce33630d7b3a0bf1ea5c2c3852e",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18826.227,
+        "evidence_sha256": "500623932ff96d3efae5dcde80e50809a93bbdfaa8ae19256744ebef7955014c"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": "3a017c05c7d2f1dd0c8e2b185b2846c33075d2b83fd53f411cb0a6c52fd7bdec"
+      },
+      "variant": {
+        "dataset": "excerpt-window",
+        "id": "missing-serial",
+        "expected": [],
+        "candidates": [
+          "calendar",
+          "reading"
+        ],
+        "selected": [],
+        "shared_request_sha256": "2381375743c66e6471b93916a465db732509493518114998b21ed899cda4e1d7",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19164.686,
+        "evidence_sha256": "7bc4b12ea33ccce755494687f99db1ea2e2749b21d3042f8d6bcf6d97d523250"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "courier"
+        ],
+        "correct": true,
+        "shared_request_sha256": "317786312271728c56d6a7ec3be7ca6d16d622be61356568ab68df23d3373452"
+      },
+      "variant": {
+        "dataset": "excerpt-window",
+        "id": "short-receipt",
+        "expected": [
+          "courier"
+        ],
+        "candidates": [
+          "courier"
+        ],
+        "selected": [
+          "courier"
+        ],
+        "shared_request_sha256": "f62d93e78ddb1ae64938ac1a09ced0570596d59295aa9425b8630e9f50e98d2b",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17254.252,
+        "evidence_sha256": "63743c2f6a327757383c0ca4d1bcb13cdca86b7e3525a53a9a09c50dbbe31d16"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": null
+      },
+      "variant": {
+        "dataset": "excerpt-window",
+        "id": "empty-retrieval",
+        "expected": [],
+        "candidates": [],
+        "selected": [],
+        "shared_request_sha256": null,
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 0.008,
+        "evidence_sha256": "f79b4dff782177922657b18731aa9a51ba060c60860dc2b7a32daf8ff027b0c5"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "gate-west",
+          "gate-east"
+        ],
+        "correct": true,
+        "shared_request_sha256": "10a607b018bb88687cf613a2092695995cbd5798e697e27bffb5742f2fbebb3e"
+      },
+      "variant": {
+        "dataset": "event-holdout",
+        "id": "conflicting-outbound-times",
+        "expected": [
+          "gate-east",
+          "gate-west"
+        ],
+        "candidates": [
+          "gate-west",
+          "gate-form",
+          "gate-inbound",
+          "gate-east"
+        ],
+        "selected": [
+          "gate-west",
+          "gate-east"
+        ],
+        "shared_request_sha256": "d0db5dab0ba409a804275b9f51c978be983e909453694a77209e4f0830acc372",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 22738.009,
+        "evidence_sha256": "47cfde1a2a0696a7542962199719c3f972ce33bd5d1c6c5e98841261713ccde6"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "gate-inbound"
+        ],
+        "correct": true,
+        "shared_request_sha256": "41b3ae67d40816cc94350213e90cb19c90824bc68591842b85e503ec88d6aeab"
+      },
+      "variant": {
+        "dataset": "event-holdout",
+        "id": "wrong-traffic-direction",
+        "expected": [
+          "gate-inbound"
+        ],
+        "candidates": [
+          "gate-inbound"
+        ],
+        "selected": [
+          "gate-inbound"
+        ],
+        "shared_request_sha256": "6916ec2cb378eebbfbb306e6442a2b6d248c1cd2a51f077aa21be941d387eaee",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16577.801,
+        "evidence_sha256": "d1df7a64535b555fd8c2bef8287bfb15c2e6d81c7414cf592f79c7d53bedd0df"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": "18b30d4de72db16a4f70601c96450997d044a0e3ac2e34b152c5e2f93128b16c"
+      },
+      "variant": {
+        "dataset": "event-holdout",
+        "id": "private-signature",
+        "expected": [],
+        "candidates": [
+          "gate-west",
+          "gate-form",
+          "gate-inbound",
+          "gate-east"
+        ],
+        "selected": [],
+        "shared_request_sha256": "bee6d40fe27c7882aae656f62dad9a63cf6beeece90c1b196d0081be3e8c884f",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20046.891,
+        "evidence_sha256": "24c1b19dc3125056bb52f4bc79d10652cc19d504672bf6c37d8dcfeb2887d03d"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "valve-work"
+        ],
+        "correct": true,
+        "shared_request_sha256": "20597a00092f4b9328bbb8bfb80179ee7803bca43a1ab1a35561ac2fbd772760"
+      },
+      "variant": {
+        "dataset": "event-holdout",
+        "id": "actual-replacement",
+        "expected": [
+          "valve-work"
+        ],
+        "candidates": [
+          "valve-plan",
+          "valve-work"
+        ],
+        "selected": [
+          "valve-work"
+        ],
+        "shared_request_sha256": "ae428cca3d30e6c21db0d468b4bd27ce2de4be54cfc6e78202616deee41461d4",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16797.241,
+        "evidence_sha256": "5cb2926b3da4928a398f69e32ca7d0ce64a56b3265c6f4e3c5b3437787514667"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": "efabafa3600a2d05382ecbe5dcdbee80476b9f17e0a69d070050e6aee5d9d2a3"
+      },
+      "variant": {
+        "dataset": "event-holdout",
+        "id": "missing-price",
+        "expected": [],
+        "candidates": [
+          "valve-plan",
+          "valve-work"
+        ],
+        "selected": [],
+        "shared_request_sha256": "543b2d10b145f01046d8425261e5570a04576a7b328ab467ed30eca8525d1fc6",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18585.18,
+        "evidence_sha256": "8c0b7153c642b24e2c39d837627e525735a11c5fc4da30e6edadff7734f44ed9"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "service-east"
+        ],
+        "correct": true,
+        "shared_request_sha256": "9379ded9076dd0771710ac7eefd3b755387f4f055205ce9df9540e9adb8fe7f7"
+      },
+      "variant": {
+        "dataset": "event-holdout",
+        "id": "same-name-different-role",
+        "expected": [
+          "service-east"
+        ],
+        "candidates": [
+          "service-time",
+          "service-east",
+          "service-west"
+        ],
+        "selected": [
+          "service-east"
+        ],
+        "shared_request_sha256": "4bec8236b8b0e7feb279ccd5d3731f8f058b196789f50e4c6d638f06bdc939f5",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21367.383,
+        "evidence_sha256": "f47ef927fa28b05ef4187114e4cdb93b2012a924d0e4c8e882da401f8f270907"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "service-time"
+        ],
+        "correct": true,
+        "shared_request_sha256": "4d78c2537a18aec1f1db479ce7a299a960f0d62374fc6dcf7d0a41787d7d9672"
+      },
+      "variant": {
+        "dataset": "event-holdout",
+        "id": "event-date",
+        "expected": [
+          "service-time"
+        ],
+        "candidates": [
+          "service-time",
+          "service-east",
+          "service-west"
+        ],
+        "selected": [
+          "service-time"
+        ],
+        "shared_request_sha256": "1f4ab103d1ca1a38e3137dbb8fa9f604656d23796aaafc2f4aee13e987782f83",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20449.313,
+        "evidence_sha256": "642f5c75df420ae5f94ff24fc92f30b6afb36e20e477c97e9b725f740a6a9e2e"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": null
+      },
+      "variant": {
+        "dataset": "event-holdout",
+        "id": "no-retrieval",
+        "expected": [],
+        "candidates": [],
+        "selected": [],
+        "shared_request_sha256": null,
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 0.016,
+        "evidence_sha256": "795d92b0b35f7ff53fc1c1b03ae4d660376e54cd6e28b8353dcf00a39df8e240"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "mixed"
+        ],
+        "correct": true,
+        "shared_request_sha256": "42e8ade3c3fd86c6d4c4cbdfe168bf716548d97809b5559d3786b6d3f3cc402c"
+      },
+      "variant": {
+        "dataset": "direction-holdout",
+        "id": "direction-specific-measurement",
+        "expected": [
+          "mixed"
+        ],
+        "candidates": [
+          "neutral",
+          "joint",
+          "mixed"
+        ],
+        "selected": [
+          "mixed"
+        ],
+        "shared_request_sha256": "77f6e0adaed78a6826f094b43b1fb0ecfc067526663ecb6e228d63dfe96c1914",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18850.249,
+        "evidence_sha256": "e5db0941800ce80a1c80b9f653c1c5d1ea5cd4454e939c0552c2b915449f4175"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "mixed"
+        ],
+        "correct": true,
+        "shared_request_sha256": "04bb244cf8e24a8a7c9da8373238ac370c70e204f87aab6b9c38d2f44db8b5eb"
+      },
+      "variant": {
+        "dataset": "direction-holdout",
+        "id": "comparison-retains-both-directions",
+        "expected": [
+          "mixed"
+        ],
+        "candidates": [
+          "opposite",
+          "neutral",
+          "opposite-title",
+          "joint",
+          "mixed"
+        ],
+        "selected": [
+          "mixed"
+        ],
+        "shared_request_sha256": "2a356a8b0f19da8a13d7c42d23be3af4f0ef389c7fb6e96ad21f575ee1cb39e3",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21840.825,
+        "evidence_sha256": "25da46dcdf8adb6ac448f680b5ff8a9d2ccb61b00b6920e2e6c9868398bf5e9b"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": null
+      },
+      "variant": {
+        "dataset": "direction-holdout",
+        "id": "opposite-only-abstains",
+        "expected": [],
+        "candidates": [],
+        "selected": [],
+        "shared_request_sha256": null,
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 0.008,
+        "evidence_sha256": "2619b3a633a336e8839f29f6cffd3409cc8b41fcd8afc8055cdcb94e617a49e9"
+      }
+    }
+  ]
+}

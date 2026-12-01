@@ -124,4 +124,14 @@ The 4B candidate missed a repair reported later in an original and omitted one o
 
 A targeted 4B trial appended instructions to distinguish an event's actual time from schedules, cancellations, and unrelated times. It also specified that attribution must connect a person to the requested role. The trial reused the exact evidence and candidate order from the recorded baseline. It covered all Larch and Mill questions and two additional cases selected from the full sweep. One variant run was compared with the stored baseline. [Verification receipt](../artifacts/analyst-attribute-trial-verification.json)
 
-Exact source selection improved from 13 of 19 cases to 15 of 19. The model found the late repair and abstained on a question where the reported date and attribute differed. Model abstention improved from 3 of 7 to 4 of 7. No previously correct case regressed in this sample. The variant still omitted one conflicting opening report and returned sources on three questions requiring abstention. The other 24 sweep cases and repeatability under alternate candidate orders remain open.
+Exact source selection improved from 13 of 19 cases to 15 of 19. The model found the late repair and abstained on a question where the reported date and attribute differed. Model abstention improved from 3 of 7 to 4 of 7. No previously correct case regressed in this sample. The variant still omitted one conflicting opening report and returned sources on three questions requiring abstention.
+
+The same instructions preserved the expected source set on all 24 cases outside the targeted trial, including six model abstentions. Across the two runs the variant matched 39 of 43 expected source sets, with 10 of 13 model abstentions. The earlier 4B baseline matched 37 of 43. The comparison used one recorded ordering per question and compared the variant with the earlier baseline. Repeatability under alternate orders and live-model qualification remain open. [Remaining-case and combined results](../artifacts/analyst-attribute-complement-verification.json)
+
+Run the variant across the seven checked-in corpora with the diagnostic CLI:
+
+```sh
+python3 tests/analyst_selection_trial.py \
+  --datasets north-pier holdout excerpt-window evidence-selection event-holdout direction-holdout attribution-holdout \
+  --models qwen2.5-coder:3b-instruct-q4_K_M --variants baseline --include-local-4b --local-4b-exact-attribute
+```
