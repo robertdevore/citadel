@@ -758,7 +758,83 @@ function showSettings(target) {
   target.append(pane);
 }
 
-function showAnalyst(target, scope, marker) {
+function showAnalystReview(target, scope, profile, marker) {
+  const pane = section("Review a local model request");
+  const form = element("form", undefined, "analyst-review");
+  const fields = element("fieldset");
+  const query = element("textarea");
+  query.id = "analyst-review-query";
+  query.required = true;
+  query.maxLength = 500;
+  const retrieval = element("input");
+  retrieval.id = "analyst-review-retrieval";
+  retrieval.required = true;
+  retrieval.maxLength = 300;
+  const model = element("select");
+  model.id = "analyst-review-model";
+  const draft = element("input");
+  draft.id = "analyst-review-draft";
+  draft.maxLength = 160;
+  for (const id of profile.models) model.append(new Option(id, id));
+  for (const [control, title] of [[query, "Public question"], [retrieval, "Source search phrase"],
+    [model, "Local model"], [draft, "Draft note title (optional)"]]) {
+    const label = element("label", title);
+    label.htmlFor = control.id;
+    fields.append(label, control);
+  }
+  const prepare = element("button", "Prepare approval review");
+  prepare.type = "submit";
+  fields.append(prepare);
+  form.append(fields);
+  const output = element("div");
+  const status = element("p");
+  status.setAttribute("role", "status");
+  status.tabIndex = -1;
+  pane.append(form, output, status);
+  target.append(pane);
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    run(async () => {
+      const proposed = await api("analyst-review", {compartment: scope.id, query: query.value.trim(),
+        retrieval_query: retrieval.value.trim(), model: model.value, report_draft_title: draft.value.trim()});
+      if (marker !== generation || !pane.isConnected) return;
+      fields.disabled = true;
+      const count = proposed.sources.length;
+      status.textContent = count ? `${count} Public source excerpts prepared for review.` : "No Public source excerpts matched.";
+      const payload = element("details");
+      payload.open = true;
+      const payloadText = element("pre", proposed.payload, "document-text");
+      payloadText.tabIndex = 0;
+      payloadText.setAttribute("aria-label", "Exact provider payload text");
+      payload.append(element("summary", "Exact provider payload"), payloadText);
+      const command = `./citadel --json analyst run-reviewed ${session.vault} ${scope.id} ${proposed.id} --confirm`;
+      const handoff = element("pre", command, "document-text");
+      handoff.tabIndex = 0;
+      handoff.setAttribute("aria-label", "Terminal approval command");
+      const metadata = [["Destination", proposed.destination], ["Payload SHA-256", proposed.sha256],
+        ["Expires", new Date(proposed.expires_ms).toLocaleTimeString()]];
+      if (proposed.report_draft_title) metadata.push(["Draft note", proposed.report_draft_title]);
+      output.replaceChildren(facts(metadata), payload);
+      if (count) output.append(element("h3", "Public source originals"),
+        ...proposed.sources.map(hit => row(hit, hit.excerpt)));
+      function clearReview(message) {
+        output.replaceChildren();
+        fields.disabled = false;
+        status.textContent = message;
+      }
+      output.append(element("h3", "Approve from the terminal"),
+        element("p", "Review the payload and confirm that the question is Public before running this command. Citadel will prompt for the vault passphrase."),
+        handoff, action("Close preview", () => clearReview("Preview closed.")), action("Discard review", () => run(async () => {
+          await api("analyst-discard-review", {compartment: scope.id, id: proposed.id});
+          if (marker !== generation || !pane.isConnected) return;
+          clearReview("Review discarded.");
+        })));
+    }).then(() => { if (fields.disabled && status.isConnected) status.focus(); });
+  });
+}
+
+async function showAnalyst(target, scope, marker) {
   const pane = section("Local source lookup");
   pane.append(element("p", "Provider policy · " + providerCaption(scope), "muted"));
   const form = element("form", undefined, "search");
@@ -788,6 +864,10 @@ function showAnalyst(target, scope, marker) {
   });
   pane.append(form, output);
   target.append(pane);
+  if (scope.analyst === "local-provider-permitted") {
+    const profile = await api("analyst-profile", {}, null);
+    if (marker === generation && pane.isConnected) showAnalystReview(target, scope, profile, marker);
+  }
 }
 
 async function administration(target, data, marker) {
@@ -903,7 +983,7 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   }
   const scope = data.compartment;
   if (view === "overview") { showDashboard(results, data, marker); return; }
-  if (view === "analyst") { showAnalyst(results, scope, marker); return; }
+  if (view === "analyst") { await showAnalyst(results, scope, marker); return; }
   if (view === "firewall") {
     const pane = section("Pending authorization reviews");
     populateRows(pane, scope.pending.map(item => row({ title: caption(item.operation), kind: item.id },
