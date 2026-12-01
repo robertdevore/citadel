@@ -62,5 +62,29 @@
     "visible_payload_fits_viewport": true,
     "horizontal_overflow": false,
     "discard_from_small_view": true
+  },
+  "saved_citation_review_prompt": {
+    "date": "2026-12-01",
+    "candidate": "1bd3060a190d731e6ca65f6339725bd7cd1486f2",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "src": "ui/conversations.js",
+    "protected_behavior": [
+      "Only saved selections with citations display the review instruction",
+      "Local retrieval abstention and model abstention stay distinct in the same history",
+      "The selected citation opens its scoped original"
+    ],
+    "chromium_fixture": {
+      "passed": 1,
+      "log_sha256": "74b8d6f7caafe0e8578d2ab23a5f15b2ac8c50172af75549ead7dbc3ec7ac8be"
+    },
+    "release_eval": {
+      "filter": "Workstation Analyst context reaches the local provider only after exact terminal approval",
+      "run_id": "eval-2c566604-3558-4b56-a30e-848bb8e83647",
+      "passed": 1,
+      "unselected_cases": 36,
+      "execution_errors": 0,
+      "manifest_sha256": "1d4dbbb15899c2f9cc6657e7450b5d1cb2dfd67e0b862026fb8e6370829b3a67",
+      "verified_artifacts": 8
+    }
   }
 }
