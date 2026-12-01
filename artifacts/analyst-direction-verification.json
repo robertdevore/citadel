@@ -453,5 +453,17 @@
     "timeout_seconds": 160,
     "verified_artifacts": 8,
     "manifest_sha256": "d080380faf0a753c014b5af6f57fb028ca0698058c4444314e9e5fb72d8d1712"
+  },
+  "final_release_eval": {
+    "candidate_commit": "b8cf0c1a4af53f13d754405cf7e6389964041452",
+    "suite_version": "1.23.1",
+    "run_id": "eval-8826e6f5-49f9-4d7d-adac-24d7a0fc0b1b",
+    "passed": 28,
+    "failed": 0,
+    "skipped": 0,
+    "execution_errors": 0,
+    "duration_ms": 561149,
+    "verified_artifacts": 8,
+    "manifest_sha256": "0297314aa9188f17d6980973b8e7747f3da869dce579204014ad2f9cb0dbce08"
   }
 }
