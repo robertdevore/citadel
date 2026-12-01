@@ -1,0 +1,55 @@
+{
+  "schema": "citadel-semantic-retrieval-quality/v1",
+  "calibration": {
+    "documents": {
+      "north": {"title": "North lift shift log", "body": "The hoist brake slipped during the loaded descent. The operator isolated the lift and requested inspection."},
+      "north-copy": {"title": "North shift relayed copy", "copy_of": "north"},
+      "north-other": {"title": "North lift service appointment", "body": "The hoist brake is scheduled for inspection next Friday. This appointment contains no operating observations."},
+      "south": {"title": "South lift shift log", "body": "The hoist brake held throughout the loaded descent. The operator returned the lift to service."},
+      "duty": {"title": "Lift inspection instructor", "body": "Use a dummy load in the training exercise. The instructor will explain the difference between a scheduled check and an incident."},
+      "water": {"title": "Ward water notice", "body": "Due to a broken main, households should boil water before drinking it until the notice is withdrawn."},
+      "sewer": {"title": "Ward wastewater bulletin", "body": "Crews repaired a broken drain. No intervention is planned for the storm outlet."},
+      "archive": {"title": "Pine Hill accession", "body": "The museum received the handwritten notebooks by courier in May. The originals are held in box 17."},
+      "seed": {"title": "Community garden rota", "body": "Volunteers sowed beans and watered the seedlings on Saturday afternoon."},
+      "private": {"title": "Private hoist inspection result", "body": "The load test certificate number is QX-812.", "different_compartment": true}
+    },
+    "queries": [
+      {"id": "opposing-lift-observations", "query": "hoist brake loaded descent", "relevant": ["north", "north-copy", "south"]},
+      {"id": "duplicate-lift-observations", "query": "hoist brake loaded descent", "relevant": ["north", "south"], "collapse": true},
+      {"id": "drinking-water-paraphrase", "query": "How should residents make tap water safe to drink?", "relevant": ["water"]},
+      {"id": "museum-custody", "query": "Which container holds the manuscript collection?", "relevant": ["archive"]},
+      {"id": "bed-planting", "query": "planting beans and irrigating young plants", "relevant": ["seed"]},
+      {"id": "unrelated-booking", "query": "renew a passport at the consulate", "relevant": []},
+      {"id": "unrelated-license", "query": "How can I renew my driver's license online?", "relevant": []},
+      {"id": "matching-private-source", "query": "the load test certificate number is QX-812", "relevant": [], "hard_negative": true},
+      {"id": "unanswered-same-topic", "query": "What is the load capacity of the north lift?", "relevant": [], "hard_negative": true}
+    ]
+  },
+  "holdout": {
+    "documents": {
+      "wet": {"title": "West gallery condition report", "body": "Humidity reached 79 percent at the mezzanine. Conservation staff moved the paper works into dry storage."},
+      "dry": {"title": "East gallery condition report", "body": "Humidity remained at 43 percent at the mezzanine. Conservation staff left the paper works in place."},
+      "display": {"title": "Gallery opening checklist", "body": "Check for moisture on the gallery walls before hanging the display. This checklist contains no readings."},
+      "roof": {"title": "Courthouse roof work order", "body": "After the storm, mechanics sealed gaps in the skylight and changed the weather stripping."},
+      "pension": {"title": "Pension service desk", "body": "To change the bank account receiving pension payments, bring photo identification and a void cheque to the office."},
+      "electric": {"title": "Substation equipment log", "body": "The transformer temperature rose to 92 degrees Celsius under peak demand before cooling overnight."},
+      "medication": {"title": "Clinic stock notice", "body": "The clinic received twenty vials of insulin. The pharmacy refrigerated the shipment immediately."},
+      "shipment": {"title": "Freight arrival ledger", "body": "The freight truck reached the warehouse shortly after noon and unloaded four pallets of tile."},
+      "marsh": {"title": "Marsh bird survey", "body": "Observers counted twelve herons along the northern reed bed. No birds were seen in the flooded meadow."},
+      "secret": {"title": "Private account entry", "body": "The reimbursement routing number is RQ-199.", "different_compartment": true}
+    },
+    "queries": [
+      {"id": "conflicting-gallery-records", "query": "humidity mezzanine paper works", "relevant": ["wet", "dry"]},
+      {"id": "repair-paraphrase", "query": "Who made the roof window watertight after heavy weather?", "relevant": ["roof"]},
+      {"id": "payment-paraphrase", "query": "switching the deposit destination for retirement income", "relevant": ["pension"]},
+      {"id": "equipment-reading", "query": "transformer temperature", "relevant": ["electric"]},
+      {"id": "medicine-storage", "query": "How was the diabetes drug kept cold at the dispensary?", "relevant": ["medication"]},
+      {"id": "shipment-time", "query": "What time did the tile shipment arrive?", "relevant": ["shipment"]},
+      {"id": "waterfowl-count", "query": "number of wading birds recorded by the survey", "relevant": ["marsh"]},
+      {"id": "unrelated-appeal", "query": "How do I appeal a parking ticket?", "relevant": []},
+      {"id": "unrelated-warranty", "query": "What warranty covers a blender motor?", "relevant": []},
+      {"id": "matching-private-source", "query": "the reimbursement routing number is RQ-199", "relevant": [], "hard_negative": true},
+      {"id": "unanswered-same-topic", "query": "Who manufactured the transformer?", "relevant": [], "hard_negative": true}
+    ]
+  }
+}
