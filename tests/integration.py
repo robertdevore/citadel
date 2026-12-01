@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import quopri
 import re
 import select
 import shutil
@@ -130,6 +131,40 @@ def movie_atoms(video=True, audio=True):
 
 def movie_fixture(video=True, audio=True, brand=b"isom"):
     return media_box(b"ftyp", brand + b"\0" * 4) + movie_atoms(video, audio) + media_box(b"mdat", b"synthetic payload")
+
+
+def saved_page_fixture(url="http://example.invalid/pixel"):
+    return f'''<!DOCTYPE html SYSTEM "{url}">
+    <html><head><meta charset="UTF-8"><title>Meridian &amp; Café</title>
+    <meta http-equiv="refresh" content="0; url={url}">
+    <link rel="stylesheet" href="{url}">
+    <style>p::before {{ content: "stylesheet marker" }}</style></head>
+    <body><article><h1>Calibration record</h1>
+    <p>Intake <em>retained</em> tide gauge&nbsp;42 &copy; laboratory.</p>
+    <script src="{url}">active script marker</script>
+    <template><p>template marker</p></template>
+    <div hidden>hidden marker</div><span aria-hidden="true">aria marker</span>
+    <iframe src="{url}">frame marker</iframe>
+    <object data="{url}">object marker</object>
+    <svg><text>vector marker</text></svg>
+    <img src="{url}" alt="Survey illustration" onerror="event marker">
+    <h2>Follow-up</h2><p>Second shoreline reading.</p>
+    <!-- comment marker --></article></body></html>'''.encode()
+
+
+def saved_page_archive(page, encoding="base64", root="explicit"):
+    disposition = '; start="<root@citadel.invalid>"' if root == "explicit" else ""
+    header = ('MIME-Version: 1.0\r\nContent-Type: multipart/related;\r\n'
+              f' boundary="archive-citadel"{disposition}\r\n\r\n').encode()
+    delimiter = b"--archive-citadel"
+    resource = (delimiter + b"\r\nContent-Type: text/html\r\nContent-ID: <unselected@citadel.invalid>\r\n\r\n"
+                b"<p>unselected archive resource</p>\r\n")
+    selected = (delimiter + b"\r\nContent-Type: text/html; charset=UTF-8\r\n"
+                b"Content-ID: <root@citadel.invalid>\r\nContent-Transfer-Encoding: " + encoding.encode() + b"\r\n\r\n")
+    payload = base64.encodebytes(page) if encoding == "base64" else quopri.encodestring(page)
+    selected += payload.rstrip(b"\r\n") + b"\r\n"
+    parts = resource + selected if root == "explicit" else selected + resource
+    return header + parts + delimiter + b"--\r\n"
 
 
 def office_bundle(format_name, members):
@@ -1743,6 +1778,65 @@ class CitadelTests(unittest.TestCase):
                 else:
                     self.assertEqual((receipt["status"], receipt["segments"]), (expected, []))
                 self.assertEqual(record["object"]["sha256"], hashlib.sha256(data).hexdigest())
+                self.assertTrue(self.call("evidence-verify", id=record["id"])["verified"])
+
+    def test_saved_web_pages_keep_originals_and_index_inert_sections(self):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(0.1)
+            url = f"http://127.0.0.1:{listener.getsockname()[1]}/web-import-resource"
+            html = saved_page_fixture(url)
+            mhtml = saved_page_archive(html)
+            sources = [("local.html", html), ("page.mhtml", mhtml),
+                       ("first.mht", saved_page_archive(html, "quoted-printable", "first"))]
+            for name, payload in sources:
+                with self.subTest(filename=name):
+                    original = self.location / name
+                    original.write_bytes(payload)
+                    record = self.call("import-file", title=name, source=str(original), classification=0)
+                    expected = "html-text/v1" if name.endswith(".html") else "mhtml-text/v1"
+                    self.assertEqual(record["object"]["sha256"], hashlib.sha256(payload).hexdigest())
+                    self.assertEqual(record["classification"], 1)
+                    receipt = record["details"]["processing"]
+                    self.assertEqual(receipt["processor"], expected)
+                    self.assertEqual([part["part"] for part in receipt["segments"]],
+                                     ["Page title", "Page section 01", "Page section 02"])
+                    text = self.call("inspect", id=record["id"])["body"]
+                    for expected in ("Meridian & Café", "Intake retained tide gauge 42 © laboratory.",
+                                     "Survey illustration", "Second shoreline reading."):
+                        self.assertIn(expected, text)
+                    for excluded in ("marker", "unselected archive resource", "web-import-resource"):
+                        self.assertNotIn(excluded, text)
+                    self.assertTrue(self.call("evidence-verify", id=record["id"])["verified"])
+            with self.assertRaises(TimeoutError):
+                listener.accept()
+        hits = self.call("search", query="tide gauge 42")["hits"]
+        self.assertEqual(len(hits), 3)
+        self.assertEqual({hit["source"]["part"] for hit in hits}, {"Page section 01"})
+        self.assertEqual(self.call("search", query="stylesheet marker")["hits"], [])
+        self.assertEqual(self.call("search", compartment=self.other, query="tide gauge 42")["hits"], [])
+
+        closing = b"--archive-citadel--\r\n"
+        parts = mhtml.removesuffix(closing)
+        delimiter = b"--archive-citadel\r\n"
+        duplicate_root = parts + delimiter + parts.rsplit(delimiter, 1)[1] + closing
+        failures = [
+            ("plain.htm", b"Not an HTML document", "web-page-rejected"),
+            ("missing.mht", mhtml.replace(b'start="<root@citadel.invalid>"', b'start="<missing@citadel.invalid>"'),
+             "web-page-rejected"),
+            ("unclosed.mht", mhtml.removesuffix(closing), "web-page-rejected"),
+            ("duplicate.mhtml", duplicate_root, "web-page-rejected"),
+            ("oversized.html", b"<p>" + b"x" * (512 * 1024), "web-page-size-limit"),
+            ("blank.htm", b"<html><script>hidden only</script><p hidden>private</p></html>", "no-text"),
+        ]
+        for filename, payload, status in failures:
+            with self.subTest(filename=filename):
+                original = self.location / filename
+                original.write_bytes(payload)
+                record = self.call("import-file", title=filename, source=str(original))
+                self.assertEqual(record["details"]["processing"]["status"], status)
+                self.assertEqual(self.call("inspect", id=record["id"])["body"], "")
                 self.assertTrue(self.call("evidence-verify", id=record["id"])["verified"])
 
     def test_authorization_and_courier(self):

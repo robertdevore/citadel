@@ -1,5 +1,5 @@
 name: Citadel development gate
-version: 1.12.0
+version: 1.13.0
 goal: Verify the implemented macOS Intel development milestone with synthetic evidence.
 acceptance_criteria:
   - Vault ciphertext, scope binding and evidence digests verify after successful ingestion.
@@ -20,6 +20,7 @@ acceptance_criteria:
   - ZIP intake authenticates the preserved archive and each member, rejects unsafe or oversized archives, and publishes the archive and members together.
   - EML and mbox import preserves original digests and exposes only bounded, inert header and plain-text sections with message provenance.
   - WAV, MP4, MOV and M4A import preserves authenticated originals and makes bounded audio or track metadata searchable with source provenance.
+  - Saved HTML and MHTML import keeps verified originals and provides bounded inert page sections without loading external resources.
 risks:
   - risk: A program running as the same OS account is within the trusted environment.
   - risk: The development vault format and its key lifecycle require independent review.
