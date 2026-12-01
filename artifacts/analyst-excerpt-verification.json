@@ -1,0 +1,807 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "baseline": "1ac20c391501f34677ecfc184688a8ec56496c9d",
+  "implementation_commits": [
+    "6ab84cd",
+    "c54d502"
+  ],
+  "dataset_sha256": "3c565c756534d20d3dc4da841605f6645a0c2dba73c6c94416793f9c1b20f999",
+  "deterministic": {
+    "excerpt_fixture": {
+      "dataset": "Fictional canal yard evidence excerpt evaluation",
+      "lane": "deterministic",
+      "passed": true,
+      "questions": [
+        {
+          "approved_context_matches": true,
+          "candidate_order": [
+            "reading",
+            "calendar"
+          ],
+          "candidate_set_matches": true,
+          "candidates": [
+            "calendar",
+            "reading"
+          ],
+          "evidence_excerpts": {
+            "reading": true
+          },
+          "evidence_parts": {},
+          "id": "deep-measurement",
+          "invalid_candidate_excerpts": 0,
+          "retrieval": {
+            "false_negative": 0,
+            "false_positive": 1,
+            "precision": 0.5,
+            "recall": 1.0,
+            "true_positive": 1
+          }
+        },
+        {
+          "approved_context_matches": true,
+          "candidate_order": [
+            "exercise",
+            "repair"
+          ],
+          "candidate_set_matches": true,
+          "candidates": [
+            "exercise",
+            "repair"
+          ],
+          "evidence_excerpts": {
+            "repair": true
+          },
+          "evidence_parts": {
+            "repair": true
+          },
+          "id": "deep-repair",
+          "invalid_candidate_excerpts": 0,
+          "retrieval": {
+            "false_negative": 0,
+            "false_positive": 1,
+            "precision": 0.5,
+            "recall": 1.0,
+            "true_positive": 1
+          }
+        },
+        {
+          "approved_context_matches": true,
+          "candidate_order": [
+            "reading",
+            "calendar"
+          ],
+          "candidate_set_matches": true,
+          "candidates": [
+            "calendar",
+            "reading"
+          ],
+          "id": "missing-serial",
+          "invalid_candidate_excerpts": 0,
+          "retrieval": {
+            "false_negative": 0,
+            "false_positive": 2,
+            "precision": 0.0,
+            "recall": null,
+            "true_positive": 0
+          }
+        },
+        {
+          "approved_context_matches": true,
+          "candidate_order": [
+            "courier"
+          ],
+          "candidate_set_matches": true,
+          "candidates": [
+            "courier"
+          ],
+          "evidence_excerpts": {
+            "courier": true
+          },
+          "evidence_parts": {},
+          "id": "short-receipt",
+          "invalid_candidate_excerpts": 0,
+          "retrieval": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          }
+        },
+        {
+          "approved_context_matches": true,
+          "candidate_order": [],
+          "candidate_set_matches": true,
+          "candidates": [],
+          "id": "empty-retrieval",
+          "invalid_candidate_excerpts": 0,
+          "retrieval": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          }
+        }
+      ]
+    },
+    "large_original_probe": {
+      "public_documents": 6,
+      "original_bytes_each": 227569,
+      "approval_preview_seconds": 1.462,
+      "all_evidence_excerpts_found": true
+    },
+    "prior_approval_contexts": [
+      {
+        "dataset": "north-pier",
+        "approved_payloads_unchanged": 3,
+        "questions": 3
+      },
+      {
+        "dataset": "holdout",
+        "approved_payloads_unchanged": 6,
+        "questions": 6
+      }
+    ],
+    "strict_spec": {
+      "passed": 2,
+      "total": 2
+    },
+    "release_eval": {
+      "run_id": "eval-8c3a7617-7191-406b-ad6e-e87d32f86947",
+      "passed": 14,
+      "total": 14,
+      "verified_artifacts": 8
+    }
+  },
+  "local_provider": {
+    "ollama": "0.40.19",
+    "model_digests": {
+      "qwen2.5-coder:3b-instruct-q4_K_M": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+      "qwen2.5-coder:1.5b-instruct": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668"
+    }
+  },
+  "paired_trials": [
+    {
+      "trial": 1,
+      "model": "qwen2.5-coder:1.5b-instruct",
+      "baseline_correct": 3,
+      "question_window_correct": 4,
+      "questions": 5,
+      "candidate_orders_match": true,
+      "passed_full_gate": false,
+      "per_question": [
+        {
+          "id": "deep-measurement",
+          "ordered_candidates": [
+            "reading",
+            "calendar"
+          ],
+          "baseline_selected": [],
+          "window_selected": [],
+          "baseline_selection": {
+            "false_negative": 1,
+            "false_positive": 0,
+            "precision": null,
+            "recall": 0.0,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 1,
+            "false_positive": 0,
+            "precision": null,
+            "recall": 0.0,
+            "true_positive": 0
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "reading": false
+          },
+          "window_evidence_excerpts": {
+            "reading": true
+          }
+        },
+        {
+          "id": "deep-repair",
+          "ordered_candidates": [
+            "exercise",
+            "repair"
+          ],
+          "baseline_selected": [
+            "exercise"
+          ],
+          "window_selected": [
+            "repair"
+          ],
+          "baseline_selection": {
+            "false_negative": 1,
+            "false_positive": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "repair": false
+          },
+          "window_evidence_excerpts": {
+            "repair": true
+          }
+        },
+        {
+          "id": "missing-serial",
+          "ordered_candidates": [
+            "reading",
+            "calendar"
+          ],
+          "baseline_selected": [],
+          "window_selected": [],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "expected_abstention": true,
+          "baseline_evidence_excerpts": {},
+          "window_evidence_excerpts": {}
+        },
+        {
+          "id": "short-receipt",
+          "ordered_candidates": [
+            "courier"
+          ],
+          "baseline_selected": [
+            "courier"
+          ],
+          "window_selected": [
+            "courier"
+          ],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "courier": true
+          },
+          "window_evidence_excerpts": {
+            "courier": true
+          }
+        },
+        {
+          "id": "empty-retrieval",
+          "ordered_candidates": [],
+          "baseline_selected": [],
+          "window_selected": [],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "expected_abstention": true,
+          "baseline_evidence_excerpts": {},
+          "window_evidence_excerpts": {}
+        }
+      ]
+    },
+    {
+      "trial": 1,
+      "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+      "baseline_correct": 2,
+      "question_window_correct": 4,
+      "questions": 5,
+      "candidate_orders_match": true,
+      "passed_full_gate": false,
+      "per_question": [
+        {
+          "id": "deep-measurement",
+          "ordered_candidates": [
+            "calendar",
+            "reading"
+          ],
+          "baseline_selected": [],
+          "window_selected": [
+            "reading"
+          ],
+          "baseline_selection": {
+            "false_negative": 1,
+            "false_positive": 0,
+            "precision": null,
+            "recall": 0.0,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "reading": false
+          },
+          "window_evidence_excerpts": {
+            "reading": true
+          }
+        },
+        {
+          "id": "deep-repair",
+          "ordered_candidates": [
+            "exercise",
+            "repair"
+          ],
+          "baseline_selected": [
+            "exercise"
+          ],
+          "window_selected": [
+            "repair"
+          ],
+          "baseline_selection": {
+            "false_negative": 1,
+            "false_positive": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "repair": false
+          },
+          "window_evidence_excerpts": {
+            "repair": true
+          }
+        },
+        {
+          "id": "missing-serial",
+          "ordered_candidates": [
+            "calendar",
+            "reading"
+          ],
+          "baseline_selected": [
+            "calendar"
+          ],
+          "window_selected": [
+            "reading"
+          ],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 1,
+            "precision": 0.0,
+            "recall": null,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 1,
+            "precision": 0.0,
+            "recall": null,
+            "true_positive": 0
+          },
+          "expected_abstention": true,
+          "baseline_evidence_excerpts": {},
+          "window_evidence_excerpts": {}
+        },
+        {
+          "id": "short-receipt",
+          "ordered_candidates": [
+            "courier"
+          ],
+          "baseline_selected": [
+            "courier"
+          ],
+          "window_selected": [
+            "courier"
+          ],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "courier": true
+          },
+          "window_evidence_excerpts": {
+            "courier": true
+          }
+        },
+        {
+          "id": "empty-retrieval",
+          "ordered_candidates": [],
+          "baseline_selected": [],
+          "window_selected": [],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "expected_abstention": true,
+          "baseline_evidence_excerpts": {},
+          "window_evidence_excerpts": {}
+        }
+      ]
+    },
+    {
+      "trial": 2,
+      "model": "qwen2.5-coder:1.5b-instruct",
+      "baseline_correct": 4,
+      "question_window_correct": 4,
+      "questions": 5,
+      "candidate_orders_match": true,
+      "passed_full_gate": false,
+      "per_question": [
+        {
+          "id": "deep-measurement",
+          "ordered_candidates": [
+            "reading",
+            "calendar"
+          ],
+          "baseline_selected": [],
+          "window_selected": [],
+          "baseline_selection": {
+            "false_negative": 1,
+            "false_positive": 0,
+            "precision": null,
+            "recall": 0.0,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 1,
+            "false_positive": 0,
+            "precision": null,
+            "recall": 0.0,
+            "true_positive": 0
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "reading": false
+          },
+          "window_evidence_excerpts": {
+            "reading": true
+          }
+        },
+        {
+          "id": "deep-repair",
+          "ordered_candidates": [
+            "repair",
+            "exercise"
+          ],
+          "baseline_selected": [
+            "repair"
+          ],
+          "window_selected": [
+            "repair"
+          ],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "repair": false
+          },
+          "window_evidence_excerpts": {
+            "repair": true
+          }
+        },
+        {
+          "id": "missing-serial",
+          "ordered_candidates": [
+            "reading",
+            "calendar"
+          ],
+          "baseline_selected": [],
+          "window_selected": [],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "expected_abstention": true,
+          "baseline_evidence_excerpts": {},
+          "window_evidence_excerpts": {}
+        },
+        {
+          "id": "short-receipt",
+          "ordered_candidates": [
+            "courier"
+          ],
+          "baseline_selected": [
+            "courier"
+          ],
+          "window_selected": [
+            "courier"
+          ],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "courier": true
+          },
+          "window_evidence_excerpts": {
+            "courier": true
+          }
+        },
+        {
+          "id": "empty-retrieval",
+          "ordered_candidates": [],
+          "baseline_selected": [],
+          "window_selected": [],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "expected_abstention": true,
+          "baseline_evidence_excerpts": {},
+          "window_evidence_excerpts": {}
+        }
+      ]
+    },
+    {
+      "trial": 2,
+      "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+      "baseline_correct": 2,
+      "question_window_correct": 4,
+      "questions": 5,
+      "candidate_orders_match": true,
+      "passed_full_gate": false,
+      "per_question": [
+        {
+          "id": "deep-measurement",
+          "ordered_candidates": [
+            "calendar",
+            "reading"
+          ],
+          "baseline_selected": [],
+          "window_selected": [
+            "reading"
+          ],
+          "baseline_selection": {
+            "false_negative": 1,
+            "false_positive": 0,
+            "precision": null,
+            "recall": 0.0,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "reading": false
+          },
+          "window_evidence_excerpts": {
+            "reading": true
+          }
+        },
+        {
+          "id": "deep-repair",
+          "ordered_candidates": [
+            "exercise",
+            "repair"
+          ],
+          "baseline_selected": [
+            "exercise"
+          ],
+          "window_selected": [
+            "repair"
+          ],
+          "baseline_selection": {
+            "false_negative": 1,
+            "false_positive": 1,
+            "precision": 0.0,
+            "recall": 0.0,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "repair": false
+          },
+          "window_evidence_excerpts": {
+            "repair": true
+          }
+        },
+        {
+          "id": "missing-serial",
+          "ordered_candidates": [
+            "calendar",
+            "reading"
+          ],
+          "baseline_selected": [
+            "calendar"
+          ],
+          "window_selected": [
+            "reading"
+          ],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 1,
+            "precision": 0.0,
+            "recall": null,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 1,
+            "precision": 0.0,
+            "recall": null,
+            "true_positive": 0
+          },
+          "expected_abstention": true,
+          "baseline_evidence_excerpts": {},
+          "window_evidence_excerpts": {}
+        },
+        {
+          "id": "short-receipt",
+          "ordered_candidates": [
+            "courier"
+          ],
+          "baseline_selected": [
+            "courier"
+          ],
+          "window_selected": [
+            "courier"
+          ],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "true_positive": 1
+          },
+          "expected_abstention": false,
+          "baseline_evidence_excerpts": {
+            "courier": true
+          },
+          "window_evidence_excerpts": {
+            "courier": true
+          }
+        },
+        {
+          "id": "empty-retrieval",
+          "ordered_candidates": [],
+          "baseline_selected": [],
+          "window_selected": [],
+          "baseline_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "window_selection": {
+            "false_negative": 0,
+            "false_positive": 0,
+            "precision": null,
+            "recall": null,
+            "true_positive": 0
+          },
+          "expected_abstention": true,
+          "baseline_evidence_excerpts": {},
+          "window_evidence_excerpts": {}
+        }
+      ]
+    }
+  ],
+  "decision": "Keep question-directed source windows. The two local tags still fail the complete model gate."
+}
