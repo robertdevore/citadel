@@ -1,12 +1,24 @@
 #import <PDFKit/PDFKit.h>
 
+#include <dlfcn.h>
+
 #include "crypto.h"
 #include "pdf.h"
+
+static Class pdf_document;
+
+int load_pdf_processor(void) {
+    void *framework = dlopen("/System/Library/Frameworks/PDFKit.framework/Versions/A/PDFKit",
+                             RTLD_LOCAL | RTLD_LAZY);
+    if (!framework) return 0;
+    pdf_document = NSClassFromString(@"PDFDocument");
+    return pdf_document != Nil;
+}
 
 int collect_pdf_pages(const unsigned char *data, size_t length, FILE *output) {
     @autoreleasepool {
         NSData *input = [NSData dataWithBytesNoCopy:(void *)data length:length freeWhenDone:NO];
-        PDFDocument *document = [[PDFDocument alloc] initWithData:input];
+        PDFDocument *document = [[pdf_document alloc] initWithData:input];
         if (!document || document.isEncrypted) return 0;
         NSUInteger pages = document.pageCount;
         if (pages == 0 || pages > 64) return 0;

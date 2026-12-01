@@ -149,6 +149,8 @@ int document_worker_main(const char *format) {
     if (!supported(format)) return 2;
     signal(SIGALRM, SIG_DFL);
     alarm(7);
+    // Load only the system framework before isolation. Input is read after sandboxing.
+    if (equal(format, "pdf") && !load_pdf_processor()) return 2;
     if (!sandbox_worker()) return 2;
     unsigned char *archive = malloc(ARCHIVE_LIMIT + 1);
     if (archive == NULL) return 2;
