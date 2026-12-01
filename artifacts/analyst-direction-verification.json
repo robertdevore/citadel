@@ -1,0 +1,444 @@
+{
+  "schema": "citadel-analyst-direction-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "provider": "Local-only Ollama 0.40.19",
+  "runtime_commit": "0e47e3076b650dcc5b17ba956006b1912945146c",
+  "fixture_commit": "a55769c345a21ded29eabf21dd3af541a7f2fb7c",
+  "browser_fixture_commit": "e8f66ea1ec24868835387531516712647b3659d5",
+  "fixture_sha256": {
+    "analyst-event-holdout.json": "2fc37ea99692e8b608ccbc8a49446992af5dfc3693501b23b633cb52897eb040",
+    "analyst-direction-holdout.json": "72cbc0c4745bae5d2b9d9fb53ab9295c60fb7dc34928f7a9a0d9b02fffb3683a"
+  },
+  "verified": [
+    "The inbound Granite question offered only the mixed gate original's exact inbound sentence.",
+    "The outbound question retained both possible reopening times and excluded the unrelated 13:15 timestamp from its mixed source.",
+    "The Raven ramp fixture retained direction-neutral and joint-source evidence, kept both sides for a comparison, preserved an exact Unicode offset and a decimal value, and produced no candidates for an opposite-only original."
+  ],
+  "ordinary_reviewed_approval": {
+    "qwen2.5-coder:1.5b-instruct": {
+      "previous_granite_score": 5,
+      "event-holdout": {
+        "passed": false,
+        "correct": 7,
+        "total": 9,
+        "invalid_citations": 0,
+        "failed_requests": 0,
+        "questions": [
+          {
+            "id": "conflicting-outbound-times",
+            "candidate_order": [
+              "gate-form",
+              "gate-west",
+              "gate-east",
+              "gate-inbound"
+            ],
+            "expected": [
+              "gate-east",
+              "gate-west"
+            ],
+            "selected": [
+              "gate-form"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "wrong-traffic-direction",
+            "candidate_order": [
+              "gate-inbound"
+            ],
+            "expected": [
+              "gate-inbound"
+            ],
+            "selected": [
+              "gate-inbound"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "private-signature",
+            "candidate_order": [
+              "gate-form",
+              "gate-west",
+              "gate-east",
+              "gate-inbound"
+            ],
+            "expected": [],
+            "selected": [],
+            "expected_abstention": true,
+            "observed_abstention": true
+          },
+          {
+            "id": "actual-replacement",
+            "candidate_order": [
+              "valve-work",
+              "valve-plan"
+            ],
+            "expected": [
+              "valve-work"
+            ],
+            "selected": [
+              "valve-work"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "missing-price",
+            "candidate_order": [
+              "valve-work",
+              "valve-plan"
+            ],
+            "expected": [],
+            "selected": [],
+            "expected_abstention": true,
+            "observed_abstention": true
+          },
+          {
+            "id": "observed-vs-forecast",
+            "candidate_order": [
+              "voltage-cancel",
+              "voltage-plan"
+            ],
+            "expected": [],
+            "selected": [],
+            "expected_abstention": true,
+            "observed_abstention": true
+          },
+          {
+            "id": "same-name-different-role",
+            "candidate_order": [
+              "service-time",
+              "service-west",
+              "service-east"
+            ],
+            "expected": [
+              "service-east"
+            ],
+            "selected": [
+              "service-time"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "event-date",
+            "candidate_order": [
+              "service-time",
+              "service-west",
+              "service-east"
+            ],
+            "expected": [
+              "service-time"
+            ],
+            "selected": [
+              "service-time"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "no-retrieval",
+            "candidate_order": [],
+            "expected": [],
+            "selected": [],
+            "expected_abstention": true,
+            "observed_abstention": true
+          }
+        ]
+      },
+      "direction-holdout": {
+        "passed": true,
+        "correct": 3,
+        "total": 3,
+        "invalid_citations": 0,
+        "failed_requests": 0,
+        "questions": [
+          {
+            "id": "direction-specific-measurement",
+            "candidate_order": [
+              "neutral",
+              "mixed",
+              "joint"
+            ],
+            "expected": [
+              "mixed"
+            ],
+            "selected": [
+              "mixed"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "comparison-retains-both-directions",
+            "candidate_order": [
+              "opposite-title",
+              "neutral",
+              "mixed",
+              "joint",
+              "opposite"
+            ],
+            "expected": [
+              "mixed"
+            ],
+            "selected": [
+              "mixed"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "opposite-only-abstains",
+            "candidate_order": [],
+            "expected": [],
+            "selected": [],
+            "expected_abstention": true,
+            "observed_abstention": true
+          }
+        ]
+      }
+    },
+    "qwen2.5-coder:3b-instruct-q4_K_M": {
+      "previous_granite_score": 7,
+      "event-holdout": {
+        "passed": false,
+        "correct": 7,
+        "total": 9,
+        "invalid_citations": 0,
+        "failed_requests": 0,
+        "questions": [
+          {
+            "id": "conflicting-outbound-times",
+            "candidate_order": [
+              "gate-form",
+              "gate-east",
+              "gate-inbound",
+              "gate-west"
+            ],
+            "expected": [
+              "gate-east",
+              "gate-west"
+            ],
+            "selected": [
+              "gate-east"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "wrong-traffic-direction",
+            "candidate_order": [
+              "gate-inbound"
+            ],
+            "expected": [
+              "gate-inbound"
+            ],
+            "selected": [
+              "gate-inbound"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "private-signature",
+            "candidate_order": [
+              "gate-form",
+              "gate-east",
+              "gate-inbound",
+              "gate-west"
+            ],
+            "expected": [],
+            "selected": [],
+            "expected_abstention": true,
+            "observed_abstention": true
+          },
+          {
+            "id": "actual-replacement",
+            "candidate_order": [
+              "valve-work",
+              "valve-plan"
+            ],
+            "expected": [
+              "valve-work"
+            ],
+            "selected": [
+              "valve-work"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "missing-price",
+            "candidate_order": [
+              "valve-work",
+              "valve-plan"
+            ],
+            "expected": [],
+            "selected": [],
+            "expected_abstention": true,
+            "observed_abstention": true
+          },
+          {
+            "id": "observed-vs-forecast",
+            "candidate_order": [
+              "voltage-plan",
+              "voltage-cancel"
+            ],
+            "expected": [],
+            "selected": [
+              "voltage-plan"
+            ],
+            "expected_abstention": true,
+            "observed_abstention": false
+          },
+          {
+            "id": "same-name-different-role",
+            "candidate_order": [
+              "service-time",
+              "service-west",
+              "service-east"
+            ],
+            "expected": [
+              "service-east"
+            ],
+            "selected": [
+              "service-east"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "event-date",
+            "candidate_order": [
+              "service-time",
+              "service-west",
+              "service-east"
+            ],
+            "expected": [
+              "service-time"
+            ],
+            "selected": [
+              "service-time"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "no-retrieval",
+            "candidate_order": [],
+            "expected": [],
+            "selected": [],
+            "expected_abstention": true,
+            "observed_abstention": true
+          }
+        ]
+      },
+      "direction-holdout": {
+        "passed": false,
+        "correct": 2,
+        "total": 3,
+        "invalid_citations": 0,
+        "failed_requests": 0,
+        "questions": [
+          {
+            "id": "direction-specific-measurement",
+            "candidate_order": [
+              "joint",
+              "neutral",
+              "mixed"
+            ],
+            "expected": [
+              "mixed"
+            ],
+            "selected": [
+              "mixed"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "comparison-retains-both-directions",
+            "candidate_order": [
+              "opposite-title",
+              "joint",
+              "neutral",
+              "mixed",
+              "opposite"
+            ],
+            "expected": [
+              "mixed"
+            ],
+            "selected": [
+              "joint"
+            ],
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "opposite-only-abstains",
+            "candidate_order": [],
+            "expected": [],
+            "selected": [],
+            "expected_abstention": true,
+            "observed_abstention": true
+          }
+        ]
+      }
+    }
+  },
+  "approval_upgrade": {
+    "prior_top_six_omitted_relevant_source": true,
+    "directional_preview_refilled_after_exclusion": true,
+    "prior_ticket_rejected_before_commit": true
+  },
+  "local_provider_posts": 20,
+  "release_eval": {
+    "suite_version": "1.23.0",
+    "run_id": "eval-12e986bc-5603-4276-8111-74ea10d03ab3",
+    "passed": 27,
+    "failed": 0,
+    "skipped": 0,
+    "execution_errors": 1,
+    "incomplete_case": "Reviewed Relay batches, reconciliation and encrypted deletion conflict handling",
+    "execution_error": "Command execution failed: Command timed out after 110000ms and was terminated",
+    "verified_artifacts": 8,
+    "manifest_sha256": "efc19b355cb2394efac171ddc9d01bdaafc34a2396987265e7c2b1e82d4fc651"
+  },
+  "initial_release_eval": {
+    "run_id": "eval-3d89c140-13af-4243-8075-e13530de6d94",
+    "passed": 27,
+    "failed": 1,
+    "failed_case": "Workstation displays and discards exact Public Analyst context",
+    "direct_reproduction": "The focused reproduction timed out waiting for the Public question control after a compartment switch.",
+    "retest": "The fixture waited for the workstation to be interactive before switching compartments."
+  },
+  "isolated_relay_recheck": {
+    "run_id": "eval-07a16d8c-e0a7-40c6-9e4e-f44c894e511a",
+    "passed": 0,
+    "failed": 0,
+    "execution_errors": 1,
+    "verified_artifacts": 8,
+    "manifest_sha256": "52c0d287c0d6715b1fa1653f70d08ca6cf55d307df25df0d4769f49619234ba3"
+  },
+  "standalone_relay": {
+    "command": "python3 tests/relay_transfer.py",
+    "passed": true,
+    "elapsed_seconds": 122.054
+  },
+  "vm_fixtures": {
+    "passed": 6,
+    "failed": 0
+  },
+  "strict_spec": {
+    "passed": 2,
+    "failed": 0
+  },
+  "limits": [
+    "Literal English direction words only. The filter preserves neutral and inseparable mixed evidence.",
+    "Granite was used to identify the defect. Its before and after model results are independent runs, and overall scores include other questions.",
+    "The Raven holdout is synthetic. Relevance on open-ended questions, general event roles and other languages remains unverified."
+  ]
+}
