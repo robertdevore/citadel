@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -12,6 +12,8 @@
   "allowed_command_patterns": [
     "sh scripts/verify-vm-fixtures",
     "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
+    "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope",
+    "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -57,6 +59,23 @@
         "command": "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission"
       },
       "timeout_seconds": 30
+    },
+    {
+      "name": "Current mission lifecycle and tasks preserve history, scoped workflow links and evidence",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope"
+      },
+      "timeout_seconds": 100
+    },
+    {
+      "name": "Chromium edits the current mission and opens immutable task history",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
+        "expected": "Chromium edited a mission plan, assigned and completed a task, and opened read-only history"
+      },
+      "timeout_seconds": 100
     },
     {
       "name": "Duplicate-source handling and compartment isolation",
@@ -308,6 +327,8 @@
       "allowed_command_patterns": [
         "sh scripts/verify-vm-fixtures",
         "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
+        "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope",
+        "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -355,6 +376,8 @@
       "allowed_command_patterns": [
         "sh scripts/verify-vm-fixtures",
         "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
+        "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope",
+        "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",

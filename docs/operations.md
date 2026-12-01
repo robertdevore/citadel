@@ -108,6 +108,14 @@ Local text and original-file exports and Courier packages are allowed only for l
 
 Notebook entries, entities, claims, events, findings, hypotheses, dossiers, missions, and other supported record kinds keep stable IDs and immutable revisions. Relationships link two existing entities. Timeline requires an explicit calendar date. Claim assessments group exact duplicates by source SHA-256 and surface operator-labeled support and disagreement. Source independence and factual truth require review. Deterministic mission briefing joins bounded verbatim excerpts with original record IDs.
 
+## Missions
+
+Create a Mission from **New record** in the workstation and open it from **Missions**. The plan holds the objective, scope, required inputs, questions, evidence and approval requirements, acceptance criteria, findings and deliverables. Link same-compartment evidence records and existing workflows from **Edit mission plan**. The mission inherits the highest classification among its own revision and the linked evidence.
+
+Add tasks with optional operator labels in **Assignee**. Set the mission to **Ready**, then **Active** to start or complete tasks. Pause, wait for authorization, or cancel as needed. Resolve pending and in-progress tasks before entering **Under review**. Complete the mission after review and archive it when appropriate. The **Execution history** opens prior versions for inspection. If a change is rejected after another writer updates the mission, reopen its current version.
+
+The workflow links show the latest recorded result of each linked job. Running or scheduling a linked job uses its existing authorization flow. Use the [controlled terminal](#controlled-terminal) or `citadel mission run` for a deterministic briefing from the selected mission revision and its linked evidence. [CLI commands](cli.md), [local API](local-api.md#missions)
+
 ## Local automations
 
 Use `./citadel automation-workflows` to review the built-in workflows and their exact permissions. Use `./citadel request` with a protected stdin producer to create an automation. Alongside vault credentials and the compartment ID, supply `workflow`, `name`, `interval_ms` from one minute to 31 days, and `confirmed: true`. Optional fields are `description`, `enabled` (defaults to false), `start_ms` (defaults to now plus the interval), and `budget_ms` (100–10,000 ms, default 5,000). For `evidence-verify`, supply `input: {"id":"DOCUMENT_ID"}`. For `mission-brief`, supply `input: {"id":"MISSION_ID","title":"Dossier title"}`. The other workflows take empty input.

@@ -386,6 +386,152 @@ function row(item, description = "", clickable = true, classification = true) {
   return line;
 }
 
+const missionPlanLabels = {
+  scope: "Scope", required_inputs: "Required inputs", assigned_workflows: "Workflow plan",
+  research_questions: "Research questions", evidence_requirements: "Evidence requirements",
+  acceptance_criteria: "Acceptance criteria", approval_requirements: "Approval requirements",
+  findings: "Findings", deliverables: "Deliverables",
+};
+
+function missionField(form, title, value, multiline = false) {
+  const label = element("label", title);
+  const input = element(multiline ? "textarea" : "input");
+  input.value = value;
+  label.append(input);
+  form.append(label);
+  return input;
+}
+
+function missionSubmit(form, text, submit) {
+  const button = element("button", text, "quiet");
+  button.type = "submit";
+  form.append(button);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submit();
+  });
+}
+
+function renderMission(mission, compartment, marker) {
+  const pane = section("Mission plan");
+  pane.classList.add("mission-plan");
+  pane.append(facts([
+    ["Status", caption(mission.status)],
+    ["Tasks resolved", mission.tasks.filter(task => ["completed", "cancelled"].includes(task.status)).length +
+      " / " + mission.tasks.length],
+  ]));
+  for (const [key, name] of Object.entries(missionPlanLabels)) {
+    if (mission.plan[key]) pane.append(element("h3", name), element("p", mission.plan[key]));
+  }
+  const assigned = mission.workflows.filter(job => job.selected);
+  if (assigned.length) {
+    const list = element("ul");
+    for (const job of assigned) list.append(element("li", job.name + (job.last_status ? " · " + caption(job.last_status) : "")));
+    pane.append(element("h3", "Linked workflows"), list);
+  }
+  if (mission.references.length) {
+    const refs = element("details");
+    refs.append(element("summary", "Linked evidence"));
+    for (const id of mission.references) refs.append(action(id, () => run(() => inspect(id, true))));
+    pane.append(refs);
+  }
+  const change = (fields) => run(async () => {
+    const updated = await api("mission-update", { compartment, id: mission.id, ...fields });
+    if (marker !== generation) return;
+    await render();
+    if (session && compartment === byId("compartment").value) await inspect(updated.id, true);
+  });
+  if (mission.transitions.length) {
+    const transitions = element("div", undefined, "actions");
+    for (const status of mission.transitions) {
+      transitions.append(action("Set " + caption(status).toLowerCase(), () => change({ action: "transition", status })));
+    }
+    pane.append(transitions);
+  }
+  if (mission.editable) {
+    const edit = element("details");
+    const form = element("form", undefined, "annotation-form mission-form");
+    const objective = missionField(form, "Objective", mission.objective, true);
+    const fields = Object.entries(missionPlanLabels).map(([key, label]) =>
+      [key, missionField(form, label, mission.plan[key] ?? "", true)]);
+    const refs = missionField(form, "Evidence record IDs", mission.references.join("\n"), true);
+    const workflowInputs = [];
+    if (mission.workflows.length) {
+      const jobs = element("fieldset");
+      jobs.append(element("legend", "Link existing workflows"));
+      for (const job of mission.workflows) {
+        const label = element("label", job.name);
+        const check = element("input");
+        check.type = "checkbox";
+        check.checked = job.selected;
+        label.prepend(check);
+        jobs.append(label);
+        workflowInputs.push([job.id, check]);
+      }
+      form.append(jobs);
+    }
+    missionSubmit(form, "Save mission plan", () => change({
+      action: "plan", objective: objective.value,
+      plan: Object.fromEntries(fields.map(([key, input]) => [key, input.value])),
+      references: refs.value.trim().split(/\s+/).filter(Boolean),
+      workflow_ids: workflowInputs.filter(([, check]) => check.checked).map(([id]) => id),
+    }));
+    edit.append(element("summary", "Edit mission plan"), form);
+    pane.append(edit);
+  }
+
+  pane.append(element("h3", "Tasks"));
+  for (const task of mission.tasks) {
+    const details = element("details");
+    details.append(element("summary", task.title + " · " + caption(task.status)));
+    if (task.assignee) details.append(element("p", "Assigned to " + task.assignee));
+    if (mission.editable) {
+      const form = element("form", undefined, "annotation-form");
+      const title = missionField(form, "Task title", task.title);
+      title.required = true;
+      const assignee = missionField(form, "Assignee", task.assignee);
+      const label = element("label", "Task status");
+      const select = element("select");
+      for (const status of ["pending", "in-progress", "completed", "cancelled"]) {
+        const option = element("option", caption(status));
+        option.value = status;
+        option.disabled = mission.status !== "active" && status !== task.status &&
+          ["in-progress", "completed"].includes(status);
+        select.append(option);
+      }
+      select.value = task.status;
+      label.append(select);
+      form.append(label);
+      missionSubmit(form, "Save task", () => change({ action: "task-update",
+        task: { id: task.id, title: title.value, assignee: assignee.value, status: select.value } }));
+      details.append(form);
+    }
+    pane.append(details);
+  }
+  if (mission.editable && mission.tasks.length < 24) {
+    const add = element("details");
+    const form = element("form", undefined, "annotation-form");
+    const title = missionField(form, "New task title", "");
+    title.required = true;
+    const assignee = missionField(form, "New task assignee", "");
+    missionSubmit(form, "Add task", () => change({ action: "task-add",
+      task: { title: title.value, assignee: assignee.value } }));
+    add.append(element("summary", "Add a task"), form);
+    pane.append(add);
+  }
+  const history = element("details");
+  history.append(element("summary", "Execution history"));
+  for (const entry of mission.history) {
+    const label = (entry.event ? caption(entry.event) : "Created") + " · " + caption(entry.status) +
+      " · " + new Date(entry.timestamp_ms).toLocaleString();
+    history.append(entry.id === mission.id ? element("p", label) :
+      action(label, () => run(() => inspect(entry.id, true))));
+  }
+  if (mission.history_truncated) history.append(element("p", "Showing the latest 32 revisions.", "muted"));
+  pane.append(history);
+  return pane;
+}
+
 async function inspect(id, initial, source) {
   const marker = generation;
   const compartment = byId("compartment").value;
@@ -423,9 +569,14 @@ async function inspect(id, initial, source) {
   } else if (item.report_review) article.append(renderReport(item, compartment, marker));
   else {
     article.append(element("p", item.body || "No text available."));
-    if (item.kind === "mission") article.append(action("Start conversation", () => run(() => saveConversation(compartment, {
-      title: "Conversation · " + Array.from(item.title).slice(0, 40).join(""), subject: item.id
-    }))));
+    if (item.kind === "mission") {
+      const mission = await api("mission-read", { compartment, id });
+      if (marker !== generation) return;
+      article.append(renderMission(mission, compartment, marker),
+        action("Start conversation", () => run(() => saveConversation(compartment, {
+          title: "Conversation · " + Array.from(item.title).slice(0, 40).join(""), subject: item.id
+        }))));
+    }
     if (item.information_origin === "overwatch-projection" && item.details?.source_document) {
       article.append(action("Open Overwatch source packet", () => run(() => inspect(item.details.source_document))));
     }
@@ -1083,8 +1234,9 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   } else {
     const kinds = { documents: "document", evidence: "document", dossiers: "dossier",
       notebook: "note", missions: "mission", intelligence: intelligenceKind };
-    result = await api("records", { compartment, kind: kinds[view], limit: 100 });
-    for (const item of result.records) output.push(row(item));
+    const operation = view === "missions" ? "mission-list" : "records";
+    result = await api(operation, { compartment, kind: kinds[view], limit: 100 });
+    for (const item of result.records) output.push(row(item, view === "missions" ? caption(item.status) : ""));
   }
   if (marker !== generation) return;
   results.replaceChildren(...(output.length ? output : [element("p", "No matching records.")]));

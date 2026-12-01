@@ -36,6 +36,21 @@ Conversation operations take a selected `compartment`. Create with `title` and a
 
 For `document-preview`, supply a document `id` and its `compartment`. PNG, JPEG, GIF and TIFF originals up to 16 MiB can return an isolated, single-frame PNG raster with `type`, base64 `encoded`, and `rendered: true`. Send `rendered: true` for PNG originals up to 128 KiB to request the raster. Omit it to receive the original PNG bytes under the existing API contract. Eligible PDF records accept a one-based integer `page` (default `1`) and return one page as an `image/png` with `page` and `pages` for navigation. The PDF renderer allows up to 16 MiB and 64 pages per source. Both renderers cap output at 576 pixels on the longest edge and 300 KiB. Preview errors leave the encrypted original intact.
 
+## Missions
+
+Use `record-add` with `kind: "mission"` to create a draft. `mission-list` pages current revisions in the selected compartment. `mission-read` accepts a version `id` and returns the plan, tasks, evidence references, linked workflows, available transitions and up to 32 versions of history.
+
+With the current version `id`, send `mission-update` with one of these actions. Each successful change returns a new version ID.
+
+| Action | Fields |
+|---|---|
+| `plan` | `plan` with keys `scope`, `required_inputs`, `assigned_workflows`, `research_questions`, `evidence_requirements`, `acceptance_criteria`, `approval_requirements`, `findings`, or `deliverables`. Each value is text up to 768 UTF-8 bytes. Optional `objective`, `references`, and `workflow_ids` replace those values when supplied. |
+| `task-add` | `task` with required `title` and optional `assignee`. Each mission supports 24 tasks. |
+| `task-update` | `task` with its `id` and any of `title`, `assignee`, and `status`. The statuses are `pending`, `in-progress`, `completed`, and `cancelled`. |
+| `transition` | `status` from the current mission's `transitions`. |
+
+The plan accepts up to 31 scoped evidence records and 12 scoped workflow IDs. The activity ledger records each accepted change. Lifecycle changes, task assignments and workflow links are local planning actions. Workflow execution follows the existing controlled workflow permissions.
+
 For eligible WAV originals, the same operation accepts an integer `start_frame` (default `0`). It returns `type: "audio/wav"` and a base64-encoded 16-bit PCM excerpt, with `sample_rate`, inclusive `start_frame`, exclusive `end_frame`, `total_frames` and `window_frames`. Use `end_frame` to fetch the next window while it is less than `total_frames`. A response is at most three seconds and 300 KiB. The host authenticates the original before passing it to the worker. The API sends `Cache-Control: no-store`.
 
 For eligible MP4 and M4A originals, `document-preview` accepts a zero-based integer `movie_block` (default `0`). It returns a base64 `encoded` block up to 256 KiB of a verified playback derivative. Use `block`, `offset`, `bytes`, and `total_bytes` to collect the blocks in order. Verify `original_sha256` against the source record and `preview_sha256` against the reassembled playback bytes. Each block uses the same `type`, either `video/mp4` or `audio/mp4`, and the same digests. Citadel authenticates the entire original before preparing each block.

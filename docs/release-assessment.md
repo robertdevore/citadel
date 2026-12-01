@@ -80,7 +80,11 @@ The command center presents recent records, compartment activity, storage usage,
 
 Eight built-in workspaces support scoped panel selection, ordering, half or full widths, saved layouts, and restoration of the default workspace. Layout state lives in the encrypted compartment catalog and revision checks reject stale edits. The Analyst and Research workspaces compare extracted previews of recent documents in scope. The Vault Management workspace reports the latest recorded completed backup. [Command center verification](../artifacts/command-center-verification.json), [Workspace layout verification](../artifacts/workspace-layout-verification.json)
 
-Provider process telemetry, workstation Courier exchange and backup workflows, live backup-media health, and assignment and completion tracking for mission tasks remain open.
+Provider process telemetry, workstation Courier exchange and backup workflows, and live backup-media health remain open.
+
+## Mission lifecycle
+
+The CLI and workstation manage plans, task assignment and resolution, review, and archival. Each accepted edit writes a new scoped revision and ledger entry. The integration fixture checks all nine lifecycle states, same-compartment workflow and evidence links, classification inheritance, concurrent edits from the same version, and generation of a briefing from the linked evidence. Chromium verifies editing and opening immutable history. Mission lifecycle state and task metadata stay local to the vault. Parallel mission orchestration and independently signed review decisions remain open.
 
 ## Intelligence visualizations and boards
 

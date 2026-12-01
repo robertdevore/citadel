@@ -384,6 +384,65 @@ class WorkstationTests(unittest.TestCase):
         print("Chromium reviewed and discarded an exact Public model payload without provider traffic")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_updates_mission_and_task(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic mission browser passphrase"}
+
+        def call(operation, **fields):
+            code, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(code, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Mission Browser fixture")["vault"]
+        scope = call("compartment-create", name="Survey scope", classification=0)["id"]
+        initial = call("record-add", compartment=scope, kind="mission", title="Survey plan",
+                       body="Verify the observations.")["id"]
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            workstation = page.locator("#workstation")
+            expect(workstation).to_be_visible()
+            expect(workstation).not_to_have_attribute("inert", "")
+            page.locator("#compartment").select_option(scope)
+            expect(workstation).not_to_have_attribute("inert", "")
+            page.get_by_role("button", name="Missions", exact=True).click()
+            page.get_by_role("button", name="Survey plan", exact=True).click()
+            panel = page.locator(".record-view")
+            panel.get_by_text("Edit mission plan", exact=True).click()
+            panel.get_by_label("Acceptance criteria").fill("Compare both field cards.")
+            panel.get_by_role("button", name="Save mission plan").click()
+            expect(panel.get_by_text("Compare both field cards.", exact=True)).to_be_visible()
+            panel.get_by_text("Add a task", exact=True).click()
+            panel.get_by_label("New task title").fill("Check first field card")
+            panel.get_by_label("New task assignee").fill("Field reviewer")
+            panel.get_by_role("button", name="Add task", exact=True).click()
+            expect(panel.get_by_text("Check first field card · Pending", exact=True)).to_be_visible()
+            panel.get_by_role("button", name="Set ready", exact=True).click()
+            panel.get_by_role("button", name="Set active", exact=True).click()
+            panel.get_by_text("Check first field card · Pending", exact=True).click()
+            panel.get_by_label("Task status").select_option("completed")
+            panel.get_by_role("button", name="Save task", exact=True).click()
+            expect(panel.get_by_text("Check first field card · Completed", exact=True)).to_be_visible()
+            panel.get_by_role("button", name="Set under review", exact=True).click()
+            panel.get_by_role("button", name="Set completed", exact=True).click()
+            expect(panel.get_by_role("button", name="Set archived", exact=True)).to_be_visible()
+            expect(page.get_by_role("button", name="Survey plan", exact=True)).to_have_count(1)
+            panel.get_by_text("Execution history", exact=True).click()
+            panel.get_by_role("button", name="Created · Draft").click()
+            expect(panel.get_by_text("Draft", exact=True)).to_be_visible()
+            expect(panel.get_by_role("button", name="Set ready", exact=True)).to_have_count(0)
+            expect(panel.get_by_text("Add a task", exact=True)).to_have_count(0)
+            browser.close()
+        self.assertFalse(call("mission-read", compartment=scope, id=initial)["current"])
+        print("Chromium edited a mission plan, assigned and completed a task, and opened read-only history")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_saves_and_forks_document_conversation(self):
         from playwright.sync_api import expect, sync_playwright
 

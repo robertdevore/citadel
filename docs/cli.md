@@ -37,6 +37,8 @@ For a workstation review, run `citadel --json analyst run-reviewed VAULT COMPART
 
 To enable public document collection from a separate Public compartment, review the URL and schedule through the Information Firewall. [Public-source research](research.md)
 
+Use `citadel --json mission list VAULT COMPARTMENT` for current mission IDs and `citadel --json mission read VAULT COMPARTMENT ID` for plans, tasks and history. Send `mission update --stdin` with explicit JSON output and the current revision ID to edit a plan, task or lifecycle state. The protected request uses the same fields as the [local mission API](local-api.md#missions).
+
 ## Exit status
 
 | Code | Meaning |
