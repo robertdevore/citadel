@@ -168,6 +168,15 @@ class WorkstationTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_creates_verifies_and_rehearses_managed_backup(self):
+        self.check_recovery_keyboard_flow(use_webkit=False)
+        print("Chromium reviewed, verified and rehearsed a managed encrypted backup")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_WEBKIT_TEST") == "1", "set CITADEL_WEBKIT_TEST=1")
+    def test_webkit_creates_verifies_and_rehearses_managed_backup(self):
+        self.check_recovery_keyboard_flow(use_webkit=True)
+        print("WebKit reviewed, verified and rehearsed a managed encrypted backup")
+
+    def check_recovery_keyboard_flow(self, use_webkit):
         from playwright.sync_api import expect, sync_playwright
 
         backup, rehearsal = self.managed_recovery_roots()
@@ -184,11 +193,16 @@ class WorkstationTests(unittest.TestCase):
         scope = call("compartment-create", name="Survey evidence", classification=1)["id"]
         call("import-text", compartment=scope, title="Field card", source="A fictional depth reading.")
         with sync_playwright() as runtime:
-            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            browser = (runtime.webkit.launch(headless=True) if use_webkit
+                       else runtime.chromium.launch(executable_path=str(CHROME), headless=True))
             page = browser.new_page(viewport={"width": 320, "height": 660}, reduced_motion="reduce")
             page.goto(self.url)
 
-            def activate(control, tab="Tab"):
+            forward_tab = "Alt+Tab" if use_webkit else "Tab"
+            backward_tab = "Alt+Shift+Tab" if use_webkit else "Shift+Tab"
+
+            def activate(control, *, backwards=False):
+                tab = backward_tab if backwards else forward_tab
                 for _ in range(36):
                     if control.evaluate("node => document.activeElement === node"):
                         break
@@ -218,19 +232,18 @@ class WorkstationTests(unittest.TestCase):
             activate(page.get_by_role("button", name="Create encrypted backup", exact=True))
             focused_heading("Encrypted backup completed")
             slot = call("workstation-backup-list")["slots"][0]["id"]
-            activate(page.get_by_text(slot + " · Complete", exact=True), "Shift+Tab")
+            activate(page.get_by_text(slot + " · Complete", exact=True), backwards=True)
             activate(page.get_by_role("button", name="Verify backup", exact=True))
             focused_heading("Backup verification")
-            activate(page.get_by_role("button", name="Review rehearsal", exact=True), "Shift+Tab")
+            activate(page.get_by_role("button", name="Review rehearsal", exact=True), backwards=True)
             focused_heading("Reviewed recovery rehearsal")
             self.assertEqual(list(rehearsal.iterdir()), [])
             activate(page.get_by_role("button", name="Restore and verify separate copy", exact=True))
             focused_heading("Rehearsal copy verified")
             expect(page.get_by_text("Verified restored originals", exact=True)).to_be_visible()
-            page.locator("#lock").click()
+            activate(page.locator("#lock"))
             expect(page.get_by_role("heading", name="Rehearsal copy verified")).to_have_count(0)
             browser.close()
-        print("Chromium reviewed, verified and rehearsed a managed encrypted backup")
 
     def stop(self):
         self.server.terminate()
