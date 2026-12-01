@@ -26,7 +26,19 @@ git archive --format=tar --prefix=citadel/ "$revision" | gzip -n > "citadel-$rev
 shasum -a 256 "citadel-$revision.tar.gz"
 ```
 
-On the destination, extract the archive into a private working directory and follow the source installation commands. Use `./citadel offline on` to disable Citadel's model and research connections. Use a dedicated empty directory for the two-vault demo. Two archives of the same commit compared byte for byte on the Intel verification host. The unpacked checkout built using its preinstalled dependencies, initialized a private root, entered offline mode, and populated and listed both synthetic vaults. This exercise used application offline mode on the same host. Physical network isolation and installation on a clean disconnected machine remain verification gates. [Source installation receipt](../artifacts/source-install-verification.json)
+On the destination, extract the archive into a private working directory and follow the source installation commands. Use `./citadel offline on` to disable Citadel's model and research connections. Use a dedicated empty directory for the two-vault demo. The source fixture populated and listed both synthetic vaults. [Source installation receipt](../artifacts/source-install-verification.json)
+
+### Intel offline installation and restore rehearsal
+
+Run the following from a Git checkout that contains the earlier baseline. Put Kujo 1.10.0 and `pkg-config` on `PATH`, stage the native build prerequisites above, and use a writable temporary directory.
+
+```sh
+python3 tests/offline_install.py --candidate HEAD --previous 7f48604ba2a38dc8ee29b82e5b038b46495c04ca
+```
+
+The fixture compares repeated archives, verifies their tracked file lists, builds both commits with process networking denied, and installs a copy of the candidate bundle under a fresh synthetic home. It tests the installed CLI with Homebrew roots, the source checkouts, and the staging runtime denied. It verifies a prior-version backup restore through the bundled runtime, confirms the original digest and search result, checks the activity ledger, and tests refusal to overwrite the restored vault. [Offline installation receipt](../artifacts/offline-install-verification.json), [Release-stage Eval](../evals/offline-install.json)
+
+The rehearsal uses the Intel development machine and exercises the headless path. A physically disconnected clean host, Apple Silicon, signing, and notarization remain open. The macOS sandbox profile is a fixture control for process access.
 
 ## Upgrade and removal
 

@@ -246,6 +246,8 @@ The axe-core scan uses desktop and 320-pixel viewports on four synthetic states.
 
 ## Deterministic evaluation gate
 
+The Intel offline installation gate builds an archived candidate and an archived prior commit under process network denial. It installs the candidate bundle under a fresh synthetic home and restores a prior encrypted vault using the bundled runtime. The fixture also denies the installed process access to the source trees and Homebrew roots, rejects a changed bundle file, and verifies refusal to replace the restored vault. This is a same-host headless rehearsal. [Offline installation verification](../artifacts/offline-install-verification.json)
+
 Build Citadel and install Python Playwright and Chrome before running the 25-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 For the optional TLS gateway check, set `CITADEL_MAILBOX_TEST_CADDY` to the absolute path to Caddy 2.11.9 and put OpenSSL on `PATH`. The mailbox fixture uses the gateway when that variable is set. It verifies plain loopback delivery by default.

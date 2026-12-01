@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Optional Relay synchronization supports signed device enrollment, reviewed encrypted batches, an authenticated mailbox with optional TLS, sibling reconciliation, and reviewed deletion. Groups can opt into scoped content keys that rotate when access changes.
+- The Intel offline installation gate builds archived commits with process networking denied and restores a prior vault through a freshly copied desktop bundle's CLI.
 - Analyst results and saved model turns include scoped timing and provider token counts when available.
 - Analyst conversations now save scoped turns and sources, branch at saved versions, reset context, and support reviewed transcript export and deletion.
 - The Analyst workstation previews an exact Public model request and produces a one-time terminal approval command.

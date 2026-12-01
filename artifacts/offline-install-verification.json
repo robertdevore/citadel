@@ -1,0 +1,50 @@
+{
+  "schema": "citadel-offline-installer-verification/v1",
+  "date": "2026-12-01",
+  "candidate_commit": "7cbb25f17cb137df2e33a0d69aae8945cc202301",
+  "previous_commit": "7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
+  "platform": {
+    "architecture": "x86_64",
+    "version": "26.6.2",
+    "build": "25G83"
+  },
+  "runtime": "kujo 1.10.0",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.4.4.1)",
+  "command": "python3 tests/offline_install.py --candidate HEAD --previous 7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
+  "source_archive_sha256": "6b80975412fc48b9b94616132964df4c4259a4de06b6963037e163534978e36d",
+  "verified": {
+    "archive_identical_on_repeat": true,
+    "source_archives_matched_git_tree": true,
+    "source_builds_without_process_network": true,
+    "offline_package_files_verified": 73,
+    "tampered_bundle_file_rejected": true,
+    "offline_network_probe": "A reachable IPv4 loopback socket was denied to both sandboxed environments.",
+    "packaged_path": "Clean Install User/Applications/Citadel.app",
+    "packaged_cli_uses_bundled_runtime": true,
+    "packaged_developer_dependency_roots_denied": [
+      "/usr/local",
+      "/opt/homebrew"
+    ],
+    "restored_originals_verified": 1,
+    "existing_restore_destination_rejected": true,
+    "restored_ledger_search_and_offline_verified": true,
+    "prior_vault_preserved": true
+  },
+  "direct_package_manifest_sha256": "828f887580c0b1be976c938bd03fb8f5fb764797fe0409001c4282115e2c392d",
+  "release_eval": {
+    "suite_version": "1.0.0",
+    "run_id": "eval-2aa441e1-a3bd-411c-9293-f130ba69cdde",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "158aada381d6c98b908a17164341451af40060f50192e313443cbaa6c16fdc01",
+    "package_manifest_sha256": "e708375e40e5b4b8f0f26235d510791474de0a80aedb84d9c39bf126e2f4753a"
+  },
+  "fixture_temp_storage": "Isolated APFS RAM volume with synthetic credentials and data.",
+  "limits": [
+    "Same Intel macOS host with preinstalled staging dependencies.",
+    "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified.",
+    "The desktop UI remains covered by its separate WebKit fixture."
+  ]
+}
