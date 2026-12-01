@@ -1,0 +1,266 @@
+{
+  "schema": "citadel-concurrent-listener-performance/v1",
+  "date": "2026-12-01",
+  "host": {
+    "os": "macOS 26.6.2 (25G83)",
+    "arch": "x86_64",
+    "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "hardware_threads": 12,
+    "ram_bytes": 17179869184,
+    "filesystem": "APFS on internal solid-state storage",
+    "kujo": "1.10.0",
+    "python": "3.10.5"
+  },
+  "runtime_source_commit": "4168b92c2c1d7548a4a8a6dd6261158f6b8e3c89",
+  "benchmark_harness_commit": "79e1c37f2ea3803df40964ab2454d7ed54ce47f8",
+  "method": [
+    "One foreground loopback listener on a private synthetic vault, one authenticated compartment and one higher-classification decoy in another compartment.",
+    "Corpus preparation excluded from the steady-state window. Readers alternate exact lexical and ranked full-text searches with lineage and protection checks. The writer authenticates new originals with read-after-write search. A final CLI run authenticates the ledger and every original and checks for unreferenced ciphertext.",
+    "Latency measures each completed operation from the first attempt including explicit admission retries and backoff. The harness probes admission again after 70\u2013169 ms, more frequently than the API\u2019s advertised one-second Retry-After. The resulting refusal frequency characterizes this stress workload. Throughput counts completed operations only.",
+    "RSS combines the native host and its immediate runtime child. The test samples RSS periodically. It does not measure system-wide or instantaneous per-request memory.",
+    "The host also ran the local preview and deterministic release tests. Storage space was reclaimed from byte-identical generated runtime copies during the session."
+  ],
+  "sustained": {
+    "command": "python3 scripts/benchmark-listener.py --seconds 900 --clients 4 --documents 512 --write-interval 30",
+    "result": {
+      "target_seconds": 900,
+      "elapsed_seconds": 900.068,
+      "workload": {
+        "readers": 4,
+        "corpus_documents": 512,
+        "separate_scope_documents": 1,
+        "write_interval_seconds": 30,
+        "corpus_setup_seconds": 22.324
+      },
+      "latency": {
+        "evidence_verify": {
+          "iterations": 174,
+          "p50_ms": 241.729,
+          "p95_ms": 1525.85,
+          "max_ms": 2014.172
+        },
+        "graph": {
+          "iterations": 1765,
+          "p50_ms": 181.542,
+          "p95_ms": 1303.584,
+          "max_ms": 2950.977
+        },
+        "import_text": {
+          "iterations": 28,
+          "p50_ms": 758.93,
+          "p95_ms": 1615.568,
+          "max_ms": 1956.853
+        },
+        "protection_status": {
+          "iterations": 1765,
+          "p50_ms": 2.297,
+          "p95_ms": 3.012,
+          "max_ms": 37.833
+        },
+        "read_after_write": {
+          "iterations": 28,
+          "p50_ms": 566.564,
+          "p95_ms": 1900.17,
+          "max_ms": 2068.672
+        },
+        "search_exact": {
+          "iterations": 884,
+          "p50_ms": 456.043,
+          "p95_ms": 1228.244,
+          "max_ms": 2660.413
+        },
+        "search_full_text": {
+          "iterations": 881,
+          "p50_ms": 508.671,
+          "p95_ms": 1510.563,
+          "max_ms": 5971.419
+        }
+      },
+      "retry_counts": {
+        "busy": 3469,
+        "rate_limited": 5716
+      },
+      "successful_operations_per_second": 6.138,
+      "listener_tree_rss_mib": {
+        "first": 60.914,
+        "peak": 153.316,
+        "end": 89.66,
+        "samples": 91
+      },
+      "final_objects_verified": 541,
+      "final_ledger_entries_verified": 65,
+      "writes_verified": 28
+    },
+    "development_target_checks": {
+      "elapsed_seconds_min": {
+        "target": 900,
+        "actual": 900.068,
+        "passed": true
+      },
+      "successful_operations_per_second_min": {
+        "target": 4,
+        "actual": 6.138,
+        "passed": true
+      },
+      "search_exact_p95_ms_max": {
+        "target": 2500,
+        "actual": 1228.244,
+        "passed": true
+      },
+      "search_full_text_p95_ms_max": {
+        "target": 2500,
+        "actual": 1510.563,
+        "passed": true
+      },
+      "graph_p95_ms_max": {
+        "target": 2500,
+        "actual": 1303.584,
+        "passed": true
+      },
+      "import_text_p95_ms_max": {
+        "target": 3000,
+        "actual": 1615.568,
+        "passed": true
+      },
+      "protection_status_p95_ms_max": {
+        "target": 250,
+        "actual": 3.012,
+        "passed": true
+      },
+      "listener_rss_end_growth_mib_max": {
+        "target": 64,
+        "actual": 28.746,
+        "passed": true
+      },
+      "writes_verified_min": {
+        "target": 25,
+        "actual": 28,
+        "passed": true
+      }
+    },
+    "all_targets_passed": true
+  },
+  "smoke": {
+    "command": "python3 scripts/benchmark-listener.py --seconds 15 --clients 3 --documents 96 --write-interval 5",
+    "result": {
+      "target_seconds": 15,
+      "elapsed_seconds": 15.146,
+      "workload": {
+        "readers": 3,
+        "corpus_documents": 96,
+        "separate_scope_documents": 1,
+        "write_interval_seconds": 5,
+        "corpus_setup_seconds": 4.185
+      },
+      "latency": {
+        "evidence_verify": {
+          "iterations": 3,
+          "p50_ms": 145.248,
+          "p95_ms": 148.525,
+          "max_ms": 148.525
+        },
+        "graph": {
+          "iterations": 33,
+          "p50_ms": 145.547,
+          "p95_ms": 153.413,
+          "max_ms": 154.205
+        },
+        "import_text": {
+          "iterations": 2,
+          "p50_ms": 229.035,
+          "p95_ms": 231.965,
+          "max_ms": 231.965
+        },
+        "protection_status": {
+          "iterations": 33,
+          "p50_ms": 2.542,
+          "p95_ms": 3.038,
+          "max_ms": 3.366
+        },
+        "read_after_write": {
+          "iterations": 2,
+          "p50_ms": 145.508,
+          "p95_ms": 146.139,
+          "max_ms": 146.139
+        },
+        "search_exact": {
+          "iterations": 18,
+          "p50_ms": 212.793,
+          "p95_ms": 670.004,
+          "max_ms": 670.004
+        },
+        "search_full_text": {
+          "iterations": 15,
+          "p50_ms": 165.287,
+          "p95_ms": 557.767,
+          "max_ms": 557.767
+        }
+      },
+      "retry_counts": {
+        "busy": 23
+      },
+      "successful_operations_per_second": 6.999,
+      "listener_tree_rss_mib": {
+        "first": 33.145,
+        "peak": 54.707,
+        "end": 41.578,
+        "samples": 3
+      },
+      "final_objects_verified": 99,
+      "final_ledger_entries_verified": 13,
+      "writes_verified": 2
+    }
+  },
+  "legacy_smoke": {
+    "command": "python3 scripts/benchmark-listener.py --seconds 10",
+    "result": {
+      "target_seconds": 10,
+      "elapsed_seconds": 10.539,
+      "search": {
+        "iterations": 8,
+        "p50_ms": 149.365,
+        "p95_ms": 157.721,
+        "max_ms": 157.721
+      },
+      "graph": {
+        "iterations": 8,
+        "p50_ms": 151.818,
+        "p95_ms": 169.438,
+        "max_ms": 169.438
+      },
+      "protection_status": {
+        "iterations": 8,
+        "p50_ms": 3.006,
+        "p95_ms": 3.633,
+        "max_ms": 3.633
+      },
+      "evidence_checks": 0,
+      "listener_tree_rss_mib": {
+        "first": 28.898,
+        "peak": 29.961,
+        "end": 29.961
+      }
+    }
+  },
+  "release_eval": {
+    "initial": {
+      "run_id": "eval-ed62b042-a964-41ed-b835-95e71b7f283a",
+      "passed": 17,
+      "failed": 1,
+      "skipped": 0,
+      "artifact_manifest_sha256": "cb682e8f3ac9c857a629804cb268c742c67ec52c522f280e3a80c97a2df8bfc2",
+      "artifacts_verified": 8,
+      "failed_case": "Bounded PDF extraction, page provenance, inert preview and preservation on rejection",
+      "diagnosis": "A separate synthetic trace observed ENOSPC in the native stream write on the same APFS host. Reclamation used identical generated runtime copies. The focused check passed afterward."
+    },
+    "retest": {
+      "run_id": "eval-95fae4eb-5ef0-429a-ab4c-8a446f26cd21",
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0,
+      "artifact_manifest_sha256": "32a9616c0e4f0ee6be21ee9ac14507faea98745732ec450fbfc70b2232ad1541",
+      "artifacts_verified": 8
+    }
+  },
+  "limits": "One measured Intel development host and one synthetic corpus. Production-sized corpora and representative imports, independent workload isolation, longer-duration use, and other platforms require separate evidence."
+}
