@@ -664,6 +664,16 @@ class CitadelTests(unittest.TestCase):
                                                        "include_original": True}], success=False, **common)
         selection = [{"id": dossier["id"]}, {"id": claim["id"]},
                      {"id": original["id"], "title": "Reviewed document", "body": "A redacted measurement"}]
+        available = self.call("courier-bundle-candidates")
+        self.assertEqual({row["id"] for row in available["records"]}, {original["id"], claim["id"], dossier["id"]})
+        self.assertEqual(self.call("courier-bundle-candidates", id=claim["id"])["records"][0]["refs"], [original["id"]])
+        self.call("courier-bundle-candidates", id=restricted["id"], compartment=self.other, success=False)
+        discarded = self.call("courier-bundle-propose", selection=selection, **common)
+        self.assertFalse(self.call("courier-bundle-discard", compartment=self.other, id=discarded["id"])["discarded"])
+        self.assertTrue(self.call("courier-bundle-discard", id=discarded["id"])["discarded"])
+        self.assertFalse(self.call("courier-bundle-discard", id=discarded["id"])["discarded"])
+        self.call("courier-bundle-export", selection=selection, id=discarded["id"], sha256=discarded["sha256"],
+                  confirmed=True, success=False, **common)
         ticket = self.call("courier-bundle-propose", selection=selection, **common)
         planned = ticket["review"]
         self.assertEqual([entry["kind"] for entry in planned["records"]], ["document", "claim", "dossier"])

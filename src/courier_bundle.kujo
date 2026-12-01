@@ -6,11 +6,42 @@ from documents import verify_derivation, process_document
 from redaction import verify_redaction
 from policy import effective, level
 
-const OPERATIONS := ["courier-bundle-propose", "courier-bundle-export", "courier-bundle-review", "courier-bundle-import"]
+const OPERATIONS := ["courier-bundle-candidates", "courier-bundle-propose", "courier-bundle-discard",
+    "courier-bundle-export", "courier-bundle-review", "courier-bundle-import"]
 const KINDS := ["document", "note", "entity", "claim", "relationship", "event", "finding",
     "hypothesis", "gap", "dossier", "mission", "conversation"]
 
 export func bundle_operation(operation) { return contains(OPERATIONS, operation) }
+
+func bundle_candidate(record) {
+    return contains(KINDS, record["kind"]) && level(record["classification"]) <= 1
+}
+
+func describe_candidate(record) {
+    let derivative := get_default(record, "information_origin", "") == "operator-redaction"
+    let bytes := get_default(get_default(record, "object", {}), "bytes", 0)
+    let attachment := record["kind"] == "document" && !derivative && bytes > 0 && bytes <= 49152
+    return {"id": record["id"], "kind": record["kind"], "title": record["title"],
+        "classification": record["classification"], "refs": record["refs"],
+        "redaction_derivative": derivative, "original_available": attachment}
+}
+
+export func bundle_candidates(scope, requested, offset, limit) {
+    mut rows := []
+    if requested != "" {
+        let record := record_for(scope, requested)
+        if !bundle_candidate(record) { throw("Courier record unavailable") }
+        return {"records": [describe_candidate(record)], "total": 1}
+    }
+    mut total := 0
+    for id in sort(keys(scope["records"])) {
+        let record := scope["records"][id]
+        if !bundle_candidate(record) { continue }
+        if total >= offset && len(rows) < limit { rows = push(rows, describe_candidate(record)) }
+        total += 1
+    }
+    return {"records": rows, "total": total}
+}
 
 func scoped_ids(list, limit) {
     if !is_array(list) || len(list) > limit { throw("invalid Courier references") }
@@ -66,7 +97,7 @@ func project_record(session, scope, choice) {
     }
     let record := record_for(scope, choice["id"])
     let kind := record["kind"]
-    if !contains(KINDS, kind) || level(record["classification"]) > 1 { throw("Courier export denied by policy") }
+    if !bundle_candidate(record) { throw("Courier export denied by policy") }
     let title := label(get_default(choice, "title", record["title"]))
     let body := get_default(choice, "body", record["body"])
     if !is_string(body) || byte_length(body) > 65536 { throw("Courier text exceeds its size bound") }

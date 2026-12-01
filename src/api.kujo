@@ -226,6 +226,9 @@ export func serve(port, json) {
     server = server.route("GET", "/conversations.js", func(request) {
         return static_asset(request, authority, install, "conversations.js", "text/javascript; charset=utf-8")
     })
+    server = server.route("GET", "/courier.js", func(request) {
+        return static_asset(request, authority, install, "courier.js", "text/javascript; charset=utf-8")
+    })
     server = server.route("GET", "/api/v1/capabilities", func(request) {
         return capabilities_response(request, authority, token_digest, key, policy, take)
     })

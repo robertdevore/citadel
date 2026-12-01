@@ -31,7 +31,8 @@ from analyst import plan, invoke_guarded, analyst_profile
 from conversations import managed_conversation, require_conversation_head, new_conversation, branch_conversation,
     operator_turn, conversation_read, conversation_export, list_conversations, conversation_owned_ids, conversation_model_scope, model_turn
 from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open, seal_bundle, open_bundle
-from courier_bundle import bundle_operation, make_bundle, validate_bundle, bundle_review, prepare_bundle_import, materialize_bundle_record
+from courier_bundle import bundle_operation, bundle_candidates, make_bundle, validate_bundle, bundle_review,
+    prepare_bundle_import, materialize_bundle_record
 from overwatch import inspect_overwatch, inspect_signed_overwatch, overwatch_projection, overwatch_record_requests,
     overwatch_evidence_link, matched_overwatch_evidence
 from original_export import original_ticket, original_plan, publish_original
@@ -398,6 +399,10 @@ func courier_bundle_operation(session, compartment, request, command) {
     let root := session["root"]
     let epoch := session["epoch"]
     let now := current_timestamp()
+    if command == "courier-bundle-candidates" {
+        return bundle_candidates(compartment, get_default(request, "id", ""),
+            bounded_integer(request, "offset", 0, 0, 100000), bounded_integer(request, "limit", 30, 1, 100))
+    }
     if command == "courier-bundle-review" || command == "courier-bundle-import" {
         let opened := open_bundle(session, request)
         let bundle := validate_bundle(opened)
@@ -455,10 +460,6 @@ func courier_bundle_operation(session, compartment, request, command) {
         })
         return {"package_id": id, "sha256": review["sha256"], "records": imported}
     }
-    let destination := request["destination"]
-    mut policy_operation := "courier"
-    if destination != "local-stdout" { policy_operation = "courier-recipient" }
-    if !destination_allowed(0, destination, policy_operation) { throw("Courier destination denied") }
     let approvals := get_default(compartment, "courier_bundles", {})
     mut active := {}
     for id in keys(approvals) {
@@ -466,6 +467,23 @@ func courier_bundle_operation(session, compartment, request, command) {
             active[id] = approvals[id]
         }
     }
+    if command == "courier-bundle-discard" {
+        let id := need_id(request["id"])
+        if has_key(active, id) == 0 { return {"discarded": false} }
+        let remaining := filter(keys(active), func(key) { return key != id })
+        mut retained := {}
+        for key in remaining { retained[key] = active[key] }
+        let catalog := with_compartment(session, merge(compartment, {"courier_bundles": retained}))
+        with_protection_lock(root, func() {
+            require_vault_open(root, session["vault"], epoch)
+            commit(session, catalog, "courier.bundle.discard", scope, id)
+        })
+        return {"discarded": true}
+    }
+    let destination := request["destination"]
+    mut policy_operation := "courier"
+    if destination != "local-stdout" { policy_operation = "courier-recipient" }
+    if !destination_allowed(0, destination, policy_operation) { throw("Courier destination denied") }
     if command == "courier-bundle-propose" {
         if len(keys(active)) >= 16 { throw("Courier review capacity reached") }
         let id := opaque_id()

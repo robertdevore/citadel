@@ -10,6 +10,8 @@ const API := {
     "conversations": ["conversation-create", "conversation-list", "conversation-read", "conversation-append",
         "conversation-branch", "conversation-reset", "conversation-delete-plan", "conversation-delete"],
     "missions": ["mission-list", "mission-read", "mission-update"],
+    "courier": ["courier-bundle-candidates", "courier-bundle-propose", "courier-bundle-discard",
+        "courier-bundle-export", "courier-bundle-review", "courier-bundle-import"],
     "activity": ["activity", "activity-feed"],
     "workflow": ["automation-list", "terminal-commands", "terminal-plan", "terminal-run"],
     "workstation": ["workstation-overview", "courier-identity", "dashboard-save", "visualization",
