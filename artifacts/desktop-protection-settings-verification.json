@@ -1,0 +1,68 @@
+{
+  "schema": "citadel-desktop-protection-settings-verification/v1",
+  "date": "2026-12-01",
+  "candidate_commit": "194117c1fabcea4ca939ae9ae1a26bf4f9662a87",
+  "platform": "Intel macOS 26.6.2 (25G83)",
+  "fixture": "python3 tests/desktop_package.py /absolute/path/to/Citadel.app --expect-notices --expect-lock-events",
+  "package_manifest_sha256": "d3e4415f0e0d9adc131c003a87b29c94636d2aca8828a08fc9666f01a84bb6f2",
+  "observations": [
+    "The menu displayed both defaults as enabled in a new isolated preferences domain.",
+    "The menu action updated the selected check mark and persisted its Boolean value.",
+    "Disabling one preference left the other enabled.",
+    "The selected event left its listener running while disabled and stopped it after re-enabling.",
+    "The fixture removed its isolated preferences domain during shutdown."
+  ],
+  "desktop_results": {
+    "manifest_files_verified": 90,
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "libraries": [
+      "libarchive.13.dylib",
+      "libb2.1.dylib",
+      "liblz4.1.dylib",
+      "liblzma.5.dylib",
+      "libsodium.26.dylib",
+      "libyaml-0.2.dylib",
+      "libzstd.1.dylib"
+    ],
+    "native_versions": {
+      "libarchive.13.dylib": "3.8.11",
+      "libsodium.26.dylib": "1.0.22",
+      "liblzma.5.dylib": "5.8.4"
+    },
+    "notice_components_verified": 8,
+    "ocr_model_sha256": null,
+    "desktop_lock_events_verified": [
+      "sleep",
+      "session",
+      "screen"
+    ],
+    "packaged_office_worker_verified": true,
+    "packaged_pdf_worker_verified": true,
+    "packaged_pdf_preview_verified": true,
+    "packaged_redaction_verified": true,
+    "packaged_pdf_redaction_verified": true,
+    "packaged_embedded_jpeg_pdf_verified": true,
+    "packaged_batch_intake_verified": true,
+    "packaged_zip_intake_verified": true,
+    "packaged_email_processing_verified": true,
+    "packaged_media_metadata_verified": true,
+    "packaged_web_page_processing_verified": true,
+    "packaged_structured_processing_verified": true,
+    "packaged_xml_yaml_processing_verified": true,
+    "packaged_source_citations_verified": true,
+    "packaged_image_preview_verified": true,
+    "packaged_audio_preview_verified": true,
+    "packaged_movie_preview_verified": true,
+    "packaged_semantic_search_verified": true,
+    "packaged_ocr_status": "unavailable",
+    "webview_loaded": true,
+    "isolated_listener_group": true,
+    "listener_port_closed": true,
+    "listener_closed_after_abrupt_parent_exit": true,
+    "vault_verified_after_exit": true
+  },
+  "limits": [
+    "System notifications were synthetic. Physical Mac event delivery remains open."
+  ]
+}

@@ -42,7 +42,7 @@
 - Controlled workstation terminal with typed commands, single-use approvals, and signed execution receipts.
 - Credentialed foreground scheduling for fixed compartment workflows with encrypted receipts, cancellation, and policy-bound reauthorization.
 - Persistent vault lockdown and offline policy, listener and approval revocation, configurable workstation inactivity lock, and cancellation of active analyst requests.
-- The macOS desktop app can close its protected session and listener on sleep, session deactivation, or screen lock. [Desktop settings](docs/installation.md#intel-macos-desktop-development-bundle)
+- The macOS desktop app can close its protected session and listener on sleep, session deactivation, or screen lock. The **Session Protection** menu changes those preferences immediately. [Desktop settings](docs/installation.md#intel-macos-desktop-development-bundle)
 
 - Encrypted compartment lexical indexing, ranked exact, phrase and Boolean search, source-linked highlights, and workstation paging and cancellation.
 

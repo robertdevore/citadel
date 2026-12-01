@@ -96,7 +96,7 @@ The bundle contains Kujo 1.10.0, Citadel's native adapter and relocated non-syst
 
 The desktop app also closes when it receives a macOS sleep, session deactivation, or screen-lock notification. It releases the WebKit session and stops its listener. Open Citadel again and enter the vault passphrase to resume. These settings apply to the desktop app's own listener. Foreground CLI listeners use their configured inactivity and visibility policies. [Apple sleep notification](https://developer.apple.com/documentation/appkit/nsworkspace/willsleepnotification), [Apple session notification](https://developer.apple.com/documentation/appkit/nsworkspace/sessiondidresignactivenotification)
 
-Both desktop settings default to enabled. To disable either setting, run the corresponding command and restart the app. Use `YES` to enable it again.
+Both desktop settings default to enabled. Open **Citadel → Session Protection** to toggle **Lock on Sleep** or **Lock on Screen Lock or Session Switch**. The check marks show the active settings. Changes apply immediately and persist across launches. For a scripted installation, use the corresponding command and restart the app. Use `YES` to enable it again.
 
 ```sh
 defaults write ai.kujolang.citadel LockOnSleep -bool NO

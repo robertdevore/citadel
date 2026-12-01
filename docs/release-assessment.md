@@ -44,6 +44,8 @@ The synthetic loopback model fixture verifies ordinary inference, stale consent 
 
 The packaged AppKit fixture dispatches synthetic sleep, session deactivation, and screen-lock notifications. Each event leaves the listener running with its preference disabled. With the preference enabled, it discards the WebKit view and startup credentials, stops the listener process, and closes its port. Physical macOS event delivery remains open for verification. [Desktop lock verification](../artifacts/desktop-system-lock-verification.json)
 
+The native **Session Protection** menu applies both lock preferences immediately. The packaged fixture invokes the actual menu actions, checks the menu state and saved values in an isolated preference domain, and exercises the synthetic events with the resulting settings. [Desktop protection settings verification](../artifacts/desktop-protection-settings-verification.json)
+
 ## Scoped foreground automation
 
 Fixtures cover exact workflow permissions, same-compartment inputs and outputs, offline scheduling, concurrent attempts to claim the same occurrence, authenticated cancellation while the ordinary vault lock is held, tampered-evidence failure receipts, policy reauthorization, and restored-root scheduling opt-in. A terminal fixture drives the credentialed watcher, checks that the prompt suppresses echo, and verifies that lockdown stops it. Unattended credential custody, scheduled backups and intake, retention policies, and external workers remain open. [Automation verification](../artifacts/automation-verification.json)
