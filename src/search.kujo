@@ -6,6 +6,11 @@ const WHOLE_TOKEN := "^[\\p{L}\\p{N}\\p{M}_]+$"
 const MAX_VOCABULARY := 2048
 const MAX_ENTRY := 8192
 const MAX_INDEX_BYTES := 131072
+const ANALYST_EXCERPT_WIDTH := 240
+const QUESTION_STOP_WORDS := ["a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does", "for",
+    "from", "had", "has", "have", "how", "in", "is", "it", "of", "on", "or", "record", "records", "says",
+    "show", "source", "sources", "that", "the", "their", "this", "to", "was", "were", "what", "when",
+    "where", "which", "who", "why", "with"]
 
 func words(text) {
     return regex_find_all(lower(text), TOKEN)
@@ -382,6 +387,57 @@ func source_reference(record, position) {
         return merge(original, source_line_numbers(record["body"], position, 0, 1))
     }
     return original
+}
+
+func question_matches(text, terms) {
+    mut seen := {}
+    for token in words(text) {
+        if has_key(terms, token) == 1 { seen[token] = true }
+    }
+    return len(keys(seen))
+}
+
+export func analyst_excerpt(record, found, question) {
+    let text := record["body"]
+    if len(text) <= ANALYST_EXCERPT_WIDTH { return found }
+    mut terms := {}
+    for token in words(question) {
+        if !contains(QUESTION_STOP_WORDS, token) { terms[token] = true }
+    }
+    if len(keys(terms)) < 2 { return found }
+    mut best_score := max(1, question_matches(found["excerpt"], terms))
+    mut best := null
+    mut position := 0
+    mut previous := ""
+    # Adjacent half-windows overlap so evidence can appear near a window boundary.
+    for next in regex_find_all(text, "(?s).{1,120}") {
+        let start := position - len(previous)
+        let window := previous + next
+        let score := question_matches(window, terms)
+        if score > best_score {
+            best_score = score
+            best = {"start": start, "end": start + len(window), "text": window}
+        }
+        previous = next
+        position += len(next)
+    }
+    if is_null(best) { return found }
+    # If one source part carries all the evidence terms, keep the window inside that part.
+    let processing := get_default(record["details"], "processing", {})
+    for part in get_default(processing, "segments", []) {
+        let start := to_int(max(best["start"], part["start"]))
+        let end := to_int(min(best["end"], part["end"]))
+        if start < end {
+            let excerpt := substring(text, start, end)
+            if question_matches(excerpt, terms) == best_score {
+                best = {"start": start, "end": end, "text": excerpt}
+                break
+            }
+        }
+    }
+    let span := {"start": best["start"], "end": best["end"]}
+    return merge(found, {"excerpt": best["text"], "offset": best["start"], "field": "body",
+        "highlights": [], "source": source_reference(record, span)})
 }
 
 func hit(record, query, requested, score) {
