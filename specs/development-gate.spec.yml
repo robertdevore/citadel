@@ -1,5 +1,5 @@
 name: Citadel development gate
-version: 1.18.0
+version: 1.19.0
 goal: Verify the implemented macOS Intel development milestone with synthetic evidence.
 acceptance_criteria:
   - Vault ciphertext, scope binding and evidence digests verify after successful ingestion.
@@ -22,6 +22,7 @@ acceptance_criteria:
   - EML and mbox import preserves original digests and exposes only bounded, inert header and plain-text sections with message provenance.
   - WAV, MP4, MOV and M4A import preserves authenticated originals and makes bounded audio or track metadata searchable with source provenance.
   - WAV previews play authenticated frame ranges as bounded PCM excerpts and release media when the operator navigates or locks the workstation.
+  - Supported MP4 and M4A previews validate local sample references and play authenticated derivatives without external resources.
   - Saved HTML and MHTML import keeps verified originals and provides bounded inert page sections without loading external resources.
   - JSON and CSV import binds bounded source spans to verified originals and preserves reviewed JSON field redaction.
   - XML and YAML import binds bounded source spans to verified originals and rejects DTDs, aliases and explicit YAML tags.

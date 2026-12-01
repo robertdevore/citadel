@@ -1632,6 +1632,80 @@ class WorkstationTests(unittest.TestCase):
         print("Chromium played scoped WAV excerpts and released playback on navigation and lock")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_plays_verified_mp4_and_m4a_in_memory(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic movie playback passphrase"}
+
+        def call(operation, **fields):
+            status, _, response = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, response)
+            return json.loads(response)["result"]
+
+        access["vault"] = call("vault-create", name="Synthetic media review")["vault"]
+        scope = call("compartment-create", name="Movie evidence", classification=1)["id"]
+        for extension in ("mp4", "m4a"):
+            sample = (REPO / f"fixtures/media/synthetic.{extension}").read_bytes()
+            if extension == "mp4":
+                path = Path(self.tmp.name) / "two-blocks.mp4"
+                path.write_bytes(sample + struct.pack(">I4s", 262152, b"free") + bytes(262144))
+                self.import_movie_file(access, scope, path, "Synthetic video")
+            else:
+                call("import-selected-file", compartment=scope, title="Synthetic AAC", filename="survey.m4a",
+                     source=base64.b64encode(sample).decode())
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            requests = []
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.locator('nav button[data-view="documents"]').click()
+            page.evaluate("""() => {
+                const revoke = URL.revokeObjectURL.bind(URL);
+                window.revokedMediaUrls = [];
+                URL.revokeObjectURL = url => { window.revokedMediaUrls.push(url); revoke(url); };
+            }""")
+            inspector = page.locator(".record-view")
+            for title, tag in [("Synthetic video", "video"), ("Synthetic AAC", "audio")]:
+                page.get_by_role("button", name=title, exact=True).click()
+                expect(inspector.locator(tag)).to_have_count(0)
+                inspector.get_by_role("button", name="Load media preview").click()
+                player = inspector.locator(tag)
+                expect(player).to_be_visible()
+                url = player.get_attribute("src")
+                self.assertTrue(url.startswith(f"blob:http://{self.authority}/"))
+                position = player.evaluate("""async node => {
+                    node.muted = true;
+                    await node.play();
+                    if (!node.currentTime) {
+                        await new Promise(resolve => node.addEventListener("timeupdate", resolve, {once: true}));
+                    }
+                    return [node.currentTime, node.videoWidth, node.videoHeight];
+                }""")
+                self.assertGreater(position[0], 0)
+                if tag == "video":
+                    self.assertEqual(position[1:], [96, 64])
+                inspector.get_by_role("button", name="Metadata", exact=True).click()
+                expect(inspector.locator(tag)).to_have_count(0)
+                self.assertIn(url, page.evaluate("window.revokedMediaUrls"))
+            self.assertTrue(all(url.startswith((f"http://{self.authority}/", f"blob:http://{self.authority}/"))
+                                for url in requests))
+            browser.close()
+        print("Chromium played verified MP4 and M4A from local memory and released both players")
+
+    def import_movie_file(self, access, scope, path, title):
+        process = subprocess.run([REPO / "citadel", "request"], input=json.dumps({
+            "operation": "import-file", **access, "compartment": scope, "title": title, "source": str(path),
+        }) + "\n", capture_output=True, text=True, timeout=30, check=True,
+            env={**os.environ, "CITADEL_HOME": self.tmp.name})
+        self.assertTrue(json.loads(process.stdout)["ok"])
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_examines_saved_html_and_mhtml_as_inert_evidence(self):
         from playwright.sync_api import expect, sync_playwright
 

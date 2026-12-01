@@ -138,6 +138,14 @@ def main():
                 audio = call("document-preview", compartment=scope, id=media["id"])
                 assert (audio["type"], audio["sample_rate"], audio["end_frame"]) == ("audio/wav", 8000, 8000)
                 assert base64.b64decode(audio["encoded"], validate=True)[8:16] == b"WAVEfmt "
+        movie_bytes = (REPO / "fixtures/media/synthetic.mp4").read_bytes()
+        movie = call("import-selected-file", compartment=scope, title="Packaged video", filename="preview.mp4",
+                     source=base64.b64encode(movie_bytes).decode())
+        playback = call("document-preview", compartment=scope, id=movie["id"])
+        playback_bytes = base64.b64decode(playback["encoded"], validate=True)
+        assert playback["type"] == "video/mp4" and playback_bytes[4:8] == b"ftyp"
+        assert hashlib.sha256(playback_bytes).hexdigest() == playback["preview_sha256"]
+        assert playback["original_sha256"] == hashlib.sha256(movie_bytes).hexdigest()
         webpage = call("import-selected-file", compartment=scope, title="Packaged saved page", filename="survey.mhtml",
                        source=base64.b64encode(saved_page_archive(saved_page_fixture())).decode())
         assert webpage["details"]["processing"]["processor"] == "mhtml-text/v1"
@@ -216,7 +224,7 @@ def main():
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 21
+        assert call("verify")["objects_verified"] == 22
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
@@ -234,6 +242,7 @@ def main():
                       "packaged_source_citations_verified": True,
                       "packaged_image_preview_verified": True,
                       "packaged_audio_preview_verified": True,
+                      "packaged_movie_preview_verified": True,
                       "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,

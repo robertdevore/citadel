@@ -1760,6 +1760,67 @@ class CitadelTests(unittest.TestCase):
                 self.assertEqual(self.call("inspect", id=opaque["id"])["body"], "")
                 self.assertTrue(self.call("evidence-verify", id=opaque["id"])["verified"])
 
+    def test_movie_preview_delivers_only_authenticated_local_tracks(self):
+        fixture = (REPO / "fixtures/media/synthetic.mp4").read_bytes()
+        metadata_marker = b"Synthetic private metadata marker"
+        payload_marker = b"Synthetic unused media padding"
+        mdat = fixture.index(b"mdat") - 4
+        self.assertEqual(struct.unpack_from(">I", fixture, mdat)[0], 1)
+        mdat_size = struct.unpack_from(">Q", fixture, mdat + 8)[0]
+        mdat_end = mdat + mdat_size
+        original = (fixture[:mdat + 8] + struct.pack(">Q", mdat_size + len(payload_marker)) +
+                    fixture[mdat + 16:mdat_end] + payload_marker + fixture[mdat_end:] +
+                    media_box(b"udta", metadata_marker) + media_box(b"free", b"x" * 262144))
+        path = self.location / "survey.mp4"
+        path.write_bytes(original)
+        imported = self.call("import-file", title="Two-block movie fixture", source=str(path))
+        digest = hashlib.sha256(original).hexdigest()
+        self.assertEqual(imported["object"]["sha256"], digest)
+        blocks = [self.call("document-preview", id=imported["id"], movie_block=index) for index in (0, 1)]
+        reconstructed = bytearray()
+        for index, block in enumerate(blocks):
+            self.assertEqual((block["block"], block["offset"]), (index, index * 262144))
+            self.assertEqual((block["type"], block["total_bytes"], block["original_sha256"]),
+                             ("video/mp4", len(original), digest))
+            data = base64.b64decode(block["encoded"], validate=True)
+            self.assertEqual(len(data), block["bytes"])
+            reconstructed.extend(data)
+        self.assertEqual(len(reconstructed), len(original))
+        self.assertNotIn(metadata_marker, reconstructed)
+        self.assertNotIn(payload_marker, reconstructed)
+        self.assertEqual(reconstructed[mdat_end:mdat_end + len(payload_marker)], bytes(len(payload_marker)))
+        self.assertEqual({block["preview_sha256"] for block in blocks}, {hashlib.sha256(reconstructed).hexdigest()})
+        self.call("document-preview", id=imported["id"], compartment=self.other, success=False)
+        for index in (-1, 2, 0.5):
+            self.call("document-preview", id=imported["id"], movie_block=index, success=False)
+        self.assertTrue(self.call("evidence-verify", id=imported["id"])["verified"])
+        ciphertext = self.home / self.vault / "objects" / imported["id"]
+        damaged = bytearray(ciphertext.read_bytes())
+        damaged[-32] ^= 1
+        ciphertext.write_bytes(damaged)
+        self.call("document-preview", id=imported["id"], movie_block=0, success=False)
+
+        audio = (REPO / "fixtures/media/synthetic.m4a").read_bytes()
+        recording = self.call("import-selected-file", title="AAC recording", filename="survey.m4a",
+                              source=base64.b64encode(audio).decode())
+        result = self.call("document-preview", id=recording["id"])
+        self.assertEqual(result["type"], "audio/mp4")
+        self.assertNotEqual(result["preview_sha256"], result["original_sha256"])
+        self.assertTrue(self.call("evidence-verify", id=recording["id"])["verified"])
+
+        external_reference = fixture.replace(b"url \x00\x00\x00\x01", b"url \x00\x00\x00\x00", 1)
+        sample_offset = fixture.index(b"stco") + 12
+        outside_payload = fixture[:sample_offset] + bytes(4) + fixture[sample_offset + 4:]
+        for title, candidate in [
+            ("External reference fixture", external_reference),
+            ("Offset outside media data", outside_payload),
+            ("Reference movie atom", fixture + media_box(b"rmra", b"")),
+        ]:
+            malformed = self.call("import-selected-file", title=title, filename="invalid.mp4",
+                                  source=base64.b64encode(candidate).decode())
+            self.call("document-preview", id=malformed["id"], success=False)
+            self.assertTrue(self.call("evidence-verify", id=malformed["id"])["verified"])
+
     def test_wave_preview_normalizes_authenticated_sample_ranges(self):
         frames = 48000 * 4
         sample = struct.pack("<hh", 257, -4660)

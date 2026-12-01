@@ -1,7 +1,7 @@
 {
   "name": "citadel-media-metadata",
-  "version": "1.1.0",
-  "description": "Verify authenticated media samples, inert metadata examination and scoped WAV playback.",
+  "version": "1.2.0",
+  "description": "Verify authenticated media metadata, scoped WAV excerpts and local MP4 and M4A playback.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
   "allowed_commands": [
@@ -10,14 +10,17 @@
   "allowed_command_patterns": [
     "python3 tests/integration.py CitadelTests.test_media_metadata_authenticates_originals_and_reads_large_movie_edges",
     "python3 tests/workstation.py WorkstationTests.test_browser_examines_media_metadata_as_scoped_evidence",
-    "python3 tests/integration.py CitadelTests.test_wave_preview_normalizes_authenticated_sample_ranges"
+    "python3 tests/integration.py CitadelTests.test_wave_preview_normalizes_authenticated_sample_ranges",
+    "python3 tests/integration.py CitadelTests.test_movie_preview_delivers_only_authenticated_local_tracks",
+    "python3 tests/workstation.py WorkstationTests.test_browser_plays_verified_mp4_and_m4a_in_memory"
   ],
   "command_pattern_match_mode": "token",
   "allowed_paths": [
     "./tests",
     "./src",
     "./.build",
-    "./.state"
+    "./.state",
+    "./fixtures"
   ],
   "path_policy_mode": "allowlist-required",
   "artifact_checksums": true,
@@ -29,14 +32,17 @@
       "allowed_command_patterns": [
         "python3 tests/integration.py CitadelTests.test_media_metadata_authenticates_originals_and_reads_large_movie_edges",
         "python3 tests/workstation.py WorkstationTests.test_browser_examines_media_metadata_as_scoped_evidence",
-        "python3 tests/integration.py CitadelTests.test_wave_preview_normalizes_authenticated_sample_ranges"
+        "python3 tests/integration.py CitadelTests.test_wave_preview_normalizes_authenticated_sample_ranges",
+        "python3 tests/integration.py CitadelTests.test_movie_preview_delivers_only_authenticated_local_tracks",
+        "python3 tests/workstation.py WorkstationTests.test_browser_plays_verified_mp4_and_m4a_in_memory"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [
         "./tests",
         "./src",
         "./.build",
-        "./.state"
+        "./.state",
+        "./fixtures"
       ],
       "path_policy_mode": "allowlist-required"
     }
@@ -66,6 +72,23 @@
         "command": "python3 tests/integration.py CitadelTests.test_wave_preview_normalizes_authenticated_sample_ranges"
       },
       "timeout_seconds": 150
+    },
+    {
+      "name": "MP4 and M4A previews reject nonlocal tracks and preserve authenticated source digests",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_movie_preview_delivers_only_authenticated_local_tracks"
+      },
+      "timeout_seconds": 150
+    },
+    {
+      "name": "Chromium plays verified MP4 and M4A previews without external requests",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_plays_verified_mp4_and_m4a_in_memory",
+        "expected": "Chromium played verified MP4 and M4A from local memory and released both players"
+      },
+      "timeout_seconds": 120
     }
   ]
 }
