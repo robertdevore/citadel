@@ -278,6 +278,8 @@ Verify the Ollama startup message confirms that cloud features are disabled. App
 
 In a Public compartment whose policy permits model use, open **Analyst** and prepare a review. Provide a Public question, source search phrase and model. A draft note title is optional. Review the exact provider payload, source originals, destination, digest and expiry. Run the displayed `analyst run-reviewed` command from a terminal using the same Citadel installation and vault root. The terminal prompts for the passphrase. Confirmation applies only to the reviewed question, payload and source receipts. A changed context, policy or expired ticket requires a fresh review. Use **Discard review** to revoke an unused ticket. Closing the preview clears the visible payload and keeps the ticket available until expiry.
 
+Completed results distinguish three evidence outcomes. `no-public-candidates` means the selected context yielded no matching Public excerpts, so no provider request was sent. `model-abstained` means the approved provider request completed and the model selected none of the reviewed excerpts. `model-selected-candidates` means Citadel could bind every cited excerpt to its reviewed source. Assess each candidate against the question before using it as support. Saved model turns preserve the distinction and the number of reviewed candidates.
+
 When attaching model-selected excerpts to a report, inspect the draft's Public question, model tag, approved payload digest, and linked originals. Compare each selected passage with the question before treating it as evidence. Existing drafts created before the question was recorded still open with their original references.
 
 ### Saved conversations

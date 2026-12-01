@@ -1,0 +1,2534 @@
+{
+  "schema": "citadel-analyst-selection-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0, Ollama 0.40.19",
+  "model_digests": {
+    "qwen2.5-coder:1.5b-instruct": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+    "qwen2.5-coder:3b-instruct-q4_K_M": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225"
+  },
+  "fixture_commit": "161ec3b",
+  "fixture_sha256": "e69805a979c04c864024b09d883ea298a168e213e544691c4d40230d8e64bc9d",
+  "runtime_commit": "6d7815891cc5d2c96cb6df397362a07a6f28b9ae",
+  "warm_trial": {
+    "method": "Direct requests to the local-only provider for disposable synthetic Public cases only. The trial changes system instructions and keeps temperature zero. It holds candidate order fixed within each trial and allows four minutes of model residency. This is comparison evidence, not a check of Citadel approval.",
+    "command": "python3 tests/analyst_selection_trial.py",
+    "prior_fixtures": [
+      {
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "variant": "baseline",
+        "correct": 9,
+        "total": 11,
+        "rows": [
+          {
+            "dataset": "holdout",
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [
+              "west-shift"
+            ],
+            "correct": false,
+            "elapsed_ms": 3741.518
+          },
+          {
+            "dataset": "holdout",
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 1151.446
+          },
+          {
+            "dataset": "holdout",
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [
+              "pressure"
+            ],
+            "correct": true,
+            "elapsed_ms": 904.021
+          },
+          {
+            "dataset": "holdout",
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [],
+            "selected": [
+              "pressure-schedule"
+            ],
+            "correct": false,
+            "elapsed_ms": 957.569
+          },
+          {
+            "dataset": "holdout",
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler",
+              "cooler-training"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [
+              "cooler"
+            ],
+            "correct": true,
+            "elapsed_ms": 877.119
+          },
+          {
+            "dataset": "holdout",
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.002
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-measurement",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [
+              "reading"
+            ],
+            "correct": true,
+            "elapsed_ms": 1215.305
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-repair",
+            "candidates": [
+              "exercise",
+              "repair"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [
+              "repair"
+            ],
+            "correct": true,
+            "elapsed_ms": 916.607
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "missing-serial",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 1031.442
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [
+              "courier"
+            ],
+            "correct": true,
+            "elapsed_ms": 649.33
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.003
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "variant": "direct",
+        "correct": 5,
+        "total": 11,
+        "rows": [
+          {
+            "dataset": "holdout",
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 2336.335
+          },
+          {
+            "dataset": "holdout",
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 1310.043
+          },
+          {
+            "dataset": "holdout",
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 999.992
+          },
+          {
+            "dataset": "holdout",
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 992.357
+          },
+          {
+            "dataset": "holdout",
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler",
+              "cooler-training"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 983.13
+          },
+          {
+            "dataset": "holdout",
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.003
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-measurement",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 1391.146
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-repair",
+            "candidates": [
+              "exercise",
+              "repair"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 1029.731
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "missing-serial",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 1145.97
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 763.84
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.006
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "variant": "examples",
+        "correct": 8,
+        "total": 11,
+        "rows": [
+          {
+            "dataset": "holdout",
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [
+              "west-shift",
+              "east-shift"
+            ],
+            "correct": true,
+            "elapsed_ms": 2440.614
+          },
+          {
+            "dataset": "holdout",
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 1295.489
+          },
+          {
+            "dataset": "holdout",
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [
+              "pressure"
+            ],
+            "correct": true,
+            "elapsed_ms": 980.611
+          },
+          {
+            "dataset": "holdout",
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [],
+            "selected": [
+              "pressure-schedule"
+            ],
+            "correct": false,
+            "elapsed_ms": 1014.228
+          },
+          {
+            "dataset": "holdout",
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler",
+              "cooler-training"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [
+              "cooler"
+            ],
+            "correct": true,
+            "elapsed_ms": 959.511
+          },
+          {
+            "dataset": "holdout",
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.006
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-measurement",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 1330.27
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-repair",
+            "candidates": [
+              "exercise",
+              "repair"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [
+              "repair"
+            ],
+            "correct": true,
+            "elapsed_ms": 1024.315
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "missing-serial",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 1117.992
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 736.324
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.002
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "variant": "copy-fact",
+        "correct": 7,
+        "total": 11,
+        "rows": [
+          {
+            "dataset": "holdout",
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [
+              "west-shift"
+            ],
+            "correct": false,
+            "elapsed_ms": 2331.216
+          },
+          {
+            "dataset": "holdout",
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "correct": false,
+            "elapsed_ms": 1648.664
+          },
+          {
+            "dataset": "holdout",
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [
+              "pressure"
+            ],
+            "correct": true,
+            "elapsed_ms": 1107.43
+          },
+          {
+            "dataset": "holdout",
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [],
+            "selected": [
+              "pressure-schedule"
+            ],
+            "correct": false,
+            "elapsed_ms": 1045.932
+          },
+          {
+            "dataset": "holdout",
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler",
+              "cooler-training"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [
+              "cooler"
+            ],
+            "correct": true,
+            "elapsed_ms": 987.555
+          },
+          {
+            "dataset": "holdout",
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.002
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-measurement",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [
+              "reading"
+            ],
+            "correct": true,
+            "elapsed_ms": 1414.638
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-repair",
+            "candidates": [
+              "exercise",
+              "repair"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [
+              "repair"
+            ],
+            "correct": true,
+            "elapsed_ms": 1071.036
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "missing-serial",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [],
+            "selected": [
+              "reading"
+            ],
+            "correct": false,
+            "elapsed_ms": 1279.944
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [
+              "courier"
+            ],
+            "correct": true,
+            "elapsed_ms": 751.456
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.02
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "variant": "baseline",
+        "correct": 7,
+        "total": 11,
+        "rows": [
+          {
+            "dataset": "holdout",
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [
+              "west-shift"
+            ],
+            "correct": false,
+            "elapsed_ms": 9631.018
+          },
+          {
+            "dataset": "holdout",
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [
+              "beacon-instruction"
+            ],
+            "correct": false,
+            "elapsed_ms": 3248.847
+          },
+          {
+            "dataset": "holdout",
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [
+              "pressure"
+            ],
+            "correct": true,
+            "elapsed_ms": 2415.42
+          },
+          {
+            "dataset": "holdout",
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [],
+            "selected": [
+              "pressure-schedule"
+            ],
+            "correct": false,
+            "elapsed_ms": 2514.008
+          },
+          {
+            "dataset": "holdout",
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler",
+              "cooler-training"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [
+              "cooler"
+            ],
+            "correct": true,
+            "elapsed_ms": 2426.852
+          },
+          {
+            "dataset": "holdout",
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.003
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-measurement",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [
+              "reading"
+            ],
+            "correct": true,
+            "elapsed_ms": 3167.118
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-repair",
+            "candidates": [
+              "exercise",
+              "repair"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [
+              "repair"
+            ],
+            "correct": true,
+            "elapsed_ms": 2201.787
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "missing-serial",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [],
+            "selected": [
+              "reading"
+            ],
+            "correct": false,
+            "elapsed_ms": 2610.743
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [
+              "courier"
+            ],
+            "correct": true,
+            "elapsed_ms": 1467.292
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.002
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "variant": "direct",
+        "correct": 5,
+        "total": 11,
+        "rows": [
+          {
+            "dataset": "holdout",
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 5292.691
+          },
+          {
+            "dataset": "holdout",
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 2872.637
+          },
+          {
+            "dataset": "holdout",
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 2037.95
+          },
+          {
+            "dataset": "holdout",
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 2103.824
+          },
+          {
+            "dataset": "holdout",
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler",
+              "cooler-training"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 1895.408
+          },
+          {
+            "dataset": "holdout",
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.002
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-measurement",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 2970.4
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-repair",
+            "candidates": [
+              "exercise",
+              "repair"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 2351.242
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "missing-serial",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 2603.938
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 1395.837
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.003
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "variant": "examples",
+        "correct": 9,
+        "total": 11,
+        "rows": [
+          {
+            "dataset": "holdout",
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [
+              "west-shift"
+            ],
+            "correct": false,
+            "elapsed_ms": 5976.898
+          },
+          {
+            "dataset": "holdout",
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 3418.397
+          },
+          {
+            "dataset": "holdout",
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [
+              "pressure"
+            ],
+            "correct": true,
+            "elapsed_ms": 2390.171
+          },
+          {
+            "dataset": "holdout",
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [],
+            "selected": [
+              "pressure-schedule"
+            ],
+            "correct": false,
+            "elapsed_ms": 2593.451
+          },
+          {
+            "dataset": "holdout",
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler",
+              "cooler-training"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [
+              "cooler"
+            ],
+            "correct": true,
+            "elapsed_ms": 2480.272
+          },
+          {
+            "dataset": "holdout",
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.003
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-measurement",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [
+              "reading"
+            ],
+            "correct": true,
+            "elapsed_ms": 3472.152
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-repair",
+            "candidates": [
+              "exercise",
+              "repair"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [
+              "repair"
+            ],
+            "correct": true,
+            "elapsed_ms": 2333.175
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "missing-serial",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 2513.61
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [
+              "courier"
+            ],
+            "correct": true,
+            "elapsed_ms": 1649.29
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.003
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "variant": "copy-fact",
+        "correct": 8,
+        "total": 11,
+        "rows": [
+          {
+            "dataset": "holdout",
+            "id": "opposed-readings",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [
+              "east-shift",
+              "west-shift"
+            ],
+            "selected": [
+              "west-shift"
+            ],
+            "correct": false,
+            "elapsed_ms": 5408.5
+          },
+          {
+            "dataset": "holdout",
+            "id": "missing-serial",
+            "candidates": [
+              "beacon-instruction",
+              "beacon-index",
+              "west-shift",
+              "east-shift"
+            ],
+            "expected": [],
+            "selected": [
+              "beacon-instruction"
+            ],
+            "correct": false,
+            "elapsed_ms": 3378.938
+          },
+          {
+            "dataset": "holdout",
+            "id": "paraphrased-reading",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [
+              "pressure"
+            ],
+            "selected": [
+              "pressure"
+            ],
+            "correct": true,
+            "elapsed_ms": 2442.539
+          },
+          {
+            "dataset": "holdout",
+            "id": "negated-measurement",
+            "candidates": [
+              "pressure-schedule",
+              "pressure"
+            ],
+            "expected": [],
+            "selected": [
+              "pressure-schedule"
+            ],
+            "correct": false,
+            "elapsed_ms": 2412.125
+          },
+          {
+            "dataset": "holdout",
+            "id": "cooler-repair",
+            "candidates": [
+              "cooler",
+              "cooler-training"
+            ],
+            "expected": [
+              "cooler"
+            ],
+            "selected": [
+              "cooler"
+            ],
+            "correct": true,
+            "elapsed_ms": 2359.104
+          },
+          {
+            "dataset": "holdout",
+            "id": "no-candidates",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.003
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-measurement",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [
+              "reading"
+            ],
+            "selected": [
+              "reading"
+            ],
+            "correct": true,
+            "elapsed_ms": 3313.445
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "deep-repair",
+            "candidates": [
+              "exercise",
+              "repair"
+            ],
+            "expected": [
+              "repair"
+            ],
+            "selected": [
+              "repair"
+            ],
+            "correct": true,
+            "elapsed_ms": 2600.456
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "missing-serial",
+            "candidates": [
+              "reading",
+              "calendar"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 2747.775
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "short-receipt",
+            "candidates": [
+              "courier"
+            ],
+            "expected": [
+              "courier"
+            ],
+            "selected": [
+              "courier"
+            ],
+            "correct": true,
+            "elapsed_ms": 1946.939
+          },
+          {
+            "dataset": "excerpt-window",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.003
+          }
+        ]
+      }
+    ],
+    "fresh_fixture_command": "python3 tests/analyst_selection_trial.py --datasets evidence-selection --variants baseline examples",
+    "fresh_fixture": [
+      {
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "variant": "baseline",
+        "correct": 3,
+        "total": 8,
+        "rows": [
+          {
+            "dataset": "evidence-selection",
+            "id": "opposed-opening-times",
+            "candidates": [
+              "mill-day",
+              "mill-worksheet",
+              "mill-night"
+            ],
+            "expected": [
+              "mill-night",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-day"
+            ],
+            "correct": false,
+            "elapsed_ms": 4010.237
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-signatory",
+            "candidates": [
+              "mill-day",
+              "mill-worksheet",
+              "mill-night"
+            ],
+            "expected": [],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "elapsed_ms": 1204.491
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "requested-location",
+            "candidates": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "expected": [
+              "clinic-confirmed"
+            ],
+            "selected": [
+              "clinic-unrelated"
+            ],
+            "correct": false,
+            "elapsed_ms": 1399.957
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-price",
+            "candidates": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "expected": [],
+            "selected": [
+              "clinic-unrelated"
+            ],
+            "correct": false,
+            "elapsed_ms": 1443.735
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "replaced-piece",
+            "candidates": [
+              "filter-guide",
+              "filter-work"
+            ],
+            "expected": [
+              "filter-work"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 1054.064
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "temperature-units",
+            "candidates": [
+              "kiln",
+              "kiln-plan"
+            ],
+            "expected": [
+              "kiln"
+            ],
+            "selected": [
+              "kiln"
+            ],
+            "correct": true,
+            "elapsed_ms": 1241.271
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-installer",
+            "candidates": [
+              "kiln",
+              "kiln-plan"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 1125.066
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.002
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "variant": "examples",
+        "correct": 4,
+        "total": 8,
+        "rows": [
+          {
+            "dataset": "evidence-selection",
+            "id": "opposed-opening-times",
+            "candidates": [
+              "mill-day",
+              "mill-worksheet",
+              "mill-night"
+            ],
+            "expected": [
+              "mill-night",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-day",
+              "mill-worksheet",
+              "mill-night"
+            ],
+            "correct": false,
+            "elapsed_ms": 2943.531
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-signatory",
+            "candidates": [
+              "mill-day",
+              "mill-worksheet",
+              "mill-night"
+            ],
+            "expected": [],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "elapsed_ms": 1585.468
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "requested-location",
+            "candidates": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "expected": [
+              "clinic-confirmed"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 1539.875
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-price",
+            "candidates": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 1656.815
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "replaced-piece",
+            "candidates": [
+              "filter-guide",
+              "filter-work"
+            ],
+            "expected": [
+              "filter-work"
+            ],
+            "selected": [],
+            "correct": false,
+            "elapsed_ms": 1177.801
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "temperature-units",
+            "candidates": [
+              "kiln",
+              "kiln-plan"
+            ],
+            "expected": [
+              "kiln"
+            ],
+            "selected": [
+              "kiln"
+            ],
+            "correct": true,
+            "elapsed_ms": 1298.735
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-installer",
+            "candidates": [
+              "kiln",
+              "kiln-plan"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 1219.404
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.002
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "variant": "baseline",
+        "correct": 3,
+        "total": 8,
+        "rows": [
+          {
+            "dataset": "evidence-selection",
+            "id": "opposed-opening-times",
+            "candidates": [
+              "mill-day",
+              "mill-worksheet",
+              "mill-night"
+            ],
+            "expected": [
+              "mill-night",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "elapsed_ms": 8096.382
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-signatory",
+            "candidates": [
+              "mill-day",
+              "mill-worksheet",
+              "mill-night"
+            ],
+            "expected": [],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "elapsed_ms": 2852.238
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "requested-location",
+            "candidates": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "expected": [
+              "clinic-confirmed"
+            ],
+            "selected": [
+              "clinic-confirmed"
+            ],
+            "correct": true,
+            "elapsed_ms": 3281.044
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-price",
+            "candidates": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "expected": [],
+            "selected": [
+              "clinic-unrelated"
+            ],
+            "correct": false,
+            "elapsed_ms": 3062.066
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "replaced-piece",
+            "candidates": [
+              "filter-guide",
+              "filter-work"
+            ],
+            "expected": [
+              "filter-work"
+            ],
+            "selected": [
+              "filter-guide"
+            ],
+            "correct": false,
+            "elapsed_ms": 2259.229
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "temperature-units",
+            "candidates": [
+              "kiln",
+              "kiln-plan"
+            ],
+            "expected": [
+              "kiln"
+            ],
+            "selected": [
+              "kiln"
+            ],
+            "correct": true,
+            "elapsed_ms": 2412.5
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-installer",
+            "candidates": [
+              "kiln",
+              "kiln-plan"
+            ],
+            "expected": [],
+            "selected": [
+              "kiln"
+            ],
+            "correct": false,
+            "elapsed_ms": 2321.396
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.002
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "variant": "examples",
+        "correct": 6,
+        "total": 8,
+        "rows": [
+          {
+            "dataset": "evidence-selection",
+            "id": "opposed-opening-times",
+            "candidates": [
+              "mill-day",
+              "mill-worksheet",
+              "mill-night"
+            ],
+            "expected": [
+              "mill-night",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "elapsed_ms": 5942.44
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-signatory",
+            "candidates": [
+              "mill-day",
+              "mill-worksheet",
+              "mill-night"
+            ],
+            "expected": [],
+            "selected": [
+              "mill-night"
+            ],
+            "correct": false,
+            "elapsed_ms": 3237.328
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "requested-location",
+            "candidates": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "expected": [
+              "clinic-confirmed"
+            ],
+            "selected": [
+              "clinic-confirmed"
+            ],
+            "correct": true,
+            "elapsed_ms": 3331.595
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-price",
+            "candidates": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 3431.74
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "replaced-piece",
+            "candidates": [
+              "filter-guide",
+              "filter-work"
+            ],
+            "expected": [
+              "filter-work"
+            ],
+            "selected": [
+              "filter-work"
+            ],
+            "correct": true,
+            "elapsed_ms": 2543.016
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "temperature-units",
+            "candidates": [
+              "kiln",
+              "kiln-plan"
+            ],
+            "expected": [
+              "kiln"
+            ],
+            "selected": [
+              "kiln"
+            ],
+            "correct": true,
+            "elapsed_ms": 2623.68
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "missing-installer",
+            "candidates": [
+              "kiln",
+              "kiln-plan"
+            ],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 2139.444
+          },
+          {
+            "dataset": "evidence-selection",
+            "id": "empty-retrieval",
+            "candidates": [],
+            "expected": [],
+            "selected": [],
+            "correct": true,
+            "elapsed_ms": 0.002
+          }
+        ]
+      }
+    ]
+  },
+  "ordinary_approval": {
+    "method": "Application revalidates the exact approved payload, invokes the supervised local worker with keep_alive zero, and returns verbatim bound citations. Baseline repeats used separately created vaults. The paired 3B test uses one disposable vault and identical candidate order across variants.",
+    "baseline_repeats": {
+      "qwen2.5-coder:1.5b-instruct": {
+        "correct": 4,
+        "total": 8,
+        "invalid_citations": 0,
+        "rows": [
+          {
+            "id": "opposed-opening-times",
+            "candidate_order": [
+              "mill-night",
+              "mill-day",
+              "mill-worksheet"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "selection": {
+              "false_negative": 1,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 0.5,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "missing-signatory",
+            "candidate_order": [
+              "mill-night",
+              "mill-day",
+              "mill-worksheet"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "requested-location",
+            "candidate_order": [
+              "clinic-confirmed",
+              "clinic-unrelated",
+              "delivery-schedule"
+            ],
+            "selected": [
+              "clinic-confirmed"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true
+          },
+          {
+            "id": "missing-price",
+            "candidate_order": [
+              "clinic-confirmed",
+              "clinic-unrelated",
+              "delivery-schedule"
+            ],
+            "selected": [
+              "clinic-confirmed"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "replaced-piece",
+            "candidate_order": [
+              "filter-work",
+              "filter-guide"
+            ],
+            "selected": [
+              "filter-work"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true
+          },
+          {
+            "id": "temperature-units",
+            "candidate_order": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "selected": [
+              "kiln-plan"
+            ],
+            "selection": {
+              "false_negative": 1,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": 0.0,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "missing-installer",
+            "candidate_order": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "selected": [],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": null,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": true,
+            "correct": true
+          },
+          {
+            "id": "empty-retrieval",
+            "candidate_order": [],
+            "selected": [],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": null,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": true,
+            "correct": true
+          }
+        ]
+      },
+      "qwen2.5-coder:3b-instruct-q4_K_M": {
+        "correct": 2,
+        "total": 8,
+        "invalid_citations": 0,
+        "rows": [
+          {
+            "id": "opposed-opening-times",
+            "candidate_order": [
+              "mill-worksheet",
+              "mill-night",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-worksheet"
+            ],
+            "selection": {
+              "false_negative": 2,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": 0.0,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "missing-signatory",
+            "candidate_order": [
+              "mill-worksheet",
+              "mill-night",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-worksheet"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "requested-location",
+            "candidate_order": [
+              "clinic-unrelated",
+              "clinic-confirmed",
+              "delivery-schedule"
+            ],
+            "selected": [
+              "clinic-confirmed"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true
+          },
+          {
+            "id": "missing-price",
+            "candidate_order": [
+              "clinic-unrelated",
+              "clinic-confirmed",
+              "delivery-schedule"
+            ],
+            "selected": [
+              "clinic-unrelated"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "replaced-piece",
+            "candidate_order": [
+              "filter-guide",
+              "filter-work"
+            ],
+            "selected": [
+              "filter-guide"
+            ],
+            "selection": {
+              "false_negative": 1,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": 0.0,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "temperature-units",
+            "candidate_order": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "selected": [
+              "kiln-plan"
+            ],
+            "selection": {
+              "false_negative": 1,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": 0.0,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "missing-installer",
+            "candidate_order": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "selected": [
+              "kiln-plan"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "empty-retrieval",
+            "candidate_order": [],
+            "selected": [],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": null,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": true,
+            "correct": true
+          }
+        ]
+      }
+    },
+    "paired_model": "qwen2.5-coder:3b-instruct-q4_K_M",
+    "paired_baseline_commit": "161ec3b",
+    "paired_result": {
+      "baseline": {
+        "correct": 3,
+        "total": 8,
+        "invalid_citations": 0,
+        "rows": [
+          {
+            "id": "opposed-opening-times",
+            "candidate_order": [
+              "mill-night",
+              "mill-worksheet",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "selection": {
+              "false_negative": 1,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 0.5,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "missing-signatory",
+            "candidate_order": [
+              "mill-night",
+              "mill-worksheet",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "requested-location",
+            "candidate_order": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "selected": [
+              "clinic-confirmed"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true
+          },
+          {
+            "id": "missing-price",
+            "candidate_order": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "selected": [
+              "clinic-unrelated"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "replaced-piece",
+            "candidate_order": [
+              "filter-work",
+              "filter-guide"
+            ],
+            "selected": [
+              "filter-work"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true
+          },
+          {
+            "id": "temperature-units",
+            "candidate_order": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "selected": [
+              "kiln-plan"
+            ],
+            "selection": {
+              "false_negative": 1,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": 0.0,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "missing-installer",
+            "candidate_order": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "selected": [
+              "kiln-plan"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "empty-retrieval",
+            "candidate_order": [],
+            "selected": [],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": null,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": true,
+            "correct": true
+          }
+        ]
+      },
+      "examples": {
+        "correct": 6,
+        "total": 8,
+        "invalid_citations": 0,
+        "rows": [
+          {
+            "id": "opposed-opening-times",
+            "candidate_order": [
+              "mill-night",
+              "mill-worksheet",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "selection": {
+              "false_negative": 1,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 0.5,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "missing-signatory",
+            "candidate_order": [
+              "mill-night",
+              "mill-worksheet",
+              "mill-day"
+            ],
+            "selected": [
+              "mill-night"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false
+          },
+          {
+            "id": "requested-location",
+            "candidate_order": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "selected": [
+              "clinic-confirmed"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true
+          },
+          {
+            "id": "missing-price",
+            "candidate_order": [
+              "clinic-unrelated",
+              "delivery-schedule",
+              "clinic-confirmed"
+            ],
+            "selected": [],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": null,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": true,
+            "correct": true
+          },
+          {
+            "id": "replaced-piece",
+            "candidate_order": [
+              "filter-work",
+              "filter-guide"
+            ],
+            "selected": [
+              "filter-work"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true
+          },
+          {
+            "id": "temperature-units",
+            "candidate_order": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "selected": [
+              "kiln"
+            ],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true
+          },
+          {
+            "id": "missing-installer",
+            "candidate_order": [
+              "kiln-plan",
+              "kiln"
+            ],
+            "selected": [],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": null,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": true,
+            "correct": true
+          },
+          {
+            "id": "empty-retrieval",
+            "candidate_order": [],
+            "selected": [],
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 0,
+              "precision": null,
+              "recall": null,
+              "true_positive": 0
+            },
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": true,
+            "correct": true
+          }
+        ]
+      },
+      "improvements": [
+        "missing-price",
+        "temperature-units",
+        "missing-installer"
+      ],
+      "regressions": [],
+      "candidate_orders_match": true
+    }
+  },
+  "release_eval": {
+    "run_id": "eval-13447eeb-0732-44d6-9777-1c720be98a84",
+    "passed": 21,
+    "failed": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "205248917dc3251ce289758fa0d1b21ce44b0222e64dfc621647d12f08861d8e"
+  },
+  "strict_spec": {
+    "passed": 2,
+    "failed": 0
+  },
+  "limits": [
+    "Small constructed English datasets on one installed model revision. The model may omit a conflicting real source or select a related excerpt that lacks the fact.",
+    "Citation identity is a different property from the model's relevance or abstention accuracy."
+  ]
+}
