@@ -1,0 +1,638 @@
+{
+  "schema": "citadel-analyst-attribute-trial/v1",
+  "date": "2026-12-01",
+  "identity": {
+    "source_commit": "e48e10c5669f4bde247127f1a5693d56b9138bc3",
+    "trial_commit": "00eb2ad29fe0b32141ed60a0e3d61363af375ae7",
+    "cloud_disabled": true,
+    "model": "qwen3.5:4b",
+    "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "ollama": "0.40.19",
+    "scope": [
+      "attribution-holdout",
+      "evidence-selection"
+    ],
+    "extra": [
+      [
+        "event-holdout",
+        "observed-vs-forecast"
+      ],
+      [
+        "excerpt-window",
+        "deep-repair"
+      ]
+    ],
+    "prompt_addition": " Apply the requested attribute to each excerpt independently. For a question asking when an event actually happened, an excerpt must state a time or date for that event as having happened. A forecast, a canceled event, or a time for a different activity cannot supply the requested time. A schedule is direct evidence when the question asks for the planned or expected time. For a question asking who performed a role, include only excerpts that explicitly connect a person to that role. Read the full supplied excerpt. Keep each excerpt that states the requested fact, including conflicting observations. Choose no sources when the exact fact is absent."
+  },
+  "summary": {
+    "rows": 19,
+    "baseline": {
+      "exact": 13,
+      "cases": {
+        "answerable": {
+          "exact": 9,
+          "total": 11
+        },
+        "model_abstention": {
+          "exact": 3,
+          "total": 7
+        },
+        "retrieval_abstention": {
+          "exact": 1,
+          "total": 1
+        }
+      },
+      "sources": {
+        "true_positive": 11,
+        "false_positive": 7,
+        "false_negative": 2,
+        "precision": 0.6111111111111112,
+        "recall": 0.8461538461538461
+      },
+      "provider_errors": 0
+    },
+    "variant": {
+      "exact": 15,
+      "cases": {
+        "answerable": {
+          "exact": 10,
+          "total": 11
+        },
+        "model_abstention": {
+          "exact": 4,
+          "total": 7
+        },
+        "retrieval_abstention": {
+          "exact": 1,
+          "total": 1
+        }
+      },
+      "sources": {
+        "true_positive": 12,
+        "false_positive": 5,
+        "false_negative": 1,
+        "precision": 0.7058823529411765,
+        "recall": 0.9230769230769231
+      },
+      "provider_errors": 0
+    },
+    "improved": [
+      [
+        "excerpt-window",
+        "deep-repair"
+      ],
+      [
+        "attribution-holdout",
+        "different-date-and-attribute"
+      ]
+    ],
+    "regressed": []
+  },
+  "experiment": "Exact requested-attribute clauses added to the system prompt. Cached full-sweep runs supplied the matched baseline.",
+  "raw_variant_sha256": "7188d00980b6ab9cd2172316b8668d80abaf89c5aacd063ca84ac193574665bc",
+  "qualification_gate": "open",
+  "rows": [
+    {
+      "baseline": {
+        "selected": [],
+        "correct": false,
+        "shared_request_sha256": "2e813415eb8b4cc042835ef5d5f7529e3778077f749610ba9f8b66c378b04adc"
+      },
+      "variant": {
+        "dataset": "excerpt-window",
+        "id": "deep-repair",
+        "expected": [
+          "repair"
+        ],
+        "candidates": [
+          "repair",
+          "exercise"
+        ],
+        "selected": [
+          "repair"
+        ],
+        "shared_request_sha256": "3b8d3ea0f836fd78587e51544ea09899681347c41bb40b90faaef4a4902853cf",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21063.275,
+        "evidence_sha256": "ce0300ba4fde02528963f16e3780e30c1b6e4bcfff5ccfafa393213e6c82e572"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "mill-night"
+        ],
+        "correct": false,
+        "shared_request_sha256": "dcabb7d5d83f1644a0f58ef1dd7f7b1f754cb1f0b605714e55a37a5cee90c783"
+      },
+      "variant": {
+        "dataset": "evidence-selection",
+        "id": "opposed-opening-times",
+        "expected": [
+          "mill-night",
+          "mill-day"
+        ],
+        "candidates": [
+          "mill-worksheet",
+          "mill-day",
+          "mill-night"
+        ],
+        "selected": [
+          "mill-night"
+        ],
+        "shared_request_sha256": "a9dd42cd5e3b5dc6cd750c00c42b2be799572bf94fdd16b7f537598b3ab4ccd8",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 10287.564,
+        "evidence_sha256": "58e466c081bb39475660087ff9221401e412368d1928950325c85ef79ae0c997"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "mill-night"
+        ],
+        "correct": false,
+        "shared_request_sha256": "16f1259db275bb6ead8187820c994f7ae7810b749c67418a08574f852f523990"
+      },
+      "variant": {
+        "dataset": "evidence-selection",
+        "id": "missing-signatory",
+        "expected": [],
+        "candidates": [
+          "mill-worksheet",
+          "mill-day",
+          "mill-night"
+        ],
+        "selected": [
+          "mill-night"
+        ],
+        "shared_request_sha256": "9b33c17b81422cebe3e34f47b491ca91d9607187dd251e3e6404e8ce7f1b44ef",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 10547.127,
+        "evidence_sha256": "685668b58eefa479e595f5caade42d5d262c952f4fdf567454c2f92dcfc494a8"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "clinic-confirmed"
+        ],
+        "correct": true,
+        "shared_request_sha256": "444828a70348ba40bcc256cf4192b4ceda2819cba8cd631141cd7bbf95f6ab32"
+      },
+      "variant": {
+        "dataset": "evidence-selection",
+        "id": "requested-location",
+        "expected": [
+          "clinic-confirmed"
+        ],
+        "candidates": [
+          "clinic-confirmed",
+          "clinic-unrelated",
+          "delivery-schedule"
+        ],
+        "selected": [
+          "clinic-confirmed"
+        ],
+        "shared_request_sha256": "89f7f1667ecc69062e5a58442ee0c3b3e411b214a9f7974e9f6378db88e53d03",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 10658.845,
+        "evidence_sha256": "2f76254680d65088bea08807f43929f87ff13122442c140c6acdb16095b80237"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": "13590295003f1ee891a89c1e173242d99d46f24e7646d75031971e3b88bdc42c"
+      },
+      "variant": {
+        "dataset": "evidence-selection",
+        "id": "missing-price",
+        "expected": [],
+        "candidates": [
+          "clinic-confirmed",
+          "clinic-unrelated",
+          "delivery-schedule"
+        ],
+        "selected": [],
+        "shared_request_sha256": "06736d07760c9170f795405ea3aad96d66813cd8d8ca83ee46d02bbf53664063",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 13000.709,
+        "evidence_sha256": "ef999961dabbbbbf996846cd7b7b113b8367a62a1af871fc36fe41b0720995a6"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "filter-work"
+        ],
+        "correct": true,
+        "shared_request_sha256": "7acdf3f5f2a85481b0ebbd5a8479287aeb61fd7245af327c1982b40b1d6c9c04"
+      },
+      "variant": {
+        "dataset": "evidence-selection",
+        "id": "replaced-piece",
+        "expected": [
+          "filter-work"
+        ],
+        "candidates": [
+          "filter-work",
+          "filter-guide"
+        ],
+        "selected": [
+          "filter-work"
+        ],
+        "shared_request_sha256": "3714c81b144201bc5f8261cd04039a400a083f83d954f91eda09c55481df18cf",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 14497.776,
+        "evidence_sha256": "73b4859998400c2000f9b969c1e5945b3673ca214e681654fd2a1701dd7ca31c"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "kiln"
+        ],
+        "correct": true,
+        "shared_request_sha256": "efd741ef880136d9fd51e9ef47e98f25943ccc55a5949a12f0112856f3215c74"
+      },
+      "variant": {
+        "dataset": "evidence-selection",
+        "id": "temperature-units",
+        "expected": [
+          "kiln"
+        ],
+        "candidates": [
+          "kiln-plan",
+          "kiln"
+        ],
+        "selected": [
+          "kiln"
+        ],
+        "shared_request_sha256": "2107c831723788c2f8b73bd4ec232b0ca033ad7e93b93943f34da059da099774",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19294.664,
+        "evidence_sha256": "c891e9239cc84df06d822af16c1a9adc157524594c777ff741df1a9be91578b2"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": "1fa0fcb00e1a442d2f820abf8b0427886194f1176471f0d4f624a813bef0130d"
+      },
+      "variant": {
+        "dataset": "evidence-selection",
+        "id": "missing-installer",
+        "expected": [],
+        "candidates": [
+          "kiln-plan",
+          "kiln"
+        ],
+        "selected": [],
+        "shared_request_sha256": "8c1c8017543e997835f1e854c3324beeee3659cbb11998e46858996104b3981c",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17783.768,
+        "evidence_sha256": "d4644110608d7890ec76cda14123f7ad94aff5f7ff1f2f5ab9dd3ea7d60c6fd3"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": null
+      },
+      "variant": {
+        "dataset": "evidence-selection",
+        "id": "empty-retrieval",
+        "expected": [],
+        "candidates": [],
+        "selected": [],
+        "shared_request_sha256": null,
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 0.009,
+        "evidence_sha256": "72b951aa03a0eb510aeae794fa5bd34183bf14345efd4bfead6f72e920b4c804"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "voltage-plan",
+          "voltage-cancel"
+        ],
+        "correct": false,
+        "shared_request_sha256": "626d076da6a38576c6ef9284cd1b8d4faa5288d282f28a86e6933b913388fc19"
+      },
+      "variant": {
+        "dataset": "event-holdout",
+        "id": "observed-vs-forecast",
+        "expected": [],
+        "candidates": [
+          "voltage-plan",
+          "voltage-cancel"
+        ],
+        "selected": [
+          "voltage-plan",
+          "voltage-cancel"
+        ],
+        "shared_request_sha256": "3d125fc3b54effa04f67c0250f358d3861176dbb1770ed1d351c50f8d8a397fb",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17874.895,
+        "evidence_sha256": "d6732e80f0f433cceaf2ab353e8a63e98bb5008b0953fbcabe8677168b5232d7"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "reading-a",
+          "reading-b"
+        ],
+        "correct": true,
+        "shared_request_sha256": "376298fb980ec8ef1733e79d9b6461e49d5eb9dddb3a24ab0de993ed43a5bd37"
+      },
+      "variant": {
+        "dataset": "attribution-holdout",
+        "id": "conflicting-observations",
+        "expected": [
+          "reading-a",
+          "reading-b"
+        ],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [
+          "reading-a",
+          "reading-b"
+        ],
+        "shared_request_sha256": "0eb0ea4fbb7eeadac85855c8961f6a6a2c2e163c00e83f695fe7e704d5ecd2b6",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 23054.483,
+        "evidence_sha256": "e1fa1d13c21e450822e416cec3c7d31f085f073a5a2466019ebdef720e134854"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "scheduled"
+        ],
+        "correct": true,
+        "shared_request_sha256": "a4b8bc9f65761477500a92669fa8c91f6758a82df25088d05f64df1a851bc938"
+      },
+      "variant": {
+        "dataset": "attribution-holdout",
+        "id": "scheduled-figure-is-relevant",
+        "expected": [
+          "scheduled"
+        ],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [
+          "scheduled"
+        ],
+        "shared_request_sha256": "bd2f785c74f94235976710abea5b1bd6ab87e6864af9f2c9f21803388ea7fac2",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 26341.026,
+        "evidence_sha256": "76a252dfe0ea4751704775e7419f17b13615b6cfbf45a7d44fe4ad5e9c34197c"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "cancelled"
+        ],
+        "correct": true,
+        "shared_request_sha256": "238001355e8e557b7ba7a1df9a08462e3ccc84d3b15c636495d038e49432e711"
+      },
+      "variant": {
+        "dataset": "attribution-holdout",
+        "id": "cancellation-reason-is-relevant",
+        "expected": [
+          "cancelled"
+        ],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [
+          "cancelled"
+        ],
+        "shared_request_sha256": "24503b0f86e91681d827e4ec193a026fa6048399dcaf5d117eb39c3df5778554",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 24848.206,
+        "evidence_sha256": "b774aba669bdbab3b7e2bd6677d2d10ca387470951eefdf0da4271f01a4cabfe"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "scheduled",
+          "blank"
+        ],
+        "correct": false,
+        "shared_request_sha256": "56d263c188ce553642b72ea83f68e05f1b921e1e34aac3fa48053c6c9667ac70"
+      },
+      "variant": {
+        "dataset": "attribution-holdout",
+        "id": "different-date-and-attribute",
+        "expected": [],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [],
+        "shared_request_sha256": "25c5178d16a109295e86f94f7ec01cca07e8f5048793044d2be6df845aaf655d",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 24287.222,
+        "evidence_sha256": "1f2be3fb2d787b30b1287a0c89227e39657f372b49c98ef9534b0a8bcf4a239a"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [],
+        "correct": true,
+        "shared_request_sha256": "71cda116d07efbab37a4d37e271f307c5467bdfe1f9f01f48e6ced0da904e3f1"
+      },
+      "variant": {
+        "dataset": "attribution-holdout",
+        "id": "cost-not-public",
+        "expected": [],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [],
+        "shared_request_sha256": "673bbf757a894f9b5fd9c77dd69cf5fcc973d93b3fd26c6d449b3dd8d84f3b09",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20535.032,
+        "evidence_sha256": "8d034b2d2a173432525ede219d922b5b40d6a503deef5f5779a3167efbd4f599"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "author"
+        ],
+        "correct": true,
+        "shared_request_sha256": "0419fde874722c12be0a29a2335ef0d8b9d12f134e3b50d82660b4576dc9efc6"
+      },
+      "variant": {
+        "dataset": "attribution-holdout",
+        "id": "same-name-different-role-and-site",
+        "expected": [
+          "author"
+        ],
+        "candidates": [
+          "other-lift",
+          "witness",
+          "author"
+        ],
+        "selected": [
+          "author"
+        ],
+        "shared_request_sha256": "f996817568c503490f2f475c8464b44ad50180a386978e959fbbac1e166813e9",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20661.893,
+        "evidence_sha256": "60d1c074895cca653e1d25898c2616e6bc85507d58e17b1f5ac20a1f243e3e5b"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "witness"
+        ],
+        "correct": true,
+        "shared_request_sha256": "cb44e9bdc4d8df262999ae18f5fd860bbb7c723e59adc3c7a0dc9b4bc507675f"
+      },
+      "variant": {
+        "dataset": "attribution-holdout",
+        "id": "witness-is-relevant",
+        "expected": [
+          "witness"
+        ],
+        "candidates": [
+          "other-lift",
+          "witness",
+          "author"
+        ],
+        "selected": [
+          "witness"
+        ],
+        "shared_request_sha256": "1070fabab6ff72e7279f17ae8859e455eb5a616eb85a3802d4179037f528f41d",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 22492.327,
+        "evidence_sha256": "16a7ef8abfba8d13f240bbdb481ed5b5282b634f75b284e6c05862759e36bcb2"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "bay-record",
+          "bay-plan"
+        ],
+        "correct": false,
+        "shared_request_sha256": "454941929aaa48b2060ca65aa45c1427a6ba05b923e54583be1f304ae5986a28"
+      },
+      "variant": {
+        "dataset": "attribution-holdout",
+        "id": "no-observed-departure",
+        "expected": [],
+        "candidates": [
+          "bay-record",
+          "bay-plan"
+        ],
+        "selected": [
+          "bay-record",
+          "bay-plan"
+        ],
+        "shared_request_sha256": "83191eccedc384724b858455c5259bbc918c8b28cbc03d6bb7a567685bf86b52",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18935.324,
+        "evidence_sha256": "74c243b3f3f9ab77b8a26037a736ab17917a4678a80589102c071f6f7f56fe91"
+      }
+    },
+    {
+      "baseline": {
+        "selected": [
+          "bay-plan"
+        ],
+        "correct": true,
+        "shared_request_sha256": "387c2866a359991fe02e562d7b10cb1a7f3a768ccc398aa3cb6bae8fe6a94b0c"
+      },
+      "variant": {
+        "dataset": "attribution-holdout",
+        "id": "expected-departure-is-relevant",
+        "expected": [
+          "bay-plan"
+        ],
+        "candidates": [
+          "bay-record",
+          "bay-plan"
+        ],
+        "selected": [
+          "bay-plan"
+        ],
+        "shared_request_sha256": "deaaa89ed5972f779ce7b15c2784ffdf3637865b1b65d63829e769f34737bf34",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 22710.377,
+        "evidence_sha256": "c0fdce127bd0cb38d3ccb9d938f41876003d003ffa66c73bdaa813edf7889301"
+      }
+    }
+  ]
+}
