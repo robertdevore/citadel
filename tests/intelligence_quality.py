@@ -14,6 +14,7 @@ DATASETS = {
     "holdout": REPO / "evals/fixtures/analyst-holdout.json",
     "excerpt-window": REPO / "evals/fixtures/analyst-excerpt-window.json",
     "evidence-selection": REPO / "evals/fixtures/analyst-evidence-selection.json",
+    "event-holdout": REPO / "evals/fixtures/analyst-event-holdout.json",
 }
 MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
 
@@ -274,7 +275,7 @@ def main():
         harness.setUp()
         scope = harness.call("compartment-create", name="Synthetic evaluation sources", classification=0)["id"]
         originals = load_documents(harness.call, data["documents"], scope, harness.other)
-        preview = args.dataset in ("excerpt-window", "evidence-selection")
+        preview = args.dataset in ("excerpt-window", "evidence-selection", "event-holdout")
         if args.model or preview:
             harness.call("compartment-policy", compartment=scope, model_enabled=True)
         questions = evaluate_retrieval(
