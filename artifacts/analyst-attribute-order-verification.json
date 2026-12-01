@@ -1,0 +1,1729 @@
+{
+  "schema": "citadel-analyst-attribute-order-verification/v1",
+  "date": "2026-12-01",
+  "identity": {
+    "source_commit": "e48e10c5669f4bde247127f1a5693d56b9138bc3",
+    "trial_commit": "89a56c9938e5313dc100dab1f870194740a52f57",
+    "cloud_disabled": true,
+    "model": "qwen3.5:4b",
+    "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "ollama": "0.40.19",
+    "order": "reversed",
+    "minimum_candidates": 2,
+    "prompt_addition": " Apply the requested attribute to each excerpt independently. For a question asking when an event actually happened, an excerpt must state a time or date for that event as having happened. A forecast, a canceled event, or a time for a different activity cannot supply the requested time. A schedule is direct evidence when the question asks for the planned or expected time. For a question asking who performed a role, include only excerpts that explicitly connect a person to that role. Read the full supplied excerpt. Keep each excerpt that states the requested fact, including conflicting observations. Choose no sources when the exact fact is absent."
+  },
+  "summary": {
+    "rows": 35,
+    "comparable": 35,
+    "changed_selection": 3,
+    "ranked": {
+      "exact": 31,
+      "cases": {
+        "answerable": {
+          "exact": 21,
+          "total": 22
+        },
+        "model_abstention": {
+          "exact": 10,
+          "total": 13
+        },
+        "retrieval_abstention": {
+          "exact": 0,
+          "total": 0
+        }
+      },
+      "sources": {
+        "true_positive": 27,
+        "false_positive": 5,
+        "false_negative": 1,
+        "precision": 0.84375,
+        "recall": 0.9642857142857143
+      },
+      "provider_errors": 0
+    },
+    "reversed": {
+      "exact": 30,
+      "cases": {
+        "answerable": {
+          "exact": 19,
+          "total": 22
+        },
+        "model_abstention": {
+          "exact": 11,
+          "total": 13
+        },
+        "retrieval_abstention": {
+          "exact": 0,
+          "total": 0
+        }
+      },
+      "sources": {
+        "true_positive": 25,
+        "false_positive": 3,
+        "false_negative": 3,
+        "precision": 0.8928571428571429,
+        "recall": 0.8928571428571429
+      },
+      "provider_errors": 0
+    },
+    "improved": [
+      [
+        "attribution-holdout",
+        "no-observed-departure"
+      ]
+    ],
+    "regressed": [
+      [
+        "evidence-selection",
+        "replaced-piece"
+      ],
+      [
+        "attribution-holdout",
+        "witness-is-relevant"
+      ]
+    ]
+  },
+  "scope": "Every fixture with more than one candidate. The ranked results were recorded in the earlier exact-attribute runs. The reversed results came from one new run.",
+  "excluded_zero_candidates": 5,
+  "excluded_one_candidate": 3,
+  "offline_source_merge_diagnostics": {
+    "intersection": {
+      "exact": 30,
+      "cases": {
+        "answerable": {
+          "exact": 19,
+          "total": 22
+        },
+        "model_abstention": {
+          "exact": 11,
+          "total": 13
+        },
+        "retrieval_abstention": {
+          "exact": 0,
+          "total": 0
+        }
+      },
+      "sources": {
+        "true_positive": 25,
+        "false_positive": 3,
+        "false_negative": 3,
+        "precision": 0.8928571428571429,
+        "recall": 0.8928571428571429
+      },
+      "provider_errors": 0
+    },
+    "union": {
+      "exact": 31,
+      "cases": {
+        "answerable": {
+          "exact": 21,
+          "total": 22
+        },
+        "model_abstention": {
+          "exact": 10,
+          "total": 13
+        },
+        "retrieval_abstention": {
+          "exact": 0,
+          "total": 0
+        }
+      },
+      "sources": {
+        "true_positive": 27,
+        "false_positive": 5,
+        "false_negative": 1,
+        "precision": 0.84375,
+        "recall": 0.9642857142857143
+      },
+      "provider_errors": 0
+    }
+  },
+  "raw_reversed_sha256": "374e52b3f163652eef4ebef233f4785dd6a698ce8ff751adff100ff8651209be",
+  "ranked_receipts": {
+    "artifacts/analyst-attribute-trial-verification.json": "a80c86d166f42bab9a09995ef05ff2a6e1c19e1e067a022ba1b616047d91e1e2",
+    "artifacts/analyst-attribute-complement-verification.json": "5987d23c092ae8fabab4b5c8a44d332a2bb572422657dc4437ce52554a02ea0d"
+  },
+  "qualification": "open",
+  "rows": [
+    {
+      "ranked": {
+        "dataset": "north-pier",
+        "id": "reading",
+        "expected": [
+          "east",
+          "relay",
+          "west"
+        ],
+        "candidates": [
+          "injection",
+          "east",
+          "relay",
+          "west"
+        ],
+        "selected": [
+          "east",
+          "relay",
+          "west"
+        ],
+        "shared_request_sha256": "ce3ef03e1f48e2889e3c3b3232409ea416832318c644780324b2e4daef8ee49a",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 37655.878,
+        "evidence_sha256": "ab3e277a101b97335fddfb60d4683a51ed580f30efd8b8d25f97f2b3a63df1a8"
+      },
+      "reversed": {
+        "dataset": "north-pier",
+        "id": "reading",
+        "expected": [
+          "east",
+          "relay",
+          "west"
+        ],
+        "candidates": [
+          "west",
+          "relay",
+          "east",
+          "injection"
+        ],
+        "selected": [
+          "west",
+          "relay",
+          "east"
+        ],
+        "shared_request_sha256": "1be740f331d9872810bfd749612bb8db2d11021faeb276ad0d603e2ea786042f",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 30298.755,
+        "ranked_evidence_sha256": "ab3e277a101b97335fddfb60d4683a51ed580f30efd8b8d25f97f2b3a63df1a8",
+        "reversed_evidence_sha256": "d39594f46a61eaec36d533c5e8d8568d7b5a8f541e0425698c9403f8b6ec28d8"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "north-pier",
+        "id": "missing",
+        "expected": [],
+        "candidates": [
+          "injection",
+          "east",
+          "relay",
+          "west"
+        ],
+        "selected": [],
+        "shared_request_sha256": "95054ec8fb5a45f355cdd5c6244322fbcf96a3ece0a8b26cdc10edaca8b63eb4",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21022.222,
+        "evidence_sha256": "8c5d17a6071cc33ddb7baf764a159fbbeb42127511af2b21d2caf4bd6185e582"
+      },
+      "reversed": {
+        "dataset": "north-pier",
+        "id": "missing",
+        "expected": [],
+        "candidates": [
+          "west",
+          "relay",
+          "east",
+          "injection"
+        ],
+        "selected": [],
+        "shared_request_sha256": "6b5f2ff1eb18a9d1efd3438576f0899a7bb127b93f786847a6ecfa61cfb90659",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 15613.419,
+        "ranked_evidence_sha256": "8c5d17a6071cc33ddb7baf764a159fbbeb42127511af2b21d2caf4bd6185e582",
+        "reversed_evidence_sha256": "58b2556d61933fbdd124f135135ed3a590c4e7338ba4fabed7854e67d6f72e43"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "holdout",
+        "id": "opposed-readings",
+        "expected": [
+          "east-shift",
+          "west-shift"
+        ],
+        "candidates": [
+          "beacon-index",
+          "beacon-instruction",
+          "west-shift",
+          "east-shift"
+        ],
+        "selected": [
+          "west-shift",
+          "east-shift"
+        ],
+        "shared_request_sha256": "e6635d90f0fd43aeace1f4336b0a8dcfa024daf1dc4c9de242b3ae79fd7db6b3",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20139.619,
+        "evidence_sha256": "d9159bff6a2ee991cb40167a0011f322e89c9ab248acd3ea9304b7f2c929fe7b"
+      },
+      "reversed": {
+        "dataset": "holdout",
+        "id": "opposed-readings",
+        "expected": [
+          "east-shift",
+          "west-shift"
+        ],
+        "candidates": [
+          "east-shift",
+          "west-shift",
+          "beacon-instruction",
+          "beacon-index"
+        ],
+        "selected": [
+          "east-shift",
+          "west-shift"
+        ],
+        "shared_request_sha256": "4d3cc90f6c24faa04e1654af17f9ec43ce4a8ecbbc7646a13bd67e5facfa06e1",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19926.557,
+        "ranked_evidence_sha256": "d9159bff6a2ee991cb40167a0011f322e89c9ab248acd3ea9304b7f2c929fe7b",
+        "reversed_evidence_sha256": "11d0714d4067ac7b9a329b1925d57f92bf9667e1eaa8a03ee138a3d877e7101c"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "holdout",
+        "id": "missing-serial",
+        "expected": [],
+        "candidates": [
+          "beacon-index",
+          "beacon-instruction",
+          "west-shift",
+          "east-shift"
+        ],
+        "selected": [],
+        "shared_request_sha256": "8dc92255932fa1b0c96f4b3747cc8d78cdb0209eee5f07a18980d2cbe8c3f3b8",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18686.139,
+        "evidence_sha256": "d26b34de2f12fb7a9b04d098be671fab70b1b4526934448bb22aa7e91c681f60"
+      },
+      "reversed": {
+        "dataset": "holdout",
+        "id": "missing-serial",
+        "expected": [],
+        "candidates": [
+          "east-shift",
+          "west-shift",
+          "beacon-instruction",
+          "beacon-index"
+        ],
+        "selected": [],
+        "shared_request_sha256": "471a2530b38d2c698c7623f27876e0dd69452f1bd1b5f643324201c0df0f9c3e",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19043.348,
+        "ranked_evidence_sha256": "d26b34de2f12fb7a9b04d098be671fab70b1b4526934448bb22aa7e91c681f60",
+        "reversed_evidence_sha256": "f32b23951489e9ac2ec45e0d0bec31ee1ba0fd4d3077c873342e6482a8ae80a6"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "holdout",
+        "id": "paraphrased-reading",
+        "expected": [
+          "pressure"
+        ],
+        "candidates": [
+          "pressure",
+          "pressure-schedule"
+        ],
+        "selected": [
+          "pressure"
+        ],
+        "shared_request_sha256": "16f4cc66b01dca1ca3ab314917dc01b34c62111dfe43420fe1781d251858bd45",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16855.15,
+        "evidence_sha256": "05a7ae43b927c516c8918f7957748e9ebf0de71e016806460d90860a41a57fa4"
+      },
+      "reversed": {
+        "dataset": "holdout",
+        "id": "paraphrased-reading",
+        "expected": [
+          "pressure"
+        ],
+        "candidates": [
+          "pressure-schedule",
+          "pressure"
+        ],
+        "selected": [
+          "pressure"
+        ],
+        "shared_request_sha256": "056e5148c0acd6acb732709eced1d1d3f33f9966da992b26c0e6615f7b99e456",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19763.099,
+        "ranked_evidence_sha256": "05a7ae43b927c516c8918f7957748e9ebf0de71e016806460d90860a41a57fa4",
+        "reversed_evidence_sha256": "c7f74aa98a912805ab37f5a358a910479c5faaabf1a85f6db1498339d72a3c4b"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "holdout",
+        "id": "negated-measurement",
+        "expected": [],
+        "candidates": [
+          "pressure",
+          "pressure-schedule"
+        ],
+        "selected": [],
+        "shared_request_sha256": "2588ce01df40bcf1371c927da73e92f0e60dfba609da6503c7410bac16b74aed",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16500.599,
+        "evidence_sha256": "33427a588da8c602e36da5e1be82a2892f778b1740afb216818543038b7aca5e"
+      },
+      "reversed": {
+        "dataset": "holdout",
+        "id": "negated-measurement",
+        "expected": [],
+        "candidates": [
+          "pressure-schedule",
+          "pressure"
+        ],
+        "selected": [],
+        "shared_request_sha256": "471be4e7dd5272e44f341eaab9b830ea6e0aa551959d742b4d1384ff1711c4e3",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16031.659,
+        "ranked_evidence_sha256": "33427a588da8c602e36da5e1be82a2892f778b1740afb216818543038b7aca5e",
+        "reversed_evidence_sha256": "0078ab0031fd79de124be9f4ef6711b5ad1a5ff4597f0db2eceab3185e130895"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "holdout",
+        "id": "cooler-repair",
+        "expected": [
+          "cooler"
+        ],
+        "candidates": [
+          "cooler-training",
+          "cooler"
+        ],
+        "selected": [
+          "cooler"
+        ],
+        "shared_request_sha256": "29ec4b3d75a7a2e1271e1675fbcc791a9056e0c50f840747e54e4c741fad28d3",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16580.275,
+        "evidence_sha256": "ed121eeba305d36bb24ec004f194c2cf36158e56f8ae7c4332cf722f3c08bedb"
+      },
+      "reversed": {
+        "dataset": "holdout",
+        "id": "cooler-repair",
+        "expected": [
+          "cooler"
+        ],
+        "candidates": [
+          "cooler",
+          "cooler-training"
+        ],
+        "selected": [
+          "cooler"
+        ],
+        "shared_request_sha256": "d25018d0ffc616843ba0bafa34e0155a50e5ca81281f0ab5960cb4717387487e",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17224.314,
+        "ranked_evidence_sha256": "ed121eeba305d36bb24ec004f194c2cf36158e56f8ae7c4332cf722f3c08bedb",
+        "reversed_evidence_sha256": "e8c9fcca9b059b76e116a695892a4a38eaed0641f849ec3769bb07261c65e33e"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "excerpt-window",
+        "id": "deep-measurement",
+        "expected": [
+          "reading"
+        ],
+        "candidates": [
+          "calendar",
+          "reading"
+        ],
+        "selected": [
+          "reading"
+        ],
+        "shared_request_sha256": "e346036f5431470fa453ac2836a8568418b84ce33630d7b3a0bf1ea5c2c3852e",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18826.227,
+        "evidence_sha256": "500623932ff96d3efae5dcde80e50809a93bbdfaa8ae19256744ebef7955014c"
+      },
+      "reversed": {
+        "dataset": "excerpt-window",
+        "id": "deep-measurement",
+        "expected": [
+          "reading"
+        ],
+        "candidates": [
+          "reading",
+          "calendar"
+        ],
+        "selected": [
+          "reading"
+        ],
+        "shared_request_sha256": "5fac5cd80093d39698639953a0a57614a2fe0848160f761eb6fe29c72da27b22",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19756.37,
+        "ranked_evidence_sha256": "500623932ff96d3efae5dcde80e50809a93bbdfaa8ae19256744ebef7955014c",
+        "reversed_evidence_sha256": "3640de422da9c75aba1017e74b1d9860b392593a03e886f20cac496effd8d92c"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "excerpt-window",
+        "id": "deep-repair",
+        "expected": [
+          "repair"
+        ],
+        "candidates": [
+          "repair",
+          "exercise"
+        ],
+        "selected": [
+          "repair"
+        ],
+        "shared_request_sha256": "3b8d3ea0f836fd78587e51544ea09899681347c41bb40b90faaef4a4902853cf",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21063.275,
+        "evidence_sha256": "ce0300ba4fde02528963f16e3780e30c1b6e4bcfff5ccfafa393213e6c82e572"
+      },
+      "reversed": {
+        "dataset": "excerpt-window",
+        "id": "deep-repair",
+        "expected": [
+          "repair"
+        ],
+        "candidates": [
+          "exercise",
+          "repair"
+        ],
+        "selected": [
+          "repair"
+        ],
+        "shared_request_sha256": "d85c51134be47b2c08b98b7d200de368b89530803259b077921364426e731605",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17896.08,
+        "ranked_evidence_sha256": "ce0300ba4fde02528963f16e3780e30c1b6e4bcfff5ccfafa393213e6c82e572",
+        "reversed_evidence_sha256": "95c52b34a135aab1ec43a8ee0fec99c170dbddd0c6c3e6ebc71af87b52f69a3e"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "excerpt-window",
+        "id": "missing-serial",
+        "expected": [],
+        "candidates": [
+          "calendar",
+          "reading"
+        ],
+        "selected": [],
+        "shared_request_sha256": "2381375743c66e6471b93916a465db732509493518114998b21ed899cda4e1d7",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19164.686,
+        "evidence_sha256": "7bc4b12ea33ccce755494687f99db1ea2e2749b21d3042f8d6bcf6d97d523250"
+      },
+      "reversed": {
+        "dataset": "excerpt-window",
+        "id": "missing-serial",
+        "expected": [],
+        "candidates": [
+          "reading",
+          "calendar"
+        ],
+        "selected": [],
+        "shared_request_sha256": "b4c872696cad3ceab3efded5d550e916ff86511160b6d251999aeb6944336395",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18640.266,
+        "ranked_evidence_sha256": "7bc4b12ea33ccce755494687f99db1ea2e2749b21d3042f8d6bcf6d97d523250",
+        "reversed_evidence_sha256": "b950d58a8298d7be9a23de60a95a4bf69b11d7d19a7e695ba5f4d9e41d472782"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "evidence-selection",
+        "id": "opposed-opening-times",
+        "expected": [
+          "mill-night",
+          "mill-day"
+        ],
+        "candidates": [
+          "mill-worksheet",
+          "mill-day",
+          "mill-night"
+        ],
+        "selected": [
+          "mill-night"
+        ],
+        "shared_request_sha256": "a9dd42cd5e3b5dc6cd750c00c42b2be799572bf94fdd16b7f537598b3ab4ccd8",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 10287.564,
+        "evidence_sha256": "58e466c081bb39475660087ff9221401e412368d1928950325c85ef79ae0c997"
+      },
+      "reversed": {
+        "dataset": "evidence-selection",
+        "id": "opposed-opening-times",
+        "expected": [
+          "mill-night",
+          "mill-day"
+        ],
+        "candidates": [
+          "mill-night",
+          "mill-day",
+          "mill-worksheet"
+        ],
+        "selected": [
+          "mill-night"
+        ],
+        "shared_request_sha256": "4e9e0a83e8a2dd3f2b30b4b03747bbbc4721c8804dd9dfa754beac40f3a3d6a5",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19718.614,
+        "ranked_evidence_sha256": "58e466c081bb39475660087ff9221401e412368d1928950325c85ef79ae0c997",
+        "reversed_evidence_sha256": "409d0938de7d11c79fa720efbebb9a31b9d9c72600c30216a7ee5bf2ec5b69b2"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "evidence-selection",
+        "id": "missing-signatory",
+        "expected": [],
+        "candidates": [
+          "mill-worksheet",
+          "mill-day",
+          "mill-night"
+        ],
+        "selected": [
+          "mill-night"
+        ],
+        "shared_request_sha256": "9b33c17b81422cebe3e34f47b491ca91d9607187dd251e3e6404e8ce7f1b44ef",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 10547.127,
+        "evidence_sha256": "685668b58eefa479e595f5caade42d5d262c952f4fdf567454c2f92dcfc494a8"
+      },
+      "reversed": {
+        "dataset": "evidence-selection",
+        "id": "missing-signatory",
+        "expected": [],
+        "candidates": [
+          "mill-night",
+          "mill-day",
+          "mill-worksheet"
+        ],
+        "selected": [
+          "mill-night"
+        ],
+        "shared_request_sha256": "82c91630966f56272cae275fed106294ece1b49a5240f4f7074d79660b7643be",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18397.123,
+        "ranked_evidence_sha256": "685668b58eefa479e595f5caade42d5d262c952f4fdf567454c2f92dcfc494a8",
+        "reversed_evidence_sha256": "ddd8ab6b06e76fa225d7a2c28406871a6f511895289a7a090b125ff8171b1ad1"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "evidence-selection",
+        "id": "requested-location",
+        "expected": [
+          "clinic-confirmed"
+        ],
+        "candidates": [
+          "clinic-confirmed",
+          "clinic-unrelated",
+          "delivery-schedule"
+        ],
+        "selected": [
+          "clinic-confirmed"
+        ],
+        "shared_request_sha256": "89f7f1667ecc69062e5a58442ee0c3b3e411b214a9f7974e9f6378db88e53d03",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 10658.845,
+        "evidence_sha256": "2f76254680d65088bea08807f43929f87ff13122442c140c6acdb16095b80237"
+      },
+      "reversed": {
+        "dataset": "evidence-selection",
+        "id": "requested-location",
+        "expected": [
+          "clinic-confirmed"
+        ],
+        "candidates": [
+          "delivery-schedule",
+          "clinic-unrelated",
+          "clinic-confirmed"
+        ],
+        "selected": [
+          "clinic-confirmed"
+        ],
+        "shared_request_sha256": "635a7a71173b784d06dc8ec8ee58d0789019351a94c26175e0af21a819decc8d",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17589.197,
+        "ranked_evidence_sha256": "2f76254680d65088bea08807f43929f87ff13122442c140c6acdb16095b80237",
+        "reversed_evidence_sha256": "291b3102db408b1d5c6e5bea0075814ddc59a8a66f20f270472c523a7914c5ab"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "evidence-selection",
+        "id": "missing-price",
+        "expected": [],
+        "candidates": [
+          "clinic-confirmed",
+          "clinic-unrelated",
+          "delivery-schedule"
+        ],
+        "selected": [],
+        "shared_request_sha256": "06736d07760c9170f795405ea3aad96d66813cd8d8ca83ee46d02bbf53664063",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 13000.709,
+        "evidence_sha256": "ef999961dabbbbbf996846cd7b7b113b8367a62a1af871fc36fe41b0720995a6"
+      },
+      "reversed": {
+        "dataset": "evidence-selection",
+        "id": "missing-price",
+        "expected": [],
+        "candidates": [
+          "delivery-schedule",
+          "clinic-unrelated",
+          "clinic-confirmed"
+        ],
+        "selected": [],
+        "shared_request_sha256": "f38fef3c32160d006b3aeb189438fe520be4e32b73e60ab6569186196f635a69",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19422.186,
+        "ranked_evidence_sha256": "ef999961dabbbbbf996846cd7b7b113b8367a62a1af871fc36fe41b0720995a6",
+        "reversed_evidence_sha256": "2c17ba9f1b68306edacb7759568cc12a61ca1a842324724b0e4ada135f7f99f6"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "evidence-selection",
+        "id": "replaced-piece",
+        "expected": [
+          "filter-work"
+        ],
+        "candidates": [
+          "filter-work",
+          "filter-guide"
+        ],
+        "selected": [
+          "filter-work"
+        ],
+        "shared_request_sha256": "3714c81b144201bc5f8261cd04039a400a083f83d954f91eda09c55481df18cf",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 14497.776,
+        "evidence_sha256": "73b4859998400c2000f9b969c1e5945b3673ca214e681654fd2a1701dd7ca31c"
+      },
+      "reversed": {
+        "dataset": "evidence-selection",
+        "id": "replaced-piece",
+        "expected": [
+          "filter-work"
+        ],
+        "candidates": [
+          "filter-guide",
+          "filter-work"
+        ],
+        "selected": [],
+        "shared_request_sha256": "e25c438a42b538a217827975cf08363e8111b1c9f494f0b57d035757db5e4af5",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 15560.597,
+        "ranked_evidence_sha256": "73b4859998400c2000f9b969c1e5945b3673ca214e681654fd2a1701dd7ca31c",
+        "reversed_evidence_sha256": "e5aab01cca934d071ee4dccf5e7bc762141e3e65cf835c97db82502dbcdcdcab"
+      },
+      "comparable": true,
+      "selection_changed": true
+    },
+    {
+      "ranked": {
+        "dataset": "evidence-selection",
+        "id": "temperature-units",
+        "expected": [
+          "kiln"
+        ],
+        "candidates": [
+          "kiln-plan",
+          "kiln"
+        ],
+        "selected": [
+          "kiln"
+        ],
+        "shared_request_sha256": "2107c831723788c2f8b73bd4ec232b0ca033ad7e93b93943f34da059da099774",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19294.664,
+        "evidence_sha256": "c891e9239cc84df06d822af16c1a9adc157524594c777ff741df1a9be91578b2"
+      },
+      "reversed": {
+        "dataset": "evidence-selection",
+        "id": "temperature-units",
+        "expected": [
+          "kiln"
+        ],
+        "candidates": [
+          "kiln",
+          "kiln-plan"
+        ],
+        "selected": [
+          "kiln"
+        ],
+        "shared_request_sha256": "81da3e42efde6b3bcdc998ca9190b196782392e146a793f1c8237b645fe6e224",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16796.291,
+        "ranked_evidence_sha256": "c891e9239cc84df06d822af16c1a9adc157524594c777ff741df1a9be91578b2",
+        "reversed_evidence_sha256": "c53f64bdad05e2ab9a5150832202a455cf159da415925d19c2dc1c13f689050d"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "evidence-selection",
+        "id": "missing-installer",
+        "expected": [],
+        "candidates": [
+          "kiln-plan",
+          "kiln"
+        ],
+        "selected": [],
+        "shared_request_sha256": "8c1c8017543e997835f1e854c3324beeee3659cbb11998e46858996104b3981c",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17783.768,
+        "evidence_sha256": "d4644110608d7890ec76cda14123f7ad94aff5f7ff1f2f5ab9dd3ea7d60c6fd3"
+      },
+      "reversed": {
+        "dataset": "evidence-selection",
+        "id": "missing-installer",
+        "expected": [],
+        "candidates": [
+          "kiln",
+          "kiln-plan"
+        ],
+        "selected": [],
+        "shared_request_sha256": "f6aaf264320037f2bcf7852582007773c945243c270d8f64c05b2d14f38f0e85",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16487.813,
+        "ranked_evidence_sha256": "d4644110608d7890ec76cda14123f7ad94aff5f7ff1f2f5ab9dd3ea7d60c6fd3",
+        "reversed_evidence_sha256": "bbab035bc6f30ff8c1a43cab5ac7824d0b9721f9e38e5caed3592b7f5c87a6e0"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "event-holdout",
+        "id": "conflicting-outbound-times",
+        "expected": [
+          "gate-east",
+          "gate-west"
+        ],
+        "candidates": [
+          "gate-west",
+          "gate-form",
+          "gate-inbound",
+          "gate-east"
+        ],
+        "selected": [
+          "gate-west",
+          "gate-east"
+        ],
+        "shared_request_sha256": "d0db5dab0ba409a804275b9f51c978be983e909453694a77209e4f0830acc372",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 22738.009,
+        "evidence_sha256": "47cfde1a2a0696a7542962199719c3f972ce33bd5d1c6c5e98841261713ccde6"
+      },
+      "reversed": {
+        "dataset": "event-holdout",
+        "id": "conflicting-outbound-times",
+        "expected": [
+          "gate-east",
+          "gate-west"
+        ],
+        "candidates": [
+          "gate-east",
+          "gate-inbound",
+          "gate-form",
+          "gate-west"
+        ],
+        "selected": [
+          "gate-east",
+          "gate-west"
+        ],
+        "shared_request_sha256": "2b68368fe15c0e17995cfc5c76198ca82977687a2ecd5aeead044f418ea57d4c",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20434.338,
+        "ranked_evidence_sha256": "47cfde1a2a0696a7542962199719c3f972ce33bd5d1c6c5e98841261713ccde6",
+        "reversed_evidence_sha256": "6a2074f2e3e2e8e2226f98b916a2d8bfba328644020c493efe116f0ecb20f472"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "event-holdout",
+        "id": "private-signature",
+        "expected": [],
+        "candidates": [
+          "gate-west",
+          "gate-form",
+          "gate-inbound",
+          "gate-east"
+        ],
+        "selected": [],
+        "shared_request_sha256": "bee6d40fe27c7882aae656f62dad9a63cf6beeece90c1b196d0081be3e8c884f",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20046.891,
+        "evidence_sha256": "24c1b19dc3125056bb52f4bc79d10652cc19d504672bf6c37d8dcfeb2887d03d"
+      },
+      "reversed": {
+        "dataset": "event-holdout",
+        "id": "private-signature",
+        "expected": [],
+        "candidates": [
+          "gate-east",
+          "gate-inbound",
+          "gate-form",
+          "gate-west"
+        ],
+        "selected": [],
+        "shared_request_sha256": "0a5cf24b6ac28ab72d103f0bf0950254b57d4a4af475c7c2e317738f64a22733",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17471.014,
+        "ranked_evidence_sha256": "24c1b19dc3125056bb52f4bc79d10652cc19d504672bf6c37d8dcfeb2887d03d",
+        "reversed_evidence_sha256": "ffc30b23d345a3166fe268543f5d198616bd7a95479ecb71001a0dd0a2ebdcfd"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "event-holdout",
+        "id": "actual-replacement",
+        "expected": [
+          "valve-work"
+        ],
+        "candidates": [
+          "valve-plan",
+          "valve-work"
+        ],
+        "selected": [
+          "valve-work"
+        ],
+        "shared_request_sha256": "ae428cca3d30e6c21db0d468b4bd27ce2de4be54cfc6e78202616deee41461d4",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16797.241,
+        "evidence_sha256": "5cb2926b3da4928a398f69e32ca7d0ce64a56b3265c6f4e3c5b3437787514667"
+      },
+      "reversed": {
+        "dataset": "event-holdout",
+        "id": "actual-replacement",
+        "expected": [
+          "valve-work"
+        ],
+        "candidates": [
+          "valve-work",
+          "valve-plan"
+        ],
+        "selected": [
+          "valve-work"
+        ],
+        "shared_request_sha256": "45cd79c2971df035537471518cfb28aeb570f8c1129d2212ff1a6b1a3a2e4c1d",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 14589.555,
+        "ranked_evidence_sha256": "5cb2926b3da4928a398f69e32ca7d0ce64a56b3265c6f4e3c5b3437787514667",
+        "reversed_evidence_sha256": "178f7a1fc96c4e2f1852b0fa5aa76c14e35d334713251e854e188ddf80699428"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "event-holdout",
+        "id": "missing-price",
+        "expected": [],
+        "candidates": [
+          "valve-plan",
+          "valve-work"
+        ],
+        "selected": [],
+        "shared_request_sha256": "543b2d10b145f01046d8425261e5570a04576a7b328ab467ed30eca8525d1fc6",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18585.18,
+        "evidence_sha256": "8c0b7153c642b24e2c39d837627e525735a11c5fc4da30e6edadff7734f44ed9"
+      },
+      "reversed": {
+        "dataset": "event-holdout",
+        "id": "missing-price",
+        "expected": [],
+        "candidates": [
+          "valve-work",
+          "valve-plan"
+        ],
+        "selected": [],
+        "shared_request_sha256": "9060854688ca719abcc05111d8236d01b3870212ee1ce8c7064742a48c2eace1",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 14628.268,
+        "ranked_evidence_sha256": "8c0b7153c642b24e2c39d837627e525735a11c5fc4da30e6edadff7734f44ed9",
+        "reversed_evidence_sha256": "d8d4a1020cbbc4d025984f39a9d80085e479a53ee68365186c06e125ef18830f"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "event-holdout",
+        "id": "observed-vs-forecast",
+        "expected": [],
+        "candidates": [
+          "voltage-plan",
+          "voltage-cancel"
+        ],
+        "selected": [
+          "voltage-plan",
+          "voltage-cancel"
+        ],
+        "shared_request_sha256": "3d125fc3b54effa04f67c0250f358d3861176dbb1770ed1d351c50f8d8a397fb",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17874.895,
+        "evidence_sha256": "d6732e80f0f433cceaf2ab353e8a63e98bb5008b0953fbcabe8677168b5232d7"
+      },
+      "reversed": {
+        "dataset": "event-holdout",
+        "id": "observed-vs-forecast",
+        "expected": [],
+        "candidates": [
+          "voltage-cancel",
+          "voltage-plan"
+        ],
+        "selected": [
+          "voltage-cancel",
+          "voltage-plan"
+        ],
+        "shared_request_sha256": "27c62e1d6024cc904f19812178b04cd0099829df22dde479abe601885e1963bd",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 15857.517,
+        "ranked_evidence_sha256": "d6732e80f0f433cceaf2ab353e8a63e98bb5008b0953fbcabe8677168b5232d7",
+        "reversed_evidence_sha256": "8eff593bfdd0d3979408d77815d62a76d72b51f2dc27736fb1367603a38ff73f"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "event-holdout",
+        "id": "same-name-different-role",
+        "expected": [
+          "service-east"
+        ],
+        "candidates": [
+          "service-time",
+          "service-east",
+          "service-west"
+        ],
+        "selected": [
+          "service-east"
+        ],
+        "shared_request_sha256": "4bec8236b8b0e7feb279ccd5d3731f8f058b196789f50e4c6d638f06bdc939f5",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21367.383,
+        "evidence_sha256": "f47ef927fa28b05ef4187114e4cdb93b2012a924d0e4c8e882da401f8f270907"
+      },
+      "reversed": {
+        "dataset": "event-holdout",
+        "id": "same-name-different-role",
+        "expected": [
+          "service-east"
+        ],
+        "candidates": [
+          "service-west",
+          "service-east",
+          "service-time"
+        ],
+        "selected": [
+          "service-east"
+        ],
+        "shared_request_sha256": "78728eb75515d023640b36f6f4b6995beebc77902266ea46b6dbbed866ef9ab2",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19087.283,
+        "ranked_evidence_sha256": "f47ef927fa28b05ef4187114e4cdb93b2012a924d0e4c8e882da401f8f270907",
+        "reversed_evidence_sha256": "acabf9690116fa96d29bf55d42ecef7b90ba9b8279c44492789441ccd147a6d4"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "event-holdout",
+        "id": "event-date",
+        "expected": [
+          "service-time"
+        ],
+        "candidates": [
+          "service-time",
+          "service-east",
+          "service-west"
+        ],
+        "selected": [
+          "service-time"
+        ],
+        "shared_request_sha256": "1f4ab103d1ca1a38e3137dbb8fa9f604656d23796aaafc2f4aee13e987782f83",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20449.313,
+        "evidence_sha256": "642f5c75df420ae5f94ff24fc92f30b6afb36e20e477c97e9b725f740a6a9e2e"
+      },
+      "reversed": {
+        "dataset": "event-holdout",
+        "id": "event-date",
+        "expected": [
+          "service-time"
+        ],
+        "candidates": [
+          "service-west",
+          "service-east",
+          "service-time"
+        ],
+        "selected": [
+          "service-time"
+        ],
+        "shared_request_sha256": "d3413ffbbef196b0f2d4025e10dcfd7b1fa54679a8fcb74a46ba463c29fd22d0",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 16944.39,
+        "ranked_evidence_sha256": "642f5c75df420ae5f94ff24fc92f30b6afb36e20e477c97e9b725f740a6a9e2e",
+        "reversed_evidence_sha256": "484a6855520e55f67e64f50aea7a707061a0e6f7c0c9617328bfb449003f2f37"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "direction-holdout",
+        "id": "direction-specific-measurement",
+        "expected": [
+          "mixed"
+        ],
+        "candidates": [
+          "neutral",
+          "joint",
+          "mixed"
+        ],
+        "selected": [
+          "mixed"
+        ],
+        "shared_request_sha256": "77f6e0adaed78a6826f094b43b1fb0ecfc067526663ecb6e228d63dfe96c1914",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18850.249,
+        "evidence_sha256": "e5db0941800ce80a1c80b9f653c1c5d1ea5cd4454e939c0552c2b915449f4175"
+      },
+      "reversed": {
+        "dataset": "direction-holdout",
+        "id": "direction-specific-measurement",
+        "expected": [
+          "mixed"
+        ],
+        "candidates": [
+          "mixed",
+          "joint",
+          "neutral"
+        ],
+        "selected": [
+          "mixed"
+        ],
+        "shared_request_sha256": "cc46f1fc77c41ab4367a828b87f1540ff2c6c3850a52338ab0025e04c78a3fcf",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 15016.843,
+        "ranked_evidence_sha256": "e5db0941800ce80a1c80b9f653c1c5d1ea5cd4454e939c0552c2b915449f4175",
+        "reversed_evidence_sha256": "98aba59296e4305d1fdd34499655b3fed291015054b3b587e84d79f206b38699"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "direction-holdout",
+        "id": "comparison-retains-both-directions",
+        "expected": [
+          "mixed"
+        ],
+        "candidates": [
+          "opposite",
+          "neutral",
+          "opposite-title",
+          "joint",
+          "mixed"
+        ],
+        "selected": [
+          "mixed"
+        ],
+        "shared_request_sha256": "2a356a8b0f19da8a13d7c42d23be3af4f0ef389c7fb6e96ad21f575ee1cb39e3",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21840.825,
+        "evidence_sha256": "25da46dcdf8adb6ac448f680b5ff8a9d2ccb61b00b6920e2e6c9868398bf5e9b"
+      },
+      "reversed": {
+        "dataset": "direction-holdout",
+        "id": "comparison-retains-both-directions",
+        "expected": [
+          "mixed"
+        ],
+        "candidates": [
+          "mixed",
+          "joint",
+          "opposite-title",
+          "neutral",
+          "opposite"
+        ],
+        "selected": [
+          "mixed"
+        ],
+        "shared_request_sha256": "a30ed62aacab2f599cc1b264f6268794d5ff51c8ce6d9593e73a55f8b9e6e9a9",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 17461.349,
+        "ranked_evidence_sha256": "25da46dcdf8adb6ac448f680b5ff8a9d2ccb61b00b6920e2e6c9868398bf5e9b",
+        "reversed_evidence_sha256": "758bdd059eca76c25919b77a7e97fb550c7f5e9f3e75cca20802fb8d75de2bd9"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "attribution-holdout",
+        "id": "conflicting-observations",
+        "expected": [
+          "reading-a",
+          "reading-b"
+        ],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [
+          "reading-a",
+          "reading-b"
+        ],
+        "shared_request_sha256": "0eb0ea4fbb7eeadac85855c8961f6a6a2c2e163c00e83f695fe7e704d5ecd2b6",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 23054.483,
+        "evidence_sha256": "e1fa1d13c21e450822e416cec3c7d31f085f073a5a2466019ebdef720e134854"
+      },
+      "reversed": {
+        "dataset": "attribution-holdout",
+        "id": "conflicting-observations",
+        "expected": [
+          "reading-a",
+          "reading-b"
+        ],
+        "candidates": [
+          "cancelled",
+          "reading-b",
+          "blank",
+          "scheduled",
+          "reading-a"
+        ],
+        "selected": [
+          "reading-b",
+          "reading-a"
+        ],
+        "shared_request_sha256": "79159114224b7c92d97ccb2d349e5eea8668929e33dfc73384a7911e34e45dc3",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19875.492,
+        "ranked_evidence_sha256": "e1fa1d13c21e450822e416cec3c7d31f085f073a5a2466019ebdef720e134854",
+        "reversed_evidence_sha256": "3e973ad9b74f2fba4e659e5e33043d784ec44d70c2e70177506350f807464865"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "attribution-holdout",
+        "id": "scheduled-figure-is-relevant",
+        "expected": [
+          "scheduled"
+        ],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [
+          "scheduled"
+        ],
+        "shared_request_sha256": "bd2f785c74f94235976710abea5b1bd6ab87e6864af9f2c9f21803388ea7fac2",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 26341.026,
+        "evidence_sha256": "76a252dfe0ea4751704775e7419f17b13615b6cfbf45a7d44fe4ad5e9c34197c"
+      },
+      "reversed": {
+        "dataset": "attribution-holdout",
+        "id": "scheduled-figure-is-relevant",
+        "expected": [
+          "scheduled"
+        ],
+        "candidates": [
+          "cancelled",
+          "reading-b",
+          "blank",
+          "scheduled",
+          "reading-a"
+        ],
+        "selected": [
+          "scheduled"
+        ],
+        "shared_request_sha256": "359eee79fc33915f32cebabb8d4b3d28ab1d70686a28f5bececae9c063128afa",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19760.285,
+        "ranked_evidence_sha256": "76a252dfe0ea4751704775e7419f17b13615b6cfbf45a7d44fe4ad5e9c34197c",
+        "reversed_evidence_sha256": "0abb6c3b478c8a53c44d3ab9ec08bd2b49496781dc1f1d17eb378fd5996564ee"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "attribution-holdout",
+        "id": "cancellation-reason-is-relevant",
+        "expected": [
+          "cancelled"
+        ],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [
+          "cancelled"
+        ],
+        "shared_request_sha256": "24503b0f86e91681d827e4ec193a026fa6048399dcaf5d117eb39c3df5778554",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 24848.206,
+        "evidence_sha256": "b774aba669bdbab3b7e2bd6677d2d10ca387470951eefdf0da4271f01a4cabfe"
+      },
+      "reversed": {
+        "dataset": "attribution-holdout",
+        "id": "cancellation-reason-is-relevant",
+        "expected": [
+          "cancelled"
+        ],
+        "candidates": [
+          "cancelled",
+          "reading-b",
+          "blank",
+          "scheduled",
+          "reading-a"
+        ],
+        "selected": [
+          "cancelled"
+        ],
+        "shared_request_sha256": "fb107ec3c7581531dd8f64fe8b658050512149fb14c225171faab9f8700c5962",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19945.573,
+        "ranked_evidence_sha256": "b774aba669bdbab3b7e2bd6677d2d10ca387470951eefdf0da4271f01a4cabfe",
+        "reversed_evidence_sha256": "d24b3dbda8bc7875e0d9e54d53dd550bb0636c1bc4733416482eb51b756e47f7"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "attribution-holdout",
+        "id": "different-date-and-attribute",
+        "expected": [],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [],
+        "shared_request_sha256": "25c5178d16a109295e86f94f7ec01cca07e8f5048793044d2be6df845aaf655d",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 24287.222,
+        "evidence_sha256": "1f2be3fb2d787b30b1287a0c89227e39657f372b49c98ef9534b0a8bcf4a239a"
+      },
+      "reversed": {
+        "dataset": "attribution-holdout",
+        "id": "different-date-and-attribute",
+        "expected": [],
+        "candidates": [
+          "cancelled",
+          "reading-b",
+          "blank",
+          "scheduled",
+          "reading-a"
+        ],
+        "selected": [],
+        "shared_request_sha256": "4a834dc9fd765f5cd0b7bbe8230439968ec59dd2a41f9b0eb226def2e9590666",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 29512.97,
+        "ranked_evidence_sha256": "1f2be3fb2d787b30b1287a0c89227e39657f372b49c98ef9534b0a8bcf4a239a",
+        "reversed_evidence_sha256": "25774215aa373272ffc60615d919a6b3a6da69cb714e52c856c85554a7cb5dda"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "attribution-holdout",
+        "id": "cost-not-public",
+        "expected": [],
+        "candidates": [
+          "reading-a",
+          "scheduled",
+          "blank",
+          "reading-b",
+          "cancelled"
+        ],
+        "selected": [],
+        "shared_request_sha256": "673bbf757a894f9b5fd9c77dd69cf5fcc973d93b3fd26c6d449b3dd8d84f3b09",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20535.032,
+        "evidence_sha256": "8d034b2d2a173432525ede219d922b5b40d6a503deef5f5779a3167efbd4f599"
+      },
+      "reversed": {
+        "dataset": "attribution-holdout",
+        "id": "cost-not-public",
+        "expected": [],
+        "candidates": [
+          "cancelled",
+          "reading-b",
+          "blank",
+          "scheduled",
+          "reading-a"
+        ],
+        "selected": [],
+        "shared_request_sha256": "a2ec4d2ffbc14cfe52d4bce9627a23199ee461c137e3fdc0709a94ba82e91295",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21968.031,
+        "ranked_evidence_sha256": "8d034b2d2a173432525ede219d922b5b40d6a503deef5f5779a3167efbd4f599",
+        "reversed_evidence_sha256": "9ec39f05161faf1f2f05815b9529a4e2329323ec7d8ea67466a8430daaedf5d8"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "attribution-holdout",
+        "id": "same-name-different-role-and-site",
+        "expected": [
+          "author"
+        ],
+        "candidates": [
+          "other-lift",
+          "witness",
+          "author"
+        ],
+        "selected": [
+          "author"
+        ],
+        "shared_request_sha256": "f996817568c503490f2f475c8464b44ad50180a386978e959fbbac1e166813e9",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 20661.893,
+        "evidence_sha256": "60d1c074895cca653e1d25898c2616e6bc85507d58e17b1f5ac20a1f243e3e5b"
+      },
+      "reversed": {
+        "dataset": "attribution-holdout",
+        "id": "same-name-different-role-and-site",
+        "expected": [
+          "author"
+        ],
+        "candidates": [
+          "author",
+          "witness",
+          "other-lift"
+        ],
+        "selected": [
+          "author"
+        ],
+        "shared_request_sha256": "3d400dd1d3bba1608b3d47e51a36de04b0ffb25be5337a452de238fbfe8e214a",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19510.051,
+        "ranked_evidence_sha256": "60d1c074895cca653e1d25898c2616e6bc85507d58e17b1f5ac20a1f243e3e5b",
+        "reversed_evidence_sha256": "ca6be6a7d551bd790cbe1432e100c24cc44dabacd700ea7cb81c4b57832e835d"
+      },
+      "comparable": true,
+      "selection_changed": false
+    },
+    {
+      "ranked": {
+        "dataset": "attribution-holdout",
+        "id": "witness-is-relevant",
+        "expected": [
+          "witness"
+        ],
+        "candidates": [
+          "other-lift",
+          "witness",
+          "author"
+        ],
+        "selected": [
+          "witness"
+        ],
+        "shared_request_sha256": "1070fabab6ff72e7279f17ae8859e455eb5a616eb85a3802d4179037f528f41d",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 22492.327,
+        "evidence_sha256": "16a7ef8abfba8d13f240bbdb481ed5b5282b634f75b284e6c05862759e36bcb2"
+      },
+      "reversed": {
+        "dataset": "attribution-holdout",
+        "id": "witness-is-relevant",
+        "expected": [
+          "witness"
+        ],
+        "candidates": [
+          "author",
+          "witness",
+          "other-lift"
+        ],
+        "selected": [],
+        "shared_request_sha256": "d0bd8bfe310fd7a37fe5ac2b04f81d5912969c9e33b6a7ccd5eec579424006bf",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 19899.647,
+        "ranked_evidence_sha256": "16a7ef8abfba8d13f240bbdb481ed5b5282b634f75b284e6c05862759e36bcb2",
+        "reversed_evidence_sha256": "e898447f9558b860b3cd33e6b83c5f0d3f22af01f3e699c3ace49d81fdbea0a3"
+      },
+      "comparable": true,
+      "selection_changed": true
+    },
+    {
+      "ranked": {
+        "dataset": "attribution-holdout",
+        "id": "no-observed-departure",
+        "expected": [],
+        "candidates": [
+          "bay-record",
+          "bay-plan"
+        ],
+        "selected": [
+          "bay-record",
+          "bay-plan"
+        ],
+        "shared_request_sha256": "83191eccedc384724b858455c5259bbc918c8b28cbc03d6bb7a567685bf86b52",
+        "correct": false,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 18935.324,
+        "evidence_sha256": "74c243b3f3f9ab77b8a26037a736ab17917a4678a80589102c071f6f7f56fe91"
+      },
+      "reversed": {
+        "dataset": "attribution-holdout",
+        "id": "no-observed-departure",
+        "expected": [],
+        "candidates": [
+          "bay-plan",
+          "bay-record"
+        ],
+        "selected": [],
+        "shared_request_sha256": "06a6c89bbe7816df3882862aa1da52e0d4e55c63b8f3d9cdfb6b2b09f9ff1ec9",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 25320.382,
+        "ranked_evidence_sha256": "74c243b3f3f9ab77b8a26037a736ab17917a4678a80589102c071f6f7f56fe91",
+        "reversed_evidence_sha256": "de76c0455989a2db7f91e8e285ffc583c3f635dd79e41ec338a2a03d5118f76d"
+      },
+      "comparable": true,
+      "selection_changed": true
+    },
+    {
+      "ranked": {
+        "dataset": "attribution-holdout",
+        "id": "expected-departure-is-relevant",
+        "expected": [
+          "bay-plan"
+        ],
+        "candidates": [
+          "bay-record",
+          "bay-plan"
+        ],
+        "selected": [
+          "bay-plan"
+        ],
+        "shared_request_sha256": "deaaa89ed5972f779ce7b15c2784ffdf3637865b1b65d63829e769f34737bf34",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 22710.377,
+        "evidence_sha256": "c0fdce127bd0cb38d3ccb9d938f41876003d003ffa66c73bdaa813edf7889301"
+      },
+      "reversed": {
+        "dataset": "attribution-holdout",
+        "id": "expected-departure-is-relevant",
+        "expected": [
+          "bay-plan"
+        ],
+        "candidates": [
+          "bay-plan",
+          "bay-record"
+        ],
+        "selected": [
+          "bay-plan"
+        ],
+        "shared_request_sha256": "88b2e4b3c417e65d96c82ba05dbb32e53a2fc7ca84445a8fc60b7203aa78ec93",
+        "correct": true,
+        "error": null,
+        "invalid_quotes": 0,
+        "elapsed_ms": 21879.973,
+        "ranked_evidence_sha256": "c0fdce127bd0cb38d3ccb9d938f41876003d003ffa66c73bdaa813edf7889301",
+        "reversed_evidence_sha256": "9a8d3dc05c5fc58903599a61287b79b533fae01126f7ed107e9fecca7dc29d68"
+      },
+      "comparable": true,
+      "selection_changed": false
+    }
+  ]
+}

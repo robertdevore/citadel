@@ -126,7 +126,9 @@ A targeted 4B trial appended instructions to distinguish an event's actual time 
 
 Exact source selection improved from 13 of 19 cases to 15 of 19. The model found the late repair and abstained on a question where the reported date and attribute differed. Model abstention improved from 3 of 7 to 4 of 7. No previously correct case regressed in this sample. The variant still omitted one conflicting opening report and returned sources on three questions requiring abstention.
 
-The same instructions preserved the expected source set on all 24 cases outside the targeted trial, including six model abstentions. Across the two runs the variant matched 39 of 43 expected source sets, with 10 of 13 model abstentions. The earlier 4B baseline matched 37 of 43. The comparison used one recorded ordering per question and compared the variant with the earlier baseline. Repeatability under alternate orders and live-model qualification remain open. [Remaining-case and combined results](../artifacts/analyst-attribute-complement-verification.json)
+The same instructions preserved the expected source set on all 24 cases outside the targeted trial, including six model abstentions. Across the two runs the variant matched 39 of 43 expected source sets, with 10 of 13 model abstentions. The earlier 4B baseline matched 37 of 43. The comparison used one recorded ordering per question and compared the variant with the earlier baseline. [Remaining-case and combined results](../artifacts/analyst-attribute-complement-verification.json)
+
+A follow-up reversed the evidence order for all 35 questions with two or more candidates. It held the excerpt text, instructions, generation options, and response schema fixed and remapped ordinal citations to their sources. Three selected sets changed. Exact matches went from 31 of 35 in the recorded ranked run to 30 of 35 in the reversed run. The reversed run correctly abstained on the unobserved departure and missed two answerable source sets. Intersecting the recorded choices gave 30 exact matches, and taking their union gave 31. This comparison used one run in each order. Repeated runs and live-model qualification remain open. [Candidate-order receipt](../artifacts/analyst-attribute-order-verification.json)
 
 Run the variant across the seven checked-in corpora with the diagnostic CLI:
 
@@ -135,3 +137,5 @@ python3 tests/analyst_selection_trial.py \
   --datasets north-pier holdout excerpt-window evidence-selection event-holdout direction-holdout attribution-holdout \
   --models qwen2.5-coder:3b-instruct-q4_K_M --variants baseline --include-local-4b --local-4b-exact-attribute
 ```
+
+Add `--compare-candidate-order` to score ranked and reversed candidates from the same previews.
