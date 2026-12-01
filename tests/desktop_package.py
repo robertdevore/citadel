@@ -13,7 +13,9 @@ import tempfile
 import time
 import unicodedata
 
-from integration import REPO, jpeg_scan_pdf, mail_fixture, office_bundle, synthetic_pdf, word_document, zip_bundle
+from integration import (
+    REPO, jpeg_scan_pdf, mail_fixture, movie_fixture, office_bundle, synthetic_pdf, wave_fixture, word_document, zip_bundle,
+)
 
 
 def verify_abrupt_parent_exit(launcher, environment):
@@ -116,6 +118,14 @@ def main():
                      source=base64.b64encode(mail_fixture()).decode())
         assert email["details"]["processing"]["processor"] == "eml-text/v1"
         assert call("evidence-verify", compartment=scope, id=email["id"])["verified"]
+        for filename, payload, processor in (
+            ("survey.wav", wave_fixture(), "wav-metadata/v1"),
+            ("survey.mp4", movie_fixture(), "mp4-metadata/v1"),
+        ):
+            media = call("import-selected-file", compartment=scope, title=filename, filename=filename,
+                         source=base64.b64encode(payload).decode())
+            assert media["details"]["processing"]["processor"] == processor
+            assert call("evidence-verify", compartment=scope, id=media["id"])["verified"]
         document = directory / "synthetic.docx"
         document.write_bytes(office_bundle("docx", [("word/document.xml", word_document("Synthetic package receipt"))]))
         imported = call("import-file", compartment=scope, title="Packaged Office original", source=str(document))
@@ -172,7 +182,7 @@ def main():
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 11
+        assert call("verify")["objects_verified"] == 13
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
@@ -183,6 +193,7 @@ def main():
                       "packaged_batch_intake_verified": True,
                       "packaged_zip_intake_verified": True,
                       "packaged_email_processing_verified": True,
+                      "packaged_media_metadata_verified": True,
                       "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,

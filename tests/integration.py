@@ -97,6 +97,41 @@ def mail_fixture(tracking_uri="http://example.invalid/pixel"):
     return "\r\n".join(rows).encode()
 
 
+def wave_fixture():
+    def chunk(name, data):
+        return name + struct.pack("<I", len(data)) + data + (b"\0" if len(data) % 2 else b"")
+
+    samples = b"\0" * (8000 * 2)
+    body = b"WAVE" + chunk(b"JUNK", b"x") + chunk(b"fmt ", struct.pack("<HHIIHH", 1, 1, 8000, 16000, 2, 16))
+    body += chunk(b"data", samples)
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def media_box(name, body):
+    return struct.pack(">I4s", len(body) + 8, name) + body
+
+
+def movie_atoms(video=True, audio=True):
+    def track(index, kind, width=0, height=0):
+        header = bytearray(84)
+        struct.pack_into(">I", header, 12, index)
+        struct.pack_into(">II", header, 76, width << 16, height << 16)
+        handler = media_box(b"hdlr", b"\0" * 8 + kind + b"\0" * 12)
+        return media_box(b"trak", media_box(b"tkhd", header) + media_box(b"mdia", handler))
+
+    movie = bytearray(112)
+    movie[0] = 1
+    struct.pack_into(">IQ", movie, 20, 1000, 500)
+    tracks = track(1, b"vide", 320, 180) if video else b""
+    if audio:
+        tracks += track(2 if video else 1, b"soun")
+    return media_box(b"moov", media_box(b"mvhd", movie) + tracks)
+
+
+def movie_fixture(video=True, audio=True, brand=b"isom"):
+    return media_box(b"ftyp", brand + b"\0" * 4) + movie_atoms(video, audio) + media_box(b"mdat", b"synthetic payload")
+
+
 def office_bundle(format_name, members):
     main = {
         "docx": ("word/document.xml", "wordprocessingml.document"),
@@ -1647,6 +1682,68 @@ class CitadelTests(unittest.TestCase):
                 self.assertEqual(opaque["details"]["processing"]["status"], status)
                 self.assertEqual(self.call("inspect", id=opaque["id"])["body"], "")
                 self.assertTrue(self.call("evidence-verify", id=opaque["id"])["verified"])
+
+    def test_media_metadata_authenticates_originals_and_reads_large_movie_edges(self):
+        wav = wave_fixture()
+        audio = self.call("import-selected-file", title="Field audio", filename="field.wav",
+                          classification=0, source=base64.b64encode(wav).decode())
+        self.assertEqual(audio["details"]["processing"]["processor"], "wav-metadata/v1")
+        self.assertEqual(audio["classification"], 1)
+        self.assertEqual(audio["object"]["sha256"], hashlib.sha256(wav).hexdigest())
+        text = self.call("inspect", id=audio["id"])["body"]
+        self.assertIn("Encoding: PCM\nDuration: 1000 ms\nChannels: 1\nSample rate: 8000 Hz", text)
+        hit = self.call("search", query="Sample rate: 8000")["hits"][0]
+        self.assertEqual((hit["id"], hit["source"]["part"]), (audio["id"], "Audio metadata"))
+        self.assertEqual(self.call("search", compartment=self.other, query="Sample rate: 8000")["hits"], [])
+        self.assertTrue(self.call("evidence-verify", id=audio["id"])["verified"])
+
+        path = self.location / "large.mp4"
+        with path.open("wb") as source:
+            source.write(media_box(b"ftyp", b"isom\0\0\0\0"))
+            payload = 17 * 1024 * 1024
+            source.write(struct.pack(">I4sQ", 1, b"mdat", payload + 16))
+            source.write(b"Unindexed payload marker")
+            source.seek(32 + payload - 1)
+            source.write(b"x" + movie_atoms())
+        digest = hashlib.sha256()
+        with path.open("rb") as source:
+            for block in iter(lambda: source.read(128 * 1024), b""):
+                digest.update(block)
+        video = self.call("import-file", title="Tail metadata movie", source=str(path))
+        self.assertGreater(video["object"]["bytes"], 16 * 1024 * 1024)
+        self.assertEqual(video["object"]["sha256"], digest.hexdigest())
+        processing = video["details"]["processing"]
+        self.assertEqual(processing["processor"], "mp4-metadata/v1")
+        self.assertEqual([part["part"] for part in processing["segments"]],
+                         ["Container metadata", "Track 01 metadata", "Track 02 metadata"])
+        details = self.call("inspect", id=video["id"])["body"]
+        self.assertIn("Declared duration: 500 ms", details)
+        self.assertIn("Video tracks: 1\nAudio tracks: 1", details)
+        self.assertIn("Display width: 320 px\nDisplay height: 180 px", details)
+        self.assertNotIn("Unindexed payload marker", details)
+        self.assertTrue(self.call("evidence-verify", id=video["id"])["verified"])
+        result = self.call("search", mode="phrase", query="display width 320", document_type="mp4")["hits"][0]
+        self.assertEqual(result["source"]["part"], "Track 01 metadata")
+        self.assertEqual(result["source"]["original_sha256"], digest.hexdigest())
+
+        for filename, data, expected in [
+            ("movie.mov", movie_fixture(brand=b"qt  "), "mov-metadata/v1"),
+            ("audio.m4a", movie_fixture(video=False), "m4a-metadata/v1"),
+            ("non_audio.m4a", movie_fixture(), "media-metadata-unavailable"),
+            ("truncated.wav", wav[:-1], "media-metadata-unavailable"),
+            ("malformed.mp4", media_box(b"ftyp", b"isom\0\0\0\0") + struct.pack(">I4s", 4096, b"moov"),
+             "media-metadata-unavailable"),
+        ]:
+            with self.subTest(filename=filename):
+                record = self.call("import-selected-file", title=filename, filename=filename,
+                                   source=base64.b64encode(data).decode())
+                receipt = record["details"]["processing"]
+                if expected.endswith("/v1"):
+                    self.assertEqual(receipt["processor"], expected)
+                else:
+                    self.assertEqual((receipt["status"], receipt["segments"]), (expected, []))
+                self.assertEqual(record["object"]["sha256"], hashlib.sha256(data).hexdigest())
+                self.assertTrue(self.call("evidence-verify", id=record["id"])["verified"])
 
     def test_authorization_and_courier(self):
         record = self.document()
