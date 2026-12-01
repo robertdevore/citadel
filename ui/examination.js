@@ -1,15 +1,28 @@
 "use strict";
 
-let activeDocumentAudio;
+let activeDocumentMedia;
 
-function releaseDocumentAudio() {
-  if (!activeDocumentAudio) return;
-  const {player, url} = activeDocumentAudio;
+function releaseDocumentMedia() {
+  if (!activeDocumentMedia) return;
+  const {player, url} = activeDocumentMedia;
   player.pause();
   player.removeAttribute("src");
   player.load();
   URL.revokeObjectURL(url);
-  activeDocumentAudio = undefined;
+  activeDocumentMedia = undefined;
+}
+
+function showDocumentMedia(output, blob, label) {
+  const url = URL.createObjectURL(blob);
+  const player = element(blob.type.startsWith("video/") ? "video" : "audio", undefined, "document-media");
+  player.controls = true;
+  player.preload = "metadata";
+  player.setAttribute("aria-label", label);
+  player.controlsList?.add("nodownload", "noremoteplayback");
+  player.disableRemotePlayback = true;
+  activeDocumentMedia = {player, url};
+  player.src = url;
+  output.replaceChildren(player);
 }
 
 const documentFields = item => {
@@ -35,7 +48,7 @@ function documentTabs(tabs, initial = 0) {
   const content = element("div", undefined, "examination-panel");
   const buttons = tabs.map(([title], index) => action(title, () => select(index)));
   function select(index) {
-    releaseDocumentAudio();
+    releaseDocumentMedia();
     buttons.forEach((button, position) => button.setAttribute("aria-pressed", String(index === position)));
     content.replaceChildren(tabs[index][1]());
   }
@@ -128,7 +141,7 @@ function audioPreview(compartment, id, marker) {
 
   function load(start) {
     return run(async () => {
-      releaseDocumentAudio();
+      releaseDocumentMedia();
       output.replaceChildren();
       status.textContent = "Loading verified audio.";
       try {
@@ -137,16 +150,7 @@ function audioPreview(compartment, id, marker) {
         excerpt = response;
         const bytes = Uint8Array.from(atob(excerpt.encoded), character => character.charCodeAt(0));
         delete excerpt.encoded;
-        const url = URL.createObjectURL(new Blob([bytes], {type: "audio/wav"}));
-        const player = element("audio");
-        player.controls = true;
-        player.preload = "metadata";
-        player.setAttribute("aria-label", "Verified audio excerpt");
-        player.controlsList?.add("nodownload", "noremoteplayback");
-        player.disableRemotePlayback = true;
-        activeDocumentAudio = {player, url};
-        player.src = url;
-        output.append(player);
+        showDocumentMedia(output, new Blob([bytes], {type: "audio/wav"}), "Verified audio excerpt");
         show.hidden = true;
         controls.hidden = false;
         previous.disabled = excerpt.start_frame === 0;
@@ -159,6 +163,51 @@ function audioPreview(compartment, id, marker) {
       }
     });
   }
+  return panel;
+}
+
+function moviePreview(compartment, item, marker) {
+  const panel = element("div");
+  const output = element("div");
+  const status = element("p");
+  status.setAttribute("role", "status");
+  const show = action("Load media preview", () => run(async () => {
+    releaseDocumentMedia();
+    output.replaceChildren();
+    status.textContent = "Loading verified media.";
+    try {
+      const original = item.object;
+      const parts = [];
+      let type, digest;
+      for (let offset = 0, block = 0; offset < original.bytes; block++) {
+        const chunk = await api("document-preview", {compartment, id: item.id, movie_block: block});
+        if (marker !== generation || !panel.isConnected) return;
+        type ??= chunk.type;
+        digest ??= chunk.preview_sha256;
+        const bytes = Uint8Array.from(atob(chunk.encoded), character => character.charCodeAt(0));
+        if (!["video/mp4", "audio/mp4"].includes(type) || chunk.type !== type ||
+            chunk.preview_sha256 !== digest || chunk.original_sha256 !== original.sha256 ||
+            chunk.block !== block || chunk.offset !== offset || chunk.total_bytes !== original.bytes ||
+            bytes.length !== Math.min(262144, original.bytes - offset) || chunk.bytes !== bytes.length) {
+          throw new Error("Invalid movie preview block.");
+        }
+        parts.push(bytes);
+        offset += bytes.length;
+      }
+      const blob = new Blob(parts, {type});
+      const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+      if (marker !== generation || !panel.isConnected) return;
+      const observed = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+      if (observed !== digest) throw new Error("Movie preview digest mismatch.");
+      showDocumentMedia(output, blob, "Verified media preview");
+      status.textContent = "";
+      show.hidden = true;
+    } catch (failure) {
+      if (failure.status === 403 || failure.name === "AbortError") throw failure;
+      if (marker === generation && panel.isConnected) status.textContent = "The media preview is unavailable.";
+    }
+  }));
+  panel.append(show, status, output);
   return panel;
 }
 
@@ -215,6 +264,7 @@ function documentPreview(item, compartment, marker, source) {
   }
   if (item.examination.pdf_preview) panel.append(pdfPreview(compartment, item.id, marker));
   if (item.examination.audio_preview) panel.append(audioPreview(compartment, item.id, marker));
+  if (item.examination.movie_preview) panel.append(moviePreview(compartment, item, marker));
   return panel;
 }
 

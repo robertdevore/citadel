@@ -260,6 +260,7 @@ mark { background: var(--accent); color: #122620; border-radius: .12em; }
 .examination-panel h3 { margin: .8rem 0 .5rem; font-size: .9rem; }
 .document-text { margin: 0 0 .65rem; padding: 1rem; border: 1px solid var(--border); background: var(--base); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 26rem; overflow: auto; font: .82rem/1.6 var(--mono); }
 .document-raster { display: block; max-width: 100%; height: auto; margin-top: .75rem; border: 1px solid var(--border); }
+.document-media { display: block; max-width: 100%; margin-top: .75rem; }
 .pdf-preview-controls:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .pdf-region-source { cursor: crosshair; touch-action: none; }
 .pdf-region-fields { display: flex; flex-wrap: wrap; gap: .5rem; }
