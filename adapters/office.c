@@ -2,6 +2,7 @@
 #include "job.h"
 #include "pdf.h"
 #include "crypto.h"
+#include "mail.h"
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -165,10 +166,18 @@ static size_t raster_number(const char *format) {
 
 static int supported(const char *format) {
     return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
-        equal(format, "zip") || raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
+        equal(format, "zip") || equal(format, "eml") || equal(format, "mbox") ||
+        raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
+}
+
+static size_t document_limit(const char *format) {
+    if (equal(format, "eml")) return MAIL_LIMIT;
+    if (equal(format, "mbox")) return MBOX_LIMIT;
+    return ARCHIVE_LIMIT;
 }
 
 static int matches_format(const char *format, const unsigned char *data, size_t length) {
+    if (equal(format, "eml") || equal(format, "mbox")) return length > 0;
     if (equal(format, "pdf") || equal(format, "ocr-pdf") || raster_number(format) != 0 || pdf_mask_format(format))
         return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
     if (equal(format, "ocr-png")) return length >= 8 && memcmp(data, "\x89PNG\r\n\x1a\n", 8) == 0;
@@ -187,14 +196,16 @@ int document_worker_main(const char *format) {
     if (text_pdf && !load_pdf_processor()) return 2;
     if (equal(format, "zip") && setlocale(LC_CTYPE, "en_US.UTF-8") == NULL) return 2;
     if (!sandbox_document_worker(text_pdf || page != 0 || redact)) return 2;
-    unsigned char *archive = malloc(ARCHIVE_LIMIT + 1);
+    size_t limit = document_limit(format);
+    unsigned char *archive = malloc(limit + 1);
     if (archive == NULL) return 2;
-    size_t size = fread(archive, 1, ARCHIVE_LIMIT + 1, stdin);
+    size_t size = fread(archive, 1, limit + 1, stdin);
     int ok = 0;
-    if (!ferror(stdin) && size <= ARCHIVE_LIMIT && matches_format(format, archive, size)) {
+    if (!ferror(stdin) && size <= limit && matches_format(format, archive, size)) {
         if (page != 0) ok = raster_pdf_page(archive, size, page, stdout);
         else if (redact) ok = redact_pdf(archive, size, format, stdout);
         else if (text_pdf) ok = collect_pdf_pages(archive, size, stdout);
+        else if (equal(format, "eml") || equal(format, "mbox")) ok = collect_mail(format, archive, size, stdout);
         else ok = collect(format, archive, size, stdout);
     }
     sodium_memzero(archive, size);
@@ -240,12 +251,13 @@ static int collect_isolated(const char *program, const char *format,
 int document_parts(const char *program, const char *format, const char *key, const char *context,
                  const char *source, FILE *reply) {
     if (!supported(format)) return 0;
-    unsigned char *archive = malloc(ARCHIVE_LIMIT);
+    size_t limit = document_limit(format);
+    unsigned char *archive = malloc(limit);
     char *parts = malloc(REPLY_LIMIT);
     char digest[65];
     size_t size = 0, written = 0;
     int ok = archive != NULL && parts != NULL &&
-        read_authenticated_bytes(key, context, source, archive, ARCHIVE_LIMIT, &size, digest) &&
+        read_authenticated_bytes(key, context, source, archive, limit, &size, digest) &&
         matches_format(format, archive, size) &&
         collect_isolated(program, format, archive, size, parts, &written);
     if (ok) {
