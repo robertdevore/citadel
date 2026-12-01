@@ -5,6 +5,7 @@
 #include "mail.h"
 #include "media.h"
 #include "web-page.h"
+#include "structured.h"
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -170,7 +171,7 @@ static int supported(const char *format) {
     return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
         equal(format, "zip") || equal(format, "eml") || equal(format, "mbox") ||
         equal(format, "html") || equal(format, "mhtml") ||
-        media_format(format) || raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
+        structured_format(format) || media_format(format) || raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
 }
 
 static size_t document_limit(const char *format) {
@@ -179,10 +180,12 @@ static size_t document_limit(const char *format) {
     if (equal(format, "mbox")) return MBOX_LIMIT;
     if (equal(format, "html")) return HTML_LIMIT;
     if (equal(format, "mhtml")) return MHTML_LIMIT;
+    if (structured_format(format)) return STRUCTURED_LIMIT;
     return ARCHIVE_LIMIT;
 }
 
 static int matches_format(const char *format, const unsigned char *data, size_t length) {
+    if (structured_format(format)) return 1;
     if (media_format(format)) return length > 8;
     if (equal(format, "eml") || equal(format, "mbox") || equal(format, "html") || equal(format, "mhtml")) return length > 0;
     if (equal(format, "pdf") || equal(format, "ocr-pdf") || raster_number(format) != 0 || pdf_mask_format(format))
@@ -215,6 +218,7 @@ int document_worker_main(const char *format) {
         else if (equal(format, "eml") || equal(format, "mbox")) ok = collect_mail(format, archive, size, stdout);
         else if (equal(format, "html")) ok = collect_html(archive, size, NULL, stdout);
         else if (equal(format, "mhtml")) ok = collect_mhtml(archive, size, stdout);
+        else if (structured_format(format)) ok = collect_structured(format, archive, size, stdout);
         else if (media_format(format)) ok = collect_media(format, archive, size, stdout);
         else ok = collect(format, archive, size, stdout);
     }
