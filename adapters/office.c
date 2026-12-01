@@ -3,6 +3,7 @@
 #include "pdf.h"
 #include "crypto.h"
 #include "mail.h"
+#include "media.h"
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -167,16 +168,18 @@ static size_t raster_number(const char *format) {
 static int supported(const char *format) {
     return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
         equal(format, "zip") || equal(format, "eml") || equal(format, "mbox") ||
-        raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
+        media_format(format) || raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
 }
 
 static size_t document_limit(const char *format) {
+    if (media_format(format)) return MEDIA_SAMPLE_LIMIT;
     if (equal(format, "eml")) return MAIL_LIMIT;
     if (equal(format, "mbox")) return MBOX_LIMIT;
     return ARCHIVE_LIMIT;
 }
 
 static int matches_format(const char *format, const unsigned char *data, size_t length) {
+    if (media_format(format)) return length > 8;
     if (equal(format, "eml") || equal(format, "mbox")) return length > 0;
     if (equal(format, "pdf") || equal(format, "ocr-pdf") || raster_number(format) != 0 || pdf_mask_format(format))
         return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
@@ -206,6 +209,7 @@ int document_worker_main(const char *format) {
         else if (redact) ok = redact_pdf(archive, size, format, stdout);
         else if (text_pdf) ok = collect_pdf_pages(archive, size, stdout);
         else if (equal(format, "eml") || equal(format, "mbox")) ok = collect_mail(format, archive, size, stdout);
+        else if (media_format(format)) ok = collect_media(format, archive, size, stdout);
         else ok = collect(format, archive, size, stdout);
     }
     sodium_memzero(archive, size);
@@ -249,24 +253,34 @@ static int collect_isolated(const char *program, const char *format,
 }
 
 int document_parts(const char *program, const char *format, const char *key, const char *context,
-                 const char *source, FILE *reply) {
+                 const char *source, size_t expected, FILE *reply) {
     if (!supported(format)) return 0;
+    int sampled = media_format(format);
+    if (sampled && (expected == 0 || expected > MAX_OBJECT)) return 0;
     size_t limit = document_limit(format);
     unsigned char *archive = malloc(limit);
     char *parts = malloc(REPLY_LIMIT);
     char digest[65];
-    size_t size = 0, written = 0;
-    int ok = archive != NULL && parts != NULL &&
-        read_authenticated_bytes(key, context, source, archive, limit, &size, digest) &&
-        matches_format(format, archive, size) &&
-        collect_isolated(program, format, archive, size, parts, &written);
+    size_t size = 0, input = 0, written = 0;
+    int ok = archive != NULL && parts != NULL;
+    if (ok && sampled) {
+        size = expected;
+        input = size < 2 * MEDIA_EDGE ? size + 8 : limit;
+        media_sample_header(archive, size);
+        ok = read_authenticated_edges(key, context, source, archive + 8, size, MEDIA_EDGE, digest);
+    } else if (ok) {
+        ok = read_authenticated_bytes(key, context, source, archive, limit, &size, digest);
+        input = size;
+        if (expected != 0 && size != expected) ok = 0;
+    }
+    if (ok) ok = matches_format(format, archive, input) && collect_isolated(program, format, archive, input, parts, &written);
     if (ok) {
         fprintf(reply, "OK %zu:%s:", size, digest);
         fwrite(parts, 1, written, reply);
         fputc('\n', reply);
     }
     if (archive != NULL) {
-        sodium_memzero(archive, size);
+        sodium_memzero(archive, input);
         free(archive);
     }
     if (parts != NULL) {

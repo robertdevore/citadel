@@ -400,9 +400,17 @@ static int rpc(char *line, FILE *reply) {
         free(control);
         return ok;
     }
-    if (count == 5 && (strcmp(op, "document-parts") == 0 || strcmp(op, "office-parts") == 0)) {
+    if ((count == 5 || count == 6) && (strcmp(op, "document-parts") == 0 || strcmp(op, "office-parts") == 0)) {
+        unsigned long long expected = 0;
+        if (count == 6) {
+            if (strlen(fields[5]) == 0 || strlen(fields[5]) > 10 ||
+                strspn(fields[5], "0123456789") != strlen(fields[5])) return 0;
+            expected = strtoull(fields[5], NULL, 10);
+            if (expected > MAX_OBJECT) return 0;
+        }
         char *source = decode_absolute_path(fields[4]);
-        int ok = source != NULL && document_parts(program_path, fields[1], fields[2], fields[3], source, reply);
+        int ok = source != NULL && document_parts(program_path, fields[1], fields[2], fields[3],
+                                                  source, (size_t)expected, reply);
         free(source);
         return ok;
     }

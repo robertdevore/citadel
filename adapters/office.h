@@ -7,6 +7,6 @@ int document_worker_main(const char *format);
 int sandbox_document_worker(int graphics);
 int document_ocr_available(const char *program);
 int document_parts(const char *program, const char *format, const char *key, const char *context,
-                 const char *source, FILE *reply);
+                 const char *source, size_t expected, FILE *reply);
 
 #endif

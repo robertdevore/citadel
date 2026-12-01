@@ -262,7 +262,7 @@ export func rotate_object(session, current, replacement, object) {
 export func document_worker_receipt(session, compartment, object, format) {
     let binding := stream_binding(session, compartment, object)
     let receipt := stream_receipt(rpc("document-parts " + format + " " + binding["key"] + " " +
-        binding["context"] + " " + encode_base64(binding["path"])))
+        binding["context"] + " " + encode_base64(binding["path"]) + " " + to_string(object["bytes"])))
     if receipt["bytes"] != object["bytes"] || receipt["sha256"] != object["sha256"] {
         throw("document processing receipt does not match original")
     }

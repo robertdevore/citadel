@@ -324,6 +324,13 @@ func image_ocr(session, compartment, object, format) {
 
 export func process_document(session, compartment, object, format, ocr) {
     if format == "zip" { return stored(object, "archive-original") }
+    if contains(["wav", "wave", "mp4", "mov", "m4a"], format) {
+        let parts := document_members_or_empty(session, compartment, object, format)
+        if len(keys(parts)) == 0 { return stored(object, "media-metadata-unavailable") }
+        return receipt(object, format + "-metadata/v1", map(sort(keys(parts)), func(name) {
+            return {"part": name, "text": parts[name]}
+        }))
+    }
     if format == "eml" || format == "mbox" {
         let limit := get_default({"eml": 262144, "mbox": 1048576}, format, 0)
         if object["bytes"] > limit { return stored(object, "mail-size-limit") }
