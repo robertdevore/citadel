@@ -2,6 +2,7 @@
 #import <Security/Security.h>
 #import <WebKit/WebKit.h>
 #include <arpa/inet.h>
+#include <errno.h>
 #include <signal.h>
 #include <unistd.h>
 
@@ -27,6 +28,20 @@ static NSString *makeProof(void) {
     return proof;
 }
 
+static NSData *readStartupLine(NSFileHandle *output) {
+    char buffer[4096];
+    size_t received = 0;
+    while (received < sizeof(buffer)) {
+        ssize_t count = read(output.fileDescriptor, buffer + received, sizeof(buffer) - received);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) return nil;
+        char *lineEnd = memchr(buffer + received, '\n', (size_t)count);
+        if (lineEnd) return [NSData dataWithBytes:buffer length:(NSUInteger)(lineEnd - buffer)];
+        received += (size_t)count;
+    }
+    return nil;
+}
+
 @interface CitadelDesktop : NSObject <NSApplicationDelegate, WKNavigationDelegate, NSURLSessionTaskDelegate>
 @property BOOL verifyMode;
 @property BOOL verifiedWorkstation;
@@ -37,8 +52,6 @@ static NSString *makeProof(void) {
 @property (strong) NSWindow *window;
 @property (strong) WKWebView *webView;
 @property (strong) NSTask *listener;
-@property (strong) NSFileHandle *listenerOutput;
-@property (strong) NSMutableData *startup;
 @property (strong) NSURLSession *probe;
 @property (strong) dispatch_source_t terminationSignal;
 @end
@@ -56,7 +69,8 @@ static NSString *makeProof(void) {
     NSURL *workstation = [resources URLByAppendingPathComponent:@"workstation" isDirectory:YES];
     NSString *bin = [resources URLByAppendingPathComponent:@"bin" isDirectory:YES].path;
     NSMutableDictionary *environment = [@{@"HOME": NSHomeDirectory(), @"TMPDIR": NSTemporaryDirectory(),
-        @"PATH": [bin stringByAppendingString:@":/usr/bin:/bin"], @"CITADEL_DESKTOP_PROOF": self.proof} mutableCopy];
+        @"PATH": [bin stringByAppendingString:@":/usr/bin:/bin"], @"CITADEL_DESKTOP_PROOF": self.proof,
+        @"CITADEL_DESKTOP_PARENT": [NSString stringWithFormat:@"%d", getpid()]} mutableCopy];
     NSString *home = NSProcessInfo.processInfo.environment[@"CITADEL_HOME"];
     if (home.length) environment[@"CITADEL_HOME"] = home;
     self.listener = [NSTask new];
@@ -68,12 +82,6 @@ static NSString *makeProof(void) {
     self.listener.standardError = NSFileHandle.fileHandleWithNullDevice;
     NSPipe *output = [NSPipe pipe];
     self.listener.standardOutput = output;
-    self.listenerOutput = output.fileHandleForReading;
-    self.startup = [NSMutableData data];
-    self.listenerOutput.readabilityHandler = ^(NSFileHandle *handle) {
-        NSData *data = handle.availableData;
-        dispatch_async(dispatch_get_main_queue(), ^{ [desktop readStartup:data]; });
-    };
     self.listener.terminationHandler = ^(NSTask *task) {
         (void)task;
         dispatch_async(dispatch_get_main_queue(), ^{ if (!desktop.stopping) [desktop fail:@"listener-exited"]; });
@@ -87,20 +95,18 @@ static NSString *makeProof(void) {
     self.terminationSignal = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGTERM, 0, dispatch_get_main_queue());
     dispatch_source_set_event_handler(self.terminationSignal, ^{ [NSApp terminate:desktop]; });
     dispatch_resume(self.terminationSignal);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *line = readStartupLine(output.fileHandleForReading);
+        dispatch_async(dispatch_get_main_queue(), ^{ [desktop readStartup:line]; });
+    });
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 12 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (!desktop.webView && !desktop.stopping) [desktop fail:@"startup-timeout"];
     });
 }
 
-- (void)readStartup:(NSData *)data {
-    if (self.stopping || self.launchURL) return;
-    [self.startup appendData:data];
-    if (!data.length || self.startup.length > 4096) { [self fail:@"startup-record"]; return; }
-    const unsigned char *bytes = self.startup.bytes;
-    const unsigned char *newline = memchr(bytes, '\n', self.startup.length);
-    if (!newline) return;
-    NSData *line = [NSData dataWithBytes:bytes length:(NSUInteger)(newline - bytes)];
-    self.listenerOutput.readabilityHandler = nil;
+- (void)readStartup:(NSData *)line {
+    if (self.stopping) return;
+    if (!line.length) { [self fail:@"startup-record"]; return; }
     id envelope = [NSJSONSerialization JSONObjectWithData:line options:0 error:nil];
     if (![envelope isKindOfClass:NSDictionary.class] || ![envelope[@"ok"] isEqual:@YES]) {
         [self fail:@"startup-envelope"];
@@ -114,7 +120,6 @@ static NSString *makeProof(void) {
         [self fail:@"startup-url"];
         return;
     }
-    self.startup = nil;
     self.launchURL = url;
     NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     config.connectionProxyDictionary = @{};
@@ -238,7 +243,6 @@ static NSString *makeProof(void) {
 - (BOOL)stop {
     if (self.stopping) return !self.listener.running;
     self.stopping = YES;
-    self.listenerOutput.readabilityHandler = nil;
     [self.probe invalidateAndCancel];
     [self.webView stopLoading];
     self.window.contentView = nil;

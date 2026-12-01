@@ -6,11 +6,13 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <libproc.h>
+#include <pthread.h>
 #include <readpassphrase.h>
 #include <signal.h>
 #include <sodium.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/event.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -27,6 +29,30 @@ static volatile sig_atomic_t child_process;
 static void forward_signal(int signal_number) {
     interrupted = 1;
     if (child_process > 0) kill((pid_t)child_process, signal_number);
+}
+
+static int watch_desktop_parent(const char *configured) {
+    char *end = NULL;
+    long parent = strtol(configured, &end, 10);
+    if (end == configured || *end || parent <= 1 || parent != getppid() || getpgrp() != getpid()) return -1;
+    int queue = kqueue();
+    if (queue < 0) return -1;
+    struct kevent event;
+    EV_SET(&event, (uintptr_t)parent, EVFILT_PROC, EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, NULL);
+    if (fcntl(queue, F_SETFD, FD_CLOEXEC) == 0 && kevent(queue, &event, 1, NULL, 0, NULL) == 0 &&
+        parent == getppid()) return queue;
+    close(queue);
+    return -1;
+}
+
+static void *stop_when_desktop_exits(void *argument) {
+    int queue = *(int *)argument;
+    struct kevent event;
+    int count;
+    do { count = kevent(queue, NULL, 0, &event, 1, NULL); } while (count < 0 && errno == EINTR);
+    close(queue);
+    kill(-getpid(), SIGTERM);
+    return NULL;
 }
 
 static int prompt(FILE *reply, int confirm) {
@@ -446,6 +472,9 @@ int main(int argc, char **argv) {
     umask(077);
     struct rlimit core = {0, 0};
     if (setrlimit(RLIMIT_CORE, &core) != 0) return 1;
+    const char *desktop = getenv("CITADEL_DESKTOP_PARENT");
+    int parent_watch = desktop ? watch_desktop_parent(desktop) : -1;
+    if (desktop && parent_watch < 0) return 1;
     int to_child[2], from_child[2];
     if (pipe(to_child) != 0 || pipe(from_child) != 0) return 1;
     pid_t child = fork();
@@ -467,6 +496,15 @@ int main(int argc, char **argv) {
     close(to_child[0]);
     close(from_child[1]);
     signal(SIGPIPE, SIG_IGN);
+    if (desktop) {
+        pthread_t monitor;
+        if (pthread_create(&monitor, NULL, stop_when_desktop_exits, &parent_watch) != 0) {
+            kill(child, SIGTERM);
+            while (waitpid(child, NULL, 0) < 0 && errno == EINTR) {}
+            return 1;
+        }
+        pthread_detach(monitor);
+    }
     FILE *requests = fdopen(from_child[0], "r");
     FILE *replies = fdopen(to_child[1], "w");
     if (requests == NULL || replies == NULL) {

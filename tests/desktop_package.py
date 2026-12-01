@@ -3,12 +3,63 @@ import argparse
 import hashlib
 import json
 import os
+import select
+import signal
 from pathlib import Path
 import socket
 import subprocess
 import tempfile
+import time
 
 from integration import office_bundle, word_document
+
+
+def verify_abrupt_parent_exit(launcher, environment):
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    starter = """
+import json, os, signal, subprocess, sys
+os.environ["CITADEL_DESKTOP_PARENT"] = str(os.getpid())
+listener = subprocess.Popen([sys.argv[1], "--json", "start", sys.argv[2]],
+                            start_new_session=True)
+print(json.dumps({"listener_pid": listener.pid}), flush=True)
+signal.pause()
+"""
+    with subprocess.Popen([os.sys.executable, "-c", starter, launcher, str(port)],
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          text=True, env=environment) as supervisor:
+        listener = None
+        try:
+            assert select.select([supervisor.stdout], [], [], 15)[0]
+            listener = json.loads(supervisor.stdout.readline())["listener_pid"]
+            # TextIO can already hold the second line after reading the first.
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                with socket.socket() as probe:
+                    if probe.connect_ex(("127.0.0.1", port)) == 0:
+                        break
+                time.sleep(0.05)
+            else:
+                raise AssertionError("Managed listener did not start")
+            supervisor.kill()
+            supervisor.wait(timeout=5)
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                with socket.socket() as probe:
+                    if probe.connect_ex(("127.0.0.1", port)) != 0:
+                        return
+                time.sleep(0.05)
+            raise AssertionError("Managed listener outlived its parent")
+        finally:
+            if supervisor.poll() is None:
+                supervisor.kill()
+                supervisor.wait(timeout=5)
+            if listener is not None:
+                try:
+                    os.killpg(listener, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
 
 
 def main():
@@ -59,11 +110,13 @@ def main():
         with socket.socket() as probe:
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
+        verify_abrupt_parent_exit(workstation / "citadel", environment)
         assert call("verify")["objects_verified"] == 1
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,
+                      "listener_closed_after_abrupt_parent_exit": True,
                       "vault_verified_after_exit": True}, indent=2))
 
 
