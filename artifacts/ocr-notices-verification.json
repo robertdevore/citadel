@@ -1,0 +1,199 @@
+{
+  "schema": "citadel-ocr-notices-verification/v1",
+  "date": "2026-12-01",
+  "candidate_commit": "2c77d45dc16d4f650f33f5836dc7e5eac2af02c2",
+  "platform": "Intel macOS 26.6.2 (25G83)",
+  "ocr_model": {
+    "source": "Tesseract tessdata_fast 4.1.0 English, https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0",
+    "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+    "format": "English LSTM traineddata"
+  },
+  "bundled_library_versions": {
+    "libarchive.13.dylib": "3.8.11",
+    "libsodium.26.dylib": "1.0.22",
+    "liblzma.5.dylib": "5.8.4"
+  },
+  "shared_ocr_libraries": [
+    "libarchive.13.dylib",
+    "liblzma.5.dylib"
+  ],
+  "bundle_manifest_sha256": "1e4400af3fd8e601b8a2d033a76e7ef71d45d3fefe923801a7fe1bc910ce8356",
+  "bundled_notice_components": 19,
+  "bundled_notice_files": 25,
+  "notices": {
+    "eng.traineddata": {
+      "source": "Tesseract tessdata_fast 4.1.0 English, https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0",
+      "source_sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+      "files": [
+        "Resources/Notices/eng.traineddata/LICENSE"
+      ]
+    },
+    "kujo": {
+      "source": "Kujo v1.10.0 macOS x64 release and matching tag source, https://github.com/kujolang/kujo/releases/tag/v1.10.0",
+      "source_sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14",
+      "files": [
+        "Resources/Notices/kujo/Cargo.lock",
+        "Resources/Notices/kujo/LICENSE",
+        "Resources/Notices/kujo/THIRD_PARTY_NOTICES.md"
+      ]
+    },
+    "libarchive.13.dylib": {
+      "source": "libarchive 3.8.11 release archive, https://www.libarchive.org/downloads/libarchive-3.8.11.tar.xz",
+      "source_sha256": "a1c7f93bbc892ac4d6f5aa02d277cbea9c71cbcce5ca611bf2ffdbf27e18df1b",
+      "files": [
+        "Resources/Notices/libarchive.13.dylib/COPYING"
+      ]
+    },
+    "libb2.1.dylib": {
+      "source": "Installed Homebrew libb2 0.98.1 keg, https://formulae.brew.sh/formula/libb2",
+      "source_sha256": "9afeb667bdd63c1c394bcf19080a4ae58cae8c7452107f0587b16bf7786398bb",
+      "files": [
+        "Resources/Notices/libb2.1.dylib/COPYING"
+      ]
+    },
+    "libgif.dylib": {
+      "source": "Installed Homebrew giflib 5.2.2 keg, https://formulae.brew.sh/formula/giflib",
+      "source_sha256": "ca139f2b7fb30fb2dc85d6270590d7b80c530731aec0c98ebd3df7dc0e53f4da",
+      "files": [
+        "Resources/Notices/libgif.dylib/COPYING"
+      ]
+    },
+    "libjpeg.8.dylib": {
+      "source": "Installed Homebrew jpeg-turbo 3.2.0 keg, https://formulae.brew.sh/formula/jpeg-turbo",
+      "source_sha256": "ab2a91171208a38f4f5ed1dd2ed873166c1b296b70f721f5acb8ff255775548c",
+      "files": [
+        "Resources/Notices/libjpeg.8.dylib/LICENSE.md",
+        "Resources/Notices/libjpeg.8.dylib/README.ijg"
+      ]
+    },
+    "libleptonica.6.dylib": {
+      "source": "Leptonica 1.87.0, https://github.com/DanBloomberg/leptonica/releases/tag/1.87.0",
+      "source_sha256": "7e58b48efd297a4286b5a433ebf1bfb13743fd44b8972ca3d0025e1a3fd0de74",
+      "files": [
+        "Resources/Notices/libleptonica.6.dylib/leptonica-license.txt"
+      ]
+    },
+    "liblz4.1.dylib": {
+      "source": "Installed Homebrew lz4 1.10.0 keg, https://formulae.brew.sh/formula/lz4",
+      "source_sha256": "134f31676e40de6f4f5eeb9f94ca5d368154c880923deec898c4b5a37282ec9d",
+      "files": [
+        "Resources/Notices/liblz4.1.dylib/LICENSE"
+      ]
+    },
+    "liblzma.5.dylib": {
+      "source": "XZ 5.8.4 staging prefix from checksum-pinned release archive, https://tukaani.org/xz/",
+      "source_sha256": "45bb9670fc8d52dc34ded5813ce7c6c108c1e5c3711e2ca47beae50d21f6392a",
+      "files": [
+        "Resources/Notices/liblzma.5.dylib/COPYING",
+        "Resources/Notices/liblzma.5.dylib/COPYING.0BSD",
+        "Resources/Notices/liblzma.5.dylib/COPYING.GPLv2"
+      ]
+    },
+    "libopenjp2.7.dylib": {
+      "source": "Installed Homebrew openjpeg 2.5.4 keg, https://formulae.brew.sh/formula/openjpeg",
+      "source_sha256": "a5545d22c237ef34f0e6347a742a223638bf273396247412b56a80fdbb20755e",
+      "files": [
+        "Resources/Notices/libopenjp2.7.dylib/LICENSE"
+      ]
+    },
+    "libpng16.16.dylib": {
+      "source": "Installed Homebrew libpng 1.6.58 keg, https://formulae.brew.sh/formula/libpng",
+      "source_sha256": "b018c5075aaf20179c62b0b86c6d308c5abbc80ad2d9cc5250560892be154787",
+      "files": [
+        "Resources/Notices/libpng16.16.dylib/LICENSE"
+      ]
+    },
+    "libsharpyuv.0.dylib": {
+      "source": "Installed Homebrew webp 1.6.0 keg, https://formulae.brew.sh/formula/webp",
+      "source_sha256": "804cf9024c46dbd23b1394d534311dc24292ab555dc67152414f53debf3c7502",
+      "files": [
+        "Resources/Notices/libsharpyuv.0.dylib/COPYING"
+      ]
+    },
+    "libsodium.26.dylib": {
+      "source": "libsodium 1.0.22 release archive, https://download.libsodium.org/libsodium/releases/libsodium-1.0.22.tar.gz",
+      "source_sha256": "1198269a5b91fc4cf977bb8ced245e9f006eaa25db776d53ca62d48bf3eac9e9",
+      "files": [
+        "Resources/Notices/libsodium.26.dylib/LICENSE"
+      ]
+    },
+    "libtesseract.5.dylib": {
+      "source": "Installed Homebrew tesseract 5.5.2 keg, https://formulae.brew.sh/formula/tesseract",
+      "source_sha256": "cc6f544e76b00506cc1c62bc35074877c4ac56709c12e4358854037726b152ab",
+      "files": [
+        "Resources/Notices/libtesseract.5.dylib/LICENSE"
+      ]
+    },
+    "libtiff.6.dylib": {
+      "source": "Installed Homebrew libtiff 4.7.1 keg, https://formulae.brew.sh/formula/libtiff",
+      "source_sha256": "6701ed815696f1bb57f207779dfd9d9a25f3931fece47110ac78f22cf8a88850",
+      "files": [
+        "Resources/Notices/libtiff.6.dylib/LICENSE.md"
+      ]
+    },
+    "libwebp.7.dylib": {
+      "source": "Installed Homebrew webp 1.6.0 keg, https://formulae.brew.sh/formula/webp",
+      "source_sha256": "44db038a21be3c46c83a922e97fedfb51f139e62d66780e37910a184038937a8",
+      "files": [
+        "Resources/Notices/libwebp.7.dylib/COPYING"
+      ]
+    },
+    "libwebpmux.3.dylib": {
+      "source": "Installed Homebrew webp 1.6.0 keg, https://formulae.brew.sh/formula/webp",
+      "source_sha256": "54dab49e88b7352383f80ddde8020569d22c25d42b93a5f6cd855f0c87c1783f",
+      "files": [
+        "Resources/Notices/libwebpmux.3.dylib/COPYING"
+      ]
+    },
+    "libyaml-0.2.dylib": {
+      "source": "Installed Homebrew libyaml 0.2.5 keg, https://formulae.brew.sh/formula/libyaml",
+      "source_sha256": "4ed34ffedb8607a6115207f667979bb3375a819a9f44af6ac7c4c1c5b43cfb17",
+      "files": [
+        "Resources/Notices/libyaml-0.2.dylib/License"
+      ]
+    },
+    "libzstd.1.dylib": {
+      "source": "Installed Homebrew zstd 1.5.7_1 keg, https://formulae.brew.sh/formula/zstd",
+      "source_sha256": "fb01d38cf980e9423cdf69d04affb2d6b7985e029e4f9d8883833df732dfe3da",
+      "files": [
+        "Resources/Notices/libzstd.1.dylib/COPYING",
+        "Resources/Notices/libzstd.1.dylib/LICENSE"
+      ]
+    }
+  },
+  "negative_checks": {
+    "missing_model_notice_refused": true,
+    "changed_model_sha256_refused": true
+  },
+  "standard_notice_kit_still_builds": true,
+  "runtime_loader": {
+    "package": {
+      "recognized_calibration": true,
+      "observed_libraries": [
+        "Frameworks/libarchive.13.dylib",
+        "Frameworks/liblzma.5.dylib"
+      ]
+    },
+    "source": {
+      "recognized_calibration": true,
+      "observed_libraries": [
+        "/usr/local/Cellar/libarchive/3.8.5/lib/libarchive.13.dylib",
+        "/usr/local/Cellar/xz/5.8.3/lib/liblzma.5.dylib"
+      ]
+    }
+  },
+  "release_eval": {
+    "run_id": "eval-c4a74bfe-2df2-4b91-b36b-e65dbe503793",
+    "suite_version": "1.0.0",
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "0f6577710106ebc6f48b25d3861f17ac39941dd76129d1b9a58e6fd69b760260"
+  },
+  "open": [
+    "The checkout OCR worker still uses the older Homebrew libarchive and XZ copies on the tested host.",
+    "Independent distribution and platform review remains open."
+  ]
+}
