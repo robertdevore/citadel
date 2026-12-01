@@ -134,6 +134,10 @@ def main():
                          source=base64.b64encode(payload).decode())
             assert media["details"]["processing"]["processor"] == processor
             assert call("evidence-verify", compartment=scope, id=media["id"])["verified"]
+            if filename.endswith(".wav"):
+                audio = call("document-preview", compartment=scope, id=media["id"])
+                assert (audio["type"], audio["sample_rate"], audio["end_frame"]) == ("audio/wav", 8000, 8000)
+                assert base64.b64decode(audio["encoded"], validate=True)[8:16] == b"WAVEfmt "
         webpage = call("import-selected-file", compartment=scope, title="Packaged saved page", filename="survey.mhtml",
                        source=base64.b64encode(saved_page_archive(saved_page_fixture())).decode())
         assert webpage["details"]["processing"]["processor"] == "mhtml-text/v1"
@@ -229,6 +233,7 @@ def main():
                       "packaged_xml_yaml_processing_verified": True,
                       "packaged_source_citations_verified": True,
                       "packaged_image_preview_verified": True,
+                      "packaged_audio_preview_verified": True,
                       "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,

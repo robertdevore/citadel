@@ -98,12 +98,14 @@ def mail_fixture(tracking_uri="http://example.invalid/pixel"):
     return "\r\n".join(rows).encode()
 
 
-def wave_fixture():
+def wave_fixture(samples=None, *, rate=8000, channels=1, codec=1, bits=16):
     def chunk(name, data):
         return name + struct.pack("<I", len(data)) + data + (b"\0" if len(data) % 2 else b"")
 
-    samples = b"\0" * (8000 * 2)
-    body = b"WAVE" + chunk(b"JUNK", b"x") + chunk(b"fmt ", struct.pack("<HHIIHH", 1, 1, 8000, 16000, 2, 16))
+    block = channels * (bits // 8)
+    if samples is None:
+        samples = b"\0" * (rate * block)
+    body = b"WAVE" + chunk(b"JUNK", b"x") + chunk(b"fmt ", struct.pack("<HHIIHH", codec, channels, rate, rate * block, block, bits))
     body += chunk(b"data", samples)
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
@@ -1757,6 +1759,55 @@ class CitadelTests(unittest.TestCase):
                 self.assertEqual(opaque["details"]["processing"]["status"], status)
                 self.assertEqual(self.call("inspect", id=opaque["id"])["body"], "")
                 self.assertTrue(self.call("evidence-verify", id=opaque["id"])["verified"])
+
+    def test_wave_preview_normalizes_authenticated_sample_ranges(self):
+        frames = 48000 * 4
+        sample = struct.pack("<hh", 257, -4660)
+        original_bytes = wave_fixture(sample * frames, rate=48000, channels=2)
+        path = self.location / "survey.wav"
+        path.write_bytes(original_bytes)
+        record = self.call("import-file", title="Four second recording", source=str(path))
+        self.assertEqual(record["object"]["sha256"], hashlib.sha256(original_bytes).hexdigest())
+
+        first = self.call("document-preview", id=record["id"])
+        self.assertEqual((first["type"], first["sample_rate"], first["start_frame"], first["total_frames"]),
+                         ("audio/wav", 48000, 0, frames))
+        self.assertEqual(first["end_frame"], first["window_frames"])
+        self.assertLess(first["end_frame"], 3 * 48000)
+        clip = first
+        for start in range(0, frames, first["window_frames"]):
+            if start:
+                clip = self.call("document-preview", id=record["id"], start_frame=start)
+            self.assertEqual((clip["start_frame"], clip["end_frame"]), (start, min(start + first["window_frames"], frames)))
+            wav = base64.b64decode(clip["encoded"], validate=True)
+            self.assertLessEqual(len(wav), 300 * 1024)
+            self.assertEqual(wav[8:16], b"WAVEfmt ")
+            self.assertEqual(struct.unpack("<HHIIHH", wav[20:36]), (1, 2, 48000, 192000, 4, 16))
+            self.assertEqual(wav[36:40], b"data")
+            self.assertEqual(wav[44:], sample * (clip["end_frame"] - clip["start_frame"]))
+        for start in (-1, 0.5, "0", frames):
+            self.call("document-preview", id=record["id"], start_frame=start, success=False)
+        self.call("document-preview", id=record["id"], compartment=self.other, success=False)
+        self.assertTrue(self.call("evidence-verify", id=record["id"])["verified"])
+        ciphertext = self.home / self.vault / "objects" / record["id"]
+        damaged = bytearray(ciphertext.read_bytes())
+        damaged[-32] ^= 1
+        ciphertext.write_bytes(damaged)
+        self.call("document-preview", id=record["id"], success=False)
+
+        for codec, bits, source, expected in [
+            (1, 8, bytes([0, 128, 255]), (-32768, 0, 32512)),
+            (1, 24, bytes.fromhex("00 00 80 ff ff 7f"), (-32768, 32767)),
+            (1, 32, bytes.fromhex("00 00 00 80 ff ff ff 7f"), (-32768, 32767)),
+            (3, 32, struct.pack("<4f", -2.0, 0.5, 2.0, float("nan")), (-32768, 16383, 32767, 0)),
+            (3, 64, struct.pack("<2d", -0.5, 1.0), (-16383, 32767)),
+        ]:
+            with self.subTest(codec=codec, bits=bits):
+                wav = wave_fixture(source, codec=codec, bits=bits)
+                audio = self.call("import-selected-file", title=f"Samples {codec}-{bits}", filename="sample.wave",
+                                  source=base64.b64encode(wav).decode())
+                result = self.call("document-preview", id=audio["id"])
+                self.assertEqual(base64.b64decode(result["encoded"])[44:], struct.pack(f"<{len(expected)}h", *expected))
 
     def test_media_metadata_authenticates_originals_and_reads_large_movie_edges(self):
         wav = wave_fixture()

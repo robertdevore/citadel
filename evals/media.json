@@ -1,27 +1,43 @@
 {
   "name": "citadel-media-metadata",
-  "version": "1.0.0",
-  "description": "Verify authenticated media samples, original preservation and inert metadata examination.",
+  "version": "1.1.0",
+  "description": "Verify authenticated media samples, inert metadata examination and scoped WAV playback.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
-  "allowed_commands": ["python3"],
+  "allowed_commands": [
+    "python3"
+  ],
   "allowed_command_patterns": [
     "python3 tests/integration.py CitadelTests.test_media_metadata_authenticates_originals_and_reads_large_movie_edges",
-    "python3 tests/workstation.py WorkstationTests.test_browser_examines_media_metadata_as_scoped_evidence"
+    "python3 tests/workstation.py WorkstationTests.test_browser_examines_media_metadata_as_scoped_evidence",
+    "python3 tests/integration.py CitadelTests.test_wave_preview_normalizes_authenticated_sample_ranges"
   ],
   "command_pattern_match_mode": "token",
-  "allowed_paths": ["./tests", "./src", "./.build", "./.state"],
+  "allowed_paths": [
+    "./tests",
+    "./src",
+    "./.build",
+    "./.state"
+  ],
   "path_policy_mode": "allowlist-required",
   "artifact_checksums": true,
   "policy_stage_overlays": {
     "release": {
-      "allowed_commands": ["python3"],
+      "allowed_commands": [
+        "python3"
+      ],
       "allowed_command_patterns": [
         "python3 tests/integration.py CitadelTests.test_media_metadata_authenticates_originals_and_reads_large_movie_edges",
-        "python3 tests/workstation.py WorkstationTests.test_browser_examines_media_metadata_as_scoped_evidence"
+        "python3 tests/workstation.py WorkstationTests.test_browser_examines_media_metadata_as_scoped_evidence",
+        "python3 tests/integration.py CitadelTests.test_wave_preview_normalizes_authenticated_sample_ranges"
       ],
       "command_pattern_match_mode": "token",
-      "allowed_paths": ["./tests", "./src", "./.build", "./.state"],
+      "allowed_paths": [
+        "./tests",
+        "./src",
+        "./.build",
+        "./.state"
+      ],
       "path_policy_mode": "allowlist-required"
     }
   },
@@ -35,13 +51,21 @@
       "timeout_seconds": 150
     },
     {
-      "name": "Chromium shows inert media metadata and tracks source-part provenance",
+      "name": "Chromium examines track provenance and plays scoped WAV excerpts",
       "check": "output_contains",
       "params": {
         "command": "python3 tests/workstation.py WorkstationTests.test_browser_examines_media_metadata_as_scoped_evidence",
-        "expected": "Chromium verified inert media metadata and track provenance"
+        "expected": "Chromium played scoped WAV excerpts and released playback on navigation and lock"
       },
       "timeout_seconds": 110
+    },
+    {
+      "name": "WAV playback returns only bounded normalized frames from verified originals",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_wave_preview_normalizes_authenticated_sample_ranges"
+      },
+      "timeout_seconds": 150
     }
   ]
 }

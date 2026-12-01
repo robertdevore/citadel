@@ -1572,21 +1572,64 @@ class WorkstationTests(unittest.TestCase):
             page.locator("#compartment").select_option(scope)
             page.get_by_role("button", name="Import file", exact=True).click()
             page.locator("#document-file").set_input_files([
-                {"name": "field.wav", "mimeType": "audio/wav", "buffer": wave_fixture()},
+                {"name": "field.wav", "mimeType": "audio/wav", "buffer": wave_fixture(b"\0" * (8000 * 2 * 4))},
                 {"name": "survey.mp4", "mimeType": "video/mp4", "buffer": movie_fixture()},
             ])
             page.locator("#editor").get_by_role("button", name="Save", exact=True).click()
             inspector = page.locator(".record-view")
             page.get_by_role("button", name="field.wav", exact=True).click()
             expect(inspector.get_by_text("Sample rate: 8000 Hz", exact=False).first).to_be_visible(timeout=15000)
+            expect(inspector.locator("audio")).to_have_count(0)
+            page.evaluate("""() => {
+                const revoke = URL.revokeObjectURL.bind(URL);
+                window.revokedAudioUrls = [];
+                URL.revokeObjectURL = url => { window.revokedAudioUrls.push(url); revoke(url); };
+            }""")
+            inspector.get_by_role("button", name="Load audio preview").click()
+            player = inspector.locator("audio")
+            expect(player).to_be_visible()
+            expect(inspector.get_by_role("status")).to_have_text("0.00–3.00 s of 4.00 s")
+            duration = player.evaluate("""async node => {
+                if (!node.readyState) {
+                    await new Promise(resolve => node.addEventListener("loadedmetadata", resolve, {once: true}));
+                }
+                return node.duration;
+            }""")
+            self.assertEqual(duration, 3)
+            self.assertTrue(player.evaluate("node => node.paused"))
+            first_url = player.get_attribute("src")
+            self.assertTrue(first_url.startswith(f"blob:http://{self.authority}/"))
+            position = player.evaluate("""async node => {
+                node.muted = true;
+                await node.play();
+                if (!node.currentTime) {
+                    await new Promise(resolve => node.addEventListener("timeupdate", resolve, {once: true}));
+                }
+                return node.currentTime;
+            }""")
+            self.assertGreater(position, 0)
+            inspector.get_by_role("button", name="Next excerpt").click()
+            expect(inspector.get_by_role("status")).to_have_text("3.00–4.00 s of 4.00 s")
+            expect(inspector.get_by_role("button", name="Next excerpt")).to_be_disabled()
+            self.assertIn(first_url, page.evaluate("window.revokedAudioUrls"))
+            last_url = player.get_attribute("src")
             page.get_by_role("button", name="survey.mp4", exact=True).click()
             expect(inspector.get_by_text("Display width: 320 px", exact=False).first).to_be_visible(timeout=15000)
             expect(inspector.locator("audio, video")).to_have_count(0)
+            self.assertIn(last_url, page.evaluate("window.revokedAudioUrls"))
             hit = call("search", compartment=scope, query="Display width: 320")["hits"][0]
             self.assertEqual(hit["source"]["part"], "Track 01 metadata")
             self.assertTrue(call("evidence-verify", compartment=scope, id=hit["id"])["verified"])
+            page.get_by_role("button", name="field.wav", exact=True).click()
+            inspector.get_by_role("button", name="Load audio preview").click()
+            expect(player).to_be_visible()
+            locked_url = player.get_attribute("src")
+            page.locator("#lock").click()
+            expect(page.locator("audio")).to_have_count(0)
+            self.assertIn(locked_url, page.evaluate("window.revokedAudioUrls"))
             browser.close()
         print("Chromium verified inert media metadata and track provenance")
+        print("Chromium played scoped WAV excerpts and released playback on navigation and lock")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_examines_saved_html_and_mhtml_as_inert_evidence(self):
