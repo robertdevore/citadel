@@ -1,0 +1,60 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "744c59b",
+    "2a9495b",
+    "e8caf54",
+    "4063d12"
+  ],
+  "verified": [
+    "The local CLI imported a named directory and a list of explicit files. Each batch published one catalogue change and activity entry. Each document kept its relative path, digest, compartment classification, and searchable text.",
+    "The CLI linked matching digests and rejected symbolic links and invalid paths without publishing partial batches.",
+    "Chromium imported file selections, folder selections, and dropped files. The authenticated endpoint rejected server-side paths.",
+    "The standard desktop package imported a batch using its bundled CLI and preserved its content and provenance.",
+    "The native cryptographic, research transport and research snapshot verification scripts passed."
+  ],
+  "quota_probe": {
+    "local_aggregate_rejected_without_partial_state": true,
+    "browser_aggregate_rejected_without_partial_records": true
+  },
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "intake_eval": {
+    "run_id": "eval-63c51b0c-8b60-40a9-8a03-7e0245efe3af",
+    "passed": 2,
+    "total": 2,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_eval": {
+    "run_id": "eval-729db8dc-8260-4ff1-8ace-62d10190ba63",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "optional_ocr_eval": {
+    "run_id": "eval-fef173cb-529e-40d2-a79a-12b0edff6f89",
+    "passed": 3,
+    "total": 3,
+    "verified_artifacts": 8
+  },
+  "redaction_eval": {
+    "run_id": "eval-3dfbe59b-a8cd-4f3c-94bb-88f73fe230fb",
+    "passed": 7,
+    "total": 7,
+    "verified_artifacts": 8
+  },
+  "general_release_eval": {
+    "full_run_id": "eval-1196ed97-e062-4076-8eb4-ee346c1c2a00",
+    "full_run_verdict": "inconclusive",
+    "full_run_passed": 12,
+    "full_run_total": 13,
+    "full_run_verified_artifacts": 8,
+    "timed_out_case": "Duplicate-source handling and compartment isolation",
+    "isolated_rerun_id": "eval-e04eb5c9-5fe1-40f1-b2d5-9418b24856f6",
+    "isolated_rerun_verdict": "pass",
+    "isolated_rerun_verified_artifacts": 8,
+    "distinct_cases_verified": 13
+  }
+}

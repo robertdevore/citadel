@@ -152,6 +152,14 @@ PDF extraction uses PDFKit in the same isolated worker. It accepts inputs up to 
 
 With the [optional OCR worker installed](installation.md#optional-local-ocr), select **Recognize text locally (English)** when importing a PDF, PNG, or JPEG from the workstation. For local files, use `./citadel import scan VAULT COMPARTMENT /absolute/path/to/file` or `ocr: true` with protected `import-file` input. OCR runs in the document sandbox. Its results fill PDF pages with no extracted native text, and search results identify those parts as OCR. The worker accepts up to four PDF pages or one PNG or JPEG image, with a 16 MiB original limit, a 1,536-pixel OCR working edge, a 12-megapixel limit for standalone images, and a 64 KiB OCR response limit. Text recognition is approximate. Verify names and numbers against the preserved original.
 
+### Importing file batches and directories
+
+In **Import file**, select multiple files, drop files into the dialog, or use **Choose a folder** in a supported browser. A folder selection retains each file's relative path in its metadata. Browser batches accept up to 16 files, with a 256 KiB limit per file and 320 KiB total. Single-file OCR and revision imports use the individual-file workflow.
+
+The CLI supports `./citadel import directory VAULT COMPARTMENT /absolute/path` and `./citadel import files --stdin`. The directory command traverses nested directories up to eight levels and examines up to 128 entries. Both CLI commands accept up to 16 files totaling 16 MiB. The protected `--stdin` form takes a `files` array of absolute paths along with the usual vault, compartment, and passphrase fields. Use canonical paths obtained from `pwd -P` when a directory prefix such as `/var` is a symbolic link. The local batch reader rejects path symlinks and special files, and the tree scan rejects mounted subtrees of the selected directory.
+
+The records retain their own digests, extracted text, and relative source paths under the batch ID. Local reads compare source size and change timestamps before publishing each encrypted original. Known staging failures remove new ciphertext before catalogue publication. A process interruption can leave encrypted, unreferenced objects for existing storage maintenance. Review selected names and classification before importing.
+
 ### Reviewed redaction
 
 Open **Redaction** in the document inspector. Select source text as an excerpt or as an exact replacement target. You can enter additional exact strings, regular expressions, or scoped entity record IDs. An entity selector uses its current title. Every occurrence of a matched string within the excerpt is removed, including overlaps. Review all text and the title before saving. A selector that matches nothing is rejected.

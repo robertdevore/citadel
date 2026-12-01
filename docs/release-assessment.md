@@ -88,6 +88,10 @@ The document inspector presents processing receipts and source-part text, metada
 
 The inspector renders individual PDF pages on request with previous and next controls. Each response contains rasterized page content from the authenticated original. The API sends the image with `Cache-Control: no-store`, and Citadel creates no disk cache for page previews. The optional OCR worker marks recognized segments in the processing receipt. Broader entity and claim extraction remains open.
 
+## File and directory batch intake
+
+The CLI accepts explicitly selected local paths and directory trees. The native reader checks each path component without following symbolic links and checks source size and timestamps while sealing. The authenticated workstation accepts groups of user-selected files, folder selections and dropped files. A batch publishes the records together and adds one activity entry. Synthetic checks exercised duplicate detection, inherited classification, scoped retrieval, rollback on invalid inputs and storage quotas, and rejection of local paths by the browser API. Importing archive members as individual records remains open. [Batch intake verification](../artifacts/batch-intake-verification.json)
+
 ## Reviewed redaction
 
 The workstation and CLI prepare and verify redacted text from scoped originals. Redaction can select an excerpt, remove repeated manual selections, match literal and regular-expression patterns, resolve scoped entity names, or remove nested JSON fields. Confirmation creates a separately encrypted artifact with inherited classification and a private history receipt. Text and Courier export verify the derivative and use the regular approval gates. Local text-file export writes the derivative bytes. Courier omits original attachments and private redaction history for these artifacts. [Redaction verification](../artifacts/redaction-verification.json)

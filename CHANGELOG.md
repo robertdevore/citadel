@@ -30,6 +30,7 @@
 - Reviewed document excerpts and text redaction with range, pattern, entity and JSON field selectors, verified copies, and export through the existing approval workflow.
 - Reviewed PDF region redaction with new raster-only PDF copies and verified file export.
 - Fixed input handling for embedded JPEG scans in PDF preview, region redaction, and optional OCR on Intel macOS.
+- Batch file, folder and drag-and-drop import with one catalogue commit and per-file provenance.
 
 - Compartment and vault storage-key rotation with streaming re-encryption, format v2 migration and retryable retirement.
 
