@@ -17,5 +17,22 @@
   "compartment_owned_schedule_and_generation_receipt": "passed",
   "approved_analyst_excerpts_loopback_fixture": "passed",
   "inspected_render_widths_px": [1440, 390],
-  "open": ["PDF export", "unattended scheduling", "free-form AI drafting"]
+  "open": ["unattended scheduling", "free-form AI drafting"],
+  "pdf_export": {
+    "date": "2026-12-01",
+    "candidate": "29890967373a6b5ac41029df276629252ecc1a76",
+    "browser_fixture_correction": "bad92e55d705eb87aec6119f7719ea08302d52c6",
+    "verification": [
+      "CLI PDF authorization denied for draft and confidential reports",
+      "Authorization binds decoded PDF SHA-256, destination, format and exact report review",
+      "A second use, the base64-text digest and an older review are denied",
+      "Binary preview and approved payload are identical across separate CLI requests",
+      "PDFKit recovered literal punctuation and Unicode text and verified content from a second page",
+      "Existing Chromium report creation, review, revision and schedule fixture passed",
+      "The noticed Intel package exported and re-imported a reviewed PDF through the bundled CLI"
+    ],
+    "packaged_manifest_sha256": "9bbbd09693bc870a7e2a9204e2b6aebbec0010565d8c93f2add71cb831155bb1",
+    "packaged_manifest_files_verified": 90,
+    "packaged_notice_components_verified": 8
+  }
 }

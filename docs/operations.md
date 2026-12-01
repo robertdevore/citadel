@@ -50,7 +50,7 @@ Choose a daily or weekly repeat interval and authorize the schedule. The existin
 
 To attach AI-selected excerpts, use the existing approved Analyst CLI workflow. Supply the same optional `report_draft_title` in the proposal and approval. A successful selection saves an evidence note. Attach the note by ID using `draft` or select it in the Dossiers report form. Generated reports remain deterministic.
 
-Use `report-export-propose` with the approved report ID, a format of `markdown`, `json`, `csv`, or `html`, and destination `local-stdout`. Verify the preview and use `report-export-approve` with its ID, SHA-256, format, and destination. Local export follows the existing classification policy. The authorization binds the current review and can be used once. Use the existing encrypted Courier operations for packages. A Courier evidence bundle must select all records it references and remain within the bundle's size and record limits.
+Use `report-export-propose` with the approved report ID, a format of `markdown`, `json`, `csv`, `html`, or `pdf`, and destination `local-stdout`. Verify the preview and use `report-export-approve` with its ID, SHA-256, format, and destination. Local export follows the existing classification policy. The authorization binds the current review and can be used once. PDF responses identify `application/pdf` and encode the preview and payload as base64. Verify the SHA-256 of the decoded PDF bytes. Citadel lays out PDF text in memory on macOS, up to 24 pages and 256 KiB. Use the existing encrypted Courier operations for packages. A Courier evidence bundle must select all records it references and remain within the bundle's size and record limits.
 
 | Operations | Arguments beyond the common fields |
 |---|---|

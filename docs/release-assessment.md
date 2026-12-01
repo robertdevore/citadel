@@ -157,7 +157,9 @@ kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/ci
 
 The workstation and CLI generate 12 compartment-scoped report types. Reports carry immutable revisions, bounded citations, explicit reporting periods, and recorded review decisions. Policy-bound foreground schedules generate drafts in the same compartment. The existing Analyst approval flow can contribute source excerpts to a deterministic report. Approved revisions export through single-use format and digest authorizations or reviewed Courier packaging. [Reporting verification](../artifacts/reporting-verification.json)
 
-PDF export, unattended scheduling, and free-form AI drafting remain open.
+The Intel macOS CLI exports approved reports as selectable-text PDFs. It returns base64 and a SHA-256 of the decoded PDF bytes. The renderer lays out the report in memory and normalizes PDF timestamps and document IDs so approval can reproduce the preview. [PDF layout APIs](https://developer.apple.com/library/archive/documentation/StringsTextFonts/Conceptual/CoreText_Programming/LayoutOperations/LayoutOperations.html)
+
+Unattended scheduling and free-form AI drafting remain open.
 
 ## Local API v1
 
