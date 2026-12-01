@@ -115,11 +115,18 @@ def evaluate_retrieval(call, scope, questions, originals, documents, model, prev
                     and hit["offset"] == part_spec["start"] + reference["part_start"]
                     and hit["offset"] + len(hit["excerpt"]) == part_spec["start"] + reference["part_end"])
         if model:
-            result = call(
+            outcome = call(
                 "analyst-approve", **query, entry="analyst-request", id=proposal["id"],
                 destination=proposal["destination"], sha256=proposal["sha256"],
-                public_query_confirmed=True,
+                public_query_confirmed=True, success=None,
             )
+            if not outcome["ok"]:
+                row.update(model_error=outcome.get("code", "unknown_error"), selected=[],
+                           selection=rates(score(expected, set())), invalid_citations=0, returned_citations=0,
+                           expected_abstention=not expected, observed_abstention=False)
+                rows.append(row)
+                continue
+            result = outcome["result"]
             observed = {aliases.get(source["id"], "unknown") for source in result["sources"]}
             invalid = sum(candidates.get(source["id"]) != source for source in result["sources"])
             row.update(selected=sorted(observed), selection=rates(score(expected, observed)),
@@ -254,7 +261,7 @@ def evaluate_records(call, originals, scope, other):
 
 
 def model_passed(rows):
-    return all(row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
+    return all(not row.get("model_error") and row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
                and row["invalid_citations"] == 0 and row["selection"]["false_positive"] == 0
                and row["selection"]["false_negative"] == 0
                and row["expected_abstention"] == row["observed_abstention"] for row in rows)

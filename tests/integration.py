@@ -319,6 +319,10 @@ class CitadelTests(unittest.TestCase):
             envelope = json.loads(process.stdout)
         except json.JSONDecodeError as error:
             self.fail(f"{operation} emitted no JSON: {process.stderr}: {error.msg}")
+        if success is None:
+            self.assertEqual(envelope["ok"], process.returncode == 0, operation)
+            self.assertEqual(process.stderr, "", operation)
+            return envelope
         self.assertEqual(success, envelope["ok"], (operation, envelope, process.stderr))
         self.assertEqual(success, process.returncode == 0, operation)
         self.assertEqual(process.stderr, "", operation)
@@ -3038,6 +3042,48 @@ class CitadelTests(unittest.TestCase):
         control.symlink_to(self.location / "missing")
         self.call("vault-info", success=False)
         self.call("protection-status", success=False)
+
+    def test_model_worker_honors_the_http_timeout(self):
+        scope = self.call("compartment-create", name="Public slow-model fixture", classification=0)["id"]
+        self.document(compartment=scope, classification=0, source="Meridian authorized excerpt.")
+        self.call("compartment-policy", compartment=scope, model_enabled=True)
+        request = {"compartment": scope, "query": "Meridian", "model": MODEL}
+        ticket = self.call("analyst-propose", **request)
+
+        class Provider(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                self.server.request_body = self.rfile.read(int(self.headers["Content-Length"]))
+                time.sleep(31)
+                result = json.dumps({"done": True, "message": {"content": json.dumps({"choices": [1]})}}).encode()
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(result)))
+                    self.end_headers()
+                    self.wfile.write(result)
+                except OSError:
+                    pass
+
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 11435), Provider) as listener:
+            started = time.monotonic()
+            worker = threading.Thread(target=listener.serve_forever, daemon=True)
+            worker.start()
+            try:
+                result = self.call("analyst-approve", **request, entry="analyst-request", id=ticket["id"],
+                                   destination=ticket["destination"], sha256=ticket["sha256"],
+                                   public_query_confirmed=True,
+                                   executable=Path(os.environ.get("CITADEL_MODEL_TIMEOUT_TEST_LAUNCHER",
+                                                                  REPO / "citadel")))
+                self.assertGreaterEqual(time.monotonic() - started, 31)
+                self.assertEqual(listener.request_body, ticket["payload"].encode())
+                self.assertEqual(result["sources"], ticket["sources"])
+            finally:
+                listener.shutdown()
+                worker.join(timeout=2)
+        print("Reviewed local model request finished after the default HTTP deadline")
 
     def test_controller_cancels_active_model_and_offline_invalidates_consent(self):
         scope = self.call("compartment-create", name="Synthetic Public", classification=0)["id"]

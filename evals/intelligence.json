@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -14,6 +14,7 @@
     "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
+    "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
     "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
     "sh scripts/verify-native-crypto",
     "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
@@ -243,6 +244,15 @@
       "timeout_seconds": 75
     },
     {
+      "name": "Reviewed Analyst worker honors the HTTP timeout for a slow local provider",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
+        "expected": "Reviewed local model request finished after the default HTTP deadline"
+      },
+      "timeout_seconds": 55
+    },
+    {
       "name": "Encrypted semantic and hybrid retrieval, offline isolation and PDF provenance",
       "check": "command_succeeds",
       "params": {
@@ -282,6 +292,7 @@
         "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
+        "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
         "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
         "sh scripts/verify-native-crypto",
         "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
@@ -327,6 +338,7 @@
         "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
+        "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
         "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
         "sh scripts/verify-native-crypto",
         "python3 tests/integration.py CitadelTests.test_network_worker_capacity_waiting_timeout_and_offline",
