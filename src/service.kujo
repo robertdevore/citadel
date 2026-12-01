@@ -619,41 +619,93 @@ func original_operation(session, compartment, request, command) {
     }
 }
 
+func prune_model_reviews(approvals, now, discarded) {
+    mut active := {}
+    for id in keys(approvals) {
+        let ticket := approvals[id]
+        if id != discarded && (is_null(get_default(ticket, "review", null)) || ticket["expires_ms"] > now) {
+            active[id] = ticket
+        }
+    }
+    return active
+}
+
+func discard_model_review(session, compartment, request) {
+    let id := need_id(request["id"])
+    let ticket := get_default(compartment["approvals"], id, {})
+    if get_default(ticket, "scope", "") != compartment["id"] ||
+        get_default(ticket, "state", "") != "pending" ||
+        is_null(get_default(ticket, "review", null)) {
+        throw("workstation review unavailable")
+    }
+    let approvals := prune_model_reviews(compartment["approvals"], current_timestamp(), id)
+    let updated := with_compartment(session, merge(compartment, {"approvals": approvals}))
+    commit(session, updated, "analyst.review.discard", compartment["id"], id)
+    return {"id": id, "discarded": true}
+}
+
 func model_operation(session, compartment, request, command) {
+    if command == "analyst-discard-review" { return discard_model_review(session, compartment, request) }
     let state := load_protection(session["root"])
     if state["offline"] { throw("model processing disabled by offline mode") }
     if !get_default(compartment, "model_enabled", false) { throw("model processing disabled by policy") }
-    let proposal := plan(compartment, request["query"], get_default(request, "retrieval_query", request["query"]),
-        request["model"])
-    let draft := get_default(request, "report_draft_title", "")
-    if draft != "" { label(draft) }
-    mut approvals := compartment["approvals"]
-    if command == "analyst-propose" {
-        let id := opaque_id()
-        let ticket := {"id": id, "operation": "analyst", "state": "pending", "scope": compartment["id"],
-            "destination": proposal["destination"], "sha256": proposal["sha256"],
-            "expires_ms": current_timestamp() + 300000, "policy_version": compartment["policy_version"],
-            "provider_epoch": state["provider_epoch"], "report_draft_title": draft}
-        approvals[id] = ticket
-        commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})),
-            "analyst.propose", compartment["id"], id)
-        return merge(proposal, {"id": id, "expires_ms": ticket["expires_ms"]})
+    mut approval := {}
+    mut fields := request
+    if command == "analyst-approve" {
+        approval = get_default(compartment["approvals"], need_id(request["id"]), {})
+        let review := get_default(approval, "review", null)
+        let reviewed := get_default(request, "reviewed_ticket", false) == true
+        if reviewed != !is_null(review) || (reviewed && get_default(request, "confirmed", false) != true) {
+            throw("workstation approval requires its reviewed ticket and confirmation")
+        }
+        if reviewed {
+            for key in ["query", "retrieval_query", "model", "destination", "sha256", "report_draft_title"] {
+                if has_key(request, key) == 1 { throw("reviewed context is fixed by its ticket") }
+            }
+            fields = merge(merge(request, review), {"destination": approval["destination"], "sha256": approval["sha256"],
+                "report_draft_title": approval["report_draft_title"]})
+        }
     }
-    let id := need_id(request["id"])
-    if has_key(approvals, id) == 0 { throw("model authorization unavailable") }
-    let ticket := approvals[id]
-    if ticket["operation"] != "analyst" || ticket["state"] != "pending" ||
+    let retrieval := get_default(fields, "retrieval_query", fields["query"])
+    let proposal := plan(compartment, fields["query"], retrieval, fields["model"])
+    let draft := get_default(fields, "report_draft_title", "")
+    if draft != "" { label(draft) }
+    if command != "analyst-approve" {
+        let id := opaque_id()
+        let now := current_timestamp()
+        mut ticket := {"id": id, "operation": "analyst", "state": "pending", "scope": compartment["id"],
+            "destination": proposal["destination"], "sha256": proposal["sha256"],
+            "expires_ms": now + 300000, "policy_version": compartment["policy_version"],
+            "provider_epoch": state["provider_epoch"], "report_draft_title": draft}
+        mut approvals := compartment["approvals"]
+        mut event := "analyst.propose"
+        if command == "analyst-review" {
+            approvals = prune_model_reviews(approvals, now, "")
+            ticket["review"] = {"query": fields["query"], "retrieval_query": retrieval, "model": fields["model"]}
+            ticket["sources_sha256"] = sha256(to_json(proposal["sources"]))
+            event = "analyst.review"
+        }
+        approvals[id] = ticket
+        commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})), event, compartment["id"], id)
+        let result := merge(proposal, {"id": id, "expires_ms": ticket["expires_ms"]})
+        if command == "analyst-review" { return merge(result, {"report_draft_title": draft}) }
+        return result
+    }
+    let ticket := approval
+    if get_default(ticket, "operation", "") != "analyst" || ticket["state"] != "pending" ||
         ticket["scope"] != compartment["id"] || ticket["policy_version"] != compartment["policy_version"] ||
         get_default(ticket, "provider_epoch", "initial") != state["provider_epoch"] ||
         get_default(ticket, "report_draft_title", "") != draft ||
-        current_timestamp() >= ticket["expires_ms"] || request["destination"] != ticket["destination"] ||
-        request["sha256"] != ticket["sha256"] || proposal["sha256"] != ticket["sha256"] ||
-        request["public_query_confirmed"] != true {
+        current_timestamp() >= ticket["expires_ms"] || fields["destination"] != ticket["destination"] ||
+        fields["sha256"] != ticket["sha256"] || proposal["sha256"] != ticket["sha256"] ||
+        (!is_null(get_default(ticket, "review", null)) && sha256(to_json(proposal["sources"])) != ticket["sources_sha256"]) ||
+        get_default(fields, "public_query_confirmed", false) != true {
         throw("local model consent does not match the payload")
     }
+    let id := ticket["id"]
     let result := with_network_worker(session["root"], state, func() {
         if current_timestamp() >= ticket["expires_ms"] { throw("local model consent expired while waiting") }
-        let draft_context := {"title": draft, "question": request["query"], "model": request["model"]}
+        let draft_context := {"title": draft, "question": fields["query"], "model": fields["model"]}
         return run_approved_model(session, compartment, proposal, draft_context, id, ticket, state)
     })
     if result["status"] == "canceled" && has_key(result, "sources") == 0 {
@@ -664,7 +716,7 @@ func model_operation(session, compartment, request, command) {
 
 func run_approved_model(session, compartment, proposal, draft, id, ticket, state) {
     mut approvals := compartment["approvals"]
-    approvals[id] = merge(ticket, {"state": "consumed"})
+    approvals[id] = merge(ticket, {"review": null, "state": "consumed"})
     let catalog := with_compartment(session, merge(compartment, {"approvals": approvals}))
     let started := append_event(session, catalog, "analyst.approve", compartment["id"], id)
     save(session, started, session["wrap"], true)
@@ -1058,7 +1110,7 @@ func scoped(session, request, command) {
     if command == "mission-brief" {
         return add_record(session, compartment, mission_brief_record(compartment, request["id"], request["title"]))
     }
-    if command == "analyst-propose" || command == "analyst-approve" {
+    if contains(["analyst-propose", "analyst-approve", "analyst-review", "analyst-discard-review"], command) {
         return model_operation(session, compartment, request, command)
     }
     if command == "evidence-verify" {
@@ -1298,6 +1350,7 @@ export func execute(request) { return execute_as(request, "cli", "local") }
 export func execute_as(request, surface, channel) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
+    if command == "analyst-review" && surface != "workstation" { throw("review requires the workstation") }
     if (research_operation(command) || command == "diagnostics-watchdog") && surface != "cli" { throw("operation requires the local CLI") }
     if contains(["import-files", "import-directory", "import-archive"], command) && surface != "cli" { throw("local paths require the CLI") }
     if command == "model-schema" { return information_contract() }

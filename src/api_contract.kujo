@@ -6,6 +6,7 @@ const API := {
     "redaction": ["document-redaction-preview", "document-redaction-save", "document-redaction-history", "document-redaction-verify"],
     "information": ["model-schema", "model-read", "model-list", "claim-assess", "graph", "timeline"],
     "retrieval": ["search", "analyst-sources", "import-text", "import-selected-file", "import-selected-files", "import-selected-archive", "evidence-verify"],
+    "analyst": ["analyst-profile", "analyst-review", "analyst-discard-review"],
     "activity": ["activity", "activity-feed"],
     "workflow": ["automation-list", "terminal-commands", "terminal-plan", "terminal-run"],
     "workstation": ["workstation-overview", "courier-identity", "dashboard-save", "visualization",
@@ -13,7 +14,7 @@ const API := {
     "diagnostics": ["diagnostics-status", "diagnostics-check", "diagnostics-history", "diagnostics-support"],
     "reporting": ["reports", "report-create", "report-review", "report-schedule"]
 }
-const GLOBAL := ["api-capabilities", "protection-status", "model-schema", "vault-list", "vault-create"]
+const GLOBAL := ["api-capabilities", "protection-status", "model-schema", "vault-list", "vault-create", "analyst-profile"]
 const BODY_LIMIT := 524288
 const CAPACITY := 32
 const REFILL := 8

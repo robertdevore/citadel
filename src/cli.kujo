@@ -48,6 +48,8 @@ func catalog() {
         command("analyst sources", "analyst-sources", concat(scope, ["query:text"]), "Find local sources without invoking a model.", {}, []),
         command("analyst propose", "analyst-propose", [], "Prepare the model request for review.", {}, ["stdin", "json"]),
         command("analyst query", "analyst-approve", [], "Execute a previously reviewed local model request.", {}, ["stdin", "json"]),
+        command("analyst run-reviewed", "analyst-approve", record, "Run a workstation review for a confirmed Public question.",
+            {"reviewed_ticket": true, "public_query_confirmed": true}, ["confirm", "json"]),
         command("intelligence findings", "records", scope, "List recorded findings.", {"kind": "finding"}, []),
         command("intelligence gaps", "records", scope, "List open intelligence gaps.", {"kind": "gap"}, []),
         command("intelligence inspect", "inspect", record, "Inspect an intelligence record.", {"include_model": true}, []),
