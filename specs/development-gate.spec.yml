@@ -1,5 +1,5 @@
 name: Citadel development gate
-version: 1.16.0
+version: 1.17.0
 goal: Verify the implemented macOS Intel development milestone with synthetic evidence.
 acceptance_criteria:
   - Vault ciphertext, scope binding and evidence digests verify after successful ingestion.
@@ -13,6 +13,7 @@ acceptance_criteria:
   - An Intel macOS development package verifies its manifest, imported Office evidence, local WebKit startup, and listener shutdown.
   - Bounded PDF extraction produces page-linked text or preserves the encrypted original with a rejection outcome.
   - Authenticated PDF previews render one original page per request, preserve page orientation, and keep actions inert.
+  - The document inspector and board show on-demand, bounded image rasters from authenticated originals in the selected compartment.
   - Optional English OCR keeps native PDF text, preserves the source original, and identifies recognized parts in scoped search.
   - A reviewed redaction exports only the verified derivative text while preserving source bytes and classification in the compartment.
   - PDF region review binds a raster-only copy whose exported pixels overwrite the selected regions and whose digest matches the approved candidate.

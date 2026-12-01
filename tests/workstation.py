@@ -23,13 +23,22 @@ REPO = Path(__file__).resolve().parents[1]
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
 
-def raster_fixture():
+def raster_fixture(width=48, height=28):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
-    pixels = bytes([0] + [30, 130, 95] * 48) * 28
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 48, 28, 8, 2, 0, 0, 0))
+    pixels = bytes([0] + [30, 130, 95] * width) * height
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
+def convert_raster(directory, image_format):
+    original = Path(directory) / "synthetic.png"
+    converted = Path(directory) / ("synthetic." + image_format)
+    original.write_bytes(raster_fixture())
+    subprocess.run(["/usr/bin/sips", "-s", "format", image_format, str(original),
+                    "--out", str(converted)], check=True, capture_output=True)
+    return converted.read_bytes()
 
 
 class WorkstationTests(unittest.TestCase):
@@ -537,11 +546,38 @@ class WorkstationTests(unittest.TestCase):
         pixels = call("import-selected-file", compartment=scope, title="Raster exhibit",
                       filename="raster.png", source=image)["id"]
         self.assertEqual(call("document-preview", compartment=scope, id=pixels), {"type": "image/png", "encoded": image})
+        normalized = call("document-preview", compartment=scope, id=pixels, rendered=True)
+        self.assertTrue(normalized["rendered"])
+        for width, expected in [(1200, 200), (8193, 400)]:
+            wide = call("import-selected-file", compartment=scope, title=f"Wide fixture {width}",
+                        filename="wide.png", source=base64.b64encode(raster_fixture(width, 64)).decode("ascii"))["id"]
+            result = call("document-preview", compartment=scope, id=wide, rendered=True, expected=expected)
+            if expected == 200:
+                self.assertEqual(struct.unpack(">I", base64.b64decode(result["encoded"])[16:20])[0], 576)
         call("document-preview", compartment=other, id=pixels, expected=400)
         self.assertEqual(self.post({"operation": "document-preview", **access, "compartment": scope, "id": pixels})[0], 403)
         mislabeled = call("import-selected-file", compartment=scope, title="Mislabeled markup",
                           filename="invalid.png", source=base64.b64encode(b"<svg/>").decode("ascii"))["id"]
         call("document-preview", compartment=scope, id=mislabeled, expected=400)
+        for extension in ("jpeg", "gif", "tiff"):
+            data = convert_raster(self.tmp.name, extension)
+            imported = call("import-selected-file", compartment=scope, title=extension,
+                            filename=f"synthetic.{extension}", source=base64.b64encode(data).decode("ascii"))
+            raster_id = imported["id"]
+            rendered = call("document-preview", compartment=scope, id=raster_id)
+            png = base64.b64decode(rendered["encoded"])
+            self.assertEqual(rendered["type"], "image/png")
+            self.assertTrue(rendered["rendered"])
+            self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+            width, height = struct.unpack(">II", png[16:24])
+            self.assertLessEqual(max(width, height), 576)
+            self.assertAlmostEqual(width / height, 48 / 28, delta=0.05)
+            self.assertTrue(call("evidence-verify", compartment=scope, id=raster_id)["verified"])
+            call("document-preview", compartment=other, id=raster_id, expected=400)
+            call("document-preview", compartment=scope, id=raster_id, page=1, expected=400)
+        corrupt = call("import-selected-file", compartment=scope, title="Incomplete JPEG",
+                       filename="incomplete.jpg", source="/9j/AA==")["id"]
+        call("document-preview", compartment=scope, id=corrupt, expected=400)
         pdf = synthetic_pdf(["", ""], drawings=(b"1 0 0 rg 0 0 200 160 re f", b"0 0 1 rg 0 0 200 160 re f"),
                             rotations=(0, 90))
         pdf_id = call("import-selected-file", compartment=scope, title="PDF exhibit", filename="exhibit.pdf",
@@ -1784,8 +1820,8 @@ class WorkstationTests(unittest.TestCase):
                         source='<img src="https://example.invalid/examination-pixel">')["id"]
         call("import-text", compartment=scope, title="Plain successor", source="Revised literal",
              previous_revision=previous)
-        raster = call("import-selected-file", compartment=scope, title="Raster", filename="raster.png",
-                      source=base64.b64encode(raster_fixture()).decode("ascii"))["id"]
+        raster = call("import-selected-file", compartment=scope, title="Raster", filename="raster.jpeg",
+                      source=base64.b64encode(convert_raster(self.tmp.name, "jpeg")).decode("ascii"))["id"]
         pdf = synthetic_pdf(["", ""], action_url="https://example.invalid/pdf-open-action",
                             drawings=(b"1 0 0 rg 0 0 200 160 re f", b"0 0 1 rg 0 0 200 160 re f"))
         call("import-selected-file", compartment=scope, title="PDF pages", filename="pages.pdf",
@@ -1835,10 +1871,11 @@ class WorkstationTests(unittest.TestCase):
             inspector.get_by_role("button", name="Compare with Plain successor").click()
             expect(inspector.get_by_text("Revised literal", exact=True)).to_be_visible()
             page.get_by_role("button", name="Raster", exact=True).click()
-            inspector.get_by_role("button", name="Show verified PNG").click()
-            image = inspector.get_by_role("img", name="Verified original PNG")
+            inspector.get_by_role("button", name="Show image preview").click()
+            image = inspector.get_by_role("img", name="Verified image preview")
             expect(image).to_be_visible()
-            self.assertEqual(image.evaluate("node => node.getContext('2d').getImageData(10, 10, 1, 1).data[1]"), 130)
+            self.assertAlmostEqual(image.evaluate("node => node.getContext('2d').getImageData(10, 10, 1, 1).data[1]"),
+                                   130, delta=5)
 
             page.get_by_role("button", name="PDF pages", exact=True).click()
             expect(inspector.get_by_role("img", name="PDF page 1")).to_have_count(0)
@@ -1890,12 +1927,13 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_role("button", name="Modules", exact=True).click()
             page.locator('nav button[data-view="board"]').click()
             page.get_by_label("Saved boards").select_option(board)
-            page.get_by_role("button", name="Preview PNG").click()
-            expect(page.locator(".board-card").get_by_role("img", name="Verified original PNG")).to_be_visible()
+            page.get_by_role("button", name="Preview image").click()
+            expect(page.locator(".board-card").get_by_role("img", name="Verified image preview")).to_be_visible()
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#results")).to_be_empty()
             browser.close()
         print("Document examination and scoped PDF page navigation verified")
+        print("Chromium rendered an authenticated JPEG preview in the inspector and on a board")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_edit_dashboard_and_compare_documents(self):

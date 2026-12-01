@@ -17,6 +17,7 @@ from integration import (
     REPO, jpeg_scan_pdf, mail_fixture, markup_datasets, movie_fixture, office_bundle, saved_page_archive, saved_page_fixture,
     source_citation_fixtures, structured_fixtures, synthetic_pdf, wave_fixture, word_document, zip_bundle,
 )
+from workstation import convert_raster
 
 
 def verify_abrupt_parent_exit(launcher, environment):
@@ -163,6 +164,13 @@ def main():
         raster = call("document-preview", compartment=scope, id=imported_pdf["id"], page=1)
         assert (raster["page"], raster["pages"], raster["type"]) == (1, 1, "image/png")
         assert base64.b64decode(raster["encoded"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
+        image = convert_raster(directory, "jpeg")
+        original_image = call("import-selected-file", compartment=scope, title="Packaged image original",
+                              filename="synthetic.jpeg", source=base64.b64encode(image).decode())
+        thumbnail = call("document-preview", compartment=scope, id=original_image["id"])
+        assert thumbnail["rendered"] and thumbnail["type"] == "image/png"
+        assert base64.b64decode(thumbnail["encoded"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
+        assert call("evidence-verify", compartment=scope, id=original_image["id"])["verified"]
         rules = {"compartment": scope, "id": imported_pdf["id"], "literals": ["packaged PDF"], "title": "Reviewed copy"}
         redaction = call("document-redaction-preview", **rules)
         assert redaction["text"].strip() == "Synthetic [REDACTED] text"
@@ -204,7 +212,7 @@ def main():
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 20
+        assert call("verify")["objects_verified"] == 21
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
@@ -220,6 +228,7 @@ def main():
                       "packaged_structured_processing_verified": True,
                       "packaged_xml_yaml_processing_verified": True,
                       "packaged_source_citations_verified": True,
+                      "packaged_image_preview_verified": True,
                       "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,
