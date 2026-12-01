@@ -4,7 +4,7 @@ The current Intel macOS build is a synthetic-data development milestone. Use the
 
 Record the candidate commit, host and runtime versions, command, evidence digest or reviewer receipt, and result for each gate. Treat a skipped check, unsupported target, missing receipt, or unresolved release-blocking finding as open. Preserve failures alongside later retests.
 
-Citadel's Eval suites set command-policy validation explicitly in each custom release overlay. Use `policy-explain --policy-stage release` to check the effective command and path policies. The policy audit covers all 15 suites, and its reporting run executes both reporting cases. [Eval policy verification](../artifacts/release-eval-policy-verification.json)
+Citadel's Eval suites set command-policy validation explicitly in each custom release overlay. Use `policy-explain --policy-stage release` to check the effective command and path policies. The policy audit covers all 15 suites. Behavioral reruns covered reporting, image previews, batch intake, email, and source citations. [Eval policy verification](../artifacts/release-eval-policy-verification.json)
 
 | Gate | Accept a candidate when | Current development evidence | Independent review |
 |---|---|---|---|

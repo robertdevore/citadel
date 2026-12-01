@@ -127,5 +127,64 @@
     "browser_case": "failed as expected",
     "verified_artifacts": 8,
     "manifest_sha256": "3fd0255d326f39d607a001db4eca99111d7ad0747010aee173a08144295b8a6e"
+  },
+  "candidate_behavior_reruns": {
+    "date": "2026-12-01",
+    "candidate": "022918b7f4ed864241131fbc0d04b4882fa11903",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "source_release_suites": [
+      {
+        "suite": "evals/image-previews.json",
+        "run_id": "eval-2673f5d8-761d-4b17-91dc-467e14335285",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "verified_artifacts": 8,
+        "manifest_sha256": "0e553331aa04ba0aef7628ca9794f684dfbfd3b2bd5f14082ba5971b087ef7d3"
+      },
+      {
+        "suite": "evals/intake.json",
+        "run_id": "eval-ed60f8db-751c-4ef0-a9b5-912fdecba3de",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "verified_artifacts": 8,
+        "manifest_sha256": "3e91f009a405431c8a1ae983356deec5fecfb8a307488c8e94d04abe469bc857"
+      },
+      {
+        "suite": "evals/mail.json",
+        "run_id": "eval-d896c19c-3332-4b14-b4fb-1288be62bef7",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "verified_artifacts": 8,
+        "manifest_sha256": "219ea8bb51041852d7f34479f9d714e847a0a3fe63f5b6b08d0dbe5e8370de1e"
+      },
+      {
+        "suite": "evals/source-citations.json",
+        "run_id": "eval-940d39b7-5d9c-4149-bab0-41e803a15bd2",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "verified_artifacts": 8,
+        "manifest_sha256": "dda116ee9b0f4c45b2c6a4c43c2797dd009bd822b9ff5d7bba0bdbb0907cec69"
+      }
+    ],
+    "packaged_desktop_direct_fixture": {
+      "command": "python3 tests/desktop_package.py /absolute/path/to/Citadel.app --expect-notices --expect-lock-events",
+      "architecture": "x86_64",
+      "manifest_files_verified": 90,
+      "notice_components_verified": 8,
+      "manifest_sha256": "5e92e2bbecc8a11928b740c379b2dcb19f616af3bd22c744e1a47edcb9cf4e97",
+      "simulated_lock_events": [
+        "sleep",
+        "session",
+        "screen"
+      ],
+      "packaged_report_pdf_verified": true,
+      "packaged_tiff_preview_verified": true,
+      "listener_port_closed": true,
+      "webview_loaded": true
+    }
   }
 }
