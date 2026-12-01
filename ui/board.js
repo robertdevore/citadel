@@ -187,9 +187,9 @@ async function showBoard(target, compartment, marker) {
         if (card.record && (card.source || records.some(item => item.id === card.record))) {
           tile.append(action("Open source", () => run(() => inspect(card.record))));
         } else if (card.record && state.id) tile.append(element("span", "Source unavailable", "muted"));
-        if (card.source?.png_preview) {
+        if (card.source?.image_preview) {
           const preview = element("div", undefined, "board-preview");
-          tile.append(action("Preview PNG", () => run(() => drawDocumentRaster(preview, compartment, card.record, marker))), preview);
+          tile.append(action("Preview image", () => run(() => drawDocumentRaster(preview, compartment, card.record, marker))), preview);
         }
         const remove = action("Remove", () => {
           state.cards = state.cards.filter(item => item.id !== card.id);

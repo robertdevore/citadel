@@ -55,16 +55,16 @@ async function documentRasterCanvas(encoded, label) {
 async function drawDocumentRaster(output, compartment, id, marker, page) {
   output.replaceChildren(element("p", "Loading verified image."));
   try {
-    const response = await api("document-preview", {compartment, id, page});
+    const response = await api("document-preview", {compartment, id, page, rendered: page === undefined});
     if (marker !== generation || !output.isConnected) return;
-    const canvas = await documentRasterCanvas(response.encoded, page === undefined ? "Verified original PNG" : `PDF page ${response.page}`);
+    const canvas = await documentRasterCanvas(response.encoded, page === undefined ? "Verified image preview" : `PDF page ${response.page}`);
     if (marker !== generation || !output.isConnected) return;
     output.replaceChildren(canvas);
     return response.pages;
   } catch (failure) {
     if (failure.status === 403 || failure.name === "AbortError") throw failure;
     if (marker === generation && output.isConnected) output.replaceChildren(
-      element("p", page === undefined ? "The verified PNG preview is unavailable." : "This PDF page could not be rendered.", "muted"));
+      element("p", page === undefined ? "The verified image preview is unavailable." : "This PDF page could not be rendered.", "muted"));
   }
 }
 
@@ -146,9 +146,9 @@ function documentPreview(item, compartment, marker, source) {
   }
   panel.append(heading, pre);
   if (parts.some(part => part.part !== "original")) panel.append(sections);
-  if (item.examination.png_preview) {
+  if (item.examination.image_preview) {
     const image = element("div");
-    panel.append(action("Show verified PNG", () => run(() => drawDocumentRaster(image, compartment, item.id, marker))), image);
+    panel.append(action("Show image preview", () => run(() => drawDocumentRaster(image, compartment, item.id, marker))), image);
   }
   if (item.examination.pdf_preview) panel.append(pdfPreview(compartment, item.id, marker));
   return panel;
