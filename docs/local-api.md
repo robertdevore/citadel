@@ -26,6 +26,8 @@ Use capability discovery for the complete allowlist and the [operator reference]
 - Activity uses compartment-scoped replay or the existing vault-level `activity` operation. Diagnostics include listener capabilities and protection status.
 - Workflows expose scoped listing, controlled terminal planning and execution, and report scheduling. Sensitive procedures, including model execution, backup, filesystem imports, and reviewed export, use the CLI.
 
+For `document-preview`, supply a document `id` and its `compartment`. PNG records return `type` and base64 `encoded` as before. Eligible PDF records also accept a one-based integer `page` (default `1`) and return the page rendered as an `image/png` with `page` and `pages` for navigation. The local renderer allows up to 16 MiB and 64 pages per source and returns one page with a maximum edge of 576 pixels and a 300 KiB PNG limit. A request for an unavailable page fails without modifying the original.
+
 Records use optional `offset` and `limit` of 1 to 100. Model listings allow limits of 1 to 50. Search allows 1 to 40 per page. Each operation validates its own filters and sort semantics.
 
 ## Compartment activity

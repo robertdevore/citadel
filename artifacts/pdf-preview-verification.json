@@ -1,0 +1,34 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "renderer": "CoreGraphics and ImageIO in the pure-computation document worker",
+  "observed": [
+    "The authenticated API returned bounded PNGs from the verified original, including rotated and textless pages.",
+    "The authenticated API rejected a wrong compartment, locked compartment, missing bearer and invalid page parameters.",
+    "Chromium verified page navigation and distinct rendered pixels and observed no external request from the PDF action.",
+    "A loopback socket received no connection during CLI extraction and rendering of a PDF with a URI action.",
+    "The macOS document profile denied new filesystem opens and loopback connections."
+  ],
+  "synthetic_raster_observations": {
+    "embedded_font": {"dimensions": [576, 576], "png_bytes": 11815, "rendered_nonwhite_pixels": true},
+    "dense_page": {"dimensions": [304, 304], "png_bytes": 277719, "rendered_nonwhite_pixels": true},
+    "unembedded_helvetica_without_font_program": {"rendered_nonwhite_pixels": false}
+  },
+  "release_eval": {
+    "run_id": "eval-881ebd48-e769-4557-8803-29828ae98cd1",
+    "passed": 13,
+    "total": 13,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-1b39ab77-76f4-4b57-92fe-f3e14dec905c",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8,
+    "verified_package_files": 58
+  },
+  "limits": [
+    "Page content preview omits annotations and does not run interactive elements.",
+    "Some unembedded fonts do not render under the worker profile.",
+    "OCR and broader PDF compatibility remain open."
+  ]
+}
