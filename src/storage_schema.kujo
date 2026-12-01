@@ -3,7 +3,7 @@ from policy import level
 const KINDS := ["document", "note", "entity", "claim", "relationship", "event", "finding",
     "hypothesis", "gap", "dossier", "mission", "conversation"]
 const NO_LIMITS := {"records": null, "original_bytes": null}
-const ORIGINS := ["operator-entry", "operator-import", "courier-import", "overwatch-import", "overwatch-projection", "public-research",
+const ORIGINS := ["operator-entry", "operator-import", "courier-import", "relay-import", "overwatch-import", "overwatch-projection", "public-research",
     "deterministic-mission-brief", "operator-document-annotation", "operator-redaction", "deterministic-intelligence-report",
     "analyst-report-draft", "analyst-conversation"]
 

@@ -77,6 +77,9 @@ func record_origin(record) {
         let details := record["details"]
         provenance = merge(provenance, {"exchange": get_default(details, "courier", null)})
     }
+    if known == "relay-import" {
+        provenance = merge(provenance, {"exchange": record["details"]["relay"]})
+    }
     if known == "overwatch-import" {
         let details := record["details"]
         provenance = merge(provenance, {"exchange_sha256": details["exchange_digest"]})
@@ -112,7 +115,7 @@ func record_class(record) {
         contains(["deterministic-mission-brief", "deterministic-intelligence-report", "analyst-report-draft"],
             get_default(record, "information_origin", "")) { return "interpretation" }
     if get_default(record, "information_origin", "") == "overwatch-projection" { return "derived" }
-    if get_default(record, "information_origin", "") == "courier-import" { return "derived" }
+    if contains(["courier-import", "relay-import"], get_default(record, "information_origin", "")) { return "derived" }
     if get_default(record, "information_origin", "") == "" { return "legacy-unspecified" }
     return "operator-assertion"
 }

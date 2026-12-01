@@ -228,7 +228,8 @@ func publish(session, target_root, kind, request, wrap) {
         let relay := get_default(live, "relay_membership", {})
         if get_default(relay, "membership", null) != null {
             live = merge(live, {"relay_membership": merge(relay,
-                {"challenges": {}, "requires_membership_confirmation": true})})
+                {"challenges": {}, "requires_membership_confirmation": true,
+                    "transfer_generation_floor": relay["membership"]["generation"]})})
         }
         save(staging_session, live, wrap, true)
     }

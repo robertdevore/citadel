@@ -327,7 +327,70 @@ func accept_proof(session, relay, request) {
 
 export func relay_operation(command) {
     return contains(["relay-status", "relay-initialize", "relay-publish", "relay-envelope", "relay-accept",
-        "relay-challenge", "relay-prove-device", "relay-verify-device", "relay-resume"], command)
+        "relay-challenge", "relay-prove-device", "relay-verify-device", "relay-resume", "relay-bind"], command)
+}
+
+export func relay_transfer_context(session, remote_scope) {
+    let relay := get_default(session["catalog"], "relay_membership", {})
+    let data := get_default(relay, "membership", null)
+    if data == null || get_default(relay, "requires_membership_confirmation", false) {
+        throw("current Relay membership is required")
+    }
+    if data["generation"] <= get_default(relay, "transfer_generation_floor", 0) {
+        throw("restored Relay transfer requires a newer membership generation")
+    }
+    need_id(remote_scope)
+    let local := get_default(get_default(relay, "scope_bindings", {}), remote_scope, "")
+    let scope := active_compartment(session, local)
+    let device := relay["device"]["fingerprint"]
+    authorized_member(data, device, remote_scope, "read")
+    return {"relay": relay, "membership": data, "head": membership_digest(data), "device": device,
+        "remote_scope": remote_scope, "scope": scope}
+}
+
+export func relay_transfer_member(context, device, access) {
+    if device == context["device"] { throw("Relay transfer requires a distinct peer") }
+    return authorized_member(context["membership"], device, context["remote_scope"], access)
+}
+
+const TRANSFER := "citadel-relay-transfer/v1"
+
+func transfer_message(sender, target, sealed) {
+    return to_json([TRANSFER, sender, target, sha256(sealed)])
+}
+
+export func seal_relay_transfer(context, target, member, payload) {
+    let sender := context["device"]
+    let sealed := rpc("courier-encrypt " + member["exchange_key"] + " " + encode_base64(to_json(payload)))
+    let proof := sign(context["relay"]["device_signing_seed"], transfer_message(sender, target, sealed))[1]
+    return {"format": TRANSFER, "sender": sender, "recipient": target, "ciphertext": sealed, "signature": proof}
+}
+
+export func open_relay_transfer(context, envelope, access) {
+    if !is_dict(envelope) || len(keys(envelope)) != 5 || envelope["format"] != TRANSFER ||
+        envelope["recipient"] != context["device"] || !hex(envelope["sender"], 64) ||
+        !is_string(envelope["ciphertext"]) || byte_length(envelope["ciphertext"]) > 132000 ||
+        !regex_match(envelope["ciphertext"], "^[A-Za-z0-9+/]+={0,2}$") { throw("invalid Relay data envelope") }
+    let sender := envelope["sender"]
+    let member := relay_transfer_member(context, sender, access)
+    let sealed := envelope["ciphertext"]
+    verify(member["signing_key"], envelope["signature"], transfer_message(sender, context["device"], sealed))
+    let plain := decode_base64_utf8(rpc("courier-decrypt " + context["relay"]["device_exchange_seed"] + " " + sealed))
+    let payload := parse_json(plain)
+    if !is_dict(payload) || to_json(payload) != plain { throw("invalid Relay data payload") }
+    return payload
+}
+
+func bind_scope(session, relay, request) {
+    let data := relay["membership"]
+    let remote := need_id(request["remote_scope"])
+    let local := active_compartment(session, request["compartment"])["id"]
+    if data == null || (relay["role"] == "authority" && remote != local) { throw("invalid Relay binding") }
+    authorized_member(data, relay["device"]["fingerprint"], remote, "read")
+    mut bindings := get_default(relay, "scope_bindings", {})
+    if has_key(bindings, remote) == 1 || contains(values(bindings), local) { throw("Relay binding already exists") }
+    bindings[remote] = local
+    return prepared(merge(relay, {"scope_bindings": bindings}))
 }
 
 export func operate_relay(session, command, request) {
@@ -346,6 +409,7 @@ export func operate_relay(session, command, request) {
         return prepared(merge(state, {"requires_membership_confirmation": false}))
     }
     if needs_confirmation && command != "relay-accept" { throw("reconfirm Relay membership after restoration") }
+    if command == "relay-bind" { return bind_scope(session, state, request) }
     if command == "relay-publish" { return publish(session, state, request) }
     if command == "relay-envelope" {
         return {"changed": false, "result": seal(state, request["recipient"])}

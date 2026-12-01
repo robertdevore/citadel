@@ -38,6 +38,7 @@ from original_export import original_ticket, original_plan, publish_original
 from search import index_insert, rebuild_index, drop_index, verify_index, query_records, search_records
 from semantic import semantic_status, semantic_verify, semantic_refresh, semantic_drop
 from relay import operate_relay, relay_operation
+from relay_transfer import operate_relay_transfer, relay_transfer_operation
 from intelligence import graph, intelligence_record, list_records, record_for, summary, timeline, assess_claim, revise_record, mission_brief_record
 
 func bounded_integer(request, key, fallback, minimum, maximum) {
@@ -1426,6 +1427,19 @@ func authenticated(session, request, command) {
         return {"vault": session["vault"], "name": catalog["name"], "archived": catalog["archived"]}
     }
     if session["catalog"]["archived"] { throw("vault archived") }
+    if relay_transfer_operation(command) {
+        let result := operate_relay_transfer(session, request, command)
+        let scope := result["scope"]
+        if scope != null {
+            mut next := with_compartment(session, scope)
+            if has_key(result, "additions") == 1 { next = stage_records(session, scope, result["additions"]) }
+            with_protection_lock(session["root"], func() {
+                require_vault_open(session["root"], session["vault"], session["epoch"])
+                commit(session, next, command, scope["id"], session["vault"])
+            })
+        }
+        return result["result"]
+    }
     if relay_operation(command) {
         let result := operate_relay(session, command, request)
         if result["changed"] {
@@ -1450,7 +1464,9 @@ export func execute(request) { return execute_as(request, "cli", "local") }
 export func execute_as(request, surface, channel) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
-    if relay_operation(command) && surface != "cli" { throw("Relay membership requires the local CLI") }
+    if (relay_operation(command) || relay_transfer_operation(command)) && surface != "cli" {
+        throw("Relay requires the local CLI")
+    }
     if command == "analyst-review" && surface != "workstation" { throw("review requires the workstation") }
     if (research_operation(command) || command == "diagnostics-watchdog") && surface != "cli" { throw("operation requires the local CLI") }
     if contains(["import-files", "import-directory", "import-archive"], command) && surface != "cli" { throw("local paths require the CLI") }

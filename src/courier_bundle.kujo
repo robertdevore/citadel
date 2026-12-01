@@ -230,11 +230,31 @@ func local_details(entry, mapping) {
 }
 
 export func prepare_bundle_import(scope, bundle, sender) {
+    return prepare_linked_bundle_import(scope, bundle, sender, {}, "", {})
+}
+
+export func prepare_linked_bundle_import(scope, bundle, sender, history, relay_group, lineage) {
     mut prepared := scope
     mut records := scope["records"]
     mut mapping := {}
     mut pending := []
     for entry in bundle["records"] {
+        let parent := get_default(lineage, entry["origin"], "")
+        mut version := ""
+        if relay_group != "" { version = sha256(to_json([entry["sha256"], parent])) }
+        let former := get_default(history, entry["origin"], null)
+        if former != null {
+            if former["sha256"] != version || former["source_vault"] != bundle["source_vault"] {
+                throw("conflicting Relay record projection")
+            }
+            let retained := record_for(scope, former["id"])
+            if retained["information_origin"] != "relay-import" ||
+                retained["details"]["relay"]["version_sha256"] != version {
+                throw("previous Relay replica is unavailable")
+            }
+            mapping[entry["origin"]] = former["id"]
+            continue
+        }
         let refs := map(entry["refs"], func(id) { return need_id(mapping[id]) })
         let kind := entry["kind"]
         let provenance := {"package_id": bundle["package_id"], "created_ms": bundle["created_ms"],
@@ -246,14 +266,29 @@ export func prepare_bundle_import(scope, bundle, sender) {
             draft = {"version": 1, "id": opaque_id(), "kind": kind, "title": entry["title"], "body": entry["body"],
                 "classification": effective(entry["classification"], scope["floor"], []), "refs": [],
                 "scope": scope["id"], "created_ms": current_timestamp(), "status": "preserved", "details": {}}
-            if len(refs) > 0 { throw("Courier document references unsupported") }
+            if len(refs) > 0 {
+                if relay_group == "" { throw("Courier document references unsupported") }
+                let sources := map(refs, func(ref) { return record_for(prepared, ref) })
+                draft = merge(draft, {"refs": refs, "classification": effective(entry["classification"], scope["floor"], sources)})
+            }
         } else {
             draft = intelligence_record(prepared, {"kind": kind, "title": entry["title"], "body": entry["body"],
                 "classification": entry["classification"], "refs": refs, "details": local_details(entry, mapping)})
         }
         let id := draft["id"]
-        let saved := merge(draft, {"details": merge(draft["details"], {"courier": provenance}),
+        mut saved := merge(draft, {"details": merge(draft["details"], {"courier": provenance}),
             "information_origin": "courier-import"})
+        if relay_group != "" {
+            let relay := merge(provenance, {"group": relay_group, "version_sha256": version, "previous_origin": parent})
+            saved = merge(draft, {"details": merge(draft["details"], {"relay": relay}),
+                "information_origin": "relay-import"})
+            if parent != "" {
+                if !contains(entry["refs"], parent) || record_for(prepared, need_id(mapping[parent]))["kind"] != kind {
+                    throw("invalid Relay revision parent")
+                }
+                saved = merge(saved, {"previous_revision": mapping[parent]})
+            }
+        }
         mapping[entry["origin"]] = id
         records[id] = saved
         prepared = merge(scope, {"records": records})
@@ -284,5 +319,10 @@ export func materialize_bundle_record(session, scope, pending) {
     let derived := process_document(session, scope, object, format, false)
     let details := merge(draft["details"], {"acquisition": acquired, "document_type": format,
         "extraction": derived["extraction"], "processing": derived["processing"], "tags": []})
+    if draft["information_origin"] == "relay-import" {
+        let method := "relay-" + substring(acquired, 8, len(acquired))
+        return merge(draft, {"body": derived["body"], "object": object,
+            "details": merge(details, {"acquisition": method})})
+    }
     return merge(draft, {"body": derived["body"], "object": object, "details": details})
 }
