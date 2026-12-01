@@ -238,5 +238,264 @@
       "tampered_bundle_file_rejected": true,
       "prior_vault_preserved": true
     }
+  },
+  "format_ocr_and_desktop_reruns": {
+    "date": "2026-12-01",
+    "initial_candidate": "1b416dd6389ab1d62739fc8ef6f7c90c61af412d",
+    "recheck_candidate": "6d4bb6cd56a15c251d50b649cab2ba9ac278ea23",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "release_cases_covered": 12,
+    "initial_release_runs": [
+      {
+        "suite": "evals/structured.json",
+        "run_id": "eval-a3ea978b-b70f-4147-b484-784d06c1d480",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "execution_errors": 1,
+        "gate": "inconclusive",
+        "cases": [
+          {
+            "name": "JSON and CSV preserve exact evidence, support source spans, and keep JSON field redaction",
+            "outcome": "passed"
+          },
+          {
+            "name": "Chromium examines structured data as inert text with accurate record provenance",
+            "outcome": "timed_out"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "343ba8c9981d73dd70a5afc41f2769ee511f0d5c48f19a1bbdae79c2aef9c2e7"
+      },
+      {
+        "suite": "evals/xml-yaml.json",
+        "run_id": "eval-04cebc0d-5ce2-4041-afb6-4973a0766e32",
+        "passed": 1,
+        "failed": 1,
+        "skipped": 0,
+        "execution_errors": 0,
+        "gate": "fail",
+        "cases": [
+          {
+            "name": "XML and YAML preserve exact evidence and reject unsupported or unsafe structures",
+            "outcome": "passed"
+          },
+          {
+            "name": "Chromium examines XML and YAML as inert text with accurate source provenance",
+            "outcome": "failed"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "f1a384aaffa998db620f6a3491bb4fc38cd42bb26d79efedf53bbc262489241f"
+      },
+      {
+        "suite": "evals/web-pages.json",
+        "run_id": "eval-6a4a9eae-e83e-4471-8ccd-87b752fe5b64",
+        "passed": 1,
+        "failed": 1,
+        "skipped": 0,
+        "execution_errors": 0,
+        "gate": "fail",
+        "cases": [
+          {
+            "name": "Saved HTML and MHTML preserve exact evidence and index only bounded inert page text",
+            "outcome": "passed"
+          },
+          {
+            "name": "Chromium displays saved pages as inert sections with source provenance",
+            "outcome": "failed"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "1995656ca54b67bd3996a546f2a9e44182bfef9e7c51c97775b8b0eee34ed879"
+      },
+      {
+        "suite": "evals/zip-intake.json",
+        "run_id": "eval-ef3fea89-ac69-4122-aa8d-62f1faad0cc3",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "execution_errors": 0,
+        "gate": "pass",
+        "cases": [
+          {
+            "name": "ZIP original and members share one scoped commit and invalid archives roll back",
+            "outcome": "passed"
+          },
+          {
+            "name": "Chromium ZIP member import requires an explicit selection and displays member provenance",
+            "outcome": "passed"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "d07373ad761fd83a27963ecd444d84ab11c32d9bcce45a081f668a7366a1323c"
+      },
+      {
+        "suite": "evals/ocr.json",
+        "run_id": "eval-c141f5de-053a-479c-bd1d-5fae59231d8c",
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "execution_errors": 0,
+        "gate": "pass",
+        "cases": [
+          {
+            "name": "OCR preserves native text, source digests, page provenance and compartment scope",
+            "outcome": "passed"
+          },
+          {
+            "name": "Authenticated Chromium file import requires an explicit OCR opt-in",
+            "outcome": "passed"
+          },
+          {
+            "name": "Optional development bundle recognizes a synthetic image and verifies its original",
+            "outcome": "passed"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "e11c7503d2a0e8a955805a48fdff0e0f653c7833f8b0b89e2a5f00fec3301c51"
+      },
+      {
+        "suite": "evals/desktop.json",
+        "run_id": "eval-e4c897df-c422-423a-91c4-e237ad1d24be",
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "execution_errors": 0,
+        "gate": "fail",
+        "cases": [
+          {
+            "name": "Packaged CLI, document workers, redaction, WebKit and listener shutdown",
+            "outcome": "failed"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "eaf037c5b1213bab8f7daa1b9cbb645bfaa6a3c317467f791b98a8ef3883e5bd"
+      }
+    ],
+    "release_rechecks": [
+      {
+        "suite": "evals/structured.json",
+        "run_id": "eval-01511a9e-23be-44aa-9f2d-d504115df2cf",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 1,
+        "execution_errors": 0,
+        "gate": "pass",
+        "cases": [
+          {
+            "name": "JSON and CSV preserve exact evidence, support source spans, and keep JSON field redaction",
+            "outcome": "skipped"
+          },
+          {
+            "name": "Chromium examines structured data as inert text with accurate record provenance",
+            "outcome": "passed"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "e357048a4e7645126aabbfa8e7259baa5cf3b566cc3d7cdba64e6a2d39757923"
+      },
+      {
+        "suite": "evals/xml-yaml.json",
+        "run_id": "eval-baf11ea8-205f-43b3-8d11-a0d6fc66e9ad",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 1,
+        "execution_errors": 0,
+        "gate": "pass",
+        "cases": [
+          {
+            "name": "XML and YAML preserve exact evidence and reject unsupported or unsafe structures",
+            "outcome": "skipped"
+          },
+          {
+            "name": "Chromium examines XML and YAML as inert text with accurate source provenance",
+            "outcome": "passed"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "862fa7fb71e1dcbf309a4047a16051be25e1269a45c1f1e7d210c93a704c3a6b"
+      },
+      {
+        "suite": "evals/web-pages.json",
+        "run_id": "eval-0752fe06-2e11-40ff-bb70-27f528fb84e6",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 1,
+        "execution_errors": 0,
+        "gate": "pass",
+        "cases": [
+          {
+            "name": "Saved HTML and MHTML preserve exact evidence and index only bounded inert page text",
+            "outcome": "skipped"
+          },
+          {
+            "name": "Chromium displays saved pages as inert sections with source provenance",
+            "outcome": "passed"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "39b50c02fb9a6aa894396fc38b1c2b190e8781fda5105d7851832d94af902c6e"
+      },
+      {
+        "suite": "evals/desktop.json",
+        "run_id": "eval-7deefde5-8a7e-4f88-87f7-8d235374fcab",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "execution_errors": 0,
+        "gate": "pass",
+        "cases": [
+          {
+            "name": "Packaged CLI, document workers, redaction, WebKit and listener shutdown",
+            "outcome": "passed"
+          }
+        ],
+        "verified_artifacts": 8,
+        "manifest_sha256": "51328a246725665a017592ab660043a94cb7e7cc8d4cce869df87b1e54b4cbee"
+      }
+    ],
+    "recheck_environment": "Intel macOS with test scratch space on a temporary HFS Plus RAM volume after the workspace volume exhausted writable space.",
+    "recheck_selection": "Chromium-only rechecks omit the source cases already executed in the initial runs. The standard desktop recheck runs the original suite.",
+    "fresh_intel_packages": [
+      {
+        "bundle": "Citadel-OCR.app",
+        "architecture": "x86_64",
+        "runtime": "kujo 1.10.0",
+        "manifest_files_verified": 113,
+        "notice_components_verified": 19,
+        "packaged_ocr_status": "extracted",
+        "manifest_sha256": "d447586e4f60361626eb63d9b6e794cb47ef596aa132dc866aea6aeb64891e2a",
+        "webview_loaded": true,
+        "isolated_listener_group": true,
+        "listener_port_closed": true,
+        "listener_closed_after_abrupt_parent_exit": true,
+        "vault_verified_after_exit": true,
+        "packaged_movie_preview_verified": true,
+        "packaged_structured_processing_verified": true,
+        "packaged_xml_yaml_processing_verified": true,
+        "packaged_web_page_processing_verified": true,
+        "packaged_zip_intake_verified": true
+      },
+      {
+        "bundle": "Citadel.app",
+        "architecture": "x86_64",
+        "runtime": "kujo 1.10.0",
+        "manifest_files_verified": 90,
+        "notice_components_verified": 8,
+        "packaged_ocr_status": "unavailable",
+        "manifest_sha256": "2c768afce9111bcf0aa9803fefd6be94a5044914f00c861d5d4e150d1a3bd5e3",
+        "webview_loaded": true,
+        "isolated_listener_group": true,
+        "listener_port_closed": true,
+        "listener_closed_after_abrupt_parent_exit": true,
+        "vault_verified_after_exit": true,
+        "packaged_movie_preview_verified": true,
+        "packaged_structured_processing_verified": true,
+        "packaged_xml_yaml_processing_verified": true,
+        "packaged_web_page_processing_verified": true,
+        "packaged_zip_intake_verified": true
+      }
+    ]
   }
 }

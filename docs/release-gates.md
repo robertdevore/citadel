@@ -6,6 +6,8 @@ Record the candidate commit, host and runtime versions, command, evidence digest
 
 Citadel's Eval suites set command-policy validation explicitly in each custom release overlay. Use `policy-explain --policy-stage release` to check the effective command and path policies. The policy audit covers all 15 suites. Behavioral reruns covered reporting, image previews, batch intake, email, source citations, offline installation, media, and redaction. [Eval policy verification](../artifacts/release-eval-policy-verification.json)
 
+All 12 cases across structured data, XML and YAML, saved web pages, ZIP intake, optional OCR, and desktop packaging passed on Intel macOS across the initial runs and targeted rechecks. The receipt preserves the initial failures and timeout. The Chromium rechecks selected only the browser cases, and the standard desktop recheck used a fresh bundle from the same build. [Eval policy verification](../artifacts/release-eval-policy-verification.json)
+
 | Gate | Accept a candidate when | Current development evidence | Independent review |
 |---|---|---|---|
 | Cryptographic integration | Native known-answer vectors and rejection tests pass on every supported platform. A reviewer verifies binding, nonce and randomness use, and the authenticated formats. | [Native crypto fixture](../scripts/verify-native-crypto), [vault format](vault-format.md) | Cryptography specialist |
