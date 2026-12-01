@@ -1,8 +1,11 @@
 from host import rpc
 from storage import active_compartment, need_id, opaque_id
+from relay_keyring import make_scope_keys, scope_commitment_projection, check_scope_key_transition,
+    scope_keys_for, checked_scope_key, seal_keyed_batch, open_keyed_batch
 
 const DEVICE := "citadel-relay-device/v1"
 const MEMBERSHIP := "citadel-relay-membership/v1"
+const KEYED_MEMBERSHIP := "citadel-relay-membership/v2"
 const ENVELOPE := "citadel-relay-membership-envelope/v1"
 const CHALLENGE := "citadel-relay-challenge/v1"
 const POSSESSION := "citadel-relay-possession/v1"
@@ -73,7 +76,7 @@ func grants_projection(grants) {
 func counter(value) { return is_int(value) && value >= 1 && value <= COUNTER_LIMIT }
 
 func membership_projection(data) {
-    if !is_dict(data) || data["format"] != MEMBERSHIP || !counter(data["generation"]) ||
+    if !is_dict(data) || !contains([MEMBERSHIP, KEYED_MEMBERSHIP], data["format"]) || !counter(data["generation"]) ||
         !hex(data["authority_key"], 64) || !is_dict(data["members"]) || !is_dict(data["epochs"]) ||
         len(keys(data["members"])) > MEMBER_LIMIT || len(keys(data["epochs"])) > SCOPE_LIMIT {
         throw("invalid Relay membership")
@@ -106,12 +109,14 @@ func membership_projection(data) {
         }
         members = push(members, [fingerprint, signing, exchange, grants])
     }
-    return [MEMBERSHIP, need_id(data["group"]), data["authority_key"],
+    let base := [data["format"], need_id(data["group"]), data["authority_key"],
         data["generation"], data["previous"], epochs, members]
+    if data["format"] == KEYED_MEMBERSHIP { return push(base, scope_commitment_projection(data)) }
+    return base
 }
 
 func signed_message(data) {
-    return to_json([MEMBERSHIP, sha256(to_json(membership_projection(data)))])
+    return to_json([data["format"], sha256(to_json(membership_projection(data)))])
 }
 
 func membership_digest(data) { return sha256(to_json([signed_message(data), data["signature"]])) }
@@ -181,14 +186,24 @@ func publish(session, relay, request) {
         for grant in grants_projection(member["grants"]) { active_compartment(session, grant[0]) }
         members[fingerprint] = member
     }
-    if members == get_default(previous, "members", {}) { throw("Relay membership did not change") }
+    let was_keyed := get_default(previous, "format", "") == KEYED_MEMBERSHIP
+    let keyed := get_default(request, "enable_content_keys", was_keyed)
+    if !is_bool(keyed) || (was_keyed && !keyed) { throw("Relay scope keys cannot be disabled") }
+    if members == get_default(previous, "members", {}) && keyed == was_keyed { throw("Relay membership did not change") }
     let seed := relay["authority_seed"]
     let key := sign(seed, to_json([MEMBERSHIP, "public-key"]))[0]
-    let data := {"format": MEMBERSHIP, "group": relay["group"], "authority_key": key,
+    mut data := {"format": MEMBERSHIP, "group": relay["group"], "authority_key": key,
         "generation": get_default(previous, "generation", 0) + 1, "previous": predecessor,
         "epochs": next_epochs(previous, members), "members": members}
+    mut secrets := {}
+    if keyed {
+        let next := make_scope_keys(data["epochs"], previous, get_default(relay, "scope_keys", {}))
+        secrets = next["secrets"]
+        data = merge(data, {"format": KEYED_MEMBERSHIP, "key_commitments": next["commitments"]})
+        check_scope_key_transition(previous, data)
+    }
     let signed := merge(data, {"signature": sign(seed, signed_message(data))[1]})
-    return prepared(merge(relay, {"membership": signed, "challenges": {}}))
+    return prepared(merge(relay, {"membership": signed, "challenges": {}, "scope_keys": secrets}))
 }
 
 func envelope_message(key, target, ciphertext) {
@@ -200,8 +215,13 @@ func seal(relay, target) {
     if relay["role"] != "authority" || data == null || !hex(target, 64) ||
         has_key(data["members"], target) == 0 { throw("Relay membership recipient is unavailable") }
     let key := data["authority_key"]
-    let exchange := data["members"][target]["exchange_key"]
-    let ciphertext := rpc("courier-encrypt " + exchange + " " + encode_base64(to_json(data)))
+    let member := data["members"][target]
+    mut payload := data
+    if data["format"] == KEYED_MEMBERSHIP {
+        let secrets := scope_keys_for(member["grants"], relay["scope_keys"], data["key_commitments"])
+        payload = {"membership": data, "keys": secrets}
+    }
+    let ciphertext := rpc("courier-encrypt " + member["exchange_key"] + " " + encode_base64(to_json(payload)))
     let signature := sign(relay["authority_seed"], envelope_message(key, target, ciphertext))[1]
     return {"format": ENVELOPE, "recipient": target, "authority_key": key, "ciphertext": ciphertext, "signature": signature}
 }
@@ -223,13 +243,29 @@ func accept(relay, request) {
     let ciphertext := envelope["ciphertext"]
     verify(trusted, envelope["signature"], envelope_message(trusted, target, ciphertext))
     let plain := rpc("courier-decrypt " + relay["device_exchange_seed"] + " " + ciphertext)
-    let data := parse_json(decode_base64_utf8(plain))
-    if !is_dict(data) || len(keys(data)) != 8 || data["authority_key"] != trusted {
+    let payload := parse_json(decode_base64_utf8(plain))
+    if !is_dict(payload) { throw("invalid Relay membership payload") }
+    let wrapped := has_key(payload, "membership") == 1
+    mut data := payload
+    if wrapped {
+        if len(keys(payload)) != 2 || !is_dict(payload["keys"]) { throw("invalid Relay scope key delivery") }
+        data = payload["membership"]
+    }
+    mut expected := MEMBERSHIP
+    mut fields := 8
+    if wrapped { expected = KEYED_MEMBERSHIP; fields = 9 }
+    if !is_dict(data) || len(keys(data)) != fields || data["format"] != expected || data["authority_key"] != trusted {
         throw("invalid Relay membership payload")
     }
     verify(trusted, data["signature"], signed_message(data))
     let digest := membership_digest(data)
     if has_key(data["members"], target) == 0 { throw("Relay membership omits this device") }
+    mut secrets := {}
+    if wrapped {
+        let grants := data["members"][target]["grants"]
+        if sort(keys(payload["keys"])) != sort(keys(grants)) { throw("Relay membership grants differ from issued scope keys") }
+        secrets = scope_keys_for(grants, payload["keys"], data["key_commitments"])
+    }
     if old == null {
         if digest != get_default(request, "trusted_membership_sha256", "") {
             throw("first Relay membership requires a confirmed digest")
@@ -241,8 +277,12 @@ func accept(relay, request) {
             data["previous"] != current || data["epochs"] != next_epochs(old, data["members"]) {
             throw("Relay membership is stale, divergent, or missing history")
         }
+        if old["format"] == KEYED_MEMBERSHIP {
+            if !wrapped { throw("Relay keyed membership cannot be downgraded") }
+            check_scope_key_transition(old, data)
+        }
     }
-    return prepared(merge(relay, {"membership": data}))
+    return prepared(merge(relay, {"membership": data, "scope_keys": secrets}))
 }
 
 func challenge_message(challenge) {
@@ -349,8 +389,12 @@ export func relay_transfer_context(session, remote_scope) {
     let scope := active_compartment(session, local)
     let device := relay["device"]["fingerprint"]
     authorized_member(data, device, remote_scope, "read")
+    mut scope_key := ""
+    if data["format"] == KEYED_MEMBERSHIP {
+        scope_key = checked_scope_key(remote_scope, relay["scope_keys"], data["key_commitments"])
+    }
     return {"relay": relay, "membership": data, "head": membership_digest(data), "device": device,
-        "remote_scope": remote_scope, "scope": scope}
+        "remote_scope": remote_scope, "scope": scope, "scope_key": scope_key}
 }
 
 export func relay_transfer_member(context, device, access) {
@@ -359,24 +403,39 @@ export func relay_transfer_member(context, device, access) {
 }
 
 const TRANSFER := "citadel-relay-transfer/v1"
+const KEYED_TRANSFER := "citadel-relay-transfer/v2"
 
-func transfer_message(sender, target, sealed) {
-    return to_json([TRANSFER, sender, target, sha256(sealed)])
+func transfer_message(envelope) {
+    let fields := [envelope["format"], envelope["sender"], envelope["recipient"], sha256(envelope["ciphertext"])]
+    if envelope["format"] == KEYED_TRANSFER { return to_json(push(fields, sha256(envelope["key_capsule"]))) }
+    return to_json(fields)
 }
 
 export func seal_relay_transfer(context, target, member, payload) {
     let sender := context["device"]
-    let sealed := rpc("courier-encrypt " + member["exchange_key"] + " " + encode_base64(to_json(payload)))
-    let proof := sign(context["relay"]["device_signing_seed"], transfer_message(sender, target, sealed))[1]
-    return {"format": TRANSFER, "sender": sender, "recipient": target, "ciphertext": sealed, "signature": proof}
+    let plain := to_json(payload)
+    let public_key := member["exchange_key"]
+    mut envelope := {"format": TRANSFER, "sender": sender, "recipient": target}
+    if context["scope_key"] == "" {
+        envelope["ciphertext"] = rpc("courier-encrypt " + public_key + " " + encode_base64(plain))
+    } else {
+        envelope["format"] = KEYED_TRANSFER
+        envelope = merge(envelope, seal_keyed_batch(context, sender, target, public_key, plain))
+    }
+    return merge(envelope, {"signature": sign(context["relay"]["device_signing_seed"], transfer_message(envelope))[1]})
 }
 
 export func verify_relay_transfer(envelope, key) {
-    if !is_dict(envelope) || len(keys(envelope)) != 5 || envelope["format"] != TRANSFER ||
+    if !is_dict(envelope) || !contains([TRANSFER, KEYED_TRANSFER], envelope["format"]) ||
         !hex(envelope["sender"], 64) || !hex(envelope["recipient"], 64) ||
         !is_string(envelope["ciphertext"]) || byte_length(envelope["ciphertext"]) > 132000 ||
         !regex_match(envelope["ciphertext"], "^[A-Za-z0-9+/]+={0,2}$") { throw("invalid Relay data envelope") }
-    verify(key, envelope["signature"], transfer_message(envelope["sender"], envelope["recipient"], envelope["ciphertext"]))
+    if envelope["format"] == KEYED_TRANSFER {
+        let capsule := envelope["key_capsule"]
+        if len(keys(envelope)) != 6 || !is_string(capsule) || len(capsule) != 152 ||
+            !regex_match(capsule, "^[A-Za-z0-9+/]+={0,2}$") { throw("invalid Relay key capsule") }
+    } else if len(keys(envelope)) != 5 { throw("invalid Relay data envelope") }
+    verify(key, envelope["signature"], transfer_message(envelope))
 }
 
 export func sign_relay_mailbox(context, message) {
@@ -387,8 +446,14 @@ export func open_relay_transfer(context, envelope, access) {
     if !is_dict(envelope) || envelope["recipient"] != context["device"] { throw("wrong Relay data recipient") }
     let member := relay_transfer_member(context, envelope["sender"], access)
     verify_relay_transfer(envelope, member["signing_key"])
-    let sealed := envelope["ciphertext"]
-    let plain := decode_base64_utf8(rpc("courier-decrypt " + context["relay"]["device_exchange_seed"] + " " + sealed))
+    let keyed := envelope["format"] == KEYED_TRANSFER
+    if keyed != (context["scope_key"] != "") { throw("Relay transfer format differs from the current membership") }
+    mut plain := ""
+    if keyed { plain = open_keyed_batch(context, envelope) }
+    else {
+        let sealed := envelope["ciphertext"]
+        plain = decode_base64_utf8(rpc("courier-decrypt " + context["relay"]["device_exchange_seed"] + " " + sealed))
+    }
     let payload := parse_json(plain)
     if !is_dict(payload) || to_json(payload) != plain { throw("invalid Relay data payload") }
     return payload

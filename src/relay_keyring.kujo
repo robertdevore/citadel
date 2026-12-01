@@ -1,0 +1,90 @@
+from host import rpc
+from storage import key_for
+
+func hex_key(value) {
+    return is_string(value) && regex_match(value, "^[0-9a-f]{64}$")
+}
+
+func fresh_key() { return sha256(reveal(secure_random_token(32))) }
+
+func commitment(secret) {
+    if !hex_key(secret) { throw("invalid Relay scope secret") }
+    return sha256("citadel-relay-scope-key/v1/" + secret)
+}
+
+export func make_scope_keys(epochs, previous, stored) {
+    let old_epochs := get_default(previous, "epochs", {})
+    let old_commitments := get_default(previous, "key_commitments", {})
+    mut secrets := {}
+    mut commitments := {}
+    for scope in keys(epochs) {
+        mut secret := ""
+        if has_key(old_commitments, scope) == 1 && old_epochs[scope] == epochs[scope] {
+            secret = stored[scope]
+            if commitment(secret) != old_commitments[scope] { throw("Relay authority scope key unavailable") }
+        } else { secret = fresh_key() }
+        secrets[scope] = secret
+        commitments[scope] = commitment(secret)
+    }
+    return {"secrets": secrets, "commitments": commitments}
+}
+
+export func scope_commitment_projection(data) {
+    let commitments := data["key_commitments"]
+    if !is_dict(commitments) || sort(keys(commitments)) != sort(keys(data["epochs"])) {
+        throw("Relay scope keys differ from membership epochs")
+    }
+    mut result := []
+    mut seen := {}
+    for scope in sort(keys(commitments)) {
+        let committed := commitments[scope]
+        if !hex_key(committed) || has_key(seen, committed) == 1 { throw("invalid Relay scope key commitment") }
+        seen[committed] = true
+        result = push(result, [scope, committed])
+    }
+    return result
+}
+
+export func check_scope_key_transition(old, data) {
+    let previous := get_default(old, "key_commitments", {})
+    for scope in keys(previous) {
+        let same_epoch := old["epochs"][scope] == data["epochs"][scope]
+        let same_key := previous[scope] == data["key_commitments"][scope]
+        if same_epoch != same_key { throw("Relay scope key rotation differs from membership changes") }
+    }
+}
+
+export func scope_keys_for(grants, stored, commitments) {
+    mut result := {}
+    for scope in keys(grants) { result[scope] = checked_scope_key(scope, stored, commitments) }
+    return result
+}
+
+export func checked_scope_key(scope, stored, commitments) {
+    let secret := stored[scope]
+    if commitment(secret) != commitments[scope] { throw("Relay scope key commitment mismatch") }
+    return secret
+}
+
+export func derive_relay_batch_key(context, sender, recipient, seed) {
+    let scope := context["remote_scope"]
+    let scope_key := context["scope_key"]
+    if !hex_key(seed) || !hex_key(scope_key) { throw("Relay transfer key unavailable") }
+    let membership := context["membership"]
+    let binding := ["citadel-relay-batch-key/v2", membership["group"], context["head"], scope,
+        membership["epochs"][scope], sender, recipient, seed]
+    return key_for(scope_key, to_json(binding))
+}
+
+export func seal_keyed_batch(context, sender, target, public_key, plain) {
+    let seed := fresh_key()
+    let capsule := rpc("courier-encrypt " + public_key + " " + encode_base64(seed))
+    return {"key_capsule": capsule, "ciphertext": aes_encrypt(plain, derive_relay_batch_key(context, sender, target, seed))}
+}
+
+export func open_keyed_batch(context, envelope) {
+    let encoded := rpc("courier-decrypt " + context["relay"]["device_exchange_seed"] + " " + envelope["key_capsule"])
+    let seed := decode_base64_utf8(encoded)
+    let key := derive_relay_batch_key(context, envelope["sender"], envelope["recipient"], seed)
+    return aes_decrypt(envelope["ciphertext"], key)
+}
