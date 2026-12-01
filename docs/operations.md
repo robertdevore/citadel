@@ -184,6 +184,12 @@ Import `.html`, `.htm`, `.xhtml`, `.xht`, `.mhtml` or `.mht` through the regular
 
 For MHTML, Citadel takes the HTML page identified by the archive's `start` Content-ID. When `start` is absent, it takes the first part. Other archive resources stay in the original. The worker accepts standalone pages up to 512 KiB and related archives up to 2 MiB with 64 parts. It bounds derived text to 96 KiB across up to 64 body sections and the title. Browser uploads retain the existing 256 KiB limit. Rejected and oversized inputs keep a verifiable original. [MHTML archive format](https://www.rfc-editor.org/rfc/rfc2557.html)
 
+### Importing JSON and CSV
+
+Import UTF-8 datasets through the regular file workflow. Search and examination cite top-level JSON members or array items, complete scalar or empty JSON documents, and individual CSV records. CSV permits LF and CRLF record boundaries, doubled quotes and line breaks inside quoted fields. Empty record lines count toward record numbering. It treats every field, including formula-like text, as data. [JSON format](https://www.rfc-editor.org/rfc/rfc8259.html), [CSV format](https://www.rfc-editor.org/rfc/rfc4180.html)
+
+Citadel preserves exact original bytes and the dataset's text, with an optional leading UTF-8 byte-order mark omitted from the text view. JSON field redaction still operates on the complete text. The isolated worker accepts up to 256 KiB per dataset and up to 512 cited sections. CSV accepts up to 128 fields per record and 512 records. JSON accepts up to 32 levels of nesting, 8,192 values and 512 members per object. Duplicate JSON keys, malformed files and over-budget imports keep their encrypted originals with a processing status.
+
 ### Reviewed redaction
 
 Open **Redaction** in the document inspector. Select source text as an excerpt or as an exact replacement target. You can enter additional exact strings, regular expressions, or scoped entity record IDs. An entity selector uses its current title. Every occurrence of a matched string within the excerpt is removed, including overlaps. Review all text and the title before saving. A selector that matches nothing is rejected.

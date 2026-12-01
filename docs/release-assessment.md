@@ -106,6 +106,10 @@ The host authenticates every frame of a media original, including bytes outside 
 
 The isolated worker reads HTML with the operating system's libxml2 and denies external parser resource loads. It emits inert text sections, with optional title and image descriptions. MHTML yields only its selected root HTML page. The tests recovered text from a synthetic page captured by Chromium and observed no attempt to fetch fixture resources during import or workstation examination. The encrypted original remains independently verifiable. [Saved pages Eval suite](../evals/web-pages.json), [Saved pages verification](../artifacts/web-page-verification.json)
 
+## Structured JSON and CSV
+
+The isolated worker validates UTF-8 CSV and JSON and identifies numbered source spans. The service checks the returned text against the authenticated original and records digests for each span. The CLI tests verified Unicode offsets, quoted multiline CSV records, duplicate JSON keys, and reviewed field redaction on an imported JSON file. Chromium displayed inert text and verified the source citation and original evidence. [Structured intake Eval suite](../evals/structured.json), [Structured intake verification](../artifacts/structured-intake-verification.json)
+
 ## Reviewed redaction
 
 The workstation and CLI prepare and verify redacted text from scoped originals. Redaction can select an excerpt, remove repeated manual selections, match literal and regular-expression patterns, resolve scoped entity names, or remove nested JSON fields. Confirmation creates a separately encrypted artifact with inherited classification and a private history receipt. Text and Courier export verify the derivative and use the regular approval gates. Local text-file export writes the derivative bytes. Courier omits original attachments and private redaction history for these artifacts. [Redaction verification](../artifacts/redaction-verification.json)
@@ -231,7 +235,7 @@ kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/ci
 
 ## macOS desktop development gate
 
-The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office, PDF, email, media and saved web page imports, batch and ZIP intake, packaged PDF page rendering, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [saved page package evidence](../artifacts/web-page-verification.json)
+The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office, PDF, email, media, saved web pages, JSON and CSV, batch and ZIP intake, packaged PDF page rendering, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [structured intake package evidence](../artifacts/structured-intake-verification.json)
 
 ## Unmet production gates
 

@@ -1,0 +1,51 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "2502ce2",
+    "dc64ef8",
+    "c9c7f04"
+  ],
+  "verified": [
+    "Imported JSON preserved escaped text, Unicode and CRLF with an authenticated original and a BOM-free exact text view. The receipt identified top-level members and array items. Search returned a member citation with original and section digests.",
+    "Reviewed JSON field redaction saved and verified a derivative from a directly imported JSON file. Its source remained independently verifiable.",
+    "CSV retained quoted separators, doubled quotes and multiline fields. Unicode positions and logical record numbering, including a skipped blank line, matched the exact source slices.",
+    "Duplicate JSON keys, invalid surrogate sequences, over-budget nesting and sections, malformed quotes, invalid UTF-8, and oversized CSV retained encrypted originals with a processing status.",
+    "Chromium imported JSON and CSV in a batch, displayed inert text, avoided requests to the included fixture URI and verified a record citation. The sandbox, saved-page and redaction regressions and research snapshot checks passed."
+  ],
+  "native_limit_probes": {
+    "csv_accepts_256_kib_and_512_records": true,
+    "json_accepts_512_items": true,
+    "escaped_supplementary_duplicate_rejected": true,
+    "bare_carriage_return_rejected": true
+  },
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "structured_eval": {
+    "run_id": "eval-d2af019a-798e-463d-9732-1616e9facca4",
+    "passed": 2,
+    "total": 2,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-5c3c7a6c-8b51-42bd-a69e-85481270bd59",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 60,
+    "packaged_structured_processing_verified": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 71,
+    "packaged_structured_processing_verified": true,
+    "packaged_ocr_status": "extracted"
+  }
+}
