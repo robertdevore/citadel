@@ -17,7 +17,7 @@ from storage import active_compartment, check_object, create, key_for, label, ne
 from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
 from storage_maintenance import apply_deletion, deletion_review
 from policy import authorized, destination_allowed, effective, level
-from documents import process_document, verify_derivation, exchange_document
+from documents import process_document, verify_derivation, exchange_document, document_format
 from examination import document_examination, document_annotation, document_raster_preview
 from redaction import document_redaction, document_pdf_redaction, redaction_history, verify_redaction
 from intake import archive_inputs, archive_source, batch_inputs
@@ -115,7 +115,7 @@ func prepare_document_object(session, compartment, request, acquisition, provena
     let tags := get_default(request, "tags", [])
     let ocr := get_default(request, "ocr", false)
     if !is_bool(ocr) { throw("OCR opt-in must be a boolean") }
-    let extension := lower(path_extension(filename))
+    let extension := document_format(filename)
     if ocr && (!contains(["local-file", "selected-file"], acquisition) ||
         !contains(["pdf", "png", "jpg", "jpeg"], extension) || projection != null || len(keys(provenance)) != 0) {
         throw("OCR requires an operator-imported PDF, PNG or JPEG")

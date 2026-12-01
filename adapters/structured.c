@@ -16,7 +16,7 @@
 #define XML_ATTRIBUTES 128
 #define YAML_DOCUMENTS 32
 
-struct range { size_t start, end; unsigned ordinal; };
+struct range { size_t start, end; unsigned ordinal, last_line; };
 
 struct source {
     const unsigned char *bytes;
@@ -44,7 +44,7 @@ static int range(struct source *in, size_t start, size_t end, unsigned ordinal) 
     if (end > in->size || start > end || (in->sections && start < in->ranges[in->sections - 1].end)) return 0;
     if (start == end) return 1;
     if (in->sections == SECTION_LIMIT) return 0;
-    in->ranges[in->sections++] = (struct range){start, end, ordinal};
+    in->ranges[in->sections++] = (struct range){.start = start, .end = end, .ordinal = ordinal};
     return 1;
 }
 
@@ -536,6 +536,191 @@ static int yaml_document(struct source *in) {
     return ok;
 }
 
+struct text_line { size_t start, content_end, end; };
+
+static struct text_line text_line(const struct source *in, size_t start) {
+    size_t content = start;
+    while (content < in->size && in->bytes[content] != '\r' && in->bytes[content] != '\n') ++content;
+    size_t end = content;
+    if (end < in->size && in->bytes[end] == '\r') ++end;
+    if (end < in->size && in->bytes[end] == '\n') ++end;
+    return (struct text_line){start, content, end};
+}
+
+static int code_lines(struct source *in) {
+    unsigned lines = 0;
+    for (size_t at = 0; at < in->size; at = text_line(in, at).end) ++lines;
+    unsigned per_section = (lines + SECTION_LIMIT - 1) / SECTION_LIMIT;
+    if (per_section < 32) per_section = 32;
+    unsigned first = 1;
+    for (size_t at = 0; at < in->size;) {
+        size_t start = at;
+        unsigned last = first;
+        for (unsigned count = 0; count < per_section && at < in->size; ++count) {
+            at = text_line(in, at).end;
+            last = first + count;
+        }
+        if (!range(in, start, at, first)) return 0;
+        in->ranges[in->sections - 1].last_line = last;
+        first = last + 1;
+    }
+    return 1;
+}
+
+static int horizontal(unsigned char value) { return value == ' ' || value == '\t'; }
+
+static int padding(const unsigned char *data, size_t size) {
+    for (size_t i = 0; i < size; ++i) if (!horizontal(data[i])) return 0;
+    return 1;
+}
+
+static size_t run(const unsigned char *data, size_t size, unsigned char value) {
+    size_t i = 0;
+    while (i < size && data[i] == value) ++i;
+    return i;
+}
+
+static int bounded_marker(const unsigned char *data, size_t size, const char *marker) {
+    size_t width = strlen(marker);
+    return size >= width && !memcmp(data, marker, width) && padding(data + width, size - width);
+}
+
+static int token_in_line(const unsigned char *data, size_t size, const char *token) {
+    size_t width = strlen(token);
+    if (width > size) return 0;
+    for (size_t i = 0; i <= size - width; ++i) {
+        if (strncasecmp((const char *)data + i, token, width) == 0) return 1;
+    }
+    return 0;
+}
+
+static int tag_start(const unsigned char *data, size_t size, const char *tag) {
+    size_t width = strlen(tag);
+    return size >= width && strncasecmp((const char *)data, tag, width) == 0 &&
+        (size == width || horizontal(data[width]) || data[width] == '>' || data[width] == '/');
+}
+
+// Return a closing token, an empty string for a blank-terminated block, or NULL for ordinary text.
+static const char *markdown_html(const unsigned char *data, size_t size) {
+    static const struct { const char *tag, *close; } raw[] = {
+        {"<script", "</script>"}, {"<style", "</style>"}, {"<pre", "</pre>"}, {"<textarea", "</textarea>"},
+    };
+    for (size_t i = 0; i < sizeof raw / sizeof *raw; ++i) {
+        if (tag_start(data, size, raw[i].tag)) return raw[i].close;
+    }
+    if (size >= 4 && !memcmp(data, "<!--", 4)) return "-->";
+    if (size >= 2 && !memcmp(data, "<?", 2)) return "?>";
+    if (size >= 9 && !memcmp(data, "<![CDATA[", 9)) return "]]>";
+    if (size >= 3 && data[0] == '<' && data[1] == '!' && 'A' <= data[2] && data[2] <= 'Z') return ">";
+    static const char *const blocks[] = {
+        "address", "article", "aside", "base", "blockquote", "body", "caption", "center", "col", "colgroup",
+        "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer",
+        "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html",
+        "iframe", "legend", "li", "link", "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup",
+        "option", "p", "param", "search", "section", "summary", "table", "tbody", "td", "tfoot", "th",
+        "thead", "title", "tr", "track", "ul"
+    };
+    if (size < 2 || data[0] != '<') return NULL;
+    size_t start = data[1] == '/' ? 2 : 1;
+    for (size_t i = 0; i < sizeof blocks / sizeof *blocks; ++i) {
+        if (tag_start(data + start, size - start, blocks[i])) return "";
+    }
+    return NULL;
+}
+
+static int markdown_paragraph_line(const unsigned char *data, size_t size, size_t indent) {
+    if (!size || indent > 3 || data[0] == '\t' || data[0] == '>' || padding(data, size)) return 0;
+    unsigned char marker = data[0];
+    if (marker == '-' || marker == '+' || marker == '*' || marker == '_') {
+        unsigned marks = 0;
+        size_t i = 0;
+        for (; i < size && (data[i] == marker || horizontal(data[i])); ++i) marks += data[i] == marker;
+        if ((i == size && marks >= 3 && marker != '+') ||
+            (marker != '_' && (size == 1 || horizontal(data[1])))) return 0;
+    }
+    size_t i = 0;
+    while (i < size && i < 9 && digit(data[i])) ++i;
+    if (i > 0 && i < size && (data[i] == '.' || data[i] == ')') &&
+        (i + 1 == size || horizontal(data[i + 1]))) return 0;
+    return 1;
+}
+
+static size_t front_matter_end(const struct source *in) {
+    struct text_line opening = text_line(in, 0);
+    if (!bounded_marker(in->bytes, opening.content_end, "---")) return 0;
+    int mapping = 0;
+    for (size_t at = opening.end; at < in->size;) {
+        struct text_line closing = text_line(in, at);
+        size_t size = closing.content_end - at;
+        const unsigned char *line = in->bytes + at;
+        if (bounded_marker(line, size, "---") || bounded_marker(line, size, "...")) return mapping ? closing.end : 0;
+        if (!mapping && !padding(line, size) && line[0] != '#') {
+            const unsigned char *colon = memchr(line, ':', size);
+            if (colon == NULL || colon == line ||
+                (colon + 1 < line + size && !horizontal(colon[1]))) return 0;
+            mapping = 1;
+        }
+        at = closing.end;
+    }
+    return 0;
+}
+
+static int markdown(struct source *in) {
+    in->label = "Markdown section";
+    size_t section = 0, paragraph = SIZE_MAX, fence_width = 0;
+    unsigned char fence = 0;
+    const char *html = NULL;
+    for (size_t at = front_matter_end(in); at < in->size;) {
+        struct text_line line = text_line(in, at);
+        const unsigned char *data = in->bytes + at;
+        size_t length = line.content_end - at;
+        size_t indent = run(data, length, ' ');
+        data += indent;
+        length -= indent;
+        at = line.end;
+        unsigned char first = length ? data[0] : 0;
+        size_t width = length ? run(data, length, first) : 0;
+        if (fence) {
+            if (indent <= 3 && first == fence && width >= fence_width && padding(data + width, length - width)) fence = 0;
+            continue;
+        }
+        if (html != NULL) {
+            if (*html ? token_in_line(data, length, html) : padding(data, length)) html = NULL;
+            continue;
+        }
+        if (indent <= 3 && width >= 3 && (first == '`' || first == '~') &&
+            (first == '~' || !memchr(data + width, '`', length - width))) {
+            fence = first;
+            fence_width = width;
+            paragraph = SIZE_MAX;
+            continue;
+        }
+        html = indent <= 3 ? markdown_html(data, length) : NULL;
+        if (html != NULL) {
+            if (*html && token_in_line(data, length, html)) html = NULL;
+            paragraph = SIZE_MAX;
+            continue;
+        }
+        size_t heading = SIZE_MAX;
+        if (indent <= 3 && first == '#' && width <= 6 && (width == length || horizontal(data[width]))) {
+            heading = line.start;
+        } else if (indent <= 3 && paragraph != SIZE_MAX && (first == '=' || first == '-') &&
+                   padding(data + width, length - width)) {
+            heading = paragraph;
+        }
+        if (heading != SIZE_MAX) {
+            if (!range(in, section, heading, in->sections + 1)) return 0;
+            section = heading;
+            paragraph = SIZE_MAX;
+        } else if (!markdown_paragraph_line(data, length, indent)) {
+            paragraph = SIZE_MAX;
+        } else if (paragraph == SIZE_MAX) {
+            paragraph = line.start;
+        }
+    }
+    return range(in, section, in->size, in->sections + 1);
+}
+
 static int emit(FILE *out, const char *name, const unsigned char *data, size_t length) {
     return print_encoded(out, (const unsigned char *)name, strlen(name)) &&
         fputc(',', out) != EOF && print_encoded(out, data, length);
@@ -556,7 +741,11 @@ static int emit_ranges(struct source *in, FILE *out) {
         size_t start = characters(in, part->start, &bytes, count);
         count = characters(in, part->end, &bytes, start);
         char name[32], span[40];
-        snprintf(name, sizeof name, "%s %04u", in->label, part->ordinal);
+        if (part->last_line) {
+            snprintf(name, sizeof name, "Source lines %06u-%06u", part->ordinal, part->last_line);
+        } else {
+            snprintf(name, sizeof name, "%s %04u", in->label, part->ordinal);
+        }
         int written = snprintf(span, sizeof span, "%zu:%zu", start, count);
         if (written < 0 || (size_t)written >= sizeof span || fputc(';', out) == EOF ||
             !emit(out, name, (const unsigned char *)span, (size_t)written)) return 0;
@@ -566,7 +755,7 @@ static int emit_ranges(struct source *in, FILE *out) {
 
 int structured_format(const char *format) {
     return !strcmp(format, "json") || !strcmp(format, "csv") || !strcmp(format, "xml") ||
-        !strcmp(format, "yaml") || !strcmp(format, "yml");
+        !strcmp(format, "yaml") || !strcmp(format, "yml") || !strcmp(format, "markdown") || !strcmp(format, "source-code");
 }
 
 int collect_structured(const char *format, const unsigned char *data, size_t size, FILE *output) {
@@ -579,6 +768,8 @@ int collect_structured(const char *format, const unsigned char *data, size_t siz
     if (!strcmp(format, "json")) ok = json(&in);
     else if (!strcmp(format, "csv")) ok = csv(&in);
     else if (!strcmp(format, "xml")) ok = xml(&in);
+    else if (!strcmp(format, "markdown")) ok = markdown(&in);
+    else if (!strcmp(format, "source-code")) ok = code_lines(&in);
     else ok = yaml_document(&in);
     return ok && emit_ranges(&in, output);
 }
