@@ -25,5 +25,27 @@
     "verified_artifacts": 8,
     "manifest_sha256": "62f0b6e6cb915245f803b7fe1ae0d4ccee82b49d400e13ecf999451392d7ec1e"
   },
-  "initial_browser_fixture_correction": "Import the TIFF before the existing comparison records so those remain in the dashboard's bounded recent list."
+  "initial_browser_fixture_correction": "Import the TIFF before the existing comparison records so those remain in the dashboard's bounded recent list.",
+  "desktop_package": {
+    "source_candidate": "dc04e649af18ad51b4a68fbddcfd811f7287c9c1",
+    "test_fixture_commit": "e42ea7b03f66e26fdc29a751165b3bdbfa179550",
+    "fixture": "python3 tests/desktop_package.py /absolute/path/to/Citadel.app --expect-notices --expect-lock-events",
+    "manifest_sha256": "8727e3c38be0c3174b48a4c0c1b977d64fa4fb8611a8d47d0256b9f6c9d654b3",
+    "architecture": "x86_64",
+    "runtime": "kujo 1.10.0",
+    "manifest_files_verified": 90,
+    "notice_components_verified": 8,
+    "packaged_tiff_preview_verified": true,
+    "desktop_lock_events_verified": [
+      "sleep",
+      "session",
+      "screen"
+    ],
+    "webview_loaded": true,
+    "listener_port_closed": true,
+    "listener_closed_after_abrupt_parent_exit": true,
+    "vault_verified_after_exit": true,
+    "tiff_test_path": "Bundled CLI and isolated native worker",
+    "embedded_tiff_navigation": "unverified"
+  }
 }
