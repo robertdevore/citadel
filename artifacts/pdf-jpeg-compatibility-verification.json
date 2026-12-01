@@ -1,0 +1,38 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "prior_finding": "sig_44937dc1-93e1-4545-bf82-acc1ed2532ac",
+  "cause": "ImageIO tried to look up the worker executable's bundle metadata for the first time inside the sandbox. Crash diagnostics showed CFBundleGetInfoDictionary on that path.",
+  "change": "The graphics worker caches its executable bundle metadata before entering the same sandbox. It continues to read the PDF only after confinement.",
+  "verified": [
+    "Before this change the embedded JPEG input produced no raster or redaction output. After the change the same input completed both operations.",
+    "Native worker probes returned preview and redaction output for baseline RGB, progressive RGB, grayscale, and CMYK embedded JPEG fixtures.",
+    "The shared graphics startup path continued to deny fresh file opens and loopback connections after sandbox entry.",
+    "An embedded JPEG PDF with a URI action made no loopback connection during import, preview, and redaction.",
+    "The saved and exported derivative matched the reviewed digest, with the original digest unchanged and no original JPEG stream or action in the derivative.",
+    "Independent inspection verified a black masked pixel and a retained white pixel. Optional OCR recognized the source test phrase, which was absent when OCR ran on the redacted result."
+  ],
+  "redaction_eval": {
+    "run_id": "eval-d2e625b5-428a-4055-9aab-9f47e6ab77bd",
+    "passed": 7,
+    "total": 7,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_eval": {
+    "run_id": "eval-e2170dea-55a3-4536-a9f3-b2d43cc95223",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "optional_ocr_eval": {
+    "run_id": "eval-90109961-f7f4-4a52-9c4a-4b7156e4fec7",
+    "passed": 3,
+    "total": 3,
+    "verified_artifacts": 8
+  },
+  "general_release_eval": {
+    "run_id": "eval-601daab8-7b39-4f3e-94bd-36a80dd618b0",
+    "passed": 13,
+    "total": 13,
+    "verified_artifacts": 8
+  }
+}

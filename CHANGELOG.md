@@ -29,6 +29,7 @@
 - Opt-in offline English OCR for scanned PDFs, PNGs and JPEGs, with source part citations and encrypted originals.
 - Reviewed document excerpts and text redaction with range, pattern, entity and JSON field selectors, verified copies, and export through the existing approval workflow.
 - Reviewed PDF region redaction with new raster-only PDF copies and verified file export.
+- Fixed input handling for embedded JPEG scans in PDF preview, region redaction, and optional OCR on Intel macOS.
 
 - Compartment and vault storage-key rotation with streaming re-encryption, format v2 migration and retryable retirement.
 

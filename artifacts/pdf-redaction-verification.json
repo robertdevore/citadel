@@ -40,6 +40,7 @@
     "format": "Synthetic PDF with one embedded JPEG (DCTDecode)",
     "preview": "isolated worker exited with SIGSEGV and no output",
     "redaction": "isolated worker exited with SIGSEGV and no output",
-    "application_behavior": "Requests rejected; verified original preserved; no redaction copy published"
+    "application_behavior": "Requests rejected; verified original preserved; no redaction copy published",
+    "resolution_evidence": "pdf-jpeg-compatibility-verification.json"
   }
 }
