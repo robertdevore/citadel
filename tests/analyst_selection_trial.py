@@ -148,6 +148,18 @@ def select(payload, sources, variant):
     return choices, 0
 
 
+ORDINAL_EXAMPLE = 'Return {"choices":[1]} when excerpt 1 is relevant'
+ORDINAL_NEUTRAL = 'Return a choices array containing the relevant excerpt numbers'
+
+
+def trial_prompt(system, variant):
+    if variant == "without-ordinal-example":
+        if system.count(ORDINAL_EXAMPLE) != 1:
+            raise RuntimeError("the approved system prompt must contain one ordinal example")
+        return system.replace(ORDINAL_EXAMPLE, ORDINAL_NEUTRAL)
+    return PROMPTS[variant]
+
+
 def reversed_payload(payload):
     messages = payload["messages"]
     context = json.loads(messages[1]["content"])
@@ -170,7 +182,9 @@ def evaluate(cases, model, name, reverse_candidates=False):
             if reverse_candidates:
                 payload = reversed_payload(payload)
             if name != "baseline":
-                payload["messages"] = [{"role": "system", "content": PROMPTS[name]}, payload["messages"][1]]
+                system, context = payload["messages"]
+                content = trial_prompt(system["content"], name)
+                payload["messages"] = [dict(system, content=content), context]
             if name == "per-source":
                 numbers = [str(number) for number in range(1, len(candidates) + 1)]
                 payload["format"] = {"type": "object", "required": ["relevance"], "additionalProperties": False,
@@ -227,12 +241,14 @@ def compare_orders(ranked, reversed_order):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=["holdout", "excerpt-window"])
-    parser.add_argument("--variants", nargs="+", choices=("baseline", *PROMPTS),
+    parser.add_argument("--variants", nargs="+", choices=("baseline", *PROMPTS, "without-ordinal-example"),
                         default=["baseline", *(name for name in PROMPTS if name != "quoted-evidence")])
     parser.add_argument("--models", nargs="+", choices=MODELS, default=MODELS)
     parser.add_argument("--compare-candidate-order", action="store_true",
                         help="compare ranked and reversed sources from the same synthetic approval previews")
     args = parser.parse_args()
+    if "without-ordinal-example" in args.variants and args.models != [MODELS[0]]:
+        parser.error(f"without-ordinal-example requires --models {MODELS[0]}")
     cases = build_cases(args.datasets)
     for model in args.models:
         for name in args.variants:

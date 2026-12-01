@@ -33,5 +33,18 @@ class CandidateOrderTests(unittest.TestCase):
         ]})
 
 
+    def test_ordinal_ablation_changes_only_the_example(self):
+        before = "Select exact evidence. "
+        after = ' or {"choices":[]} when evidence is insufficient.'
+        baseline = before + 'Return {"choices":[1]} when excerpt 1 is relevant' + after
+
+        self.assertEqual(
+            trial.trial_prompt(baseline, "without-ordinal-example"),
+            before + "Return a choices array containing the relevant excerpt numbers" + after,
+        )
+        with self.assertRaisesRegex(RuntimeError, "must contain one ordinal example"):
+            trial.trial_prompt("Different baseline", "without-ordinal-example")
+
+
 if __name__ == "__main__":
     unittest.main()
