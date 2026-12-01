@@ -130,8 +130,10 @@ async function run(work) {
   notice("");
   try {
     if (activeGifPlayback || gifPreviewRequest) {
+      const marker = generation;
       activeGifPlayback?.();
       await waitForGifPreview();
+      if (marker !== generation) return;
     }
     await work();
   } catch (error) {
