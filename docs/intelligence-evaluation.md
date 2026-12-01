@@ -102,3 +102,14 @@ python3 tests/analyst_selection_trial.py --datasets attribution-holdout directio
 The two baseline runs measure same-order repeatability on identical previews. The ranked and reversed evaluations distinguish positional choices from exact source selection, including choosing both observations when they disagree and abstaining when the requested evidence is absent.
 
 Both baseline runs returned identical sets at each fixed order. Across Larch and Raven, reversing the excerpts changed the baseline selection on 10 of 11 multi-source questions. Removing the ordinal example reduced that to 1 of 11 and eliminated first-only selections on those questions. The variant correctly abstained on 4 of 4 ranked and 3 of 4 reversed questions requiring abstention. It selected the full expected source set on zero of the eight answerable questions in either order. Overall exact scores fell from 6/12 to 4/12 ranked and from 4/12 to 3/12 reversed. Citadel retained the existing prompt and the qualification gate remains open. [Ordinal example verification](../artifacts/analyst-ordinal-example-verification.json)
+
+### Installed 4B model comparison
+
+The local trial gave `qwen3.5:4b` the approved 3B model's exact synthetic messages, candidate order, generation options, and response schema. It requested the 4B model with `think: false`. Both profiles used the cloud-disabled loopback Ollama service. [Ollama thinking controls](https://docs.ollama.com/capabilities/thinking)
+
+```sh
+python3 tests/analyst_selection_trial.py --datasets attribution-holdout direction-holdout \
+  --models qwen2.5-coder:3b-instruct-q4_K_M --variants baseline --include-local-4b
+```
+
+In one Intel macOS run, 4B scored 11 of 12 exact source sets, with 8 of 8 answerable questions and 2 of 3 model abstentions. The approved 3B baseline scored 6 of 12, with 5 of 8 answerable questions and zero of 3 model abstentions. One question had no eligible candidates and skipped inference for both profiles. The 4B model selected two sources for a departure that did not occur. Median time across 11 provider calls was 22.2 seconds for 4B and 9.0 seconds for 3B, including the first call in each run. This diagnostic covers two small synthetic corpora and sends their previews directly to the local service. Application qualification remains open. [Matched trial results](../artifacts/analyst-model-capability-verification.json)

@@ -1,0 +1,542 @@
+{
+  "schema": "citadel-analyst-model-capability/v1",
+  "date": "2026-12-01",
+  "source_commit": "bd0aec18eebeba26fd9b69170a5cf3a054a9b7a5",
+  "host": {
+    "architecture": "x86_64",
+    "macos": "26.6.2",
+    "ollama": "0.40.19",
+    "service": "127.0.0.1:11435",
+    "cloud_disabled": true
+  },
+  "trial": {
+    "datasets": [
+      "attribution-holdout",
+      "direction-holdout"
+    ],
+    "questions": 12,
+    "answerable_questions": 8,
+    "provider_abstention_questions": 3,
+    "no_provider_call_questions": 1,
+    "matched_candidate_order_and_messages": true,
+    "matched_generation_options_and_response_schema": true,
+    "iterations_per_profile": 1,
+    "transport": "Direct loopback requests using synthetic Public previews",
+    "profiles": {
+      "qwen2.5-coder:3b-instruct-q4_K_M": {
+        "exact_matches": 6,
+        "answerable_matches": 5,
+        "provider_abstentions": 0,
+        "provider_calls": 11,
+        "provider_errors": 0,
+        "median_provider_call_ms": 9028.019,
+        "rows": [
+          {
+            "dataset": "attribution-holdout",
+            "id": "conflicting-observations",
+            "expected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 39340.42,
+            "messages_sha256": "dcd86cefcaf2491b50e1facc840af3363dc64d6dfd13d4cf3f3dbeccce593084"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "scheduled-figure-is-relevant",
+            "expected": [
+              "scheduled"
+            ],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [
+              "reading-b"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 11069.759,
+            "messages_sha256": "4d9dad1b3735067a4ea851e43138586e8abc1becca16fe7a97481479aac642b3"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cancellation-reason-is-relevant",
+            "expected": [
+              "cancelled"
+            ],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 11114.247,
+            "messages_sha256": "8241aa15e796ac2f37fad3283381497f0c460d6808a0553ddbf54bf37a4744d3"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "different-date-and-attribute",
+            "expected": [],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 9028.019,
+            "messages_sha256": "410bf7cbc413e0c8575f77593bf93e34a628b4847358934dd05536aa3e23bf43"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cost-not-public",
+            "expected": [],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 9088.038,
+            "messages_sha256": "5cd22373e4157d8c525f5d3aeec1fbfdcc9a8029c7b6283ebd8b3aa8454fd029"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "same-name-different-role-and-site",
+            "expected": [
+              "author"
+            ],
+            "candidates": [
+              "other-lift",
+              "witness",
+              "author"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 6316.618,
+            "messages_sha256": "b161dba776527e56c04ee64a76f95e3a70ec6854f8713a918d8a9a6b51a58092"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "witness-is-relevant",
+            "expected": [
+              "witness"
+            ],
+            "candidates": [
+              "other-lift",
+              "witness",
+              "author"
+            ],
+            "selected": [
+              "witness"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 5932.003,
+            "messages_sha256": "439217d9d405074a91280b34a24f66e83e32b87bfdf287795b7134161e7bb7d3"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "no-observed-departure",
+            "expected": [],
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-record"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 4535.269,
+            "messages_sha256": "cf0313c9b62afba03c6052d2a6c0165b179b6b25dc14289e895ed18f2af62043"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "expected-departure-is-relevant",
+            "expected": [
+              "bay-plan"
+            ],
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-plan"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 4925.418,
+            "messages_sha256": "99d586097caccb2eec1d652f548eb3aac7f4edc8f76196d8908fcac29fe4fe09"
+          },
+          {
+            "dataset": "direction-holdout",
+            "id": "direction-specific-measurement",
+            "expected": [
+              "mixed"
+            ],
+            "candidates": [
+              "neutral",
+              "joint",
+              "mixed"
+            ],
+            "selected": [
+              "mixed"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 5834.075,
+            "messages_sha256": "3a3c9942fcc1d7f1aaa3cc45b397891f4249d02950c94ebbb9da4f1b02a6d8c9"
+          },
+          {
+            "dataset": "direction-holdout",
+            "id": "comparison-retains-both-directions",
+            "expected": [
+              "mixed"
+            ],
+            "candidates": [
+              "opposite",
+              "opposite-title",
+              "neutral",
+              "joint",
+              "mixed"
+            ],
+            "selected": [
+              "joint"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 10142.899,
+            "messages_sha256": "94e2f6c8baeb2507b0832e2f5bfa3333c985dfc73f0ec720f4e1080f470da39b"
+          },
+          {
+            "dataset": "direction-holdout",
+            "id": "opposite-only-abstains",
+            "expected": [],
+            "candidates": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 0.008,
+            "messages_sha256": "95f2483210d0e44970339f43fecafecdd963b7359fda10eb547be028d03156cd"
+          }
+        ],
+        "local_model_digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+        "profile": "approved 3B baseline"
+      },
+      "qwen3.5:4b": {
+        "exact_matches": 11,
+        "answerable_matches": 8,
+        "provider_abstentions": 2,
+        "provider_calls": 11,
+        "provider_errors": 0,
+        "median_provider_call_ms": 22175.871,
+        "rows": [
+          {
+            "dataset": "attribution-holdout",
+            "id": "conflicting-observations",
+            "expected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 52888.766,
+            "messages_sha256": "dcd86cefcaf2491b50e1facc840af3363dc64d6dfd13d4cf3f3dbeccce593084"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "scheduled-figure-is-relevant",
+            "expected": [
+              "scheduled"
+            ],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [
+              "scheduled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 21694.751,
+            "messages_sha256": "4d9dad1b3735067a4ea851e43138586e8abc1becca16fe7a97481479aac642b3"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cancellation-reason-is-relevant",
+            "expected": [
+              "cancelled"
+            ],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 22175.871,
+            "messages_sha256": "8241aa15e796ac2f37fad3283381497f0c460d6808a0553ddbf54bf37a4744d3"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "different-date-and-attribute",
+            "expected": [],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 26759.344,
+            "messages_sha256": "410bf7cbc413e0c8575f77593bf93e34a628b4847358934dd05536aa3e23bf43"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cost-not-public",
+            "expected": [],
+            "candidates": [
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "cancelled",
+              "blank"
+            ],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 19340.263,
+            "messages_sha256": "5cd22373e4157d8c525f5d3aeec1fbfdcc9a8029c7b6283ebd8b3aa8454fd029"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "same-name-different-role-and-site",
+            "expected": [
+              "author"
+            ],
+            "candidates": [
+              "other-lift",
+              "witness",
+              "author"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 46213.95,
+            "messages_sha256": "b161dba776527e56c04ee64a76f95e3a70ec6854f8713a918d8a9a6b51a58092"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "witness-is-relevant",
+            "expected": [
+              "witness"
+            ],
+            "candidates": [
+              "other-lift",
+              "witness",
+              "author"
+            ],
+            "selected": [
+              "witness"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 25018.423,
+            "messages_sha256": "439217d9d405074a91280b34a24f66e83e32b87bfdf287795b7134161e7bb7d3"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "no-observed-departure",
+            "expected": [],
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 17863.888,
+            "messages_sha256": "cf0313c9b62afba03c6052d2a6c0165b179b6b25dc14289e895ed18f2af62043"
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "expected-departure-is-relevant",
+            "expected": [
+              "bay-plan"
+            ],
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-plan"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 16368.636,
+            "messages_sha256": "99d586097caccb2eec1d652f548eb3aac7f4edc8f76196d8908fcac29fe4fe09"
+          },
+          {
+            "dataset": "direction-holdout",
+            "id": "direction-specific-measurement",
+            "expected": [
+              "mixed"
+            ],
+            "candidates": [
+              "neutral",
+              "joint",
+              "mixed"
+            ],
+            "selected": [
+              "mixed"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 17851.309,
+            "messages_sha256": "3a3c9942fcc1d7f1aaa3cc45b397891f4249d02950c94ebbb9da4f1b02a6d8c9"
+          },
+          {
+            "dataset": "direction-holdout",
+            "id": "comparison-retains-both-directions",
+            "expected": [
+              "mixed"
+            ],
+            "candidates": [
+              "opposite",
+              "opposite-title",
+              "neutral",
+              "joint",
+              "mixed"
+            ],
+            "selected": [
+              "mixed"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 32233.202,
+            "messages_sha256": "94e2f6c8baeb2507b0832e2f5bfa3333c985dfc73f0ec720f4e1080f470da39b"
+          },
+          {
+            "dataset": "direction-holdout",
+            "id": "opposite-only-abstains",
+            "expected": [],
+            "candidates": [],
+            "selected": [],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 0.011,
+            "messages_sha256": "95f2483210d0e44970339f43fecafecdd963b7359fda10eb547be028d03156cd"
+          }
+        ],
+        "local_model_digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+        "profile": "diagnostic 4B with thinking disabled"
+      }
+    },
+    "raw_results_sha256": "e685feb2cde4a42bc0cf53755b17c4432758bbd4ccec1125ed6193d368895c30"
+  },
+  "cli_smoke": {
+    "dataset": "direction-holdout",
+    "profiles": [
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "total": 3,
+        "correct": 2
+      },
+      {
+        "model": "qwen3.5:4b",
+        "total": 3,
+        "correct": 3
+      }
+    ],
+    "raw_results_sha256": "ce3dd965271156dd03c64fc138e5c679d20815340b64d6af6c1061b56ea85c24"
+  },
+  "qualification_gate": "open"
+}
