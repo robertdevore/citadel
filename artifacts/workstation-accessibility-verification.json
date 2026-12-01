@@ -744,6 +744,59 @@
         "violations": []
       }
     ],
-    "stdout_stderr_sha256": "e18aef38b751f4e3ebb178047831f2f75e8ad0a1b6c2026758d6b1b7a7d49b44"
+    "stdout_stderr_sha256": "e18aef38b751f4e3ebb178047831f2f75e8ad0a1b6c2026758d6b1b7a7d49b44",
+    "manual_contrast_followup": {
+      "candidate": "27133b7486192494c8530a8eb72157952771ba54",
+      "method": "Computed opaque foreground and nearest opaque background in Chromium. Rejected background images, opacity, filters, and blending in measured ancestor chains.",
+      "criterion": "WCAG 2.2 SC 1.4.3 normal text threshold",
+      "threshold": 4.5,
+      "total_observations": 90,
+      "states": [
+        {
+          "viewport": "desktop",
+          "state": "command-center",
+          "targets_checked": 20,
+          "label_and_control_text_targets": 0,
+          "minimum_ratio": 8.3193
+        },
+        {
+          "viewport": "desktop",
+          "state": "document-examination",
+          "targets_checked": 20,
+          "label_and_control_text_targets": 0,
+          "minimum_ratio": 8.3193
+        },
+        {
+          "viewport": "desktop",
+          "state": "recovery-review",
+          "targets_checked": 25,
+          "label_and_control_text_targets": 5,
+          "minimum_ratio": 8.3193
+        },
+        {
+          "viewport": "desktop",
+          "state": "recovery-backup-receipt",
+          "targets_checked": 25,
+          "label_and_control_text_targets": 5,
+          "minimum_ratio": 8.3193
+        }
+      ],
+      "color_pairs": [
+        {
+          "foreground": "rgb(155, 218, 194)",
+          "background": "rgb(24, 42, 40)",
+          "ratio": 9.425,
+          "observations": 4
+        },
+        {
+          "foreground": "rgb(165, 176, 186)",
+          "background": "rgb(16, 21, 26)",
+          "ratio": 8.3193,
+          "observations": 86
+        }
+      ],
+      "computed_styles_sha256": "e9aa6d0677edd22ed7423cf60f7bdb031385de9a172304a8f1fad3c02093f328",
+      "fixture_log_sha256": "f6a9e905bb407279f64431461c6e56a1878043b9fae21ee8eaf07181348b866e"
+    }
   }
 }

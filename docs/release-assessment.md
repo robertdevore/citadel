@@ -273,7 +273,7 @@ The Recovery keyboard fixture passed in Chrome and Playwright WebKit at the same
 
 The axe-core scan uses desktop and 320-pixel viewports on six synthetic states, including Recovery review and its backup receipt. The receipt records passed checks, violations, and targets flagged for manual review. Desktop contrast review targets included decorative navigation glyphs and sidebar labels. Safari and embedded WKWebView keyboard coverage, VoiceOver, and full accessibility conformance remain unverified. [Accessibility receipt](../artifacts/workstation-accessibility-verification.json)
 
-The Intel candidate at `e48e10c` passed the Chromium keyboard and accessibility-tree fixture. Axe-core found zero automated violations across the 12 viewport and state combinations. It retained color-contrast targets for manual review in four desktop states. [Current Chromium receipt](../artifacts/workstation-accessibility-verification.json)
+The Intel candidate at `e48e10c` passed the Chromium keyboard and accessibility-tree fixture. Axe-core found zero automated violations across the 12 viewport and state combinations. A follow-up measured all 90 flagged targets across four desktop states using Chromium's computed foreground and background colors. The lowest ratio was 8.32:1 against the 4.5:1 normal-text threshold. This measurement covers the flagged labels, control text, and decorative glyphs. [Current Chromium receipt](../artifacts/workstation-accessibility-verification.json), [WCAG contrast criterion](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 
 ## Deterministic evaluation gate
 
