@@ -176,11 +176,12 @@ static const char *image_type(const char *format) {
 }
 
 static int supported(const char *format) {
+    size_t frame;
     return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
         equal(format, "zip") || equal(format, "eml") || equal(format, "mbox") ||
         equal(format, "html") || equal(format, "mhtml") ||
         structured_format(format) || media_format(format) || raster_number(format) != 0 ||
-        image_type(format) != NULL || is_ocr(format) || pdf_mask_format(format);
+        image_type(format) != NULL || wave_preview_start(format, &frame) || is_ocr(format) || pdf_mask_format(format);
 }
 
 static size_t document_limit(const char *format) {
@@ -194,6 +195,7 @@ static size_t document_limit(const char *format) {
 }
 
 static int matches_format(const char *format, const unsigned char *data, size_t length) {
+    size_t frame;
     if (structured_format(format)) return 1;
     if (media_format(format)) return length > 8;
     if (equal(format, "eml") || equal(format, "mbox") || equal(format, "html") || equal(format, "mhtml")) return length > 0;
@@ -207,6 +209,8 @@ static int matches_format(const char *format, const unsigned char *data, size_t 
         return length >= 6 && (memcmp(data, "GIF87a", 6) == 0 || memcmp(data, "GIF89a", 6) == 0);
     if (equal(format, "image-tiff"))
         return length >= 8 && (memcmp(data, "II\x2a\0", 4) == 0 || memcmp(data, "MM\0\x2a", 4) == 0);
+    if (wave_preview_start(format, &frame))
+        return length >= 12 && memcmp(data, "RIFF", 4) == 0 && memcmp(data + 8, "WAVE", 4) == 0;
     return length >= 4 && memcmp(data, "PK\003\004", 4) == 0;
 }
 
@@ -218,6 +222,8 @@ int document_worker_main(const char *format) {
     size_t page = raster_number(format);
     int redact = pdf_mask_format(format);
     const char *image = image_type(format);
+    size_t start_frame = 0;
+    int audio = wave_preview_start(format, &start_frame);
     // Load only trusted process dependencies before isolation. Input is read after sandboxing.
     if (text_pdf && !load_pdf_processor()) return 2;
     if (equal(format, "zip") && setlocale(LC_CTYPE, "en_US.UTF-8") == NULL) return 2;
@@ -230,6 +236,7 @@ int document_worker_main(const char *format) {
     if (!ferror(stdin) && size <= limit && matches_format(format, archive, size)) {
         if (page != 0) ok = raster_pdf_page(archive, size, page, stdout);
         else if (image != NULL) ok = raster_image(archive, size, image, stdout);
+        else if (audio) ok = render_wave_preview(archive, size, start_frame, stdout);
         else if (redact) ok = redact_pdf(archive, size, format, stdout);
         else if (text_pdf) ok = collect_pdf_pages(archive, size, stdout);
         else if (equal(format, "eml") || equal(format, "mbox")) ok = collect_mail(format, archive, size, stdout);

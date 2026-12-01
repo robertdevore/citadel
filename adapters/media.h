@@ -9,5 +9,7 @@
 int media_format(const char *format);
 void media_sample_header(unsigned char header[8], size_t size);
 int collect_media(const char *format, const unsigned char *sample, size_t length, FILE *output);
+int wave_preview_start(const char *format, size_t *start);
+int render_wave_preview(const unsigned char *bytes, size_t length, size_t start, FILE *output);
 
 #endif
