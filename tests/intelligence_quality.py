@@ -1,5 +1,6 @@
 """Score annotated synthetic evidence through the ordinary Citadel request commands."""
 import argparse
+import base64
 from functools import partial
 import hashlib
 import json
@@ -11,6 +12,7 @@ from integration import CitadelTests, MODEL, REPO
 DATASETS = {
     "north-pier": REPO / "evals/fixtures/intelligence-quality.json",
     "holdout": REPO / "evals/fixtures/analyst-holdout.json",
+    "excerpt-window": REPO / "evals/fixtures/analyst-excerpt-window.json",
 }
 MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
 
@@ -38,20 +40,23 @@ def load_documents(call, documents, scope, other):
     originals = {}
     for name, source in documents.items():
         data = documents[source.get("same_bytes_as", name)]
-        originals[name] = call(
-            "import-text", compartment=other if source.get("different_compartment") else scope,
-            title=source["title"], source=data["body"], classification=source.get("classification", 0),
-        )["id"]
+        operation = "import-text"
+        content = {"source": data["body"]}
+        if filename := source.get("filename"):
+            operation = "import-selected-file"
+            content = {"filename": filename, "source": base64.b64encode(data["body"].encode()).decode()}
+        originals[name] = call(operation, compartment=other if source.get("different_compartment") else scope,
+                               title=source["title"], classification=source.get("classification", 0), **content)["id"]
     return originals
 
 
-def evaluate_retrieval(call, scope, questions, originals, documents, model):
+def evaluate_retrieval(call, scope, questions, originals, documents, model, preview=False):
     aliases = {identifier: name for name, identifier in originals.items()}
     rows = []
     for question in questions:
         query = {"compartment": scope, "query": question["query"],
                  "retrieval_query": question["retrieval_query"], "model": model or MODEL}
-        if model:
+        if model or preview:
             proposal = call("analyst-propose", **query)
             hits = proposal["sources"]
         else:
@@ -68,7 +73,9 @@ def evaluate_retrieval(call, scope, questions, originals, documents, model):
             original = documents[definition.get("same_bytes_as", name)]
             value = definition["title"] if source["field"] == "title" else original["body"]
             start = source["offset"]
-            invalid_excerpts += source["excerpt"] != value[start:start + 240]
+            excerpt = source["excerpt"]
+            invalid_excerpts += (type(start) is not int or start < 0 or not 1 <= len(excerpt) <= 240
+                                 or excerpt != value[start:start + len(excerpt)])
         observed_candidates = {aliases.get(identifier, "unknown") for identifier in candidates}
         expected = set(question["relevant"])
         row = {
@@ -79,6 +86,32 @@ def evaluate_retrieval(call, scope, questions, originals, documents, model):
             "invalid_candidate_excerpts": invalid_excerpts,
             "retrieval": rates(score(expected, observed_candidates)),
         }
+        if model or preview:
+            payload = proposal["payload"]
+            context = json.loads(json.loads(payload)["messages"][1]["content"])
+            approved = [{"number": number, "title": hit["title"], "excerpt": hit["excerpt"]}
+                        for number, hit in enumerate(hits, 1)]
+            row["approved_context_matches"] = (
+                context == {"query": question["query"], "sources": approved}
+                and hashlib.sha256(payload.encode()).hexdigest() == proposal["sha256"]
+            )
+        if checks := question.get("evidence_excerpts"):
+            excerpts = {aliases.get(identifier): source for identifier, source in candidates.items()}
+            row["evidence_excerpts"] = {
+                name: expected_text in excerpts.get(name, {}).get("excerpt", "") for name, expected_text in checks.items()
+            }
+            row["evidence_parts"] = {}
+            for name, expected_part in question.get("evidence_parts", {}).items():
+                hit = excerpts.get(name, {})
+                reference = hit.get("source", {})
+                record = call("inspect", compartment=scope, id=originals[name])
+                part_spec = next(part for part in record["details"]["processing"]["segments"]
+                                 if part["part"] == expected_part)
+                row["evidence_parts"][name] = (reference.get("part") == expected_part
+                    and reference["original_sha256"] == record["object"]["sha256"]
+                    and reference["part_sha256"] == part_spec["sha256"]
+                    and hit["offset"] == part_spec["start"] + reference["part_start"]
+                    and hit["offset"] + len(hit["excerpt"]) == part_spec["start"] + reference["part_end"])
         if model:
             result = call(
                 "analyst-approve", **query, entry="analyst-request", id=proposal["id"],
@@ -240,14 +273,17 @@ def main():
         harness.setUp()
         scope = harness.call("compartment-create", name="Synthetic evaluation sources", classification=0)["id"]
         originals = load_documents(harness.call, data["documents"], scope, harness.other)
-        if args.model:
+        preview = args.dataset == "excerpt-window"
+        if args.model or preview:
             harness.call("compartment-policy", compartment=scope, model_enabled=True)
         questions = evaluate_retrieval(
-            harness.call, scope, data["questions"], originals, data["documents"], args.model)
+            harness.call, scope, data["questions"], originals, data["documents"], args.model, preview)
         result = {"dataset": data["name"], "lane": "local-model" if args.model else "deterministic",
                   "questions": questions}
         passed = all(row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
+                     and row.get("approved_context_matches", True)
                      for row in questions)
+        passed &= all(all(row.get(key, {}).values()) for row in questions for key in ("evidence_excerpts", "evidence_parts"))
         if args.model:
             result["model"] = args.model
             passed &= model_passed(questions)

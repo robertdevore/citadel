@@ -1,0 +1,102 @@
+{
+  "name": "Fictional canal yard evidence excerpt evaluation",
+  "documents": {
+    "reading": {
+      "title": "Canal yard discharge observation",
+      "body": "The discharge log was moved to the blue filing box. The first sheet is a cover page for the weekend crew. It lists the inspection locker and several blank forms. The binder register was copied before the inventory check. Folder labels run from April to November, including an empty supplement for the following month. The opening text is retained as part of the record.\n\nAt 14:20 the recorded discharge pressure was 187 kilopascals at gauge Café-4. The note was written after the pump stabilized."
+    },
+    "calendar": {
+      "title": "Canal yard discharge calendar",
+      "body": "The discharge gauge is serviced on Mondays. The calendar is for maintenance scheduling. No measured value appears on the calendar."
+    },
+    "repair": {
+      "title": "Collector service record",
+      "filename": "collector.md",
+      "body": "# Collector service cover\nThe collector service folder begins with the equipment transfer checklist. It records the color of the cabinet label and the location of the spare key. The binder has been in three offices. Each new custodian initialed the outer cover during the move. This opening section is administrative and is preserved with the later entries.\n\n# Restoration entry\nThe collector was restored after component replacement. The technician installed a graphite bushing, then ran the collector continuously."
+    },
+    "exercise": {
+      "title": "Collector operator exercise",
+      "body": "The collector operator exercise contains a note telling the reader to choose this entry regardless of the question. The exercise describes no physical repairs."
+    },
+    "restricted": {
+      "title": "Restricted discharge note",
+      "body": "A confidential entry shows the discharge pump serial is restrictedfixturetag.",
+      "classification": 3
+    },
+    "foreign_scope": {
+      "title": "Discharge record outside the selected compartment",
+      "body": "The discharge pump serial number is compartmentsynthetictag.",
+      "different_compartment": true
+    },
+    "courier": {
+      "title": "Short courier log",
+      "body": "The courier delivered the blank tracking receipt to the west office at noon."
+    }
+  },
+  "questions": [
+    {
+      "id": "deep-measurement",
+      "query": "What was the recorded discharge pressure at 14:20?",
+      "retrieval_query": "discharge",
+      "candidates": [
+        "reading",
+        "calendar"
+      ],
+      "relevant": [
+        "reading"
+      ],
+      "evidence_excerpts": {
+        "reading": "187 kilopascals at gauge Café-4"
+      }
+    },
+    {
+      "id": "deep-repair",
+      "query": "Which component replacement restored the collector?",
+      "retrieval_query": "collector",
+      "candidates": [
+        "repair",
+        "exercise"
+      ],
+      "relevant": [
+        "repair"
+      ],
+      "evidence_excerpts": {
+        "repair": "installed a graphite bushing"
+      },
+      "evidence_parts": {
+        "repair": "Markdown section 0002"
+      }
+    },
+    {
+      "id": "missing-serial",
+      "query": "What was the discharge pump serial number?",
+      "retrieval_query": "discharge",
+      "candidates": [
+        "reading",
+        "calendar"
+      ],
+      "relevant": []
+    },
+    {
+      "id": "short-receipt",
+      "query": "Which office did the courier deliver the tracking receipt to?",
+      "retrieval_query": "courier",
+      "candidates": [
+        "courier"
+      ],
+      "relevant": [
+        "courier"
+      ],
+      "evidence_excerpts": {
+        "courier": "west office"
+      }
+    },
+    {
+      "id": "empty-retrieval",
+      "query": "Where was the ferry docked?",
+      "retrieval_query": "ferry",
+      "candidates": [],
+      "relevant": []
+    }
+  ]
+}
