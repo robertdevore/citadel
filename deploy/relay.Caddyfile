@@ -1,0 +1,50 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		protocols h1
+		strict_sni_host
+		max_header_size 8KB
+		timeouts {
+			read_header 5s
+			read_body 10s
+			write 15s
+			idle 5s
+		}
+	}
+}
+
+https://{$CITADEL_RELAY_TLS_NAME}:{$CITADEL_RELAY_TLS_PORT:8443} {
+	bind {$CITADEL_RELAY_TLS_BIND:127.0.0.1}
+	tls "{$CITADEL_RELAY_TLS_CERT}" "{$CITADEL_RELAY_TLS_KEY}" {
+		protocols tls1.3
+	}
+
+	@origin header Origin *
+	@upgrade header Upgrade *
+	@relay {
+		method POST
+		path /relay/v1
+		header Content-Type application/json
+	}
+	route {
+		respond @origin 403
+		respond @upgrade 403
+		handle @relay {
+			request_body {
+				max_size 140000
+			}
+			reverse_proxy 127.0.0.1:{$CITADEL_RELAY_MAILBOX_PORT:8810} {
+				header_up Host {upstream_hostport}
+				header_up -Cookie
+				header_up -Authorization
+				transport http {
+					dial_timeout 2s
+					response_header_timeout 5s
+				}
+			}
+		}
+		respond 404
+	}
+}
