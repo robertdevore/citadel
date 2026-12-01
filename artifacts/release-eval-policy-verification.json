@@ -614,5 +614,53 @@
     },
     "raw_receipts_archive_sha256": "ff061a027397de4cd8141bc9954cba2a05af2c2d1feb95dd3904e5ecaeb378e3",
     "raw_rechecks_archive_sha256": "5480a7c5cec53f8e13fedd08267048b23c7ca214e2781a15ad95eba6ee2aa797"
+  },
+  "current_offline_install_rehearsal": {
+    "date": "2026-12-01",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "release_eval": {
+      "run_id": "eval-6327963d-1b1f-41b4-8f1f-d4c953d2abff",
+      "definition_sha256": "af91501eda98a919d0fa8cdf497b37876c7c770d6415359b8cd454610ef681d7",
+      "duration_ms": 33964,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "verified_artifacts": 8,
+      "manifest_sha256": "75d55186c2ccef884a16a28127c40372193480ca739e0aa68979b6234ca2a3af"
+    },
+    "rehearsal": {
+      "schema": "citadel-offline-installer-verification/v1",
+      "candidate_commit": "df57f598b83ab982c79442c8ac5bdc56f5131e20",
+      "previous_commit": "7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
+      "system": "x86_64",
+      "macos_version": "26.6.2",
+      "macos_build": "25G83",
+      "runtime": "kujo 1.10.0",
+      "archive_sha256": "45c7d3a3fec6caf9ea3e5dc1133cae812519a5cda29440dde449d800e8d336fe",
+      "archive_identical_on_repeat": true,
+      "source_archives_matched_git_tree": true,
+      "source_builds_without_process_network": true,
+      "offline_package_manifest_sha256": "3ca7f9159bd9f9340e749e34a3922f222371e6c8d5a1ed8d92e85fef9fc0467d",
+      "offline_package_files_verified": 90,
+      "tampered_bundle_file_rejected": true,
+      "offline_network_probe": "A reachable IPv4 loopback socket was denied to both sandboxed environments.",
+      "packaged_cli_uses_bundled_runtime": true,
+      "packaged_developer_dependency_roots_denied": [
+        "/usr/local",
+        "/opt/homebrew"
+      ],
+      "packaged_supplied_native_prefix_denied": true,
+      "packaged_notice_source_denied": true,
+      "packaged_notice_components_verified": 8,
+      "restored_originals_verified": 1,
+      "existing_restore_destination_rejected": true,
+      "restored_ledger_search_and_offline_verified": true,
+      "prior_vault_preserved": true,
+      "limits": [
+        "Same Intel macOS host with preinstalled staging dependencies.",
+        "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."
+      ]
+    },
+    "raw_receipts_archive_sha256": "83e68750a7ff8154846bb1ff5c45d96b8b17b22f13828369dc468c8fa04c6539"
   }
 }

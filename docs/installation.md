@@ -64,6 +64,8 @@ For the release-stage Eval, set `CITADEL_OFFLINE_NATIVE_PREFIX` to the staged ca
 
 The fixture compares repeated archives, verifies their tracked file lists, builds both commits with process networking denied, and installs a copy of the candidate bundle under a fresh synthetic home. It tests the installed CLI with Homebrew roots, the source checkouts, and the staging runtime denied. It verifies a prior-version backup restore through the bundled runtime, confirms the original digest and search result, checks the activity ledger, and tests refusal to overwrite the restored vault. [Offline installation receipt](../artifacts/offline-install-verification.json), [Release-stage Eval](../evals/offline-install.json)
 
+The `df57f59` Intel candidate passed the release-stage rehearsal with staged dependencies and eight bundled notice components. The installed CLI restored and verified the prior vault's original, index search, and activity ledger under process network denial. [Current rehearsal receipt](../artifacts/release-eval-policy-verification.json)
+
 The rehearsal uses the Intel development machine and exercises the headless path. The release-stage rerun verified the candidate's eight notice components and restored the prior vault while denying access to the supplied native prefix and the notice staging directory. A physically disconnected clean host, Apple Silicon, signing, and notarization remain open. The macOS sandbox profile is a fixture control for process access. [Release-stage rerun](../artifacts/release-eval-policy-verification.json)
 
 ## Upgrade and removal
