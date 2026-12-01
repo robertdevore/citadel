@@ -674,6 +674,37 @@ function populateRows(target, items, empty) {
   target.append(...(items.length ? items : [element("p", empty, "muted")]));
 }
 
+function modelPerformanceFacts(run) {
+  const rows = [["Model", run.model], ["Elapsed", `${run.elapsed_ms} ms`]];
+  if (!run.provider_contacted) rows.push(["Provider", "No request needed"]);
+  const usage = run.usage ?? {};
+  for (const [key, title] of [["input_tokens", "Input tokens"], ["cached_input_tokens", "Cached input tokens"],
+    ["output_tokens", "Output tokens"], ["provider_total_ns", "Provider time"], ["model_load_ns", "Model load"],
+    ["prompt_eval_ns", "Prompt evaluation"], ["token_eval_ns", "Token generation"]]) {
+    if (usage[key] !== undefined) {
+      rows.push([title, key.endsWith("_ns") ? `${(usage[key] / 1e6).toFixed(2)} ms` : String(usage[key])]);
+    }
+  }
+  return facts(rows);
+}
+
+function showModelPerformance(target, scope, marker) {
+  const pane = section("Recent model performance");
+  const output = element("div");
+  pane.append(action("Show model runs", () => run(async () => {
+    const report = await api("analyst-performance", {compartment: scope.id});
+    if (marker !== generation || !pane.isConnected) return;
+    output.replaceChildren();
+    populateRows(output, report.runs.map(item => {
+      const run = element("details");
+      run.append(element("summary", new Date(item.timestamp_ms).toLocaleString() + " · " + caption(item.status)),
+        modelPerformanceFacts(item));
+      return run;
+    }), "No completed model runs in this compartment.");
+  })), output);
+  target.append(pane);
+}
+
 async function showScopedActivity(target, compartment, marker) {
   const initial = await api("activity-feed", { compartment, tail: true, limit: 30 });
   if (marker !== generation) return;
@@ -878,6 +909,7 @@ async function showAnalyst(target, scope, marker) {
   target.append(pane);
   await showConversationList(target, scope, marker);
   if (marker !== generation || !pane.isConnected) return;
+  showModelPerformance(target, scope, marker);
   if (scope.analyst === "local-provider-permitted") {
     const profile = await api("analyst-profile", {}, null);
     if (marker === generation && pane.isConnected) showAnalystReview(target, scope, profile, marker);

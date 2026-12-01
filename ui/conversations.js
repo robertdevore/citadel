@@ -85,6 +85,11 @@ function renderConversation(data, compartment, marker) {
     } else {
       const label = turn.event === "model" ? "Model evidence selection" : "Operator turn";
       entry.append(element("strong", label), documentTextRegion(turn.body));
+      if (turn.model_receipt.performance) {
+        const timing = element("details");
+        timing.append(element("summary", "Model performance"), modelPerformanceFacts(turn.model_receipt.performance));
+        entry.append(timing);
+      }
       for (const cite of turn.model_receipt.citations ?? []) {
         entry.append(action("Open cited source " + cite.id, () => run(() => inspect(cite.id, true, cite.source))));
       }
