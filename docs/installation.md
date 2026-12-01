@@ -15,6 +15,27 @@ From the project directory, run:
 
 For headless use, run the named commands in [the CLI reference](cli.md). For browser use, run `./citadel start` and open the printed loopback URL in a local browser. Stop the foreground process with Ctrl+C.
 
+### Stage native dependencies
+
+Use this procedure to build the reviewed dependency versions under your own account. It leaves system package installations untouched. Install CMake, a C compiler, `make`, `pkg-config`, and the libcurl and libyaml development inputs before going offline.
+
+Download the following release archives to one directory. Keep their original filenames.
+
+- XZ 5.8.4, `xz-5.8.4.tar.gz`. [Upstream release](https://tukaani.org/xz/), [Homebrew checksum record](https://formulae.brew.sh/api/formula/xz.json)
+- libsodium 1.0.22, `libsodium-1.0.22.tar.gz`. [Upstream release](https://github.com/jedisct1/libsodium/releases/tag/1.0.22-RELEASE), [Homebrew checksum record](https://formulae.brew.sh/api/formula/libsodium.json)
+- libarchive 3.8.11, `libarchive-3.8.11.tar.xz`. [Upstream release](https://github.com/libarchive/libarchive/releases/tag/v3.8.11), [Homebrew checksum record](https://formulae.brew.sh/api/formula/libarchive.json)
+
+Pass a new prefix inside an existing private directory. Keep the prefix at that location so the source build can find its libraries. The staging script verifies SHA-256 before extraction and checks that libarchive links the staged liblzma. The desktop packager relocates the selected dylibs into the app.
+
+```sh
+./scripts/stage-macos-dependencies /absolute/path/to/archives /absolute/path/to/native-prefix
+export PKG_CONFIG_PATH="/absolute/path/to/native-prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+./scripts/build
+./scripts/verify-dependencies --inventory
+```
+
+An existing build or app bundle keeps its original dependencies until rebuilt. XZ 5.8.4 fixes an issue in earlier releases. Use the staged XZ or verify the version selected by your libarchive package when building from a different prefix. [XZ advisory](https://github.com/tukaani-project/xz/security/advisories/GHSA-5qpq-xqfv-j9pg)
+
 ## Staged offline installation
 
 On the staging machine, create a source archive of the selected commit and record its checksum. On the destination, compare against an independently trusted checksum before extraction. Stage the pinned runtime, compiler, development headers and native libraries for the target machine separately. Keep required assets and synthetic demo data local.
@@ -33,7 +54,8 @@ On the destination, extract the archive into a private working directory and fol
 Run the following from a Git checkout that contains the earlier baseline. Put Kujo 1.10.0 and `pkg-config` on `PATH`, stage the native build prerequisites above, and use a writable temporary directory.
 
 ```sh
-python3 tests/offline_install.py --candidate HEAD --previous 7f48604ba2a38dc8ee29b82e5b038b46495c04ca
+python3 tests/offline_install.py --candidate HEAD --previous 7f48604ba2a38dc8ee29b82e5b038b46495c04ca \
+  --native-prefix /absolute/path/to/native-prefix
 ```
 
 The fixture compares repeated archives, verifies their tracked file lists, builds both commits with process networking denied, and installs a copy of the candidate bundle under a fresh synthetic home. It tests the installed CLI with Homebrew roots, the source checkouts, and the staging runtime denied. It verifies a prior-version backup restore through the bundled runtime, confirms the original digest and search result, checks the activity ledger, and tests refusal to overwrite the restored vault. [Offline installation receipt](../artifacts/offline-install-verification.json), [Release-stage Eval](../evals/offline-install.json)
