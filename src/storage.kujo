@@ -253,9 +253,9 @@ export func rotate_object(session, current, replacement, object) {
     return next
 }
 
-export func office_members(session, compartment, object, format) {
+export func document_members(session, compartment, object, format) {
     let binding := stream_binding(session, compartment, object)
-    let receipt := stream_receipt(rpc("office-parts " + format + " " + binding["key"] + " " +
+    let receipt := stream_receipt(rpc("document-parts " + format + " " + binding["key"] + " " +
         binding["context"] + " " + encode_base64(binding["path"])))
     if receipt["bytes"] != object["bytes"] || receipt["sha256"] != object["sha256"] {
         throw("document processing receipt does not match original")

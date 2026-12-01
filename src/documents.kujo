@@ -1,4 +1,4 @@
-from storage import check_object, office_members
+from storage import check_object, document_members
 
 const WORD := "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 const SHEET := "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -276,9 +276,25 @@ export func exchange_document(object, text) {
 
 export func process_document(session, compartment, object, filename) {
     let format := lower(path_extension(filename))
+    if format == "pdf" {
+        if object["bytes"] > 16777216 { return stored(object, "pdf-size-limit") }
+        let parts := document_members_or_empty(session, compartment, object, format)
+        let page_count := len(keys(parts))
+        if page_count == 0 || page_count > 64 { return stored(object, "pdf-rejected") }
+        try {
+            mut pages := []
+            for number in range(1, page_count + 1) {
+                let name := "Page " + to_string(number)
+                pages = push(pages, {"part": name, "text": parts[name]})
+            }
+            return receipt(object, "pdfkit-text/v1", pages)
+        } except err {
+            return stored(object, "pdf-rejected")
+        }
+    }
     if has_key(FORMATS, format) == 1 {
         if object["bytes"] > 16777216 { return stored(object, "office-size-limit") }
-        let parts := office_members_or_empty(session, compartment, object, format)
+        let parts := document_members_or_empty(session, compartment, object, format)
         if len(keys(parts)) == 0 { return stored(object, "office-rejected") }
         try {
             return receipt(object, "ooxml-" + format + "/v1", office_sections(parts, format))
@@ -304,9 +320,9 @@ export func process_document(session, compartment, object, filename) {
     }
 }
 
-func office_members_or_empty(session, compartment, object, format) {
+func document_members_or_empty(session, compartment, object, format) {
     try {
-        return office_members(session, compartment, object, format)
+        return document_members(session, compartment, object, format)
     } except err {
         check_object(session, compartment, object, false)
         return {}

@@ -389,9 +389,9 @@ static int rpc(char *line, FILE *reply) {
         free(control);
         return ok;
     }
-    if (count == 5 && strcmp(op, "office-parts") == 0) {
+    if (count == 5 && (strcmp(op, "document-parts") == 0 || strcmp(op, "office-parts") == 0)) {
         char *source = decode_absolute_path(fields[4]);
-        int ok = source != NULL && office_parts(program_path, fields[1], fields[2], fields[3], source, reply);
+        int ok = source != NULL && document_parts(program_path, fields[1], fields[2], fields[3], source, reply);
         free(source);
         return ok;
     }
@@ -461,8 +461,8 @@ static void relay(FILE *child, FILE *reply) {
 
 int main(int argc, char **argv) {
     program_path = argv[0];
-    if (argc == 3 && strcmp(argv[1], "--office-worker") == 0) {
-        return sodium_init() < 0 ? 2 : office_worker_main(argv[2]);
+    if (argc == 3 && (strcmp(argv[1], "--document-worker") == 0 || strcmp(argv[1], "--office-worker") == 0)) {
+        return sodium_init() < 0 ? 2 : document_worker_main(argv[2]);
     }
     if (argc == 2 && strcmp(argv[1], "--research-worker") == 0) {
         return sodium_init() < 0 ? 2 : research_worker();

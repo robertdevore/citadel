@@ -1,5 +1,6 @@
 #include "office.h"
 #include "job.h"
+#include "pdf.h"
 #include "crypto.h"
 
 #include <archive.h>
@@ -136,10 +137,15 @@ static int sandbox_worker(void) {
 }
 
 static int supported(const char *format) {
-    return equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx");
+    return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx");
 }
 
-int office_worker_main(const char *format) {
+static int matches_format(const char *format, const unsigned char *data, size_t length) {
+    if (equal(format, "pdf")) return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
+    return length >= 4 && memcmp(data, "PK\003\004", 4) == 0;
+}
+
+int document_worker_main(const char *format) {
     if (!supported(format)) return 2;
     signal(SIGALRM, SIG_DFL);
     alarm(7);
@@ -147,8 +153,8 @@ int office_worker_main(const char *format) {
     unsigned char *archive = malloc(ARCHIVE_LIMIT + 1);
     if (archive == NULL) return 2;
     size_t size = fread(archive, 1, ARCHIVE_LIMIT + 1, stdin);
-    int ok = !ferror(stdin) && size >= 4 && size <= ARCHIVE_LIMIT &&
-        memcmp(archive, "PK\003\004", 4) == 0 && collect(format, archive, size, stdout);
+    int ok = !ferror(stdin) && size <= ARCHIVE_LIMIT && matches_format(format, archive, size) &&
+        (equal(format, "pdf") ? collect_pdf_pages(archive, size, stdout) : collect(format, archive, size, stdout));
     sodium_memzero(archive, size);
     free(archive);
     return ok ? 0 : 1;
@@ -156,7 +162,7 @@ int office_worker_main(const char *format) {
 
 static int collect_isolated(const char *program, const char *format,
                            const unsigned char *data, size_t length, char *output, size_t *used) {
-    char *const argv[] = {(char *)program, "--office-worker", (char *)format, NULL};
+    char *const argv[] = {(char *)program, "--document-worker", (char *)format, NULL};
     char *const environment[] = {NULL};
     const struct job_spec job = {program, argv, environment, 9000, 256U * 1024U * 1024U, NULL, NULL};
     if (run_job(&job, data, length, (unsigned char *)output, REPLY_LIMIT, used) != JOB_OK) return 0;
@@ -167,7 +173,7 @@ static int collect_isolated(const char *program, const char *format,
     return 1;
 }
 
-int office_parts(const char *program, const char *format, const char *key, const char *context,
+int document_parts(const char *program, const char *format, const char *key, const char *context,
                  const char *source, FILE *reply) {
     if (!supported(format)) return 0;
     unsigned char *archive = malloc(ARCHIVE_LIMIT);
@@ -176,7 +182,7 @@ int office_parts(const char *program, const char *format, const char *key, const
     size_t size = 0, written = 0;
     int ok = archive != NULL && parts != NULL &&
         read_authenticated_bytes(key, context, source, archive, ARCHIVE_LIMIT, &size, digest) &&
-        size >= 4 && memcmp(archive, "PK\003\004", 4) == 0 &&
+        matches_format(format, archive, size) &&
         collect_isolated(program, format, archive, size, parts, &written);
     if (ok) {
         fprintf(reply, "OK %zu:%s:", size, digest);
