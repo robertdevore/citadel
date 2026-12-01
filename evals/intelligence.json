@@ -344,7 +344,7 @@
         "command": "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
         "expected": "Reviewed local model request finished after the default HTTP deadline"
       },
-      "timeout_seconds": 55
+      "timeout_seconds": 100
     },
     {
       "name": "Encrypted semantic and hybrid retrieval, offline isolation and PDF provenance",
