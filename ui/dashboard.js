@@ -26,17 +26,21 @@ function chooseDocuments(pane, scope, marker) {
   const fields = element("div", undefined, "compare-fields");
   const output = element("div");
   output.setAttribute("aria-live", "polite");
+  const listed = new Set(documents.map(document => document.id));
+  const total = scope.counts.document ?? documents.length;
+  let offset = 0;
+  function option(document) {
+    const node = element("option", document.title);
+    node.value = document.id;
+    return node;
+  }
   const inputs = ["First document", "Second document"].map((label, index) => {
     const field = element("div");
     const select = element("select");
     select.id = "compare-document-" + index;
     const title = element("label", label);
     title.htmlFor = select.id;
-    for (const document of documents) {
-      const option = element("option", document.title);
-      option.value = document.id;
-      select.append(option);
-    }
+    select.append(...documents.map(option));
     select.selectedIndex = index;
     select.addEventListener("change", () => output.replaceChildren());
     field.append(title, select);
@@ -46,6 +50,29 @@ function chooseDocuments(pane, scope, marker) {
   const submit = element("button", "Compare documents");
   submit.type = "submit";
   form.append(fields, submit);
+  if (listed.size < total) {
+    const status = element("p", undefined, "muted");
+    status.setAttribute("role", "status");
+    status.tabIndex = -1;
+    status.textContent = `${listed.size} of ${total} documents available`;
+    const more = action("Load more documents", async () => {
+      const retainFocus = document.activeElement === more;
+      await run(async () => {
+        const page = await api("records", {compartment: scope.id, kind: "document", offset, limit: 20});
+        if (marker !== generation || !form.isConnected) return;
+        offset += page.records.length;
+        for (const document of page.records) {
+          if (listed.has(document.id)) continue;
+          listed.add(document.id);
+          for (const input of inputs) input.append(option(document));
+        }
+        status.textContent = `${listed.size} of ${page.total} documents available`;
+        more.hidden = page.records.length === 0 || offset >= page.total || listed.size >= page.total;
+      });
+      if (retainFocus && more.hidden && status.isConnected && document.activeElement === document.body) status.focus();
+    });
+    form.append(more, status);
+  }
   form.addEventListener("submit", event => {
     event.preventDefault();
     run(() => showDocumentPair(output, scope.id, inputs[0].value, inputs[1].value, marker));

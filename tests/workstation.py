@@ -2725,6 +2725,14 @@ class WorkstationTests(unittest.TestCase):
                             drawings=(b"1 0 0 rg 0 0 200 160 re f", b"0 0 1 rg 0 0 200 160 re f"))
         call("import-selected-file", compartment=scope, title="PDF pages", filename="pages.pdf",
              source=base64.b64encode(pdf).decode("ascii"))
+        for batch in (range(11), range(11, 21)):
+            call("import-selected-files", compartment=scope, files=[
+                {"filename": f"later-{index}.txt", "title": f"Later reading {index}",
+                 "source": base64.b64encode(f"Later reading {index}.".encode()).decode("ascii")}
+                for index in batch
+            ])
+        other_scope = call("compartment-create", name="Separate document scope", classification=2)["id"]
+        call("import-text", compartment=other_scope, title="Excluded comparison source", source="Different compartment.")
         board = call("board-save", compartment=scope, action="save", expected_revision=0, name="Raster board",
                      cards=[{"id": "f" * 24, "kind": "image", "record": raster,
                              "label": "Raster evidence", "x": 5, "y": 5}], links=[])["id"]
@@ -2735,6 +2743,7 @@ class WorkstationTests(unittest.TestCase):
             requests = []
             page.on("request", lambda request: requests.append(request.url))
             page.goto(self.url)
+            expect(page.locator("#access")).not_to_have_attribute("inert", "")
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
             page.locator("#compartment").select_option(scope)
@@ -2821,6 +2830,21 @@ class WorkstationTests(unittest.TestCase):
             page.locator('nav button[data-view="overview"]').click()
             page.get_by_label("Workspace layout", exact=True).select_option("research")
             first, second = page.get_by_label("First document"), page.get_by_label("Second document")
+            expect(first.locator("option")).to_have_count(6)
+            expect(first.locator("option").filter(has_text="Reference")).to_have_count(0)
+            initial_choice = first.input_value()
+            more = page.get_by_role("button", name="Load more documents")
+            more.press("Enter")
+            expect(first.locator("option").nth(19)).to_be_attached()
+            expect(more).to_be_visible()
+            more.press("Enter")
+            expect(more).to_be_hidden()
+            compare_status = page.get_by_role("status").filter(has_text="28 of 28 documents available")
+            expect(compare_status).to_be_focused()
+            expect(first.locator("option")).to_have_count(28)
+            expect(second.locator("option")).to_have_count(28)
+            expect(first.locator("option").filter(has_text="Excluded comparison source")).to_have_count(0)
+            expect(first).to_have_value(initial_choice)
             first.select_option(label="Reference")
             second.select_option(label="New reading")
             page.get_by_role("button", name="Compare documents").click()
