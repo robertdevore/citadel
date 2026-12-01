@@ -36,18 +36,31 @@
       "execution_errors": 2,
       "verified_artifacts": 8,
       "manifest_sha256": "6c3387d0106522a007ede58a86dddcb44f63380ae399c09d2fb3a9d64b414169"
+    },
+    {
+      "run_id": "eval-86006095-44a4-493f-900c-241f56796495",
+      "suite_version": "1.26.0",
+      "duration_ms": 127331,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 30,
+      "execution_errors": 0,
+      "verified_artifacts": 8,
+      "manifest_sha256": "6c363bb741cd5c297bd7ca5dcf4de2535a919319cddd2c607b07c0e9e9cf7531"
     }
   ],
   "browser_launch_diagnosis": {
     "observed": "A reproduced Chromium launch failed with ENOSPC and could not create its process socket directory.",
     "recheck_environment": "TMPDIR and MAC_CHROMIUM_TMPDIR pointed to private directories on the test RAM volume. Process socket creation recovered. Browser timeouts persisted.",
-    "chromium_source": "https://chromium.googlesource.com/chromium/src/+/HEAD/base/files/file_util_apple.mm"
+    "chromium_source": "https://chromium.googlesource.com/chromium/src/+/HEAD/base/files/file_util_apple.mm",
+    "successful_recheck": "After two orphaned test browser processes were stopped and available system-volume storage was approximately 171 MiB, the five remaining cases passed using both private temporary paths."
   },
   "runtime_checks": [
     "Scoped candidate listing, dependency inclusion, restricted record exclusion and discarded approval denial.",
     "CLI redaction, original exclusion for a replacement, target classification and replay rejection.",
     "CLI pinned recipient encryption across two vaults, mismatched signer denial, and verification of the exact recipient original.",
-    "The packaged WebKit smoke verifies the Courier script loads and the native shell's user-agent marker is present."
+    "The packaged WebKit smoke verifies the Courier script loads and the native shell's user-agent marker is present.",
+    "Chromium verified passphrase download and reviewed import, and separately verified the pinned sender and exact recipient original."
   ],
   "packaged_desktop": {
     "architecture": "x86_64",
@@ -59,14 +72,8 @@
   "remaining": [
     "Native Save As, larger streaming packages and independent cryptographic review remain open."
   ],
-  "distinct_release_cases_passed_across_runs": 30,
-  "pending_release_cases": [
-    "Chromium edits the current mission and opens immutable task history",
-    "Chromium manages a saved conversation from its subject document",
-    "Chromium reviews, downloads and imports a scoped Courier passphrase bundle",
-    "Chromium verifies a pinned Courier sender and recipient original",
-    "Workstation displays and discards exact Public Analyst context"
-  ],
+  "distinct_release_cases_passed_across_runs": 35,
+  "pending_release_cases": [],
   "extended_direct_browser_checks": {
     "assertion_timeout_ms": 20000,
     "passed_scenarios": []
