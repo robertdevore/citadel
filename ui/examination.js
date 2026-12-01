@@ -2,7 +2,7 @@
 
 const documentFields = item => {
   const metadata = item.examination.metadata;
-  return [["Title", item.title], ["Record ID", item.id], ["Classification", classifications[item.classification]],
+  const fields = [["Title", item.title], ["Record ID", item.id], ["Classification", classifications[item.classification]],
     ["Format", metadata.format], ["Origin", caption(item.model.provenance?.origin ?? "Unknown")],
     ["Acquisition", caption(metadata.acquisition)], ["Source label", metadata.source_label],
     ["Imported", new Date(item.created_ms).toISOString()], ["Original size", sizeLabel(item.object.bytes)],
@@ -11,6 +11,9 @@ const documentFields = item => {
     ["Tags", metadata.tags.join(", ") || "None"],
     ["Version", String(item.model.revision?.ordinal ?? "Unknown")],
     ["Previous record", item.model.revision?.previous_version_id ?? "None"]];
+  const intake = item.model.provenance?.intake;
+  if (intake) fields.push(["Batch ID", intake.batch_id], ["Relative source path", intake.relative_path]);
+  return fields;
 };
 
 function documentTabs(tabs, initial = 0) {

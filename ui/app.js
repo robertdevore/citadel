@@ -1007,28 +1007,58 @@ function openEditor(mode, previous) {
   byId("editor-text").hidden = mode === "file";
   byId("editor-file").hidden = mode !== "file";
   byId("document-ocr-option").hidden = true;
+  byId("document-directory-option").hidden = Boolean(previous);
+  byId("document-file").multiple = !previous;
   byId("document-file").required = mode === "file";
+  byId("title").hidden = false;
+  byId("title").required = true;
+  byId("editor-title-label").hidden = false;
+  byId("document-selection").textContent = previous ? "Select one file up to 256 KiB." :
+    "Up to 16 files, 256 KiB per file and 320 KiB total.";
   byId("editor").querySelector("[data-dialog-notice]").textContent = "";
   byId("editor").showModal();
   byId("title").focus();
 }
 
-function labelSelectedFile() {
-  const file = byId("document-file").files[0];
-  if (file && !byId("title").value) byId("title").value = file.name.slice(0, 80);
-  byId("document-ocr").checked = false;
-  byId("document-ocr-option").hidden = !file || !/\.(pdf|png|jpe?g)$/i.test(file.name);
+function selectedDocuments() {
+  const folder = byId("document-directory").files;
+  return Array.from(folder.length ? folder : byId("document-file").files);
 }
-byId("document-file").addEventListener("change", labelSelectedFile);
+
+function labelSelectedFiles() {
+  const files = selectedDocuments();
+  const folder = byId("document-directory").files.length > 0;
+  const batch = folder || files.length > 1;
+  const file = files[0];
+  if (file && !batch && !byId("title").value) byId("title").value = file.name.slice(0, 80);
+  byId("title").hidden = batch;
+  byId("title").required = !batch;
+  byId("editor-title-label").hidden = batch;
+  byId("document-file").required = !folder;
+  byId("document-ocr").checked = false;
+  byId("document-ocr-option").hidden = batch || !file || !/\.(pdf|png|jpe?g)$/i.test(file.name);
+  byId("document-selection").textContent = files.length ? `${files.length} file${files.length === 1 ? "" : "s"} selected.` :
+    "Up to 16 files, 256 KiB per file and 320 KiB total.";
+}
+byId("document-file").addEventListener("change", () => {
+  byId("document-directory").value = "";
+  labelSelectedFiles();
+});
+byId("document-directory").addEventListener("change", () => {
+  byId("document-file").value = "";
+  labelSelectedFiles();
+});
 byId("editor-file").addEventListener("dragover", event => event.preventDefault());
 byId("editor-file").addEventListener("drop", event => {
   event.preventDefault();
-  if (event.dataTransfer.files.length !== 1) {
-    notice("Drop one file at a time.");
+  const files = event.dataTransfer.files;
+  if (files.length < 1 || files.length > (editorPrevious ? 1 : 16)) {
+    notice(editorPrevious ? "Drop one file for this revision." : "Drop up to 16 files.");
     return;
   }
-  byId("document-file").files = event.dataTransfer.files;
-  labelSelectedFile();
+  byId("document-directory").value = "";
+  byId("document-file").files = files;
+  labelSelectedFiles();
 });
 
 byId("add-document").addEventListener("click", () => openEditor("text"));
@@ -1050,12 +1080,30 @@ byId("editor-form").addEventListener("submit", event => {
     };
     if (editorPrevious) fields.previous_revision = editorPrevious;
     const body = byId("body").value;
+    let importedCount = 0;
     if (editorMode === "file") {
-      const file = byId("document-file").files[0];
-      const source = await encodeSelectedFile(file);
-      if (marker !== generation) return;
-      if (byId("document-ocr").checked) fields.ocr = true;
-      await api("import-selected-file", { ...fields, filename: file.name, source });
+      const files = selectedDocuments();
+      if (files.length > 16 || files.reduce((size, file) => size + file.size, 0) > 327680) {
+        throw new Error("Select up to 16 files totaling 320 KiB.");
+      }
+      if (files.length > 1 || byId("document-directory").files.length) {
+        if (editorPrevious) throw new Error("A document revision requires one file.");
+        const entries = [];
+        for (const file of files) {
+          const source = await encodeSelectedFile(file);
+          if (marker !== generation) return;
+          entries.push({filename: file.name, relative_path: file.webkitRelativePath || file.name, source});
+        }
+        const result = await api("import-selected-files", {compartment: fields.compartment,
+          classification: fields.classification, files: entries});
+        importedCount = result.records.length;
+      } else {
+        const file = files[0];
+        const source = await encodeSelectedFile(file);
+        if (marker !== generation) return;
+        if (byId("document-ocr").checked) fields.ocr = true;
+        await api("import-selected-file", { ...fields, filename: file.name, source });
+      }
     } else if (editorMode === "text") {
       await api("import-text", { ...fields, source: body });
     } else {
@@ -1066,6 +1114,7 @@ byId("editor-form").addEventListener("submit", event => {
     byId("editor").close();
     if (editorMode !== "record") view = "documents";
     await render();
+    if (importedCount) notice(`Imported ${importedCount} document${importedCount === 1 ? "" : "s"}.`);
   }).then(() => {
     if (session && !byId("editor").open) focusUnlockedWorkspace();
   });

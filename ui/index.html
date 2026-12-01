@@ -152,7 +152,7 @@
             <option value="dossier">Dossier</option><option value="mission">Mission</option>
           </select>
         </div>
-        <label for="title">Title</label>
+        <label id="editor-title-label" for="title">Title</label>
         <input id="title" required maxlength="80">
         <label for="classification">Classification</label>
         <select id="classification">
@@ -164,8 +164,13 @@
           <textarea id="body" rows="9" maxlength="65000"></textarea>
         </div>
         <div id="editor-file" hidden>
-          <label for="document-file">Choose or drop one document (up to 256 KiB)</label>
+          <label for="document-file">Choose or drop documents</label>
           <input id="document-file" type="file">
+          <div id="document-directory-option" hidden>
+            <label for="document-directory">Choose a folder</label>
+            <input id="document-directory" type="file" webkitdirectory multiple>
+          </div>
+          <p id="document-selection" class="muted">Up to 16 files, 256 KiB per file and 320 KiB total.</p>
           <label id="document-ocr-option" hidden><input id="document-ocr" type="checkbox"> Recognize text locally (English)</label>
         </div>
         <p class="dialog-notice" data-dialog-notice role="status"></p>
