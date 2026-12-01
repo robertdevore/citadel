@@ -497,5 +497,60 @@
         "packaged_zip_intake_verified": true
       }
     ]
+  },
+  "intelligence_release_rerun": {
+    "date": "2026-12-01",
+    "candidate": "9474a5022c60187e64e340fae576c3b2c509af75",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "suite": "evals/intelligence.json",
+    "runtime": "kujo 1.10.0",
+    "host": {
+      "architecture": "x86_64",
+      "macos": "26.6.2",
+      "chrome": "158.0.8127.38",
+      "fixture_storage": "Temporary HFS Plus RAM volume"
+    },
+    "native_build": {
+      "pkg_config_versions": {
+        "libsodium": "1.0.22",
+        "libarchive": "3.8.11",
+        "libcurl": "8.7.1"
+      },
+      "sha256": "5020904e3e7d9cf66e38cf973bce1c84174c28c38f226a3cdb3dbbd4abd963bc"
+    },
+    "effective_policy": {
+      "stage": "release",
+      "strict_command_policy_enforced": true,
+      "path_allowlist_enforced": true,
+      "policy_receipt_sha256": "444ab4e97180fbf8d8c7e9d955a259ac8f4a12e4fadc040f239d9397962106e2"
+    },
+    "suite_execution": {
+      "suite_version": "1.27.0",
+      "definition_sha256": "5b734f1b067436b4c957a1cb0fdc30189477278033639ba7d00703bcbc1a3ccf",
+      "run_id": "eval-326fcb93-42b6-4b79-b59b-577b3276d04b",
+      "duration_ms": 650962,
+      "total": 37,
+      "passed": 37,
+      "failed": 0,
+      "skipped": 0,
+      "execution_errors": 0,
+      "gate": "pass",
+      "verified_artifacts": 8,
+      "manifest_sha256": "4fb0640fea3faa7137659ff5be8ae1c8c433e9122e84dd02a16cf7ca5d01c364",
+      "browser_checks_executed": 9,
+      "relay_transport": "Plain loopback HTTP",
+      "live_model_used": false
+    },
+    "separate_relay_tls_fixture": {
+      "command": "python3 tests/relay_mailbox.py with CITADEL_MAILBOX_TEST_CADDY set",
+      "gateway": "Caddy 2.11.9",
+      "release_asset_sha256": "22af256a2cc45606f6bfa8786cd89130529331319665926f4e972234a658fb30",
+      "protocol": "TLS 1.3",
+      "passed": 1,
+      "certificate_identity_verified": true,
+      "sealed_delivery_verified": true,
+      "route_revocation_verified": true,
+      "stdout_and_stderr_sha256": "d975abbc6605a8e1bee3cfbb9d8bc90fda2d1b40a1bfd38abdaa82b5d50bcf0c"
+    }
   }
 }
