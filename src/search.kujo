@@ -8,6 +8,7 @@ const MAX_VOCABULARY := 2048
 const MAX_ENTRY := 8192
 const MAX_INDEX_BYTES := 131072
 const ANALYST_EXCERPT_WIDTH := 240
+const DIRECTION_PAIRS := [["inbound", "outbound"], ["northbound", "southbound"], ["eastbound", "westbound"]]
 const QUESTION_STOP_WORDS := ["a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does", "for",
     "from", "had", "has", "have", "how", "in", "is", "it", "of", "on", "or", "record", "records", "says",
     "show", "source", "sources", "that", "the", "their", "this", "to", "was", "were", "what", "when",
@@ -410,6 +411,64 @@ func question_matches(text, terms) {
         if has_key(terms, token) == 1 { seen[token] = true }
     }
     return len(keys(seen))
+}
+
+export func analyst_direction(question) {
+    let tokens := words(question)
+    mut selected_pair := []
+    for pair in DIRECTION_PAIRS {
+        let first := contains(tokens, pair[0])
+        let second := contains(tokens, pair[1])
+        if first && second { return [] }
+        if first || second {
+            if len(selected_pair) > 0 { return [] }
+            if first { selected_pair = pair }
+            else { selected_pair = [pair[1], pair[0]] }
+        }
+    }
+    return selected_pair
+}
+
+export func analyst_directional_excerpt(record, found, question, direction) {
+    if len(direction) == 0 { return found }
+    let text := record["body"]
+    let tokens := words(text)
+    let opposite := contains(tokens, direction[1])
+    if !opposite {
+        if !contains(tokens, direction[0]) {
+            let title := words(record["title"])
+            if contains(title, direction[1]) && !contains(title, direction[0]) { return null }
+        }
+        return found
+    }
+    if !contains(tokens, direction[0]) { return null }
+    mut terms := {}
+    for token in words(question) {
+        if !contains(QUESTION_STOP_WORDS, token) { terms[token] = true }
+    }
+    mut start := 0
+    mut best := null
+    mut score := 0
+    # Keep the complete sentence, including decimal values and Unicode source coordinates.
+    for sentence in regex_find_all(text, "(?s).+?(?:[.!?]+(?:[ \\t]+|\\r?\\n|$)|\\r?\\n|$)") {
+        let end := start + len(sentence)
+        let trimmed := trim(sentence)
+        let sentence_words := words(trimmed)
+        if contains(sentence_words, direction[0]) && !contains(sentence_words, direction[1]) &&
+            len(trimmed) <= ANALYST_EXCERPT_WIDTH {
+            let hits := question_matches(trimmed, terms)
+            if hits > score {
+                let offset := start + len(sentence) - len(trim_start(sentence))
+                best = {"start": offset, "end": offset + len(trimmed), "text": trimmed}
+                score = hits
+            }
+        }
+        start = end
+    }
+    if best == null { return found }
+    let span := {"start": best["start"], "end": best["end"]}
+    return merge(found, {"excerpt": best["text"], "offset": best["start"], "field": "body",
+        "highlights": [], "source": source_reference(record, span)})
 }
 
 export func analyst_excerpt(record, found, question) {

@@ -1,4 +1,4 @@
-from search import analyst_excerpt, search_records
+from search import analyst_direction, analyst_directional_excerpt, analyst_excerpt, search_records
 from host import rpc
 from protection import protection_path
 
@@ -55,8 +55,17 @@ export func plan(compartment, query, retrieval_query, model) {
             public_records[record["id"]] = record
         }
     }
-    let candidates := search_records(merge(compartment, {"records": public_records}), retrieval_query, 6)
-    let hits := map(candidates, func(hit) { return analyst_excerpt(public_records[hit["id"]], hit, query) })
+    let direction := analyst_direction(query)
+    mut limit := 6
+    if len(direction) > 0 { limit = 12 }
+    let candidates := search_records(merge(compartment, {"records": public_records}), retrieval_query, limit)
+    mut hits := []
+    for hit in candidates {
+        let record := public_records[hit["id"]]
+        let excerpt := analyst_directional_excerpt(record, analyst_excerpt(record, hit, query), query, direction)
+        if excerpt != null { hits = push(hits, excerpt) }
+        if len(hits) == 6 { break }
+    }
     mut numbered := []
     mut ids := []
     for source in hits {
