@@ -3,7 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 workspace=$(mktemp -d)
 trap 'rm -r "$workspace"' EXIT
-cc -Wall -Wextra -Werror -Wno-deprecated-declarations tests/document-sandbox-probe.c -o "$workspace/probe"
+cc -Wall -Wextra -Werror -Iadapters tests/document-sandbox-probe.c adapters/document-sandbox.c \
+    -framework CoreFoundation -o "$workspace/probe"
 CITADEL_PROFILE_PROBE="$workspace/probe" python3 - <<'PY'
 import os
 import socket
@@ -15,5 +16,5 @@ with tempfile.NamedTemporaryFile() as file, socket.socket() as listener:
     listener.listen()
     subprocess.run([os.environ["CITADEL_PROFILE_PROBE"], file.name, str(listener.getsockname()[1])],
                    check=True, timeout=8)
-print("Document profile denied fresh file opens and loopback connections.")
+print("Document profile denied fresh file opens and loopback connections after graphics initialization.")
 PY

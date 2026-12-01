@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
     if (!pdf && image_format == IFF_UNKNOWN) return 2;
     signal(SIGALRM, SIG_DFL);
     alarm(7);
-    if (!sandbox_document_worker()) return 2;
+    if (!sandbox_document_worker(pdf)) return 2;
     unsigned long model_bytes = 0;
     const unsigned char *model = getsectiondata(&_mh_execute_header, "__DATA_CONST", "__citadel_ocr", &model_bytes);
     if (!model || model_bytes == 0 || model_bytes > INPUT_LIMIT) return 2;

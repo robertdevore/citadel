@@ -151,18 +151,20 @@ int document_worker_main(const char *format) {
     if (!supported(format) || is_ocr(format)) return 2;
     signal(SIGALRM, SIG_DFL);
     alarm(7);
-    // Load only the system framework before isolation. Input is read after sandboxing.
-    if (equal(format, "pdf") && !load_pdf_processor()) return 2;
-    if (!sandbox_document_worker()) return 2;
+    int text_pdf = equal(format, "pdf");
+    size_t page = raster_number(format);
+    int redact = pdf_mask_format(format);
+    // Load only trusted process dependencies before isolation. Input is read after sandboxing.
+    if (text_pdf && !load_pdf_processor()) return 2;
+    if (!sandbox_document_worker(text_pdf || page != 0 || redact)) return 2;
     unsigned char *archive = malloc(ARCHIVE_LIMIT + 1);
     if (archive == NULL) return 2;
     size_t size = fread(archive, 1, ARCHIVE_LIMIT + 1, stdin);
     int ok = 0;
     if (!ferror(stdin) && size <= ARCHIVE_LIMIT && matches_format(format, archive, size)) {
-        size_t page = raster_number(format);
         if (page != 0) ok = raster_pdf_page(archive, size, page, stdout);
-        else if (pdf_mask_format(format)) ok = redact_pdf(archive, size, format, stdout);
-        else if (equal(format, "pdf")) ok = collect_pdf_pages(archive, size, stdout);
+        else if (redact) ok = redact_pdf(archive, size, format, stdout);
+        else if (text_pdf) ok = collect_pdf_pages(archive, size, stdout);
         else ok = collect(format, archive, size, stdout);
     }
     sodium_memzero(archive, size);

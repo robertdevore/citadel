@@ -1,11 +1,12 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <sandbox.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <sys/socket.h>
 #include <unistd.h>
+
+#include "office.h"
 
 static int denied(void) { return errno == EPERM || errno == EACCES; }
 
@@ -23,11 +24,7 @@ int main(int argc, char **argv) {
     close(file);
     close(network);
 
-    char *error = NULL;
-    if (sandbox_init(kSBXProfilePureComputation, SANDBOX_NAMED, &error) != 0) {
-        if (error != NULL) sandbox_free_error(error);
-        return 4;
-    }
+    if (!sandbox_document_worker(1)) return 4;
 
     file = open(argv[1], O_RDONLY);
     if (file >= 0 || !denied()) return 5;
