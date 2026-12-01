@@ -30,6 +30,10 @@ For `document-preview`, supply a document `id` and its `compartment`. PNG record
 
 `import-selected-file` accepts `ocr: true` for PDF, PNG, and JPEG files. The response includes `details.processing.ocr` and labels recognized parts with `method: "ocr"`. Status is `extracted`, `no-text`, `not-needed`, `unavailable`, `limit`, or `rejected`. The encrypted original remains available in each case. The browser upload cap of 256 KiB still applies. Omit `ocr` for ordinary import.
 
+The redaction operations use the selected `compartment` and document `id`. `document-redaction-preview` returns the exact candidate text, inherited classification and receipt. It accepts an optional `title`, an `excerpt` with zero-based Unicode `start` and exclusive `end`, and arrays named `ranges`, `literals`, `patterns`, `entities`, and `fields`. Manual ranges use offsets within the excerpt. `entities` contains scoped entity record IDs. `fields` contains paths into a complete JSON document, with string object keys and zero-based integer array indexes. Review JSON field redaction separately from text selections.
+
+Send the same selectors to `document-redaction-save` with `confirmed: true` and the preview's `receipt.review_sha256`. Saving a matching review again returns the same record. `document-redaction-history` lists the selected source's saved copies. `document-redaction-verify` takes a redacted copy ID, checks its object and text digests, and reports `source_verified` when the original is still present and verifies. Export uses the existing authorized procedures.
+
 Records use optional `offset` and `limit` of 1 to 100. Model listings allow limits of 1 to 50. Search allows 1 to 40 per page. Each operation validates its own filters and sort semantics.
 
 ## Compartment activity

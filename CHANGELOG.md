@@ -27,6 +27,7 @@
 - Isolated DOCX, XLSX and PPTX text extraction with authenticated source-part receipts and workstation file selection.
 - Bounded PDF text extraction with page citations and on-demand page previews in the document inspector.
 - Opt-in offline English OCR for scanned PDFs, PNGs and JPEGs, with source part citations and encrypted originals.
+- Reviewed document excerpts and text redaction with range, pattern, entity and JSON field selectors, verified copies, and export through the existing approval workflow.
 
 - Compartment and vault storage-key rotation with streaming re-encryption, format v2 migration and retryable retirement.
 

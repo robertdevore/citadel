@@ -1,0 +1,37 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "schema": "citadel-redaction/v1",
+  "observed": [
+    "Unicode ranges, overlapping repetitions, excerpt boundaries, regular expressions and scoped entity names produced exact reviewed text.",
+    "Nested JSON members were removed and selected array indexes were replaced with null.",
+    "A changed title, missing confirmation, wrong compartment and tampered derivative were rejected; a matching retry reused the saved record.",
+    "The original bytes and classification were preserved. Restricted copies could not be exported.",
+    "Text and file exports contained only derivative bytes. Courier's encrypted round trip omitted the source attachment and private redaction receipt.",
+    "Chromium verified selection, preview, confirmation, source and derivative verification, and history navigation.",
+    "The ordinary Courier import regression and the separate recipient-encrypted Office original round trip passed."
+  ],
+  "redaction_eval": {
+    "run_id": "eval-9f1e4ad2-8ff0-4a38-8a1c-42c16f9bf236",
+    "passed": 4,
+    "total": 4,
+    "verified_artifacts": 8
+  },
+  "general_release_eval": {
+    "run_id": "eval-6f4a383b-a212-45b6-90ed-0841269a24df",
+    "passed": 13,
+    "total": 13,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-42a62634-eaab-4cc6-a2d3-b4ab45a7db53",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8,
+    "verified_standard_package_files": 59
+  },
+  "optional_ocr_package": {"verified_package_files": 70, "ocr": "extracted", "redaction_verified": true},
+  "limits": [
+    "Saved artifacts are plain UTF-8 text, including serialized JSON for field removal.",
+    "Layout-preserving PDF and broader structured document redaction remain open."
+  ]
+}

@@ -88,6 +88,17 @@ The document inspector presents processing receipts and source-part text, metada
 
 The inspector renders individual PDF pages on request with previous and next controls. Each response contains rasterized page content from the authenticated original. The API sends the image with `Cache-Control: no-store`, and Citadel creates no disk cache for page previews. The optional OCR worker marks recognized segments in the processing receipt. Broader entity and claim extraction remains open.
 
+## Reviewed redaction
+
+The workstation and CLI prepare and verify redacted text from scoped originals. Redaction can select an excerpt, remove repeated manual selections, match literal and regular-expression patterns, resolve scoped entity names, or remove nested JSON fields. Confirmation creates a separately encrypted artifact with inherited classification and a private history receipt. Text and Courier export verify the derivative and use the regular approval gates. Local text-file export writes the derivative bytes. Courier omits original attachments and private redaction history for these artifacts. Visual redaction of layout-preserving PDFs and broader structured-file formats remain open. [Redaction verification](../artifacts/redaction-verification.json)
+
+Run the scoped redaction, Courier and Chromium checks with the same Eval entry used for the main release suite.
+
+```sh
+CITADEL_BROWSER_TEST=1 kujo run --isolated-imports "$eval_entry" run evals/redaction.json --policy-stage release --output-dir .state/citadel-redaction-eval --json
+kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/citadel-redaction-eval --json
+```
+
 ## Intelligence reporting
 
 The workstation and CLI generate 12 compartment-scoped report types. Reports carry immutable revisions, bounded citations, explicit reporting periods, and recorded review decisions. Policy-bound foreground schedules generate drafts in the same compartment. The existing Analyst approval flow can contribute source excerpts to a deterministic report. Approved revisions export through single-use format and digest authorizations or reviewed Courier packaging. [Reporting verification](../artifacts/reporting-verification.json)
@@ -207,7 +218,7 @@ The AppKit and WebKit bundle contains the pinned runtime, relocated native depen
 - Independently review format details, key management, API/session boundary, file-export crash residue, backup behavior, dependency integrity, and model egress. Establish automated custody of external checkpoint state or explicitly operationalize manual custody.
 - Add platform credential stores, hardware-backed keys, independently governed checkpoint and Courier identity rollover, encrypted device synchronization, and migration tooling for future schemas.
 - Verify larger corpora and workload isolation. Add bounded workers, background task cancellation and quota management, corpus-specific semantic retrieval, and scheduled workflows with explicit credential custody.
-- Extend sandboxed parsing to more formats, expand OCR verification, add redaction, and build a policy-mediated network gateway before enabling any authorized remote transport.
+- Extend sandboxed parsing to more formats, expand OCR verification, extend redaction to layout-preserving formats, and build a policy-mediated network gateway before enabling any authorized remote transport.
 - Expand historical/event uncertainty, source independence, workflow lifecycle, intelligence evaluation quality, and visualization performance and accessibility measurements.
 - Test Apple Silicon, Linux, and Windows packages before making compatibility claims. The current workstation is delivered in a local browser. Native installer, Code Signing, Gatekeeper verification and offline distribution bundles remain open.
 
