@@ -98,6 +98,10 @@ Explicit ZIP intake preserves the encrypted archive and adds its regular files a
 
 The document worker extracts selected headers and bounded, inline plain text from eligible EML messages and classic mbox files. It keeps derived sections tied to the message ordinal and the digest of the encrypted original. HTML, attachments and unsupported MIME parts stay outside the searchable body. Malformed and oversized inputs retain their original evidence. [Email release Eval suite](../evals/mail.json), [Email processing verification](../artifacts/mail-processing-verification.json)
 
+## Audio and video metadata
+
+The host authenticates every frame of a media original, including bytes outside the parser's samples. The isolated worker receives bounded file edges and emits searchable audio or container and track sections. One synthetic MP4 placed its movie header after a 17 MiB media payload. The native fixture rejected tampering in the unsampled region. The release covers metadata from supported WAV, MOV, MP4 and M4A sources. Playback, broader formats and media derivatives remain open. [Media release Eval suite](../evals/media.json), [Media metadata verification](../artifacts/media-metadata-verification.json)
+
 ## Reviewed redaction
 
 The workstation and CLI prepare and verify redacted text from scoped originals. Redaction can select an excerpt, remove repeated manual selections, match literal and regular-expression patterns, resolve scoped entity names, or remove nested JSON fields. Confirmation creates a separately encrypted artifact with inherited classification and a private history receipt. Text and Courier export verify the derivative and use the regular approval gates. Local text-file export writes the derivative bytes. Courier omits original attachments and private redaction history for these artifacts. [Redaction verification](../artifacts/redaction-verification.json)
@@ -223,7 +227,7 @@ kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/ci
 
 ## macOS desktop development gate
 
-The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office, PDF and email imports, batch and ZIP intake, packaged PDF page rendering, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [email package evidence](../artifacts/mail-processing-verification.json)
+The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office, PDF, email and media imports, batch and ZIP intake, packaged PDF page rendering, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [media package evidence](../artifacts/media-metadata-verification.json)
 
 ## Unmet production gates
 

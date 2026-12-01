@@ -1,0 +1,70 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "0a3f027",
+    "90ed7a3",
+    "a13e131"
+  ],
+  "verified": [
+    "The native sampler authenticated the full original and returned the exact leading and trailing bytes, with the correct full digest. It rejected wrong size, wrong context, and ciphertext tampering in the middle.",
+    "A 17 MiB synthetic movie payload was skipped to read the trailing movie header. CLI results included source-digest citations for container and track sections.",
+    "The CLI preserved malformed WAV and MP4 and mislabeled M4A originals with an unavailable metadata status. Scope and classification checks held.",
+    "Chromium imported audio and video in a batch, displayed inert metadata, and verified a track citation and the source object.",
+    "Separately generated FFmpeg fixtures agreed with ffprobe on WAV channels and sample rate and on movie track counts, duration and video dimensions for applicable formats.",
+    "The native sandbox, ZIP, mail and Office regression, and research snapshot checks passed."
+  ],
+  "native_limit_probes": {
+    "bounded_box_scan": true,
+    "missing_media_payload_rejected": true,
+    "unsupported_wave_encoding_rejected": true,
+    "middle_box_outside_samples_rejected": true
+  },
+  "real_media_fixtures": {
+    "m4a": {
+      "video_tracks": 0,
+      "audio_tracks": 1
+    },
+    "mov": {
+      "video_tracks": 1,
+      "audio_tracks": 1
+    },
+    "mp4": {
+      "video_tracks": 1,
+      "audio_tracks": 1
+    },
+    "wav": {
+      "video_tracks": 0,
+      "audio_tracks": 1
+    }
+  },
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "media_eval": {
+    "run_id": "eval-a40a2cab-42db-4933-a34a-9564a7d4ab73",
+    "passed": 2,
+    "total": 2,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-1ab6208a-0ca6-41af-8c57-c275830fff3c",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 60,
+    "packaged_media_metadata_verified": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 71,
+    "packaged_media_metadata_verified": true,
+    "packaged_ocr_status": "extracted"
+  }
+}
