@@ -1,0 +1,52 @@
+{
+  "schema": "citadel-relay-deletion-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "runtime_commit": "16a362ab0a87bf65a3d051da730b30abe27d3fe8",
+  "fixture_commit": "23a88939af522c5dbec72560955feba3023bf4f7",
+  "fixture": {
+    "commands": [
+      "python3 tests/relay_transfer.py",
+      "python3 tests/relay_mailbox.py"
+    ],
+    "source_elapsed_seconds": 48.869,
+    "packaged_elapsed_seconds": 51.03,
+    "loopback_mailbox_elapsed_seconds": 23.101,
+    "packaged_tls_mailbox_elapsed_seconds": 25.286,
+    "verified": [
+      "Named review and send require an acknowledged source version and deny unacknowledged, substituted or still-referenced selections.",
+      "One sender transition removed the local original and retained a signed sealed outbox item without exposing the source ID.",
+      "A separately reviewed receive matched the accepted version and purged its replica from search. The latest exact replay returned the same receipt and committed no additional ledger entry.",
+      "A new tombstone sequence for an already-absent version recorded absence without another removal.",
+      "A recipient edit made its prior apply review stale. A fresh apply still failed while the edit referenced the original. Explicitly reviewed retain preserved the edit and acknowledged the conflict.",
+      "Both the loopback and TLS mailbox fixtures carried a tombstone and its acknowledgement. The mailbox queue held no plaintext source record ID."
+    ]
+  },
+  "release_eval": {
+    "run_id": "eval-e0e12534-90fb-4aae-a16d-297edcdde335",
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "e9ce914a6f670e0fc0b95232e9a219ed3b149e009cf7b7deace905881ac96bfb",
+    "fixture_temp_storage": "Synthetic fixtures, the app bundle and Eval publication used an isolated APFS RAM volume."
+  },
+  "desktop": {
+    "manifest_files_verified": 72,
+    "webview_started": true,
+    "listener_closed": true
+  },
+  "vm_fixtures": {
+    "passed": 5,
+    "failed": 0
+  },
+  "strict_spec": {
+    "passed": 2,
+    "failed": 0
+  },
+  "limits": [
+    "Recipient confirmation applies to the writer's exact accepted projection. Older recipients reject tombstones. Acknowledgement does not attest remote deletion.",
+    "Review can retain a concurrent edit. Cross-writer identity reconciliation and bulk content key rotation remain open.",
+    "Filesystem snapshots, backups, other recipients, and previously accessible data are outside the live deletion guarantee. Physical multi-host verification remains open."
+  ]
+}

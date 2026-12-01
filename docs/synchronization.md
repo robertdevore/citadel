@@ -1,6 +1,6 @@
 # Optional encrypted synchronization
 
-Citadel Relay has a development path for encrypted membership handoff, device authentication, and reviewed record transfer. Operators can exchange encrypted batches by hand, use the loopback mailbox, or reach the mailbox through an optional TLS gateway. Independent two-host deployment, content-key distribution for bulk sync, platform credential custody, deletion propagation, and automated reconciliation remain open.
+Citadel Relay has a development path for encrypted membership handoff, device authentication, reviewed record transfer, and reviewed deletion propagation. Operators can exchange encrypted batches by hand, use the loopback mailbox, or reach the mailbox through an optional TLS gateway. Independent two-host deployment, content-key distribution for bulk sync, platform credential custody, and automatic reconciliation remain open.
 
 ## Local membership commands
 
@@ -31,7 +31,15 @@ An enrolled writer can reconcile two editable sibling heads that share the same 
 
 The result is a new immutable revision with both parents. It inherits the higher classification and retains the sources referenced by both branches. Both originals remain available. The information model returns `parent_version_ids` and the version graph displays both edges. To share the reconciliation, select the new revision, both parents, and their dependencies in the ordinary reviewed send. Updated peers validate and remap both edges. Single-parent manifests retain their existing representation. Earlier peers reject merged lineage. [Reconciliation verification](../artifacts/relay-reconciliation-verification.json)
 
-This covers two current siblings in one vault. Cross-writer identity matching, arbitrary divergent ancestry, document originals, and deletion versus edit are separate release work.
+This covers two current siblings in one vault. Cross-writer identity matching, arbitrary divergent ancestry, and document originals are separate release work.
+
+### Reviewed deletion propagation
+
+An enrolled writer can send tombstones for up to 16 versions previously acknowledged by the particular recipient. Use `./citadel --json relay review-delete --stdin` with `remote_scope`, `recipient`, and `ids` naming source versions. Review the locally present records and any blocked IDs. Supply the same selection, `batch_sha256`, `reviewed_ms`, `review_token`, and `confirmed: true` to `relay send-delete --stdin`. That operation removes eligible live local records and queues the sealed tombstone in the same authenticated catalog update. Versions already removed locally can still be propagated. A retained reference blocks removal. Finish pending local outbox batches before applying a deletion that removes a local record.
+
+The recipient uses the usual `relay review-receive` and `relay receive` commands with the sealed envelope and the exact review token. Relay matches each claimed source version digest to the same writer's previously accepted replica within the bound compartment. The default `deletion_resolution: "apply"` uses Citadel's local deletion rules to preserve retained references. A concurrent local revision that still refers to a target appears in `blocked_ids` through the target it protects. The recipient can keep the batch pending or review and confirm `deletion_resolution: "retain"` to keep the local versions and acknowledge the batch. A review token binds the selected resolution and the current set of blocked targets.
+
+The sealed receipt confirms processing. The recipient's local receipt records what was deleted, already absent, or retained. Applied versions cannot be brought back by re-importing their previous Relay projection. The sender's acknowledgement history is bounded to 1,024 versions per recipient and compartment. Versions acknowledged by older installations need a fresh reviewed export and acknowledgement before they can be selected. Earlier recipients reject tombstone manifests. Backups, filesystem snapshots, retired ciphertext, and other recipients' vaults may still hold copies. [Deletion verification](../artifacts/relay-deletion-verification.json)
 
 Membership changes invalidate earlier data envelopes and start new transfer chains. A restored vault needs a membership generation newer than the one in its snapshot before exchanging batches, even when the saved head has been independently reconfirmed. Reissue eligible selections under the current membership if the earlier chain cannot finish.
 
