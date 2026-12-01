@@ -1,0 +1,51 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "eebc56c",
+    "5860d9c",
+    "d673c62"
+  ],
+  "verified": [
+    "The local API returned PNG previews for PNG, JPEG, GIF and TIFF originals. The original-byte contract for small PNGs also passed.",
+    "Scoped calls authenticated their originals with no-store responses. Cross-compartment, locked and unauthenticated access failed.",
+    "A 1200-pixel image was scaled to a 576-pixel preview. The renderer rejected an 8193-pixel image, incomplete JPEG and mislabeled input.",
+    "Chromium displayed an authenticated JPEG in the inspector and a board card. Existing PDF page navigation and literal markup checks passed.",
+    "After graphics initialization, the native document sandbox blocked file opens and loopback connections."
+  ],
+  "orientation_and_privacy_probe": {
+    "orientation_transform_verified": true,
+    "original_digest_verified": true,
+    "only_generated_color_and_dimension_exif": true,
+    "http_no_store_verified": true
+  },
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "image_previews_eval": {
+    "run_id": "eval-fae446df-9e61-4bfe-a625-506dae6c6f8f",
+    "passed": 2,
+    "total": 2,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-0dc02f33-a6d2-46a4-9214-224dcfbf7c32",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 61,
+    "packaged_image_preview_verified": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 72,
+    "packaged_image_preview_verified": true,
+    "packaged_ocr_status": "extracted"
+  }
+}
