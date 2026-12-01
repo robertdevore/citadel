@@ -431,6 +431,7 @@
       "path_policy_mode": "allowlist-required"
     },
     "release": {
+      "require_command_policy": true,
       "allowed_commands": [
         "python3",
         "kujo",

@@ -15,6 +15,7 @@
   "artifact_checksums": true,
   "policy_stage_overlays": {
     "release": {
+      "require_command_policy": true,
       "allowed_commands": ["python3"],
       "allowed_command_patterns": [
         "python3 tests/integration.py CitadelTests.test_saved_web_pages_keep_originals_and_index_inert_sections",

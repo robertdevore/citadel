@@ -22,6 +22,7 @@
   "artifact_checksums": true,
   "policy_stage_overlays": {
     "release": {
+      "require_command_policy": true,
       "allowed_commands": [
         "python3"
       ],
