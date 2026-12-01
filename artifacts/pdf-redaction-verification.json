@@ -1,0 +1,45 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "schema": "citadel-pdf-redaction/v1",
+  "observed": [
+    "The whole PDF digest remained identical across repeated worker calls and different preview pages.",
+    "After approved export, independent Flate decoding returned black in the selected region and retained the original red and green pixels outside it.",
+    "The original digest, page order and rotated aspect ratio were retained, with no leaked source text, fonts, annotations, actions, or metadata in the derivative.",
+    "Changing the mask after review and requesting another compartment were rejected.",
+    "The original URI action made no loopback connection during preview or redaction.",
+    "Chromium verified pointer selection, the masked preview pixels and the saved copy."
+  ],
+  "independent_inspection": {
+    "parser": "pypdf strict",
+    "renderer": "Poppler at 72 DPI",
+    "pages": 2,
+    "extractable_text": false,
+    "private_metadata_removed": true,
+    "selected_pixel_rgb": [0, 0, 0]
+  },
+  "redaction_eval": {
+    "run_id": "eval-228fce98-f876-4414-b99e-ca30041ef08d",
+    "passed": 6,
+    "total": 6,
+    "verified_artifacts": 8
+  },
+  "general_release_eval": {
+    "run_id": "eval-85d232b7-3d70-4d98-aa64-57d05a29b37e",
+    "passed": 13,
+    "total": 13,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_eval": {
+    "run_id": "eval-95215c46-9452-462c-b5f3-0ac1b7a93e44",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "optional_ocr_package": {"verified_package_files": 70, "ocr_status": "extracted", "pdf_redaction_verified": true},
+  "known_limit": {
+    "format": "Synthetic PDF with one embedded JPEG (DCTDecode)",
+    "preview": "isolated worker exited with SIGSEGV and no output",
+    "redaction": "isolated worker exited with SIGSEGV and no output",
+    "application_behavior": "Requests rejected; verified original preserved; no redaction copy published"
+  }
+}

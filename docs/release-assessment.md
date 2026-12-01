@@ -90,7 +90,9 @@ The inspector renders individual PDF pages on request with previous and next con
 
 ## Reviewed redaction
 
-The workstation and CLI prepare and verify redacted text from scoped originals. Redaction can select an excerpt, remove repeated manual selections, match literal and regular-expression patterns, resolve scoped entity names, or remove nested JSON fields. Confirmation creates a separately encrypted artifact with inherited classification and a private history receipt. Text and Courier export verify the derivative and use the regular approval gates. Local text-file export writes the derivative bytes. Courier omits original attachments and private redaction history for these artifacts. Visual redaction of layout-preserving PDFs and broader structured-file formats remain open. [Redaction verification](../artifacts/redaction-verification.json)
+The workstation and CLI prepare and verify redacted text from scoped originals. Redaction can select an excerpt, remove repeated manual selections, match literal and regular-expression patterns, resolve scoped entity names, or remove nested JSON fields. Confirmation creates a separately encrypted artifact with inherited classification and a private history receipt. Text and Courier export verify the derivative and use the regular approval gates. Local text-file export writes the derivative bytes. Courier omits original attachments and private redaction history for these artifacts. [Redaction verification](../artifacts/redaction-verification.json)
+
+PDF region redaction renders a bounded, new PDF from overwritten pixels in the document worker. The saved PDF retains page order and rendered layout and contains one raster image per page. The preview is rendered from the exact candidate PDF, and file export verifies the approved bytes. Both preview and redaction failed to render a synthetic scan containing a JPEG (`DCTDecode`) image on the Intel test host. The isolated child exited and neither operation produced output. Image-only output, font coverage, and page and byte caps also limit use on dense or large documents. Higher-resolution output and broader structured-file formats remain open. [PDF region verification](../artifacts/pdf-redaction-verification.json)
 
 Run the scoped redaction, Courier and Chromium checks with the same Eval entry used for the main release suite.
 
@@ -218,7 +220,7 @@ The AppKit and WebKit bundle contains the pinned runtime, relocated native depen
 - Independently review format details, key management, API/session boundary, file-export crash residue, backup behavior, dependency integrity, and model egress. Establish automated custody of external checkpoint state or explicitly operationalize manual custody.
 - Add platform credential stores, hardware-backed keys, independently governed checkpoint and Courier identity rollover, encrypted device synchronization, and migration tooling for future schemas.
 - Verify larger corpora and workload isolation. Add bounded workers, background task cancellation and quota management, corpus-specific semantic retrieval, and scheduled workflows with explicit credential custody.
-- Extend sandboxed parsing to more formats, expand OCR verification, extend redaction to layout-preserving formats, and build a policy-mediated network gateway before enabling any authorized remote transport.
+- Extend sandboxed parsing to more formats, expand OCR and redaction coverage, and build a policy-mediated network gateway before enabling any authorized remote transport.
 - Expand historical/event uncertainty, source independence, workflow lifecycle, intelligence evaluation quality, and visualization performance and accessibility measurements.
 - Test Apple Silicon, Linux, and Windows packages before making compatibility claims. The current workstation is delivered in a local browser. Native installer, Code Signing, Gatekeeper verification and offline distribution bundles remain open.
 

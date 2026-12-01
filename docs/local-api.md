@@ -34,6 +34,8 @@ The redaction operations use the selected `compartment` and document `id`. `docu
 
 Send the same selectors to `document-redaction-save` with `confirmed: true` and the preview's `receipt.review_sha256`. Saving a matching review again returns the same record. `document-redaction-history` lists the selected source's saved copies. `document-redaction-verify` takes a redacted copy ID, checks its object and text digests, and reports `source_verified` when the original is still present and verifies. Export uses the existing authorized procedures.
 
+For PDF redaction, send `format: "pdf"` and a `regions` array of objects with `page`, `x`, `y`, `width`, and `height`. Page numbers start at 1. Coordinates are integer fractions of the rendered page in units of 1/10,000 from the top-left corner. The preview returns `page`, `pages`, and an `encoded` PNG regenerated from the candidate PDF. The receipt binds the digest of the whole candidate. Set `page` to review any page without changing the digest. Save with the same regions and receipt, then use the approved binary file export against the copy ID.
+
 Records use optional `offset` and `limit` of 1 to 100. Model listings allow limits of 1 to 50. Search allows 1 to 40 per page. Each operation validates its own filters and sort semantics.
 
 ## Compartment activity
