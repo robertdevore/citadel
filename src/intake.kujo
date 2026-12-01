@@ -1,0 +1,72 @@
+from host import rpc
+from storage import label
+
+const FILES_LIMIT := 16
+const LOCAL_BYTES := 16777216
+const SELECTED_BYTES := 327680
+
+func absolute_path(value) {
+    if !is_string(value) || !starts_with(value, "/") || byte_length(value) > 4096 ||
+        regex_match(value, "[\\x00-\\x1F]") { throw("batch import requires an absolute path") }
+    return value
+}
+
+func basename(path) {
+    let parts := split(path, "/")
+    return parts[len(parts) - 1]
+}
+
+func relative_name(value) {
+    if !is_string(value) || byte_length(value) < 1 || byte_length(value) > 1024 ||
+        contains(value, "\\") || regex_match(value, "[\\x00-\\x1F]") { throw("invalid batch source name") }
+    for part in split(value, "/") {
+        if part == "" || part == "." || part == ".." { throw("invalid batch source path") }
+    }
+    return value
+}
+
+func item_path(path, origin) {
+    let full := absolute_path(path)
+    let name := relative_name(basename(full))
+    return {"source": full, "title": label(name), "relative_path": origin}
+}
+
+export func batch_inputs(request, command) {
+    mut files := []
+    mut seen := {}
+    mut bytes := LOCAL_BYTES
+    mut acquisition := "batch-file"
+    if command == "import-directory" {
+        let root := absolute_path(request["source"])
+        for item in split(rpc("import-tree " + encode_base64(root)), ";") {
+            let logical := relative_name(decode_base64_utf8(item))
+            files = push(files, item_path(root + "/" + logical, logical))
+        }
+    } else {
+        let entries := request["files"]
+        if !is_array(entries) || len(entries) == 0 || len(entries) > FILES_LIMIT { throw("invalid batch size") }
+        if command == "import-selected-files" {
+            bytes = SELECTED_BYTES
+            acquisition = "selected-file"
+            for entry in entries {
+                if !is_dict(entry) { throw("invalid selected file entry") }
+                let filename := relative_name(entry["filename"])
+                let logical := relative_name(get_default(entry, "relative_path", filename))
+                if filename != basename(logical) || contains(filename, "/") || has_key(seen, logical) == 1 {
+                    throw("duplicate or invalid file selection")
+                }
+                seen[logical] = true
+                let title := label(get_default(entry, "title", filename))
+                files = push(files, {"source": entry["source"], "title": title, "filename": filename, "relative_path": logical})
+            }
+        } else {
+            for entry in entries {
+                let source := absolute_path(entry)
+                if has_key(seen, source) == 1 { throw("duplicate source path") }
+                seen[source] = true
+                files = push(files, item_path(source, relative_name(basename(source))))
+            }
+        }
+    }
+    return {"files": files, "maximum_bytes": bytes, "acquisition": acquisition}
+}

@@ -203,6 +203,10 @@ func publish_object(temporary, destination) {
 }
 
 export func seal(session, compartment, id, source, acquisition) {
+    return seal_bounded(session, compartment, id, source, acquisition, 2147483648)
+}
+
+export func seal_bounded(session, compartment, id, source, acquisition, maximum) {
     let objects := session["path"] + "/objects"
     directory(objects, false)
     let path := objects + "/" + id
@@ -210,8 +214,9 @@ export func seal(session, compartment, id, source, acquisition) {
     mut op := "seal"
     if acquisition == "pasted-text" { op = "seal-text" }
     else if acquisition == "selected-file" { op = "seal-bytes" }
+    else if acquisition == "batch-file" { op = "seal-import" }
     let receipt := seal_stream(op, object_key(compartment, id), object_context(session, compartment, id),
-        source, temporary, object_allowance(session["catalog"]))
+        source, temporary, min(maximum, object_allowance(session["catalog"])))
     publish_object(temporary, path)
     sync_directory_beneath(objects, ".")
     return receipt

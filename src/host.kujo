@@ -20,7 +20,7 @@ export func derive(salt, passphrase) {
 
 export func seal_stream(op, key, context, source, path, limit) {
     mut command := op + " " + key + " " + context + " "
-    if op == "seal" || op == "seal-text" {
+    if op == "seal" || op == "seal-text" || op == "seal-import" {
         command = command + encode_base64(source) + " "
     } else if op == "seal-bytes" {
         command = command + source + " "
