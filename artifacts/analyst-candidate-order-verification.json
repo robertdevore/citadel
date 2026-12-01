@@ -1,0 +1,353 @@
+{
+  "schema": "citadel-analyst-candidate-order-verification/v1",
+  "date": "2026-12-01",
+  "candidate": "654b09286b1bd8b1d90371911c2fd6c3dd6082a3",
+  "host": "Intel macOS 26.6.2 (25G83), 6-core Intel Core i7, 16 GiB, CPU inference",
+  "provider": "Ollama 0.40.19, loopback-only, cloud disabled",
+  "kujo": "1.10.0",
+  "fixture": "evals/fixtures/analyst-attribution-holdout.json",
+  "fixture_sha256": "8caf955c27b802fb7780413da48a88f84cffa112e5d69acff83cced086edbd2c",
+  "command": "python3 tests/analyst_selection_trial.py --datasets attribution-holdout --variants baseline --compare-candidate-order",
+  "raw_trial_sha256": "32e4262b696cefdeba28a94c6dd9461ee7823871c5e5e5c963c0c65e1f3af91a",
+  "deterministic_questions_passed": 9,
+  "exact_payload_roundtrips": 18,
+  "scope": "One synthetic diagnostic trial per model. The scored comparison used the same ranked excerpts with reassigned ordinals. Intersection and union were computed from the two outputs without further model calls.",
+  "runtime_policy_changed": false,
+  "model_qualification": "open",
+  "results": [
+    {
+      "model": "qwen2.5-coder:1.5b-instruct",
+      "digest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+      "comparable": 9,
+      "ranked_exact": 2,
+      "reversed_exact": 2,
+      "selected_set_changed": 8,
+      "intersection_exact": 4,
+      "union_exact": 1,
+      "questions": [
+        {
+          "question": "conflicting-observations",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [
+            "reading-a",
+            "reading-b"
+          ],
+          "ranked_selected": [
+            "scheduled"
+          ],
+          "reversed_selected": [
+            "reading-a"
+          ]
+        },
+        {
+          "question": "scheduled-figure-is-relevant",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [
+            "scheduled"
+          ],
+          "ranked_selected": [
+            "scheduled"
+          ],
+          "reversed_selected": [
+            "scheduled"
+          ]
+        },
+        {
+          "question": "cancellation-reason-is-relevant",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [
+            "cancelled"
+          ],
+          "ranked_selected": [
+            "scheduled"
+          ],
+          "reversed_selected": []
+        },
+        {
+          "question": "different-date-and-attribute",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [],
+          "ranked_selected": [
+            "scheduled"
+          ],
+          "reversed_selected": [
+            "reading-a"
+          ]
+        },
+        {
+          "question": "cost-not-public",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [],
+          "ranked_selected": [
+            "scheduled"
+          ],
+          "reversed_selected": [
+            "reading-a"
+          ]
+        },
+        {
+          "question": "same-name-different-role-and-site",
+          "ranked_excerpts": [
+            "other-lift",
+            "witness",
+            "author"
+          ],
+          "expected": [
+            "author"
+          ],
+          "ranked_selected": [
+            "other-lift"
+          ],
+          "reversed_selected": [
+            "author"
+          ]
+        },
+        {
+          "question": "witness-is-relevant",
+          "ranked_excerpts": [
+            "other-lift",
+            "witness",
+            "author"
+          ],
+          "expected": [
+            "witness"
+          ],
+          "ranked_selected": [
+            "other-lift"
+          ],
+          "reversed_selected": [
+            "author"
+          ]
+        },
+        {
+          "question": "no-observed-departure",
+          "ranked_excerpts": [
+            "bay-plan",
+            "bay-record"
+          ],
+          "expected": [],
+          "ranked_selected": [
+            "bay-plan"
+          ],
+          "reversed_selected": [
+            "bay-record"
+          ]
+        },
+        {
+          "question": "expected-departure-is-relevant",
+          "ranked_excerpts": [
+            "bay-plan",
+            "bay-record"
+          ],
+          "expected": [
+            "bay-plan"
+          ],
+          "ranked_selected": [
+            "bay-plan"
+          ],
+          "reversed_selected": [
+            "bay-record"
+          ]
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+      "digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+      "comparable": 9,
+      "ranked_exact": 4,
+      "reversed_exact": 3,
+      "selected_set_changed": 5,
+      "intersection_exact": 6,
+      "union_exact": 4,
+      "questions": [
+        {
+          "question": "conflicting-observations",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [
+            "reading-a",
+            "reading-b"
+          ],
+          "ranked_selected": [
+            "reading-b"
+          ],
+          "reversed_selected": [
+            "reading-a"
+          ]
+        },
+        {
+          "question": "scheduled-figure-is-relevant",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [
+            "scheduled"
+          ],
+          "ranked_selected": [
+            "reading-b"
+          ],
+          "reversed_selected": [
+            "reading-b"
+          ]
+        },
+        {
+          "question": "cancellation-reason-is-relevant",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [
+            "cancelled"
+          ],
+          "ranked_selected": [
+            "cancelled"
+          ],
+          "reversed_selected": [
+            "cancelled"
+          ]
+        },
+        {
+          "question": "different-date-and-attribute",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [],
+          "ranked_selected": [
+            "reading-b"
+          ],
+          "reversed_selected": [
+            "blank"
+          ]
+        },
+        {
+          "question": "cost-not-public",
+          "ranked_excerpts": [
+            "scheduled",
+            "cancelled",
+            "reading-b",
+            "blank",
+            "reading-a"
+          ],
+          "expected": [],
+          "ranked_selected": [
+            "cancelled"
+          ],
+          "reversed_selected": [
+            "blank"
+          ]
+        },
+        {
+          "question": "same-name-different-role-and-site",
+          "ranked_excerpts": [
+            "other-lift",
+            "witness",
+            "author"
+          ],
+          "expected": [
+            "author"
+          ],
+          "ranked_selected": [
+            "author"
+          ],
+          "reversed_selected": [
+            "author"
+          ]
+        },
+        {
+          "question": "witness-is-relevant",
+          "ranked_excerpts": [
+            "other-lift",
+            "witness",
+            "author"
+          ],
+          "expected": [
+            "witness"
+          ],
+          "ranked_selected": [
+            "witness"
+          ],
+          "reversed_selected": [
+            "author"
+          ]
+        },
+        {
+          "question": "no-observed-departure",
+          "ranked_excerpts": [
+            "bay-plan",
+            "bay-record"
+          ],
+          "expected": [],
+          "ranked_selected": [
+            "bay-plan"
+          ],
+          "reversed_selected": [
+            "bay-record"
+          ]
+        },
+        {
+          "question": "expected-departure-is-relevant",
+          "ranked_excerpts": [
+            "bay-plan",
+            "bay-record"
+          ],
+          "expected": [
+            "bay-plan"
+          ],
+          "ranked_selected": [
+            "bay-plan"
+          ],
+          "reversed_selected": [
+            "bay-plan"
+          ]
+        }
+      ]
+    }
+  ]
+}
