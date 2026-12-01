@@ -272,6 +272,38 @@ func stored(object, status) {
         "source_sha256": object["sha256"], "text_sha256": sha256(""), "segments": []}}
 }
 
+func structured_receipt(object, format, parts) {
+    if has_key(parts, "Structured text") == 0 || len(keys(parts)) > 513 {
+        return stored(object, "structured-rejected")
+    }
+    let body := parts["Structured text"]
+    let digest := sha256(body)
+    if digest != object["sha256"] && sha256(decode_base64_utf8("77u/") + body) != object["sha256"] {
+        return stored(object, "structured-rejected")
+    }
+    mut segments := []
+    mut previous := 0
+    for name in sort(keys(parts)) {
+        if name == "Structured text" { continue }
+        if !regex_match(name, "^(JSON (document|member|item)|CSV record) [0-9]{4}$") ||
+            !regex_match(parts[name], "^[0-9]{1,6}:[0-9]{1,6}$") {
+            return stored(object, "structured-rejected")
+        }
+        let offsets := split(parts[name], ":")
+        let start := parse_int(offsets[0])
+        let end := parse_int(offsets[1])
+        if start < previous || end <= start || end > len(body) { return stored(object, "structured-rejected") }
+        segments = push(segments, {"part": name, "start": start, "end": end, "sha256": sha256(substring(body, start, end))})
+        previous = end
+    }
+    mut status := "extracted"
+    if len(segments) == 0 { status = "no-text" }
+    let processor := format + "-structured/v1"
+    return {"body": body, "extraction": processor, "processing": {
+        "schema": "citadel-document-processor/v1", "status": status, "processor": processor,
+        "source_sha256": object["sha256"], "text_sha256": digest, "segments": segments}}
+}
+
 export func exchange_document(object, text) {
     return receipt(object, "overwatch-citadel-exchange/v1", [{"part": "approved-aggregate", "text": text}])
 }
@@ -324,6 +356,10 @@ func image_ocr(session, compartment, object, format) {
 
 export func process_document(session, compartment, object, format, ocr) {
     if format == "zip" { return stored(object, "archive-original") }
+    if format == "json" || format == "csv" {
+        if object["bytes"] > 262144 { return stored(object, "structured-size-limit") }
+        return structured_receipt(object, format, document_members_or_empty(session, compartment, object, format))
+    }
     if contains(["html", "htm", "xhtml", "xht", "mhtml", "mht"], format) {
         mut worker := "html"
         if format == "mhtml" || format == "mht" { worker = "mhtml" }
