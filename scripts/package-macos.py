@@ -59,6 +59,7 @@ def digest(path):
 
 def bundle_dependencies(binaries, frameworks):
     copies = {}
+    source_hashes = {}
 
     def relocate(source, binary, identity=None):
         for name in install_names(source):
@@ -74,6 +75,7 @@ def bundle_dependencies(binaries, frameworks):
                 copies[target.name] = resolved
                 install_id = command("/usr/bin/otool", "-D", original).splitlines()[1]
                 shutil.copyfile(resolved, target)
+                source_hashes[target.name] = digest(target)
                 target.chmod(0o644)
                 relocate(original, target, install_id)
                 command("/usr/bin/install_name_tool", "-id", "@loader_path/" + target.name, target)
@@ -82,7 +84,7 @@ def bundle_dependencies(binaries, frameworks):
 
     for source, binary in binaries:
         relocate(source, binary)
-    return list(copies)
+    return source_hashes
 
 
 def verify_native_versions(libraries, frameworks):
@@ -119,7 +121,47 @@ def publish(candidate, destination):
         raise OSError(error, os.strerror(error), destination)
 
 
-def package(destination, runtime, with_ocr):
+def bundle_notices(manifest_path, source_hashes, resources):
+    if manifest_path is None:
+        return {}
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or manifest.get("schema") != "citadel-third-party-notices/v1":
+        raise ValueError("Unsupported third-party notice manifest.")
+    components = manifest.get("components")
+    if not isinstance(components, dict) or set(components) != set(source_hashes):
+        raise ValueError("Notice manifest must cover Kujo and every bundled library.")
+    records = {}
+    for name, sha256 in sorted(source_hashes.items()):
+        entry = components[name]
+        if not isinstance(entry, dict) or entry.get("sha256") != sha256:
+            raise ValueError(f"Notice manifest binary hash mismatch for {name}.")
+        files = entry.get("files")
+        origin = entry.get("source")
+        if not isinstance(origin, str) or not origin.strip() or not isinstance(files, list) or not files:
+            raise ValueError(f"Missing notice source or files for {name}.")
+        if any(not isinstance(file, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", file)
+               for file in files) or len({file.casefold() for file in files}) != len(files):
+            raise ValueError(f"Invalid notice file list for {name}.")
+        source = manifest_path.parent / name
+        if not source.is_dir() or source.is_symlink():
+            raise ValueError(f"Missing regular notice directory for {name}.")
+        target = resources / "Notices" / name
+        target.mkdir(parents=True)
+        paths = []
+        for file in sorted(files):
+            notice = source / file
+            if not notice.is_file() or notice.is_symlink():
+                raise ValueError(f"Expected a regular notice file for {name}: {file}.")
+            data = notice.read_bytes()
+            if not data.strip() or b"\0" in data:
+                raise ValueError(f"Expected a plain text notice for {name}: {file}.")
+            (target / file).write_bytes(data)
+            paths.append(f"Resources/Notices/{name}/{file}")
+        records[name] = {"source": origin, "source_sha256": sha256, "files": paths}
+    return records
+
+
+def package(destination, runtime, with_ocr, notices=None):
     host = REPO / ".build/citadel-host"
     if not host.is_file():
         raise ValueError("Run ./scripts/build before packaging Citadel.")
@@ -160,6 +202,7 @@ def package(destination, runtime, with_ocr):
         command("/bin/cp", "-c", "-p", runtime, bin_dir / "kujo")
         libraries = bundle_dependencies(zip(native, bundled_native), frameworks)
         native_versions = verify_native_versions(libraries, frameworks)
+        third_party_notices = bundle_notices(notices, {"kujo": digest(bin_dir / "kujo"), **libraries}, resources)
         command("/usr/bin/cc", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror",
                 REPO / "desktop/Citadel.m", "-framework", "AppKit", "-framework", "WebKit",
                 "-framework", "Security", "-o", macos / "Citadel")
@@ -175,6 +218,7 @@ def package(destination, runtime, with_ocr):
             "version": version.group(1), "architecture": architecture, "runtime": "kujo 1.10.0",
             "libraries": sorted(libraries),
             "native_versions": native_versions,
+            "third_party_notices": third_party_notices,
             "sha256": {path.relative_to(contents).as_posix(): digest(path)
                        for path in sorted(contents.rglob("*")) if path.is_file()},
         }
@@ -188,6 +232,7 @@ def main():
     parser.add_argument("--output", type=Path, default=REPO / ".build/Citadel.app")
     parser.add_argument("--runtime", type=Path, default=shutil.which("kujo"))
     parser.add_argument("--with-ocr", action="store_true", help="Include the locally built optional OCR worker.")
+    parser.add_argument("--notices", type=Path, help="Embed a binary-bound third-party notice manifest and its files.")
     args = parser.parse_args()
     destination = args.output.expanduser().absolute()
     if platform.system() != "Darwin" or destination.suffix != ".app":
@@ -195,7 +240,7 @@ def main():
     if not args.runtime or not destination.parent.is_dir() or destination.exists() or destination.is_symlink():
         parser.error("provide an installed Kujo runtime and a new .app path inside an existing directory")
     try:
-        print(package(destination, Path(args.runtime).resolve(strict=True), args.with_ocr))
+        print(package(destination, Path(args.runtime).resolve(strict=True), args.with_ocr, args.notices))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, str(error) + "\n")
 

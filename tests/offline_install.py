@@ -107,7 +107,7 @@ def verify_bundle(contents):
     return hashlib.sha256(manifest.read_bytes()).hexdigest(), len(found)
 
 
-def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=None):
+def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=None, notices=None):
     runtime = shutil.which("kujo")
     pkg_config = shutil.which("pkg-config")
     if not runtime or not pkg_config:
@@ -139,8 +139,10 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     assert all(MARKER.encode() not in path.read_bytes() for path in backup.rglob("*") if path.is_file())
 
     staged_app = root / "Citadel.app"
-    command([sys.executable, candidate_source / "scripts/package-macos.py", "--output", staged_app],
-            candidate_source, candidate_env)
+    package_args = [sys.executable, candidate_source / "scripts/package-macos.py", "--output", staged_app]
+    if notices is not None:
+        package_args.extend(("--notices", notices))
+    command(package_args, candidate_source, candidate_env)
     installed_home = root / "Clean Install User"
     contents = installed_home / "Applications/Citadel.app/Contents"
     install_path = f"{contents / 'Resources/bin'}:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -148,6 +150,11 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     contents.parent.parent.mkdir(mode=0o700)
     shutil.copytree(staged_app, contents.parent)
     manifest_digest, manifest_files = verify_bundle(contents)
+    package_manifest = json.loads((contents / "Resources/manifest.json").read_text())
+    notice_records = package_manifest.get("third_party_notices", {})
+    if notices is not None:
+        assert set(notice_records) == set(package_manifest["libraries"]) | {"kujo"}
+        assert all(path in package_manifest["sha256"] for entry in notice_records.values() for path in entry["files"])
     info = contents / "Info.plist"
     info.write_bytes(info.read_bytes() + b"\n")
     try:
@@ -163,6 +170,8 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         prefix for prefix in (native_prefix, prior_native_prefix) if prefix is not None
     ))
     denied_roots += tuple(str(prefix) for prefix in supplied_prefixes)
+    if notices is not None:
+        denied_roots += (str(notices.parent),)
     install_profile = NO_NETWORK + "".join(f"(deny file-read* (subpath {json.dumps(path)}))"
                                             for path in denied_roots)
     install_profile += f"(deny file-read* (literal {json.dumps(str(runtime_path))}))"
@@ -173,9 +182,11 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     denied = command([Path(sys.executable).resolve(), "-c", probe, runtime_path], installed_home, installed_env,
                      profile=install_profile)
     assert denied.stdout.strip() in {str(errno.EPERM), str(errno.EACCES)}, denied.stdout
-    for prefix in supplied_prefixes:
-        metadata = prefix / "lib/pkgconfig/libarchive.pc"
-        probe_result = command([Path(sys.executable).resolve(), "-c", probe, metadata], installed_home,
+    denied_inputs = [prefix / "lib/pkgconfig/libarchive.pc" for prefix in supplied_prefixes]
+    if notices is not None:
+        denied_inputs.append(notices)
+    for path in denied_inputs:
+        probe_result = command([Path(sys.executable).resolve(), "-c", probe, path], installed_home,
                                installed_env, profile=install_profile)
         assert probe_result.stdout.strip() in {str(errno.EPERM), str(errno.EACCES)}, probe_result.stdout
     bundled_version = command([contents / "Resources/bin/kujo", "--version"], installed_home, installed_env,
@@ -213,6 +224,8 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         "packaged_cli_uses_bundled_runtime": True,
         "packaged_developer_dependency_roots_denied": list(denied_roots[:2]),
         "packaged_supplied_native_prefix_denied": native_prefix is not None,
+        "packaged_notice_source_denied": notices is not None,
+        "packaged_notice_components_verified": len(notice_records),
         "restored_originals_verified": 1,
         "existing_restore_destination_rejected": True,
         "restored_ledger_search_and_offline_verified": True,
@@ -230,6 +243,7 @@ def main():
     parser.add_argument("--previous", required=True)
     parser.add_argument("--native-prefix", type=Path, help="Use a staged dependency prefix for the candidate.")
     parser.add_argument("--previous-native-prefix", type=Path, help="Use a separate prefix for the previous build.")
+    parser.add_argument("--notices", type=Path, help="Embed this notice manifest in the candidate package.")
     args = parser.parse_args()
     candidate = git("rev-parse", "--verify", "--end-of-options", args.candidate + "^{commit}").decode().strip()
     previous = git("rev-parse", "--verify", "--end-of-options", args.previous + "^{commit}").decode().strip()
@@ -245,7 +259,9 @@ def main():
                 parser.error(f"staged native prefix lacks {library} pkg-config metadata")
     try:
         with tempfile.TemporaryDirectory(prefix="citadel-install-") as root:
-            print(json.dumps(rehearse(candidate, previous, Path(root).resolve(), native_prefix, prior_native_prefix),
+            notices = args.notices.resolve(strict=True) if args.notices else None
+            print(json.dumps(rehearse(candidate, previous, Path(root).resolve(), native_prefix, prior_native_prefix,
+                                      notices),
                              indent=2))
     except subprocess.CalledProcessError as error:
         raise SystemExit(f"Offline fixture command failed ({error.returncode}): {error.stderr}") from None

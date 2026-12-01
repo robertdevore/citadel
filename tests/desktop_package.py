@@ -74,6 +74,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
     parser.add_argument("--expect-ocr", action="store_true")
+    parser.add_argument("--expect-notices", action="store_true")
     args = parser.parse_args()
     contents = args.app.resolve(strict=True) / "Contents"
     resources = contents / "Resources"
@@ -86,6 +87,14 @@ def main():
     assert set(native_versions).issubset(manifest["libraries"])
     for component in ("libarchive", "libsodium"):
         assert len([name for name in native_versions if name.startswith(component + ".")]) == 1
+    notices = manifest.get("third_party_notices", {})
+    if args.expect_notices or notices:
+        assert set(notices) == set(manifest["libraries"]) | {"kujo"}
+        assert notices["kujo"]["source_sha256"] == observed["Resources/bin/kujo"]
+        for name, entry in notices.items():
+            assert entry["source"]
+            assert entry["files"] and all(path.startswith(f"Resources/Notices/{name}/") and path in observed
+                                          for path in entry["files"])
     workstation = resources / "workstation"
     yaml_libraries = [name for name in manifest["libraries"] if name.startswith("libyaml-")]
     assert len(yaml_libraries) == 1
@@ -239,6 +248,7 @@ def main():
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "native_versions": native_versions,
+                      "notice_components_verified": len(notices),
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
                       "packaged_pdf_preview_verified": True,
                       "packaged_redaction_verified": True,
