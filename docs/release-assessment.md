@@ -248,7 +248,9 @@ The earlier link-based export could leave two names for the same plaintext after
 
 The Chrome keyboard fixture uses a 320-pixel viewport with reduced motion. It exercises unlock and error announcements, visible workspace focus, mobile navigation and Escape, search results, scrolling extracted text, a named modal with feedback and focus return, Analyst source counts, and protected context removal on lock. Chromium's accessibility tree exposes the editor as a named modal and the test checks live status text. The checks cover the browser's semantics and actual key input. [Keyboard fixture](../tests/workstation.py), [modal dialog guidance](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), [status message guidance](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
 
-The axe-core scan uses desktop and 320-pixel viewports on four synthetic states. The receipt records passed checks, violations, and targets flagged for manual review. Desktop contrast review targets were decorative navigation glyphs marked `aria-hidden`; their configured default and selected color pairs were reviewed separately. VoiceOver, alternate browser engines, and full accessibility conformance remain unverified. [Accessibility receipt](../artifacts/workstation-accessibility-verification.json)
+The Recovery keyboard fixture uses the same 320-pixel viewport. It checks focus at review, after discard, and after backup creation, verification, and rehearsal. It also verifies that discarding a review leaves storage untouched and that locking clears the result from the view.
+
+The axe-core scan uses desktop and 320-pixel viewports on six synthetic states, including Recovery review and its backup receipt. The receipt records passed checks, violations, and targets flagged for manual review. Desktop contrast review targets included decorative navigation glyphs and sidebar labels. VoiceOver, alternate browser engines, and full accessibility conformance remain unverified. [Accessibility receipt](../artifacts/workstation-accessibility-verification.json)
 
 ## Deterministic evaluation gate
 
