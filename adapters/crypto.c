@@ -29,14 +29,15 @@ char *decode_field(const char *encoded, size_t limit, size_t *size) {
     return value;
 }
 
-void print_encoded(FILE *reply, const unsigned char *data, size_t size) {
+int print_encoded(FILE *reply, const unsigned char *data, size_t size) {
     size_t bound = sodium_base64_encoded_len(size, BASE64);
     char *encoded = malloc(bound);
-    if (encoded == NULL) return;
+    if (encoded == NULL) return 0;
     sodium_bin2base64(encoded, bound, data, size, BASE64);
-    fputs(encoded, reply);
+    int ok = fputs(encoded, reply) != EOF;
     sodium_memzero(encoded, bound);
     free(encoded);
+    return ok;
 }
 
 int derive_key(const char *encoded_salt, const char *encoded_passphrase, FILE *reply) {
@@ -104,8 +105,8 @@ static int encrypt_stream(FILE *source, FILE *out, const unsigned char key[32], 
     unsigned char plain[CHUNK];
     int ok = start_encrypted_stream(out, &state, key);
     while (ok) {
-        size_t length = fread(plain, 1, sizeof plain, source);
-        if (ferror(source) || length + *total > limit) {
+        size_t length = source == NULL ? 0 : fread(plain, 1, sizeof plain, source);
+        if ((source != NULL && ferror(source)) || length + *total > limit) {
             ok = 0;
             break;
         }
@@ -136,7 +137,9 @@ int seal_object(const char *mode, const char *encoded_key, const char *context,
                 const char *encoded_source, const char *destination, unsigned long long limit, FILE *reply) {
     unsigned char key[32];
     size_t size = 0;
-    int inline_text = strcmp(mode, "seal-text") == 0 || strcmp(mode, "seal-bytes") == 0;
+    int member = strcmp(mode, "seal-member") == 0;
+    int inline_text = member || strcmp(mode, "seal-text") == 0 || strcmp(mode, "seal-bytes") == 0;
+    int empty_member = member && strcmp(encoded_source, "-") == 0;
     int batch_file = strcmp(mode, "seal-import") == 0;
     FILE *source = NULL, *output = NULL;
     int ok = 0, created = 0;
@@ -146,16 +149,17 @@ int seal_object(const char *mode, const char *encoded_key, const char *context,
     crypto_hash_sha256_state digest;
     crypto_hash_sha256_init(&digest);
     if (!stream_key(key, encoded_key)) goto done;
-    value = decode_field(encoded_source, inline_text ? MAX_PREVIEW : 4096, &size);
-    if (value == NULL) goto done;
-    if (inline_text) {
-        if (size > limit) goto done;
-        source = fmemopen(value, size > 0 ? size : 1, "rb");
-        if (source != NULL && size == 0) goto done;
-    } else if (strlen(value) == size) {
-        source = batch_file ? open_import_file(value) : open_regular(value);
+    if (!empty_member) {
+        value = decode_field(encoded_source, inline_text ? MAX_PREVIEW : 4096, &size);
+        if (value == NULL) goto done;
+        if (inline_text) {
+            if (size == 0 || size > limit) goto done;
+            source = fmemopen(value, size, "rb");
+        } else if (strlen(value) == size) {
+            source = batch_file ? open_import_file(value) : open_regular(value);
+        }
+        if (source == NULL) goto done;
     }
-    if (source == NULL) goto done;
     if (batch_file && (fstat(fileno(source), &before) != 0 || before.st_size < 0 ||
                       (unsigned long long)before.st_size > limit)) goto done;
     int fd = open(destination, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);

@@ -5,6 +5,7 @@
 
 #include <archive.h>
 #include <archive_entry.h>
+#include <locale.h>
 #include <signal.h>
 #include <sodium.h>
 #include <stdlib.h>
@@ -14,9 +15,13 @@
 
 #define ARCHIVE_LIMIT (16U * 1024U * 1024U)
 #define MEMBER_LIMIT (128U * 1024U)
-#define XML_LIMIT (288U * 1024U)
+#define ZIP_MEMBER_LIMIT (256U * 1024U)
+#define EXPANDED_LIMIT (288U * 1024U)
 #define REPLY_LIMIT (416U * 1024U)
 #define ENTRY_COUNT 512
+#define ZIP_ENTRY_COUNT 128
+#define ZIP_FILE_COUNT 16
+#define ZIP_DIRECTORY_DEPTH 8
 #define NAME_LIMIT 240
 
 static int equal(const char *left, const char *right) { return strcmp(left, right) == 0; }
@@ -63,7 +68,7 @@ static int selected(const char *format, const char *name) {
 static int read_member(struct archive *zip, struct archive_entry *entry,
                        unsigned char *buffer, size_t available, size_t *size) {
     la_int64_t declared = archive_entry_size(entry);
-    if (declared < 1 || (unsigned long long)declared > MEMBER_LIMIT ||
+    if (!archive_entry_size_is_set(entry) || declared < 0 ||
         (unsigned long long)declared > available) return 0;
     size_t total = 0;
     while (total < (size_t)declared) {
@@ -77,11 +82,34 @@ static int read_member(struct archive *zip, struct archive_entry *entry,
     return 1;
 }
 
+static int valid_zip_entry(const char *name, struct archive_entry *entry, mode_t type) {
+    const char *end = name + strlen(name);
+    int directory = type == AE_IFDIR;
+    if (directory != (end[-1] == '/') || (directory && archive_entry_size(entry) != 0)) return 0;
+    size_t depth = 0;
+    for (const char *p = name; p < end; ++p) {
+        if (*p == '/') ++depth;
+    }
+    return depth <= ZIP_DIRECTORY_DEPTH;
+}
+
+static int conflicts(const char *left, const char *right) {
+    size_t a = strlen(left), b = strlen(right);
+    if (a == b) return equal(left, right);
+    if (a > b) return conflicts(right, left);
+    // A regular file cannot occupy a directory used by another member.
+    return left[a - 1] != '/' && right[a] == '/' && memcmp(left, right, a) == 0;
+}
+
 static int collect(const char *format, const unsigned char *data, size_t length, FILE *output) {
     struct archive *zip = archive_read_new();
     if (zip == NULL) return 0;
-    unsigned char *part = malloc(MEMBER_LIMIT);
-    char (*names)[NAME_LIMIT + 1] = calloc(ENTRY_COUNT, NAME_LIMIT + 1);
+    int archive_import = equal(format, "zip");
+    size_t member_limit = archive_import ? ZIP_MEMBER_LIMIT : MEMBER_LIMIT;
+    size_t entry_limit = archive_import ? ZIP_ENTRY_COUNT : ENTRY_COUNT;
+    size_t file_limit = archive_import ? ZIP_FILE_COUNT : 64;
+    unsigned char *part = malloc(member_limit);
+    char (*names)[NAME_LIMIT + 1] = calloc(entry_limit, NAME_LIMIT + 1);
     int ok = part != NULL && names != NULL &&
         archive_read_support_format_zip_seekable(zip) == ARCHIVE_OK &&
         archive_read_open_memory(zip, data, length) == ARCHIVE_OK;
@@ -90,31 +118,32 @@ static int collect(const char *format, const unsigned char *data, size_t length,
     while (ok) {
         int status = archive_read_next_header(zip, &entry);
         if (status == ARCHIVE_EOF) break;
-        if (status != ARCHIVE_OK || count == ENTRY_COUNT) { ok = 0; break; }
-        const char *name = archive_entry_pathname(entry);
+        if (status != ARCHIVE_OK || count == entry_limit) { ok = 0; break; }
+        const char *name = archive_import ? archive_entry_pathname_utf8(entry) : archive_entry_pathname(entry);
         mode_t type = archive_entry_filetype(entry);
         if (!valid_name(name) || (type != AE_IFREG && type != AE_IFDIR) ||
             archive_entry_hardlink(entry) != NULL || archive_entry_symlink(entry) != NULL ||
             archive_entry_is_encrypted(entry)) { ok = 0; break; }
+        if (archive_import && !valid_zip_entry(name, entry, type)) { ok = 0; break; }
         for (size_t i = 0; i < count; ++i) {
-            if (equal(names[i], name)) { ok = 0; break; }
+            if (archive_import ? conflicts(names[i], name) : equal(names[i], name)) { ok = 0; break; }
         }
         if (!ok) break;
         strcpy(names[count++], name);
-        if (!selected(format, name)) continue;
+        if (archive_import ? type == AE_IFDIR : !selected(format, name)) continue;
         size_t size = 0;
-        if (type != AE_IFREG || emitted == 64 ||
-            !read_member(zip, entry, part, XML_LIMIT - expanded, &size)) { ok = 0; break; }
+        size_t remaining = EXPANDED_LIMIT - expanded;
+        if (type != AE_IFREG || emitted == file_limit ||
+            !read_member(zip, entry, part, remaining < member_limit ? remaining : member_limit, &size) ||
+            (!archive_import && size == 0)) { ok = 0; break; }
         expanded += size;
-        if (emitted++ > 0) fputc(';', output);
-        print_encoded(output, (const unsigned char *)name, strlen(name));
-        fputc(',', output);
-        print_encoded(output, part, size);
-        if (ferror(output)) { ok = 0; break; }
+        if ((emitted++ > 0 && fputc(';', output) == EOF) ||
+            !print_encoded(output, (const unsigned char *)name, strlen(name)) ||
+            fputc(',', output) == EOF || !print_encoded(output, part, size)) { ok = 0; break; }
     }
     free(names);
     if (part != NULL) {
-        sodium_memzero(part, MEMBER_LIMIT);
+        sodium_memzero(part, member_limit);
         free(part);
     }
     archive_read_free(zip);
@@ -136,7 +165,7 @@ static size_t raster_number(const char *format) {
 
 static int supported(const char *format) {
     return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
-        raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
+        equal(format, "zip") || raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
 }
 
 static int matches_format(const char *format, const unsigned char *data, size_t length) {
@@ -156,6 +185,7 @@ int document_worker_main(const char *format) {
     int redact = pdf_mask_format(format);
     // Load only trusted process dependencies before isolation. Input is read after sandboxing.
     if (text_pdf && !load_pdf_processor()) return 2;
+    if (equal(format, "zip") && setlocale(LC_CTYPE, "en_US.UTF-8") == NULL) return 2;
     if (!sandbox_document_worker(text_pdf || page != 0 || redact)) return 2;
     unsigned char *archive = malloc(ARCHIVE_LIMIT + 1);
     if (archive == NULL) return 2;

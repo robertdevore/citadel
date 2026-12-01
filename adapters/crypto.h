@@ -16,7 +16,7 @@ int read_authenticated_bytes(const char *key_hex, const char *context, const cha
 int read_object(const char *mode, const char *key, const char *context,
                 const char *path, FILE *reply);
 char *decode_field(const char *encoded, size_t limit, size_t *size);
-void print_encoded(FILE *reply, const unsigned char *data, size_t size);
+int print_encoded(FILE *reply, const unsigned char *data, size_t size);
 
 int sign_checkpoint(const char *seed_hex, const char *encoded_message, FILE *reply);
 int verify_checkpoint(const char *public_hex, const char *signature_hex,

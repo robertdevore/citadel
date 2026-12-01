@@ -426,7 +426,8 @@ static int rpc(char *line, FILE *reply) {
     }
     if ((count == 4 && (strcmp(op, "verify") == 0 || strcmp(op, "preview") == 0)) ||
         ((count == 5 || count == 6) && (strcmp(op, "seal") == 0 || strcmp(op, "seal-text") == 0 ||
-                        strcmp(op, "seal-bytes") == 0 || strcmp(op, "seal-import") == 0))) {
+                        strcmp(op, "seal-bytes") == 0 || strcmp(op, "seal-import") == 0 ||
+                        strcmp(op, "seal-member") == 0))) {
         unsigned long long limit = MAX_OBJECT;
         if (count == 6) {
             if (strlen(fields[5]) == 0 || strlen(fields[5]) > 10 ||
