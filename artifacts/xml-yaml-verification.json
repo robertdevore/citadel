@@ -1,0 +1,56 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "2eee704",
+    "ec09dce",
+    "6e07633"
+  ],
+  "verified": [
+    "XML retained the authenticated BOM-bearing original, exact Unicode text and namespaced, CDATA and self-closing element spans. The native probe also verified a whole-root citation.",
+    "YAML retained exact text, CRLF and Unicode spans for block mappings, flow entries and a multi-document stream. Search in the correct compartment returned the expected source citation.",
+    "XML document type declarations, malformed namespaces or attributes, and excessive depth preserved rejected originals. The external fixture produced no observed loopback connection.",
+    "YAML anchors, aliases, explicit tags, tag directives, repeated decoded names, merge keys, complex keys and over-budget structures preserved originals without indexing rejected content.",
+    "Chromium displayed both formats as inert text and verified both source citations. The package tests verified relocated libyaml. The sandbox, previous structured and saved-page processors, Office and research snapshot checks passed."
+  ],
+  "native_limit_probes": {
+    "xml_root_source_span": true,
+    "yaml_multi_document_unicode_crlf_spans": true,
+    "xml_attribute_budget_rejected": true,
+    "xml_section_budget_rejected": true,
+    "yaml_document_budget_rejected": true,
+    "yaml_section_budget_rejected": true,
+    "yaml_tag_directive_rejected": true
+  },
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "xml_yaml_eval": {
+    "run_id": "eval-62ac546e-3b99-4dae-8ec1-04bc4125f656",
+    "passed": 2,
+    "total": 2,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-fdec2c2a-3050-4630-a3eb-336cd1b5b1d6",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 61,
+    "packaged_xml_yaml_processing_verified": true,
+    "relocated_libyaml": "libyaml-0.2.dylib",
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 72,
+    "packaged_xml_yaml_processing_verified": true,
+    "relocated_libyaml": "libyaml-0.2.dylib",
+    "packaged_ocr_status": "extracted"
+  }
+}

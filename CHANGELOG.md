@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- XML and YAML imports now validate bounded input and cite exact source elements or top-level entries.
 - JSON and CSV imports now validate format and attach source citations to individual members, items and records.
 - Saved HTML and MHTML pages now yield inert, searchable sections tied to the preserved original.
 - Searchable WAV, MP4, MOV and M4A metadata now carries audio or track citations backed by authenticated originals.

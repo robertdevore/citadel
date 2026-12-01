@@ -6,7 +6,7 @@ This is a **development milestone for synthetic data**. See the [release assessm
 
 ## Run on the verified Intel Mac
 
-Install Kujo **1.10.0**, a C compiler, and `pkg-config`. Make libsodium **1.0.20**, libarchive **3.8.5 or later**, and libcurl **7.85.0 or later** available through `pkg-config`. The build also recognizes Homebrew’s standard libarchive prefixes and uses installed dependencies without downloads.
+Install Kujo **1.10.0**, a C compiler, and `pkg-config`. Make libsodium **1.0.20**, libarchive **3.8.5 or later**, libcurl **7.85.0 or later**, and libyaml **0.2.5 or later** available through `pkg-config`. The build also recognizes Homebrew’s standard libarchive prefixes and uses installed dependencies without downloads.
 
 ```sh
 ./scripts/build

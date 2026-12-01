@@ -190,6 +190,12 @@ Import UTF-8 datasets through the regular file workflow. Search and examination 
 
 Citadel preserves exact original bytes and the dataset's text, with an optional leading UTF-8 byte-order mark omitted from the text view. JSON field redaction still operates on the complete text. The isolated worker accepts up to 256 KiB per dataset and up to 512 cited sections. CSV accepts up to 128 fields per record and 512 records. JSON accepts up to 32 levels of nesting, 8,192 values and 512 members per object. Duplicate JSON keys, malformed files and over-budget imports keep their encrypted originals with a processing status.
 
+### Importing XML and YAML
+
+Import UTF-8 `.xml`, `.yaml` and `.yml` files through the regular file workflow. XML citations identify root children or the root element when it has no child elements. YAML citations identify top-level mapping entries or sequence items across the stream, with a whole-node citation for a scalar or empty collection. The view retains the source text apart from an optional leading UTF-8 byte-order mark. [XML 1.0](https://www.w3.org/TR/xml/), [YAML 1.2.2](https://yaml.org/spec/1.2.2/)
+
+The isolated worker validates namespaces and rejects document type declarations in XML. YAML uses parser events with scalar mapping keys. It rejects anchors, aliases, explicit tags, tag directives, plain merge keys and repeated decoded key names. Both processors accept up to 256 KiB, 32 levels of nesting and 512 cited sections. XML is limited to 8,192 elements and 128 attributes per element, excluding namespace declarations. YAML is limited to 8,192 node events, 32 documents and 512 entries per mapping. When validation fails, the encrypted original remains verifiable.
+
 ### Reviewed redaction
 
 Open **Redaction** in the document inspector. Select source text as an excerpt or as an exact replacement target. You can enter additional exact strings, regular expressions, or scoped entity record IDs. An entity selector uses its current title. Every occurrence of a matched string within the excerpt is removed, including overlaps. Review all text and the title before saving. A selector that matches nothing is rejected.
