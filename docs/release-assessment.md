@@ -211,6 +211,8 @@ The earlier native adapter linked XZ 5.8.3 through libarchive. The upstream advi
 
 The standard Intel bundle was also built with 13 notices and source records for Kujo and its seven separately bundled libraries. The packager checked their source binary hashes and the desktop fixture verified the installed notice files using the package manifest. The offline rehearsal denied access to the original notice kit and restored the previous build's encrypted backup from the installed copy. Independent review of the complete static dependency set and redistribution requirements remains open. [Notice verification receipt](../artifacts/dependency-notices-verification.json)
 
+The locked Intel Kujo build graph contains 422 normal dependencies and 64 build or procedural-macro inputs. The inventory records each package's declared license and source. RustSec reported one advisory in the published release lockfile, and the affected package appears in the normal dependency graph. [Declared dependency inventory](../artifacts/kujo-runtime-dependencies-intel.csv), [runtime audit](../artifacts/kujo-runtime-dependency-verification.json), [release gates](release-gates.md)
+
 ## Measurements
 
 The [benchmark receipt](../artifacts/intel-benchmark.json) records a cold CLI process per operation on macOS 26.6.2, Intel Core i7-9750H, 16 GiB RAM, and an 8 MiB synthetic binary. Startup, unlock, and search use medians of five calls. Import, verify, backup and restore are individual samples. Timings include process launch, Argon2id where applicable, file I/O, and synchronization. Reproduce with `python3 scripts/benchmark.py`. The initial receipt covers short CLI operations.
