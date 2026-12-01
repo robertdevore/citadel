@@ -1,0 +1,217 @@
+from intelligence import intelligence_record, record_for, summary
+
+const ORIGIN := "analyst-conversation"
+const HISTORY_LIMIT := 128
+
+export func managed_conversation(record) {
+    return record["kind"] == "conversation" && get_default(record, "information_origin", "") == ORIGIN
+}
+
+func thread_record(scope, id) {
+    let record := record_for(scope, id)
+    if record["kind"] != "conversation" { throw("conversation required") }
+    return record
+}
+
+func prior(record, inherit) {
+    let before := get_default(record, "previous_revision", "")
+    if before == "" && inherit && managed_conversation(record) {
+        return get_default(record["details"], "branch_from", "")
+    }
+    return before
+}
+
+func ancestry(scope, record, inherit) {
+    mut entries := []
+    mut next := record
+    while true {
+        if len(entries) >= HISTORY_LIMIT { throw("conversation history limit reached") }
+        entries = push(entries, next)
+        if !managed_conversation(next) { return entries }
+        let id := prior(next, inherit)
+        if id == "" { return entries }
+        next = thread_record(scope, id)
+    }
+    return entries
+}
+
+func subject_for(scope, id) {
+    let item := record_for(scope, id)
+    if !contains(["document", "mission"], item["kind"]) { throw("conversation subject requires a document or mission") }
+    return summary(item)
+}
+
+func thread_subject(record) {
+    if !managed_conversation(record) { return "" }
+    return get_default(record["details"], "subject", "")
+}
+
+export func require_conversation_head(scope, id) {
+    let head := thread_record(scope, id)
+    if !managed_conversation(head) { throw("branch the earlier conversation to add structured turns") }
+    for record in values(scope["records"]) {
+        if record["kind"] == "conversation" && prior(record, false) == id { throw("conversation changed; reopen its latest version") }
+    }
+    return head
+}
+
+func conversation_record(scope, title, level, body, details, links) {
+    mut refs := []
+    let subject := details["subject"]
+    mut identifiers := links
+    if subject != "" { identifiers = push(identifiers, subject) }
+    for id in identifiers {
+        if !contains(refs, id) { refs = push(refs, id) }
+    }
+    let record := intelligence_record(scope, {"kind": "conversation", "title": title, "classification": level,
+        "body": body, "details": details, "refs": refs})
+    return merge(record, {"information_origin": ORIGIN})
+}
+
+export func new_conversation(scope, request) {
+    let anchor := get_default(request, "subject", "")
+    if anchor != "" { subject_for(scope, anchor) }
+    return conversation_record(scope, request["title"], get_default(request, "classification", scope["floor"]), "",
+        {"event": "start", "subject": anchor, "branch_from": ""}, [])
+}
+
+export func branch_conversation(scope, request) {
+    let parent := thread_record(scope, request["id"])
+    if len(ancestry(scope, parent, true)) >= HISTORY_LIMIT { throw("conversation history limit reached") }
+    return conversation_record(scope, request["title"], parent["classification"], "",
+        {"event": "branch", "subject": thread_subject(parent), "branch_from": parent["id"]}, [parent["id"]])
+}
+
+func add_turn(scope, parent, body, event, context, links) {
+    if len(ancestry(scope, parent, true)) >= HISTORY_LIMIT { throw("conversation history limit reached") }
+    let details := merge(context, {"event": event, "subject": thread_subject(parent), "branch_from": ""})
+    let item := conversation_record(scope, parent["title"], parent["classification"], body, details,
+        push(links, parent["id"]))
+    return merge(item, {"previous_revision": parent["id"]})
+}
+
+export func operator_turn(scope, request, reset) {
+    let parent := require_conversation_head(scope, request["id"])
+    if reset { return add_turn(scope, parent, "", "reset", {}, []) }
+    let body := request["body"]
+    if !is_string(body) || trim(body) == "" || byte_length(body) > 5000 { throw("invalid conversation turn") }
+    let refs := get_default(request, "refs", [])
+    if !is_array(refs) || len(refs) > 8 { throw("invalid conversation references") }
+    for id in refs {
+        if record_for(scope, id)["kind"] != "document" { throw("conversation requires documentary evidence references") }
+    }
+    return add_turn(scope, parent, body, "operator", {"evidence": refs}, refs)
+}
+
+export func conversation_model_scope(scope, id) {
+    let head := require_conversation_head(scope, id)
+    if head["classification"] != 0 { throw("model conversation must be Public") }
+    if len(ancestry(scope, head, true)) >= HISTORY_LIMIT { throw("conversation history limit reached") }
+    let anchor := thread_subject(head)
+    if anchor == "" { return scope }
+    let subject := record_for(scope, anchor)
+    mut records := {}
+    records[anchor] = subject
+    if subject["kind"] == "mission" {
+        for ref in subject["refs"] { records[ref] = record_for(scope, ref) }
+    }
+    return merge(scope, {"records": records})
+}
+
+export func model_turn(scope, id, result, question, model, digest, approval) {
+    let head := require_conversation_head(scope, id)
+    mut refs := []
+    mut sections := ["Question\n" + question]
+    mut citations := []
+    for hit in result["sources"] {
+        refs = push(refs, hit["id"])
+        sections = push(sections, hit["title"] + "\n" + hit["excerpt"])
+        citations = push(citations, {"id": hit["id"], "field": hit["field"], "offset": hit["offset"],
+            "length": len(hit["excerpt"]), "source": hit["source"]})
+    }
+    if len(refs) == 0 { sections = push(sections, "Insufficient evidence.") }
+    return add_turn(scope, head, join(sections, "\n\n"), "model", {"model": model, "question": question,
+        "status": result["status"], "approval_id": approval, "approved_payload_sha256": digest, "citations": citations}, refs)
+}
+
+export func conversation_read(scope, id) {
+    let selected := thread_record(scope, id)
+    let owned := ancestry(scope, selected, false)
+    let root := owned[len(owned) - 1]
+    let anchor_id := thread_subject(selected)
+    mut anchor := null
+    if anchor_id != "" { anchor = subject_for(scope, anchor_id) }
+    let branch := get_default(root["details"], "branch_from", "")
+    mut fork := ""
+    if managed_conversation(root) { fork = branch }
+    mut turns := []
+    mut context_after := null
+    for record in reverse(ancestry(scope, selected, true)) {
+        mut event := "operator"
+        mut context := {}
+        mut evidence := []
+        if managed_conversation(record) {
+            event = record["details"]["event"]
+            if event == "model" { context = record["details"] }
+            evidence = get_default(record["details"], "evidence", [])
+        }
+        if event == "reset" { context_after = record["id"] }
+        if !contains(["start", "branch"], event) {
+            turns = push(turns, {"id": record["id"], "event": event, "body": record["body"],
+                "created_ms": record["created_ms"], "refs": record["refs"], "model_receipt": context,
+                "evidence": evidence})
+        }
+    }
+    let latest := has_key(superseded(scope), id) == 0
+    return {"schema": "citadel-conversation/v1", "conversation": summary(selected), "subject": anchor,
+        "stable_id": root["id"], "branch_from": fork, "turns": turns, "context_after": context_after,
+        "latest": latest, "managed": managed_conversation(selected)}
+}
+
+export func conversation_export(scope, id) {
+    let data := conversation_read(scope, id)
+    return to_json({"schema": data["schema"], "conversation": data["conversation"], "subject": data["subject"],
+        "stable_id": data["stable_id"], "branch_from": data["branch_from"], "turns": data["turns"],
+        "context_after": data["context_after"]})
+}
+
+func superseded(scope) {
+    mut older := {}
+    for record in values(scope["records"]) {
+        if record["kind"] != "conversation" { continue }
+        let parent := prior(record, false)
+        if parent != "" { older[parent] = true }
+    }
+    return older
+}
+
+export func conversation_owned_ids(scope, id) {
+    let record := thread_record(scope, id)
+    if has_key(superseded(scope), id) == 1 { throw("select the current conversation before review") }
+    return map(ancestry(scope, record, false), func(item) { return item["id"] })
+}
+
+func thread_matches(scope, head, query) {
+    if query == "" { return true }
+    for record in ancestry(scope, head, true) {
+        if contains(lower(record["title"]), query) || contains(lower(record["body"]), query) { return true }
+    }
+    return false
+}
+
+export func list_conversations(scope, query, offset, limit) {
+    if !is_string(query) || byte_length(query) > 300 { throw("invalid conversation search") }
+    let normalized := lower(trim(query))
+    let older := superseded(scope)
+    mut rank := {}
+    for record in values(scope["records"]) {
+        let id := record["id"]
+        if record["kind"] != "conversation" || has_key(older, id) == 1 { continue }
+        if !thread_matches(scope, record, normalized) { continue }
+        rank[to_string(record["created_ms"]) + ":" + id] = summary(record)
+    }
+    let ordered := reverse(sort(keys(rank)))
+    let start := to_int(min(offset, len(ordered)))
+    return {"total": len(ordered), "conversations": map(slice(ordered, start, to_int(min(len(ordered), start + limit))),
+        func(key) { return rank[key] })}
+}

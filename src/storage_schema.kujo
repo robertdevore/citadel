@@ -4,7 +4,8 @@ const KINDS := ["document", "note", "entity", "claim", "relationship", "event", 
     "hypothesis", "gap", "dossier", "mission", "conversation"]
 const NO_LIMITS := {"records": null, "original_bytes": null}
 const ORIGINS := ["operator-entry", "operator-import", "courier-import", "overwatch-import", "overwatch-projection", "public-research",
-    "deterministic-mission-brief", "operator-document-annotation", "operator-redaction", "deterministic-intelligence-report", "analyst-report-draft"]
+    "deterministic-mission-brief", "operator-document-annotation", "operator-redaction", "deterministic-intelligence-report",
+    "analyst-report-draft", "analyst-conversation"]
 
 func identifier(value) {
     if !is_string(value) || !regex_match(value, "^[A-Za-z0-9_-]{24}$") { throw("invalid stored identifier") }
@@ -92,6 +93,7 @@ export func stored_origin(record) {
         (origin == "operator-document-annotation" && record["kind"] != "note") ||
         (origin == "deterministic-intelligence-report" && record["kind"] != "dossier") ||
         (origin == "analyst-report-draft" && record["kind"] != "note") ||
+        (origin == "analyst-conversation" && record["kind"] != "conversation") ||
         (origin == "operator-entry" && record["kind"] == "document") {
         throw("invalid information provenance")
     }

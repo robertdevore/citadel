@@ -19,7 +19,7 @@ export func plan(compartment, query, retrieval_query, model) {
     }
     mut public_records := {}
     for record in values(compartment["records"]) {
-        if record["classification"] == 0 && record["body"] != "" {
+        if record["kind"] != "conversation" && record["classification"] == 0 && record["body"] != "" {
             public_records[record["id"]] = record
         }
     }

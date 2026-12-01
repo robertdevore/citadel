@@ -106,6 +106,8 @@ func record_origin(record) {
 func record_class(record) {
     let kind := record["kind"]
     if kind == "document" { return "derived" }
+    if get_default(record, "information_origin", "") == "analyst-conversation" &&
+        get_default(record["details"], "event", "") == "model" { return "interpretation" }
     if contains(["claim", "finding", "hypothesis", "gap"], kind) ||
         contains(["deterministic-mission-brief", "deterministic-intelligence-report", "analyst-report-draft"],
             get_default(record, "information_origin", "")) { return "interpretation" }
