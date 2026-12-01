@@ -1,0 +1,1231 @@
+{
+  "schema": "citadel-retrieval-quality-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "model": "apple-natural-language-en-sentence-r1",
+  "fixture_commit": "456da12",
+  "fixture_sha256": "e179fbde8f98a577fc7ca0039b2e47b5a3b3030e47a0a6d58508a725aae2b5d0",
+  "baseline_runtime": "a2d670a",
+  "final_runtime": "192bf060a2a646cd3486a1ac5019d87feaf63147",
+  "commands": [
+    "python3 tests/semantic_quality.py --split calibration",
+    "python3 tests/semantic_quality.py --split holdout"
+  ],
+  "method": "Offline protected CLI calls, at most five hits per query. The runner checks every returned source ID, original digest and excerpt. A separate compartment holds a high-relevance negative control in each corpus. Synthetic labels were frozen before changes. The stricter candidate used a cosine floor of 425 milli and required every non-filler term for lexical admission. The final policy uses a floor of 400 milli and requires at least half the non-filler terms with at least two for multi-term lexical admission.",
+  "independence_limit": "The comparison split is called holdout in the fixture. Its initial outcome informed rejection of the stricter candidate, so it does not establish independent validation of the replacement threshold.",
+  "comparisons": {
+    "calibration": {
+      "baseline": {
+        "exact": {
+          "metrics_at_five": {
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 8,
+            "precision": null,
+            "recall": 0.0
+          },
+          "positive_queries": 5,
+          "top_one_relevant": 0,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 313.973
+        },
+        "semantic": {
+          "metrics_at_five": {
+            "true_positive": 8,
+            "false_positive": 6,
+            "false_negative": 0,
+            "precision": 0.5714285714285714,
+            "recall": 1.0
+          },
+          "positive_queries": 5,
+          "top_one_relevant": 5,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 1,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 1,
+          "median_ms": 457.126
+        },
+        "hybrid": {
+          "metrics_at_five": {
+            "true_positive": 8,
+            "false_positive": 28,
+            "false_negative": 0,
+            "precision": 0.2222222222222222,
+            "recall": 1.0
+          },
+          "positive_queries": 5,
+          "top_one_relevant": 5,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 0,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 0,
+          "median_ms": 537.355
+        }
+      },
+      "stricter_candidate": {
+        "exact": {
+          "metrics_at_five": {
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 8,
+            "precision": null,
+            "recall": 0.0
+          },
+          "positive_queries": 5,
+          "top_one_relevant": 0,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 308.389
+        },
+        "semantic": {
+          "metrics_at_five": {
+            "true_positive": 8,
+            "false_positive": 2,
+            "false_negative": 0,
+            "precision": 0.8,
+            "recall": 1.0
+          },
+          "positive_queries": 5,
+          "top_one_relevant": 5,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 1,
+          "median_ms": 460.691
+        },
+        "hybrid": {
+          "metrics_at_five": {
+            "true_positive": 8,
+            "false_positive": 2,
+            "false_negative": 0,
+            "precision": 0.8,
+            "recall": 1.0
+          },
+          "positive_queries": 5,
+          "top_one_relevant": 5,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 1,
+          "median_ms": 488.374
+        }
+      },
+      "final": {
+        "exact": {
+          "metrics_at_five": {
+            "true_positive": 0,
+            "false_positive": 0,
+            "false_negative": 8,
+            "precision": null,
+            "recall": 0.0
+          },
+          "positive_queries": 5,
+          "top_one_relevant": 0,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 309.296,
+          "queries": [
+            {
+              "id": "opposing-lift-observations",
+              "expected": [
+                "north",
+                "north-copy",
+                "south"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 302.172
+            },
+            {
+              "id": "duplicate-lift-observations",
+              "expected": [
+                "north",
+                "south"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 307.995
+            },
+            {
+              "id": "drinking-water-paraphrase",
+              "expected": [
+                "water"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 313.027
+            },
+            {
+              "id": "museum-custody",
+              "expected": [
+                "archive"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 307.917
+            },
+            {
+              "id": "bed-planting",
+              "expected": [
+                "seed"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 321.849
+            },
+            {
+              "id": "unrelated-booking",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 309.296
+            },
+            {
+              "id": "unrelated-license",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 326.575
+            },
+            {
+              "id": "matching-private-source",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 317.821
+            },
+            {
+              "id": "unanswered-same-topic",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 303.618
+            }
+          ]
+        },
+        "semantic": {
+          "metrics_at_five": {
+            "true_positive": 8,
+            "false_positive": 3,
+            "false_negative": 0,
+            "precision": 0.7272727272727273,
+            "recall": 1.0
+          },
+          "positive_queries": 5,
+          "top_one_relevant": 5,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 1,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 1,
+          "median_ms": 455.998,
+          "queries": [
+            {
+              "id": "opposing-lift-observations",
+              "expected": [
+                "north",
+                "north-copy",
+                "south"
+              ],
+              "observed": [
+                "north",
+                "south",
+                "north-copy"
+              ],
+              "scores": [
+                597,
+                596,
+                547
+              ],
+              "total": 3,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 453.907
+            },
+            {
+              "id": "duplicate-lift-observations",
+              "expected": [
+                "north",
+                "south"
+              ],
+              "observed": [
+                "north",
+                "south"
+              ],
+              "scores": [
+                597,
+                596
+              ],
+              "total": 2,
+              "duplicates_skipped": 1,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 462.37
+            },
+            {
+              "id": "drinking-water-paraphrase",
+              "expected": [
+                "water"
+              ],
+              "observed": [
+                "water"
+              ],
+              "scores": [
+                483
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 455.998
+            },
+            {
+              "id": "museum-custody",
+              "expected": [
+                "archive"
+              ],
+              "observed": [
+                "archive"
+              ],
+              "scores": [
+                454
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 451.193
+            },
+            {
+              "id": "bed-planting",
+              "expected": [
+                "seed"
+              ],
+              "observed": [
+                "seed"
+              ],
+              "scores": [
+                547
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 450.142
+            },
+            {
+              "id": "unrelated-booking",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 453.748
+            },
+            {
+              "id": "unrelated-license",
+              "expected": [],
+              "observed": [
+                "duty"
+              ],
+              "scores": [
+                406
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 490.384
+            },
+            {
+              "id": "matching-private-source",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 478.556
+            },
+            {
+              "id": "unanswered-same-topic",
+              "expected": [],
+              "observed": [
+                "north",
+                "south"
+              ],
+              "scores": [
+                461,
+                435
+              ],
+              "total": 2,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 459.743
+            }
+          ]
+        },
+        "hybrid": {
+          "metrics_at_five": {
+            "true_positive": 8,
+            "false_positive": 8,
+            "false_negative": 0,
+            "precision": 0.5,
+            "recall": 1.0
+          },
+          "positive_queries": 5,
+          "top_one_relevant": 5,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 1,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 1,
+          "median_ms": 459.957,
+          "queries": [
+            {
+              "id": "opposing-lift-observations",
+              "expected": [
+                "north",
+                "north-copy",
+                "south"
+              ],
+              "observed": [
+                "north",
+                "south",
+                "north-copy",
+                "north-other"
+              ],
+              "scores": [
+                677,
+                676,
+                627,
+                40
+              ],
+              "total": 4,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 459.136
+            },
+            {
+              "id": "duplicate-lift-observations",
+              "expected": [
+                "north",
+                "south"
+              ],
+              "observed": [
+                "north",
+                "south",
+                "north-other"
+              ],
+              "scores": [
+                677,
+                676,
+                40
+              ],
+              "total": 3,
+              "duplicates_skipped": 1,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 454.825
+            },
+            {
+              "id": "drinking-water-paraphrase",
+              "expected": [
+                "water"
+              ],
+              "observed": [
+                "water"
+              ],
+              "scores": [
+                483
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 457.588
+            },
+            {
+              "id": "museum-custody",
+              "expected": [
+                "archive"
+              ],
+              "observed": [
+                "archive"
+              ],
+              "scores": [
+                454
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 459.957
+            },
+            {
+              "id": "bed-planting",
+              "expected": [
+                "seed"
+              ],
+              "observed": [
+                "seed"
+              ],
+              "scores": [
+                547
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 454.689
+            },
+            {
+              "id": "unrelated-booking",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 461.564
+            },
+            {
+              "id": "unrelated-license",
+              "expected": [],
+              "observed": [
+                "duty"
+              ],
+              "scores": [
+                406
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 462.42
+            },
+            {
+              "id": "matching-private-source",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 464.412
+            },
+            {
+              "id": "unanswered-same-topic",
+              "expected": [],
+              "observed": [
+                "north",
+                "south",
+                "north-other",
+                "north-copy",
+                "duty"
+              ],
+              "scores": [
+                681,
+                435,
+                200,
+                120,
+                120
+              ],
+              "total": 5,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 463.146
+            }
+          ]
+        }
+      }
+    },
+    "holdout": {
+      "baseline": {
+        "exact": {
+          "metrics_at_five": {
+            "true_positive": 1,
+            "false_positive": 0,
+            "false_negative": 7,
+            "precision": 1.0,
+            "recall": 0.125
+          },
+          "positive_queries": 7,
+          "top_one_relevant": 1,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 317.1
+        },
+        "semantic": {
+          "metrics_at_five": {
+            "true_positive": 5,
+            "false_positive": 5,
+            "false_negative": 3,
+            "precision": 0.5,
+            "recall": 0.625
+          },
+          "positive_queries": 7,
+          "top_one_relevant": 5,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 0,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 458.011
+        },
+        "hybrid": {
+          "metrics_at_five": {
+            "true_positive": 8,
+            "false_positive": 34,
+            "false_negative": 0,
+            "precision": 0.19047619047619047,
+            "recall": 1.0
+          },
+          "positive_queries": 7,
+          "top_one_relevant": 6,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 0,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 0,
+          "median_ms": 522.722
+        }
+      },
+      "stricter_candidate": {
+        "exact": {
+          "metrics_at_five": {
+            "true_positive": 1,
+            "false_positive": 0,
+            "false_negative": 7,
+            "precision": 1.0,
+            "recall": 0.125
+          },
+          "positive_queries": 7,
+          "top_one_relevant": 1,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 306.37
+        },
+        "semantic": {
+          "metrics_at_five": {
+            "true_positive": 2,
+            "false_positive": 0,
+            "false_negative": 6,
+            "precision": 1.0,
+            "recall": 0.25
+          },
+          "positive_queries": 7,
+          "top_one_relevant": 2,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 461.869
+        },
+        "hybrid": {
+          "metrics_at_five": {
+            "true_positive": 4,
+            "false_positive": 0,
+            "false_negative": 4,
+            "precision": 1.0,
+            "recall": 0.5
+          },
+          "positive_queries": 7,
+          "top_one_relevant": 3,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 484.43
+        }
+      },
+      "final": {
+        "exact": {
+          "metrics_at_five": {
+            "true_positive": 1,
+            "false_positive": 0,
+            "false_negative": 7,
+            "precision": 1.0,
+            "recall": 0.125
+          },
+          "positive_queries": 7,
+          "top_one_relevant": 1,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 307.691,
+          "queries": [
+            {
+              "id": "conflicting-gallery-records",
+              "expected": [
+                "wet",
+                "dry"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 302.032
+            },
+            {
+              "id": "repair-paraphrase",
+              "expected": [
+                "roof"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 307.691
+            },
+            {
+              "id": "payment-paraphrase",
+              "expected": [
+                "pension"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 311.405
+            },
+            {
+              "id": "equipment-reading",
+              "expected": [
+                "electric"
+              ],
+              "observed": [
+                "electric"
+              ],
+              "scores": [
+                1
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 304.885
+            },
+            {
+              "id": "medicine-storage",
+              "expected": [
+                "medication"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 320.139
+            },
+            {
+              "id": "shipment-time",
+              "expected": [
+                "shipment"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 310.728
+            },
+            {
+              "id": "waterfowl-count",
+              "expected": [
+                "marsh"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 324.886
+            },
+            {
+              "id": "unrelated-appeal",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 323.028
+            },
+            {
+              "id": "unrelated-warranty",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 304.605
+            },
+            {
+              "id": "matching-private-source",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 303.86
+            },
+            {
+              "id": "unanswered-same-topic",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 297.493
+            }
+          ]
+        },
+        "semantic": {
+          "metrics_at_five": {
+            "true_positive": 5,
+            "false_positive": 0,
+            "false_negative": 3,
+            "precision": 1.0,
+            "recall": 0.625
+          },
+          "positive_queries": 7,
+          "top_one_relevant": 5,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 455.896,
+          "queries": [
+            {
+              "id": "conflicting-gallery-records",
+              "expected": [
+                "wet",
+                "dry"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 455.896
+            },
+            {
+              "id": "repair-paraphrase",
+              "expected": [
+                "roof"
+              ],
+              "observed": [
+                "roof"
+              ],
+              "scores": [
+                422
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 458.365
+            },
+            {
+              "id": "payment-paraphrase",
+              "expected": [
+                "pension"
+              ],
+              "observed": [
+                "pension"
+              ],
+              "scores": [
+                409
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 450.458
+            },
+            {
+              "id": "equipment-reading",
+              "expected": [
+                "electric"
+              ],
+              "observed": [
+                "electric"
+              ],
+              "scores": [
+                515
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 449.553
+            },
+            {
+              "id": "medicine-storage",
+              "expected": [
+                "medication"
+              ],
+              "observed": [
+                "medication"
+              ],
+              "scores": [
+                444
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 469.065
+            },
+            {
+              "id": "shipment-time",
+              "expected": [
+                "shipment"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 480.522
+            },
+            {
+              "id": "waterfowl-count",
+              "expected": [
+                "marsh"
+              ],
+              "observed": [
+                "marsh"
+              ],
+              "scores": [
+                423
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 475.452
+            },
+            {
+              "id": "unrelated-appeal",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 461.73
+            },
+            {
+              "id": "unrelated-warranty",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 453.979
+            },
+            {
+              "id": "matching-private-source",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 455.438
+            },
+            {
+              "id": "unanswered-same-topic",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 453.784
+            }
+          ]
+        },
+        "hybrid": {
+          "metrics_at_five": {
+            "true_positive": 7,
+            "false_positive": 0,
+            "false_negative": 1,
+            "precision": 1.0,
+            "recall": 0.875
+          },
+          "positive_queries": 7,
+          "top_one_relevant": 6,
+          "unrelated_queries": 2,
+          "unrelated_no_hits": 2,
+          "same_topic_unanswered_queries": 2,
+          "same_topic_unanswered_no_hits": 2,
+          "median_ms": 456.604,
+          "queries": [
+            {
+              "id": "conflicting-gallery-records",
+              "expected": [
+                "wet",
+                "dry"
+              ],
+              "observed": [
+                "dry",
+                "wet"
+              ],
+              "scores": [
+                80,
+                80
+              ],
+              "total": 2,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 458.943
+            },
+            {
+              "id": "repair-paraphrase",
+              "expected": [
+                "roof"
+              ],
+              "observed": [
+                "roof"
+              ],
+              "scores": [
+                422
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 462.663
+            },
+            {
+              "id": "payment-paraphrase",
+              "expected": [
+                "pension"
+              ],
+              "observed": [
+                "pension"
+              ],
+              "scores": [
+                409
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 468.546
+            },
+            {
+              "id": "equipment-reading",
+              "expected": [
+                "electric"
+              ],
+              "observed": [
+                "electric"
+              ],
+              "scores": [
+                555
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 456.604
+            },
+            {
+              "id": "medicine-storage",
+              "expected": [
+                "medication"
+              ],
+              "observed": [
+                "medication"
+              ],
+              "scores": [
+                444
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 470.286
+            },
+            {
+              "id": "shipment-time",
+              "expected": [
+                "shipment"
+              ],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 458.29
+            },
+            {
+              "id": "waterfowl-count",
+              "expected": [
+                "marsh"
+              ],
+              "observed": [
+                "marsh"
+              ],
+              "scores": [
+                423
+              ],
+              "total": 1,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 449.2
+            },
+            {
+              "id": "unrelated-appeal",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 445.208
+            },
+            {
+              "id": "unrelated-warranty",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": false,
+              "elapsed_ms": 448.538
+            },
+            {
+              "id": "matching-private-source",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 441.882
+            },
+            {
+              "id": "unanswered-same-topic",
+              "expected": [],
+              "observed": [],
+              "scores": [],
+              "total": 0,
+              "duplicates_skipped": 0,
+              "non_integer_offsets": 0,
+              "hard_negative": true,
+              "elapsed_ms": 437.571
+            }
+          ]
+        }
+      }
+    }
+  },
+  "verification": {
+    "release_eval": {
+      "run_id": "eval-467c5f3c-34be-4dec-9f41-7b8065e0af28",
+      "passed": 20,
+      "failed": 0,
+      "manifest_sha256": "47646d11697d83f0836a94457471a74e85bdc9047802d3976479e96f76e2556f",
+      "artifacts_verified": 8
+    },
+    "strict_spec": {
+      "passed": 2,
+      "failed": 0
+    },
+    "desktop_manifest_files": 64,
+    "desktop_semantic_search": true,
+    "previous_six_case_retest": {
+      "exact": 0,
+      "semantic": 6,
+      "hybrid": 6
+    },
+    "pre_change_index_read_compatible": true
+  }
+}
