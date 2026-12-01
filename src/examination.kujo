@@ -1,12 +1,17 @@
 from intelligence import intelligence_record, record_for, summary
 from documents import verify_derivation
-from storage import check_object
+from storage import check_object, render_pdf_page
 
 const GROUP_LIMIT := 24
 
 export func png_preview_available(document) {
     return document["kind"] == "document" && get_default(document["details"], "document_type", "") == "png" &&
         document["object"]["bytes"] <= 131072
+}
+
+func pdf_preview_available(document) {
+    return document["kind"] == "document" && get_default(document["details"], "document_type", "") == "pdf" &&
+        document["object"]["bytes"] <= 16777216
 }
 
 func append_summary(groups, group, item) {
@@ -114,7 +119,7 @@ export func document_examination(scope, document, root) {
         "source_label": get_default(details, "source_label", document["title"]),
         "acquisition": get_default(details, "acquisition", "unknown"), "tags": get_default(details, "tags", [])},
         "groups": groups, "versions": lineage_documents(records, root), "extracted": evidence_terms(document["body"]),
-        "png_preview": png_preview_available(document)}
+        "png_preview": png_preview_available(document), "pdf_preview": pdf_preview_available(document)}
 }
 
 export func document_annotation(scope, request) {
@@ -141,6 +146,10 @@ export func document_annotation(scope, request) {
 
 export func document_raster_preview(session, scope, request) {
     let document := record_for(scope, request["id"])
+    if pdf_preview_available(document) {
+        return render_pdf_page(session, scope, document["object"], get_default(request, "page", 1))
+    }
+    if has_key(request, "page") == 1 { throw("page number requires a PDF document") }
     if !png_preview_available(document) { throw("raster preview unavailable") }
     let result := check_object(session, scope, document["object"], true)
     if !starts_with(result["encoded"], "iVBORw0KGgoAAAANSUhEUg") { throw("invalid PNG preview signature") }

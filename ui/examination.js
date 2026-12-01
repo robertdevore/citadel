@@ -28,10 +28,10 @@ function documentTabs(tabs, initial = 0) {
   return workspace;
 }
 
-async function drawDocumentRaster(output, compartment, id, marker) {
+async function drawDocumentRaster(output, compartment, id, marker, page) {
   output.replaceChildren(element("p", "Loading verified image."));
   try {
-    const response = await api("document-preview", {compartment, id});
+    const response = await api("document-preview", {compartment, id, page});
     if (marker !== generation || !output.isConnected) return;
     const data = Uint8Array.from(atob(response.encoded), character => character.charCodeAt(0));
     const header = new DataView(data.buffer);
@@ -45,17 +45,49 @@ async function drawDocumentRaster(output, compartment, id, marker) {
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
       canvas.setAttribute("role", "img");
-      canvas.setAttribute("aria-label", "Verified original PNG");
+      canvas.setAttribute("aria-label", page === undefined ? "Verified original PNG" : `PDF page ${response.page}`);
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Image rendering unavailable.");
       context.drawImage(bitmap, 0, 0);
       output.replaceChildren(canvas);
+      return response.pages;
     } finally { bitmap.close(); }
   } catch (failure) {
     if (failure.status === 403 || failure.name === "AbortError") throw failure;
     if (marker === generation && output.isConnected) output.replaceChildren(
-      element("p", "The verified PNG preview is unavailable.", "muted"));
+      element("p", page === undefined ? "The verified PNG preview is unavailable." : "This PDF page could not be rendered.", "muted"));
   }
+}
+
+function pdfPreview(compartment, id, marker) {
+  const panel = element("div");
+  const image = element("div");
+  const position = element("span");
+  position.setAttribute("role", "status");
+  let current = 1;
+  let total = 0;
+  const show = action("Show PDF preview", () => load(current));
+  const previous = action("Previous page", () => load(current - 1));
+  const next = action("Next page", () => load(current + 1));
+  const controls = element("div", undefined, "pdf-preview-controls");
+  controls.hidden = true;
+  controls.append(previous, position, next);
+  panel.append(show, controls, image);
+  function load(page) {
+    return run(async () => {
+      const pages = await drawDocumentRaster(image, compartment, id, marker, page);
+      if (marker !== generation || !panel.isConnected) return;
+      current = page;
+      total = pages ?? total;
+      show.hidden = pages !== undefined;
+      if (!show.hidden) show.textContent = "Retry PDF preview";
+      controls.hidden = total === 0;
+      position.textContent = pages === undefined ? `Page ${page} unavailable` : `Page ${current} of ${total}`;
+      previous.disabled = current <= 1;
+      next.disabled = current >= total;
+    });
+  }
+  return panel;
 }
 
 function documentTextRegion(text) {
@@ -97,6 +129,7 @@ function documentPreview(item, compartment, marker) {
     const image = element("div");
     panel.append(action("Show verified PNG", () => run(() => drawDocumentRaster(image, compartment, item.id, marker))), image);
   }
+  if (item.examination.pdf_preview) panel.append(pdfPreview(compartment, item.id, marker));
   return panel;
 }
 

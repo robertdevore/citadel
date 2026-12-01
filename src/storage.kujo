@@ -253,15 +253,30 @@ export func rotate_object(session, current, replacement, object) {
     return next
 }
 
-export func document_members(session, compartment, object, format) {
+func document_worker_receipt(session, compartment, object, format) {
     let binding := stream_binding(session, compartment, object)
     let receipt := stream_receipt(rpc("document-parts " + format + " " + binding["key"] + " " +
         binding["context"] + " " + encode_base64(binding["path"])))
     if receipt["bytes"] != object["bytes"] || receipt["sha256"] != object["sha256"] {
         throw("document processing receipt does not match original")
     }
+    return receipt["encoded"]
+}
+
+export func render_pdf_page(session, compartment, object, page) {
+    if !is_int(page) || page < 1 || page > 64 { throw("invalid PDF page number") }
+    let reply := split(document_worker_receipt(session, compartment, object, "pdf-raster-" + to_string(page)), ",")
+    if len(reply) != 2 || !regex_match(reply[0], "^[1-9][0-9]?$") ||
+        !starts_with(reply[1], "iVBORw0KGgoAAAANSUhEUg") { throw("invalid PDF preview receipt") }
+    let count := parse_int(reply[0])
+    if count < page || count > 64 { throw("invalid PDF preview page count") }
+    return {"type": "image/png", "encoded": reply[1], "page": page, "pages": count}
+}
+
+export func document_members(session, compartment, object, format) {
+    let encoded := document_worker_receipt(session, compartment, object, format)
     mut parts := {}
-    for entry in split(receipt["encoded"], ";") {
+    for entry in split(encoded, ";") {
         let pair := split(entry, ",")
         if len(pair) != 2 { throw("invalid document worker response") }
         let name := decode_base64_utf8(pair[0])

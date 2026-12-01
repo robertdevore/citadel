@@ -3,7 +3,10 @@
 
 #include <stdio.h>
 
+enum { PDF_PAGE_LIMIT = 64 };
+
 int load_pdf_processor(void);
 int collect_pdf_pages(const unsigned char *data, size_t length, FILE *output);
+int raster_pdf_page(const unsigned char *data, size_t length, size_t page, FILE *output);
 
 #endif

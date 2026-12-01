@@ -136,12 +136,22 @@ static int sandbox_worker(void) {
     return status == 0;
 }
 
+static size_t raster_number(const char *format) {
+    if (strncmp(format, "pdf-raster-", 11) != 0) return 0;
+    const char *number = format + 11;
+    size_t digits = strlen(number);
+    if (digits == 0 || digits > 2 || strspn(number, "0123456789") != digits) return 0;
+    size_t page = (size_t)atoi(number);
+    return page <= PDF_PAGE_LIMIT ? page : 0;
+}
+
 static int supported(const char *format) {
-    return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx");
+    return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
+        raster_number(format) != 0;
 }
 
 static int matches_format(const char *format, const unsigned char *data, size_t length) {
-    if (equal(format, "pdf")) return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
+    if (equal(format, "pdf") || raster_number(format) != 0) return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
     return length >= 4 && memcmp(data, "PK\003\004", 4) == 0;
 }
 
@@ -155,8 +165,13 @@ int document_worker_main(const char *format) {
     unsigned char *archive = malloc(ARCHIVE_LIMIT + 1);
     if (archive == NULL) return 2;
     size_t size = fread(archive, 1, ARCHIVE_LIMIT + 1, stdin);
-    int ok = !ferror(stdin) && size <= ARCHIVE_LIMIT && matches_format(format, archive, size) &&
-        (equal(format, "pdf") ? collect_pdf_pages(archive, size, stdout) : collect(format, archive, size, stdout));
+    int ok = 0;
+    if (!ferror(stdin) && size <= ARCHIVE_LIMIT && matches_format(format, archive, size)) {
+        size_t page = raster_number(format);
+        if (page != 0) ok = raster_pdf_page(archive, size, page, stdout);
+        else if (equal(format, "pdf")) ok = collect_pdf_pages(archive, size, stdout);
+        else ok = collect(format, archive, size, stdout);
+    }
     sodium_memzero(archive, size);
     free(archive);
     return ok ? 0 : 1;
