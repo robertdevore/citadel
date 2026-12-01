@@ -13,6 +13,7 @@ DATASETS = {
     "north-pier": REPO / "evals/fixtures/intelligence-quality.json",
     "holdout": REPO / "evals/fixtures/analyst-holdout.json",
     "excerpt-window": REPO / "evals/fixtures/analyst-excerpt-window.json",
+    "evidence-selection": REPO / "evals/fixtures/analyst-evidence-selection.json",
 }
 MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
 
