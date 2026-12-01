@@ -6,6 +6,10 @@
 #include <signal.h>
 #include <unistd.h>
 
+static NSString *const ScreenLockedNotification = @"com.apple.screenIsLocked";
+static NSString *const LockOnSleep = @"LockOnSleep";
+static NSString *const LockOnSessionLock = @"LockOnSessionLock";
+
 static NSInteger choosePort(void) {
     int socketFD = socket(AF_INET, SOCK_STREAM, 0);
     if (socketFD < 0) return 0;
@@ -46,6 +50,10 @@ static NSData *readStartupLine(NSFileHandle *output) {
 @property BOOL verifyMode;
 @property BOOL verifiedWorkstation;
 @property BOOL stopping;
+@property BOOL lockOnSleep;
+@property BOOL lockOnSessionLock;
+@property BOOL systemProtectionTriggered;
+@property (copy) NSString *verificationLockEvent;
 @property NSInteger port;
 @property (copy) NSString *proof;
 @property (strong) NSURL *launchURL;
@@ -59,6 +67,15 @@ static NSData *readStartupLine(NSFileHandle *output) {
 @implementation CitadelDesktop
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
+    NSUserDefaults *preferences = NSUserDefaults.standardUserDefaults;
+    [preferences registerDefaults:@{LockOnSleep: @YES, LockOnSessionLock: @YES}];
+    self.lockOnSleep = [preferences boolForKey:LockOnSleep];
+    self.lockOnSessionLock = [preferences boolForKey:LockOnSessionLock];
+    NSNotificationCenter *workspace = NSWorkspace.sharedWorkspace.notificationCenter;
+    [workspace addObserver:self selector:@selector(systemLockEvent:) name:NSWorkspaceWillSleepNotification object:nil];
+    [workspace addObserver:self selector:@selector(systemLockEvent:) name:NSWorkspaceSessionDidResignActiveNotification object:nil];
+    [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(systemLockEvent:)
+        name:ScreenLockedNotification object:nil suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
     __weak CitadelDesktop *desktop = self;
     self.port = choosePort();
     self.proof = makeProof();
@@ -102,6 +119,18 @@ static NSData *readStartupLine(NSFileHandle *output) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 12 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (!desktop.webView && !desktop.stopping) [desktop fail:@"startup-timeout"];
     });
+}
+
+- (void)systemLockEvent:(NSNotification *)notification {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self systemLockEvent:notification]; });
+        return;
+    }
+    BOOL enabled = [notification.name isEqualToString:NSWorkspaceWillSleepNotification]
+        ? self.lockOnSleep : self.lockOnSessionLock;
+    if (!enabled || self.stopping) return;
+    self.systemProtectionTriggered = YES;
+    [NSApp terminate:self];
 }
 
 - (void)readStartup:(NSData *)line {
@@ -235,8 +264,34 @@ static NSData *readStartupLine(NSFileHandle *output) {
             return;
         }
         self.verifiedWorkstation = YES;
-        [NSApp terminate:self];
+        if (self.verificationLockEvent) [self verifySystemLock];
+        else [NSApp terminate:self];
     }];
+}
+
+- (void)deliverVerificationLockEvent {
+    if ([self.verificationLockEvent isEqualToString:@"screen"]) {
+        [self systemLockEvent:[NSNotification notificationWithName:ScreenLockedNotification object:nil]];
+    } else {
+        NSString *name = [self.verificationLockEvent isEqualToString:@"sleep"]
+            ? NSWorkspaceWillSleepNotification : NSWorkspaceSessionDidResignActiveNotification;
+        [NSWorkspace.sharedWorkspace.notificationCenter postNotificationName:name object:nil];
+    }
+}
+
+- (void)verifySystemLock {
+    // Exercise both settings without writing or broadcasting a system preference or event.
+    self.lockOnSleep = NO;
+    self.lockOnSessionLock = NO;
+    [self deliverVerificationLockEvent];
+    if (self.stopping || !self.listener.running || !self.webView) {
+        [self fail:@"disabled-system-lock"];
+        return;
+    }
+    self.lockOnSleep = [self.verificationLockEvent isEqualToString:@"sleep"];
+    self.lockOnSessionLock = !self.lockOnSleep;
+    [self deliverVerificationLockEvent];
+    if (!self.systemProtectionTriggered) [self fail:@"enabled-system-lock"];
 }
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
@@ -248,6 +303,7 @@ static NSData *readStartupLine(NSFileHandle *output) {
     if (self.stopping) return !self.listener.running;
     self.stopping = YES;
     [self.probe invalidateAndCancel];
+    self.probe = nil;
     [self.webView stopLoading];
     self.window.contentView = nil;
     self.webView = nil;
@@ -287,23 +343,31 @@ static NSData *readStartupLine(NSFileHandle *output) {
     (void)application;
     BOOL stopped = [self stop];
     if (self.verifyMode) {
-        if (!self.verifiedWorkstation || !stopped) exit(1);
-        printf("{\"webview_loaded\":true,\"listener_group_isolated\":true,\"listener_stopped\":true,\"port\":%ld}\n",
-               (long)self.port);
+        if (!self.verifiedWorkstation || !stopped || self.webView || self.launchURL || self.proof ||
+            (self.verificationLockEvent && !self.systemProtectionTriggered)) exit(1);
+        printf("{\"webview_loaded\":true,\"listener_group_isolated\":true,\"listener_stopped\":true,"
+               "\"protected_state_discarded\":true,\"system_lock_triggered\":%s,\"port\":%ld}\n",
+               self.systemProtectionTriggered ? "true" : "false", (long)self.port);
         fflush(stdout);
     }
-    return stopped ? NSTerminateNow : NSTerminateCancel;
+    return stopped || self.systemProtectionTriggered ? NSTerminateNow : NSTerminateCancel;
 }
 @end
 
 int main(int argc, const char **argv) {
     @autoreleasepool {
-        BOOL verify = argc == 2 && strcmp(argv[1], "--verify") == 0;
+        NSString *lockEvent = nil;
+        if (argc == 3 && strcmp(argv[1], "--verify-lock") == 0) {
+            NSString *event = [NSString stringWithUTF8String:argv[2]];
+            if (event && [@[@"sleep", @"session", @"screen"] containsObject:event]) lockEvent = event;
+        }
+        BOOL verify = lockEvent != nil || (argc == 2 && strcmp(argv[1], "--verify") == 0);
         if (argc > 1 && !verify) return 2;
         NSApplication *app = NSApplication.sharedApplication;
         [app setActivationPolicy:verify ? NSApplicationActivationPolicyProhibited : NSApplicationActivationPolicyRegular];
         CitadelDesktop *desktop = [CitadelDesktop new];
         desktop.verifyMode = verify;
+        desktop.verificationLockEvent = lockEvent;
         app.delegate = desktop;
         NSMenu *bar = [NSMenu new];
         NSMenuItem *application = [NSMenuItem new];

@@ -75,6 +75,7 @@ def main():
     parser.add_argument("app", type=Path)
     parser.add_argument("--expect-ocr", action="store_true")
     parser.add_argument("--expect-notices", action="store_true")
+    parser.add_argument("--expect-lock-events", action="store_true")
     args = parser.parse_args()
     contents = args.app.resolve(strict=True) / "Contents"
     resources = contents / "Resources"
@@ -232,17 +233,21 @@ def main():
             scanned = call("inspect", compartment=scope, id=imported_scan["id"])
             assert "MERIDIAN CALIBRATION 42" in scanned["body"]
         assert call("evidence-verify", compartment=scope, id=imported_scan["id"])["verified"]
-        result = subprocess.run([contents / "MacOS/Citadel", "--verify"], text=True, capture_output=True,
-                                env=environment, timeout=30)
-        if result.returncode:
-            reason = next((line for line in result.stderr.splitlines()
-                           if line.startswith("Citadel desktop verification failed")), "No desktop receipt")
-            raise RuntimeError(reason)
-        desktop = json.loads(result.stdout)
-        assert desktop["webview_loaded"] and desktop["listener_stopped"] and desktop["listener_group_isolated"]
-        with socket.socket() as probe:
-            probe.settimeout(2)
-            assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
+        desktop_events = ("sleep", "session", "screen") if args.expect_lock_events else ()
+        for event in (None, *desktop_events):
+            flags = ["--verify-lock", event] if event else ["--verify"]
+            result = subprocess.run([contents / "MacOS/Citadel", *flags], text=True, capture_output=True,
+                                    env=environment, timeout=30)
+            if result.returncode:
+                reason = next((line for line in result.stderr.splitlines()
+                               if line.startswith("Citadel desktop verification failed")), "No desktop receipt")
+                raise RuntimeError(f"{event or 'normal close'}: {reason}")
+            desktop = json.loads(result.stdout)
+            assert desktop["webview_loaded"] and desktop["listener_stopped"] and desktop["listener_group_isolated"]
+            assert desktop["protected_state_discarded"] and desktop["system_lock_triggered"] == bool(event)
+            with socket.socket() as probe:
+                probe.settimeout(2)
+                assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
         assert call("verify")["objects_verified"] == 22
         semantic_scope = call("compartment-create", name="Packaged semantic fixture", classification=2)["id"]
@@ -257,6 +262,7 @@ def main():
                       "native_versions": native_versions,
                       "notice_components_verified": len(notices),
                       "ocr_model_sha256": manifest.get("ocr_model_sha256"),
+                      "desktop_lock_events_verified": list(desktop_events),
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
                       "packaged_pdf_preview_verified": True,
                       "packaged_redaction_verified": True,
