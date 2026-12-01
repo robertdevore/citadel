@@ -5,6 +5,7 @@ from storage import check_object, document_worker_receipt, render_pdf_page
 const GROUP_LIMIT := 24
 const IMAGE_WORKERS := {"png": "image-png", "jpg": "image-jpeg", "jpeg": "image-jpeg",
     "gif": "image-gif", "tif": "image-tiff", "tiff": "image-tiff"}
+const MOVIE_BLOCK_BYTES := 262144
 
 export func png_preview_available(document) {
     return document["kind"] == "document" && get_default(document["details"], "document_type", "") == "png" &&
@@ -24,6 +25,12 @@ func pdf_preview_available(document) {
 func audio_preview_available(document) {
     return document["kind"] == "document" && document["object"]["bytes"] <= 16777216 &&
         contains(["wav", "wave"], get_default(document["details"], "document_type", "")) &&
+        get_default(get_default(document["details"], "processing", {}), "status", "") == "extracted"
+}
+
+func movie_preview_available(document) {
+    return document["kind"] == "document" && document["object"]["bytes"] <= 2097152 &&
+        contains(["mp4", "m4a"], get_default(document["details"], "document_type", "")) &&
         get_default(get_default(document["details"], "processing", {}), "status", "") == "extracted"
 }
 
@@ -133,7 +140,8 @@ export func document_examination(scope, document, root) {
         "acquisition": get_default(details, "acquisition", "unknown"), "tags": get_default(details, "tags", [])},
         "groups": groups, "versions": lineage_documents(records, root), "extracted": evidence_terms(document["body"]),
         "png_preview": png_preview_available(document), "image_preview": image_preview_available(document),
-        "pdf_preview": pdf_preview_available(document), "audio_preview": audio_preview_available(document)}
+        "pdf_preview": pdf_preview_available(document), "audio_preview": audio_preview_available(document),
+        "movie_preview": movie_preview_available(document)}
 }
 
 export func document_annotation(scope, request) {
@@ -180,8 +188,37 @@ func document_audio_preview(session, scope, document, start) {
         "end_frame": end, "total_frames": frames, "window_frames": window}
 }
 
+func document_movie_preview(session, scope, document, block) {
+    let object := document["object"]
+    if !is_int(block) || block < 0 || block >= 8 || block * MOVIE_BLOCK_BYTES >= object["bytes"] {
+        throw("invalid movie preview block")
+    }
+    let worker := "movie-preview-" + to_string(block)
+    let reply := split(document_worker_receipt(session, scope, object, worker), ",")
+    let offset := block * MOVIE_BLOCK_BYTES
+    let size := min(MOVIE_BLOCK_BYTES, object["bytes"] - offset)
+    if len(reply) != 3 || !contains(["0", "1"], reply[0]) || !regex_match(reply[1], "^[0-9a-f]{64}$") ||
+        len(reply[2]) != to_int((size + 2) / 3) * 4 {
+        throw("invalid movie preview receipt")
+    }
+    mut type := "audio/mp4"
+    if reply[0] == "1" {
+        if document["details"]["document_type"] != "mp4" { throw("invalid movie preview track") }
+        type = "video/mp4"
+    }
+    return {"type": type, "encoded": reply[2], "block": block, "offset": offset, "bytes": size,
+        "total_bytes": object["bytes"], "original_sha256": object["sha256"], "preview_sha256": reply[1]}
+}
+
 export func document_preview(session, scope, request) {
     let document := record_for(scope, request["id"])
+    if movie_preview_available(document) {
+        if has_key(request, "page") == 1 || has_key(request, "start_frame") == 1 {
+            throw("use a movie block for this preview")
+        }
+        return document_movie_preview(session, scope, document, get_default(request, "movie_block", 0))
+    }
+    if has_key(request, "movie_block") == 1 { throw("movie block requires a supported MP4 or M4A document") }
     if pdf_preview_available(document) {
         if has_key(request, "start_frame") == 1 { throw("starting frame requires a supported WAV document") }
         return render_pdf_page(session, scope, document["object"], get_default(request, "page", 1))

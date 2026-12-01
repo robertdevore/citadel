@@ -181,10 +181,13 @@ static int supported(const char *format) {
         equal(format, "zip") || equal(format, "eml") || equal(format, "mbox") ||
         equal(format, "html") || equal(format, "mhtml") ||
         structured_format(format) || media_format(format) || raster_number(format) != 0 ||
-        image_type(format) != NULL || wave_preview_start(format, &frame) || is_ocr(format) || pdf_mask_format(format);
+        image_type(format) != NULL || wave_preview_start(format, &frame) || movie_preview_offset(format, &frame) ||
+        is_ocr(format) || pdf_mask_format(format);
 }
 
 static size_t document_limit(const char *format) {
+    size_t offset;
+    if (movie_preview_offset(format, &offset)) return MOVIE_PREVIEW_LIMIT;
     if (media_format(format)) return MEDIA_SAMPLE_LIMIT;
     if (equal(format, "eml")) return MAIL_LIMIT;
     if (equal(format, "mbox")) return MBOX_LIMIT;
@@ -211,6 +214,7 @@ static int matches_format(const char *format, const unsigned char *data, size_t 
         return length >= 8 && (memcmp(data, "II\x2a\0", 4) == 0 || memcmp(data, "MM\0\x2a", 4) == 0);
     if (wave_preview_start(format, &frame))
         return length >= 12 && memcmp(data, "RIFF", 4) == 0 && memcmp(data + 8, "WAVE", 4) == 0;
+    if (movie_preview_offset(format, &frame)) return length >= 16;
     return length >= 4 && memcmp(data, "PK\003\004", 4) == 0;
 }
 
@@ -224,6 +228,8 @@ int document_worker_main(const char *format) {
     const char *image = image_type(format);
     size_t start_frame = 0;
     int audio = wave_preview_start(format, &start_frame);
+    size_t movie_offset = 0;
+    int movie = movie_preview_offset(format, &movie_offset);
     // Load only trusted process dependencies before isolation. Input is read after sandboxing.
     if (text_pdf && !load_pdf_processor()) return 2;
     if (equal(format, "zip") && setlocale(LC_CTYPE, "en_US.UTF-8") == NULL) return 2;
@@ -237,6 +243,7 @@ int document_worker_main(const char *format) {
         if (page != 0) ok = raster_pdf_page(archive, size, page, stdout);
         else if (image != NULL) ok = raster_image(archive, size, image, stdout);
         else if (audio) ok = render_wave_preview(archive, size, start_frame, stdout);
+        else if (movie) ok = render_movie_preview(archive, size, movie_offset, stdout);
         else if (redact) ok = redact_pdf(archive, size, format, stdout);
         else if (text_pdf) ok = collect_pdf_pages(archive, size, stdout);
         else if (equal(format, "eml") || equal(format, "mbox")) ok = collect_mail(format, archive, size, stdout);

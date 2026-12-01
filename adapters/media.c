@@ -383,6 +383,269 @@ static int movie_metadata(const struct media_view *view, const char *format, FIL
     return 1;
 }
 
+int movie_preview_offset(const char *format, size_t *offset) {
+    const char prefix[] = "movie-preview-";
+    if (strncmp(format, prefix, sizeof prefix - 1) != 0) return 0;
+    const char *number = format + sizeof prefix - 1;
+    if (number[0] < '0' || number[0] >= '0' + (int)(MOVIE_PREVIEW_LIMIT / MOVIE_PREVIEW_BLOCK) ||
+        number[1] != '\0') return 0;
+    *offset = (size_t)(number[0] - '0') * MOVIE_PREVIEW_BLOCK;
+    return 1;
+}
+
+static int movie_child(const struct media_view *view, const struct box *parent, const char *type,
+                       struct box *result, unsigned *entries) {
+    int found = 0;
+    for (size_t offset = parent->payload; offset < parent->end;) {
+        struct box child;
+        if (!next_box(view, offset, parent->end, &child, entries)) return 0;
+        if (tag(child.type, type)) {
+            if (found) return 0;
+            *result = child;
+            found = 1;
+        }
+        offset = child.end;
+    }
+    return found;
+}
+
+static int discard_movie_metadata(unsigned char *bytes, const struct box *box) {
+    if (!tag(box->type, "udta") && !tag(box->type, "meta") && !tag(box->type, "uuid") &&
+        !tag(box->type, "free") && !tag(box->type, "skip") && !tag(box->type, "wide") &&
+        !tag(box->type, "sbtd")) return 0;
+    memcpy((unsigned char *)box->type, "free", 4);
+    memset(bytes + box->payload, 0, box->end - box->payload);
+    return 1;
+}
+
+static int movie_children(const struct media_view *view, const struct box *parent,
+                          const char *const *allowed, unsigned *entries) {
+    for (size_t offset = parent->payload; offset < parent->end;) {
+        struct box child;
+        if (!next_box(view, offset, parent->end, &child, entries)) return 0;
+        size_t index = 0;
+        while (allowed[index] && !tag(child.type, allowed[index])) ++index;
+        if (!allowed[index] && !discard_movie_metadata((unsigned char *)view->bytes, &child)) return 0;
+        offset = child.end;
+    }
+    return 1;
+}
+
+static int local_movie_reference(const struct media_view *view, const struct box *info, unsigned *entries) {
+    struct box dinf, dref, ref;
+    if (!movie_child(view, info, "dinf", &dinf, entries) ||
+        !movie_children(view, &dinf, (const char *const[]){"dref", NULL}, entries) ||
+        !movie_child(view, &dinf, "dref", &dref, entries)) return 0;
+    const unsigned char *header = box_bytes(view, &dref, 8);
+    return header && big32(header) == 0 && big32(header + 4) == 1 &&
+        next_box(view, dref.payload + 8, dref.end, &ref, entries) &&
+        tag(ref.type, "url ") && ref.end == dref.end && ref.end - ref.payload == 4 &&
+        big32(view->bytes + ref.payload) == 1;
+}
+
+static int movie_descriptor(const unsigned char *bytes, size_t end, size_t *cursor, unsigned expected, size_t *length) {
+    if (*cursor >= end || bytes[(*cursor)++] != expected) return 0;
+    *length = 0;
+    for (size_t index = 0; index < 4 && *cursor < end; ++index) {
+        unsigned octet = bytes[(*cursor)++];
+        *length = (*length << 7) | (octet & 127);
+        if (!(octet & 128)) return *length <= end - *cursor;
+    }
+    return 0;
+}
+
+static int local_aac_description(const struct media_view *view, const struct box *entry, unsigned *entries) {
+    const unsigned char *header = box_bytes(view, entry, 28);
+    if (header == NULL || big32(header + 8) != 0) return 0;
+    struct box children = *entry, esds;
+    children.payload += 28;
+    if (!movie_children(view, &children, (const char *const[]){"esds", "btrt", "chan", NULL}, entries) ||
+        !movie_child(view, &children, "esds", &esds, entries)) return 0;
+    const unsigned char *descriptor = box_bytes(view, &esds, 9);
+    if (!descriptor || big32(descriptor) != 0) return 0;
+    size_t end = esds.end - esds.payload, cursor = 4, length;
+    if (!movie_descriptor(descriptor, end, &cursor, 3, &length) || length < 3 ||
+        (descriptor[cursor + 2] & 0xe0) != 0) return 0;
+    end = cursor + length;
+    cursor += 3;
+    if (!movie_descriptor(descriptor, end, &cursor, 4, &length) || length < 13 ||
+        descriptor[cursor] != 0x40 || descriptor[cursor + 1] >> 2 != 5) return 0;
+    end = cursor + length;
+    cursor += 13;
+    if (!movie_descriptor(descriptor, end, &cursor, 5, &length) || length < 2) return 0;
+    unsigned rate_index = (descriptor[cursor] & 7U) << 1 | descriptor[cursor + 1] >> 7;
+    unsigned channels = descriptor[cursor + 1] >> 3 & 15U;
+    return descriptor[cursor] >> 3 == 2 && rate_index <= 12 && channels >= 1 && channels <= 2;
+}
+
+static int movie_sample_description(const struct media_view *view, const struct box *table,
+                                    unsigned kind, unsigned *entries) {
+    struct box list, entry;
+    if (!movie_child(view, table, "stsd", &list, entries)) return 0;
+    const unsigned char *header = box_bytes(view, &list, 8);
+    if (!header || big32(header) != 0 || big32(header + 4) != 1 ||
+        !next_box(view, list.payload + 8, list.end, &entry, entries) || entry.end != list.end) return 0;
+    const unsigned char *sample = box_bytes(view, &entry, 8);
+    if (sample == NULL || big32(sample) || big32(sample + 4) != 1) return 0;
+    if (kind == 2) return tag(entry.type, "mp4a") && local_aac_description(view, &entry, entries);
+    if (!tag(entry.type, "avc1") && !tag(entry.type, "avc3")) return 0;
+    const unsigned char *visual = box_bytes(view, &entry, 78);
+    if (!visual) return 0;
+    uint32_t width = (uint32_t)visual[24] << 8 | visual[25];
+    uint32_t height = (uint32_t)visual[26] << 8 | visual[27];
+    if (!width || !height || width > 1920 || height > 1920 || width * height > 1920U * 1080U) return 0;
+    struct box configuration = entry, avcc;
+    configuration.payload += 78;
+    if (!movie_children(view, &configuration,
+                        (const char *const[]){"avcC", "pasp", "colr", "clap", "btrt", "fiel", "chrm", NULL}, entries) ||
+        !movie_child(view, &configuration, "avcC", &avcc, entries) || !box_bytes(view, &avcc, 7)) return 0;
+    memset((unsigned char *)visual + 42, 0, 32);
+    return 1;
+}
+
+static const unsigned char *movie_table(const struct media_view *view, const struct box *box,
+                                        size_t stride, size_t *count) {
+    const unsigned char *p = box_bytes(view, box, 8);
+    if (!p || big32(p) != 0) return NULL;
+    *count = big32(p + 4);
+    size_t bytes = box->end - box->payload - 8;
+    return *count && bytes % stride == 0 && bytes / stride == *count ? p + 8 : NULL;
+}
+
+static int movie_mark_samples(const struct media_view *view, const struct box *table,
+                              const struct box *payload, unsigned char *used, unsigned *entries) {
+    struct box sizes, mapping, offsets = {0};
+    if (!movie_child(view, table, "stsz", &sizes, entries) ||
+        !movie_child(view, table, "stsc", &mapping, entries)) return 0;
+    size_t stride = 4;
+    if (!movie_child(view, table, "stco", &offsets, entries)) stride = 8;
+    struct box wide = {0};
+    int has_wide = movie_child(view, table, "co64", &wide, entries);
+    if ((stride == 8) != has_wide || (stride == 8 && offsets.type) || (!has_wide && wide.type)) return 0;
+    if (has_wide) offsets = wide;
+    size_t chunks, runs;
+    const unsigned char *positions = movie_table(view, &offsets, stride, &chunks);
+    const unsigned char *map = movie_table(view, &mapping, 12, &runs);
+    const unsigned char *size = box_bytes(view, &sizes, 12);
+    if (!positions || !map || !size || big32(size) != 0 || big32(map) != 1) return 0;
+    size_t uniform = big32(size + 4), count = big32(size + 8);
+    if (!count || count > 200000 ||
+        sizes.end - sizes.payload != 12 + (uniform ? 0 : count * 4)) return 0;
+    size_t run = 0, sample = 0, last_end = payload->payload;
+    for (size_t chunk = 1; chunk <= chunks; ++chunk) {
+        const unsigned char *current = map + run * 12;
+        if (run + 1 < runs && big32(current + 12) == chunk) current = map + ++run * 12;
+        size_t length = big32(current + 4);
+        if (!length || length > count - sample || big32(current + 8) != 1) return 0;
+        const unsigned char *position = positions + (chunk - 1) * stride;
+        uint64_t first = stride == 4 ? big32(position) : big64(position);
+        if (first < last_end || first >= payload->end) return 0;
+        size_t limit = payload->end - (size_t)first, span_size = 0;
+        for (size_t i = 0; i < length; ++i) {
+            size_t bytes = uniform ? uniform : big32(size + 12 + 4 * sample);
+            if (!bytes || bytes > limit - span_size) return 0;
+            span_size += bytes;
+            ++sample;
+        }
+        memset(used + (size_t)first - payload->payload, 1, span_size);
+        last_end = (size_t)first + span_size;
+    }
+    return sample == count && run + 1 == runs;
+}
+
+static int movie_preview_track(const struct media_view *view, const struct box *track,
+                               const struct box *payload, unsigned char *used, unsigned *entries,
+                               unsigned *videos, unsigned *audios) {
+    struct track descriptor = {0};
+    if (!collect_track(view, track, &descriptor, entries)) return 0;
+    if (descriptor.kind == 1) {
+        if (++*videos > 1 || !descriptor.width || !descriptor.height ||
+            descriptor.width > 1920 || descriptor.height > 1920 ||
+            descriptor.width * descriptor.height > 1920U * 1080U) return 0;
+    } else if (descriptor.kind != 2 || ++*audios > 2) return 0;
+    struct box media, info, samples, handler;
+    if (!movie_child(view, track, "mdia", &media, entries) ||
+        !movie_children(view, &media, (const char *const[]){"mdhd", "hdlr", "minf", NULL}, entries) ||
+        !movie_child(view, &media, "hdlr", &handler, entries) ||
+        !movie_child(view, &media, "minf", &info, entries) || !local_movie_reference(view, &info, entries) ||
+        !movie_children(view, &info, (const char *const[]){"vmhd", "smhd", "dinf", "stbl", NULL}, entries) ||
+        !movie_child(view, &info, "stbl", &samples, entries) ||
+        !movie_children(view, &samples, (const char *const[]){"stsd", "stsz", "stsc", "stco", "co64", "stts",
+            "ctts", "stss", "stps", "sdtp", "sgpd", "sbgp", NULL}, entries) ||
+        !movie_sample_description(view, &samples, descriptor.kind, entries) ||
+        !movie_mark_samples(view, &samples, payload, used, entries)) return 0;
+    memset((unsigned char *)view->bytes + handler.payload + 24, 0, handler.end - handler.payload - 24);
+    for (size_t offset = track->payload; offset < track->end;) {
+        struct box child;
+        if (!next_box(view, offset, track->end, &child, entries)) return 0;
+        if (tag(child.type, "edts") &&
+            !movie_children(view, &child, (const char *const[]){"elst", NULL}, entries)) return 0;
+        if (!tag(child.type, "tkhd") && !tag(child.type, "mdia") && !tag(child.type, "edts") &&
+            !discard_movie_metadata((unsigned char *)view->bytes, &child)) return 0;
+        offset = child.end;
+    }
+    return 1;
+}
+
+int render_movie_preview(unsigned char *bytes, size_t length, size_t offset, FILE *output) {
+    struct media_view view = {bytes, length, 0};
+    struct box moov = {0}, payload = {0};
+    unsigned entries = 0;
+    int branded = 0;
+    for (size_t next = 0; next < length;) {
+        struct box child;
+        if (!next_box(&view, next, length, &child, &entries)) return 0;
+        if (tag(child.type, "ftyp")) {
+            const unsigned char *brand = box_bytes(&view, &child, 8);
+            size_t size = child.end - child.payload;
+            if (next != 0 || !brand || size > 128 || size % 4) return 0;
+            if (!tag(brand, "isom") && !tag(brand, "mp41") && !tag(brand, "mp42") && !tag(brand, "avc1") &&
+                !tag(brand, "M4A ") && !tag(brand, "M4V ") &&
+                !(memcmp(brand, "iso", 3) == 0 && brand[3] >= '2' && brand[3] <= '9')) return 0;
+            branded = 1;
+        } else if (tag(child.type, "moov")) {
+            if (moov.type) return 0;
+            moov = child;
+        } else if (tag(child.type, "mdat")) {
+            if (payload.type || child.payload == child.end) return 0;
+            payload = child;
+        } else if (!discard_movie_metadata(bytes, &child)) return 0;
+        next = child.end;
+    }
+    if (!branded || !moov.type || !payload.type || offset >= length) return 0;
+    struct box timing;
+    struct movie movie = {0};
+    if (!movie_child(&view, &moov, "mvhd", &timing, &entries) || !movie_timing(&view, &timing, &movie) ||
+        !movie.duration || movie.duration > (uint64_t)movie.timescale * 120U) return 0;
+    size_t payload_bytes = payload.end - payload.payload;
+    unsigned char *used = calloc(payload_bytes, 1);
+    if (!used) return 0;
+    unsigned videos = 0, audios = 0;
+    int ok = 1;
+    for (size_t next = moov.payload; next < moov.end;) {
+        struct box child;
+        if (!next_box(&view, next, moov.end, &child, &entries)) { ok = 0; break; }
+        if (tag(child.type, "trak")) {
+            if (!movie_preview_track(&view, &child, &payload, used, &entries, &videos, &audios)) { ok = 0; break; }
+        } else if (!tag(child.type, "mvhd") && !discard_movie_metadata(bytes, &child)) { ok = 0; break; }
+        next = child.end;
+    }
+    if (ok && (videos || audios)) {
+        for (size_t index = 0; index < payload_bytes; ++index) {
+            if (!used[index]) bytes[payload.payload + index] = 0;
+        }
+    } else ok = 0;
+    free(used);
+    if (!ok) return 0;
+    unsigned char digest[32];
+    char hex[65];
+    crypto_hash_sha256(digest, bytes, length);
+    sodium_bin2hex(hex, sizeof hex, digest, sizeof digest);
+    size_t size = length - offset < MOVIE_PREVIEW_BLOCK ? length - offset : MOVIE_PREVIEW_BLOCK;
+    return fprintf(output, "%u,%s,", videos, hex) > 0 &&
+        print_encoded(output, bytes + offset, size) && fflush(output) == 0;
+}
+
 int media_format(const char *format) {
     return !strcmp(format, "wav") || !strcmp(format, "wave") ||
         !strcmp(format, "mp4") || !strcmp(format, "mov") || !strcmp(format, "m4a");
