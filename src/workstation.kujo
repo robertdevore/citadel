@@ -1,6 +1,7 @@
 from automation import operate_automation
 from dashboard import dashboard_state
 from intelligence import summary
+from missions import mission_status, mission_superseded
 from protection import load_protection
 from storage import active_compartment
 from storage_schema import current_limits
@@ -58,6 +59,7 @@ func scoped_activity(catalog, id) {
 func dashboard_records(scope, groups, ordered) {
     let supported := ["document", "mission", "finding", "gap", "note", "conversation", "event", "claim", "hypothesis", "dossier"]
     let records := scope["records"]
+    let former_missions := mission_superseded(scope)
     mut panels := {}
     mut briefings := []
     mut cursor := len(ordered) - 1
@@ -65,10 +67,12 @@ func dashboard_records(scope, groups, ordered) {
         for id in groups[to_string(ordered[cursor])] {
             let record := records[id]
             let kind := record["kind"]
+            if kind == "mission" && has_key(former_missions, id) == 1 { continue }
             if contains(supported, kind) {
                 let entries := get_default(panels, kind, [])
                 if len(entries) < 6 {
                     mut row := summary(record)
+                    if kind == "mission" { row = merge(row, {"status": mission_status(record)}) }
                     if kind == "document" {
                         let processing := get_default(record["details"], "processing", {})
                         row = merge(row, {"processing": get_default(processing, "status", null)})

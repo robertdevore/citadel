@@ -1,6 +1,7 @@
 from host import rpc
 from storage import identity_key, label, need_id, opaque_id, valid_id
 from intelligence import record_for
+from missions import mission_evidence
 from policy import destination_allowed, effective, level
 
 const EXPIRY_MS := 120000
@@ -116,7 +117,7 @@ func normalize(compartment, spec, raw) {
             (record["kind"] != "document" || record["object"]["bytes"] > 16777216) {
             throw("terminal evidence verification requires a document within 16 MiB")
         }
-        if action == "mission-brief" && (record["kind"] != "mission" || len(record["refs"]) == 0) {
+        if action == "mission-brief" && (record["kind"] != "mission" || len(mission_evidence(record)) == 0) {
             throw("terminal briefing requires a mission with evidence")
         }
     }

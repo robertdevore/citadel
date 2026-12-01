@@ -2304,6 +2304,82 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(self.call("analyst-sources", query="evidence unavailable")["status"],
                          "insufficient-evidence")
 
+    def test_mission_lifecycle_tasks_history_and_scope(self):
+        first = self.call("record-add", kind="mission", title="Survey", body="Verify the observed depth",
+                          classification=1, details={"mission_state": {"status": "completed"}})["id"]
+        source = self.document(classification=2)["id"]
+        foreign = self.document(compartment=self.other)["id"]
+        workflow = self.automation("index-verify", name="Inspect survey index")["id"]
+        foreign_workflow = self.automation("index-verify", compartment=self.other)["id"]
+        head = first
+
+        def update(action, success=True, **fields):
+            nonlocal head
+            result = self.call("mission-update", id=head, action=action, success=success, **fields)
+            if success:
+                head = result["id"]
+            return result
+
+        def read(identifier=None):
+            return self.call("mission-read", id=identifier or head)
+
+        self.assertEqual(read()["status"], "draft")
+        update("transition", status="completed", success=False)
+        update("plan", plan={"scope": "Synthetic survey"}, references=[foreign], success=False)
+        update("plan", plan={}, workflow_ids=[foreign_workflow], success=False)
+        update("plan", plan={"foreign_field": "value"}, success=False)
+        self.assertEqual(update("plan", plan={"scope": "Synthetic survey",
+                                             "acceptance_criteria": "Compare two originals"},
+                                references=[source], workflow_ids=[workflow])["classification"], 2)
+        self.assertEqual(read()["workflows"], [{"id": workflow, "name": "Inspect survey index",
+                                                "selected": True, "last_status": None}])
+        receipt = self.call("automation-run", id=workflow, confirmed=True)
+        self.assertEqual(read()["workflows"][0]["last_status"], receipt["status"])
+        update("task-add", task={"title": "Check the field card", "assignee": "Operator"})
+        task = read()["tasks"][0]["id"]
+        update("task-update", task={"id": task, "status": "completed"}, success=False)
+        for status in ("ready", "awaiting-authorization", "active", "paused", "active"):
+            update("transition", status=status)
+        update("transition", status="under-review", success=False)
+        update("task-update", task={"id": task, "status": "in-progress"})
+        concurrent_head = head
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as jobs:
+            attempts = [jobs.submit(self.call, "mission-update", id=concurrent_head, action="task-update",
+                                    task={"id": task, "status": "completed"}, success=None) for _ in range(2)]
+            outcomes = [attempt.result() for attempt in attempts]
+        self.assertEqual(sum(result["ok"] for result in outcomes), 1)
+        head = next(result["result"]["id"] for result in outcomes if result["ok"])
+        for status in ("under-review", "completed", "archived"):
+            update("transition", status=status)
+        self.assertEqual(read()["status"], "archived")
+        self.assertEqual(read()["references"], [source])
+        self.assertEqual(read()["tasks"][0]["status"], "completed")
+        self.assertEqual(read()["tasks"][0]["assignee"], "Operator")
+        self.assertEqual([row["id"] for row in self.call("mission-list")["records"]], [head])
+        self.assertFalse(read(first)["current"])
+        self.assertEqual(read(first)["tasks"], [])
+        self.assertEqual(read()["history"][-1]["id"], first)
+        self.assertEqual(read()["history"][0]["event"], "transition")
+        self.call("mission-read", compartment=self.other, id=head, success=False)
+        self.assertEqual(self.call("mission-list", compartment=self.other)["total"], 0)
+        self.call("record-revise", id=head, body="Bypass", success=False)
+        self.call("record-revise", id=first, body="Stale branch", success=False)
+        update("task-add", task={"title": "Late task"}, success=False)
+        briefing = self.call("mission-brief", id=head, title="Scoped survey brief")
+        self.assertEqual(self.call("inspect", id=briefing["id"])["refs"], [source, head])
+        metrics = self.call("visualization", dataset="missions")["rows"]
+        self.assertEqual([(item["id"], item["sources"], item["briefings"], item["status"]) for item in metrics],
+                         [(head, 1, 1, "archived")])
+        head = self.call("record-add", kind="mission", title="Cancelled survey")["id"]
+        legacy = self.call("record-revise", id=head, body="Revised legacy objective")["id"]
+        self.assertEqual(read(legacy)["objective"], "Revised legacy objective")
+        head = legacy
+        update("transition", status="cancelled")
+        update("transition", status="archived")
+        self.assertEqual(read()["status"], "archived")
+        self.assertTrue(self.call("activity-verify")["verified"])
+        print("Mission lifecycle, task assignment, revision conflict, and evidence scope verified")
+
     def test_concurrency_archive_and_orphan_receipt(self):
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as jobs:
             first = jobs.submit(self.document, title="Writer one")

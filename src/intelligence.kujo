@@ -1,4 +1,5 @@
 from policy import effective
+from missions import mission_evidence
 from storage import label, opaque_id, need_id
 
 export func record_for(compartment, identifier) {
@@ -9,16 +10,17 @@ export func record_for(compartment, identifier) {
 
 export func mission_brief_record(compartment, id, title) {
     let mission := record_for(compartment, id)
-    if mission["kind"] != "mission" || len(mission["refs"]) == 0 { throw("mission requires evidence references") }
+    let refs := mission_evidence(mission)
+    if mission["kind"] != "mission" || len(refs) == 0 { throw("mission requires evidence references") }
     mut sections := ["Scope", mission["body"], "", "Evidence"]
-    for ref in mission["refs"] {
+    for ref in refs {
         let evidence := record_for(compartment, ref)
         sections = concat(sections, ["", evidence["title"] + " [" + ref + "]",
             substring(evidence["body"], 0, min(len(evidence["body"]), 500))])
     }
     let draft := intelligence_record(compartment, {"kind": "dossier", "title": label(title),
         "body": join(sections, "\n"), "classification": mission["classification"],
-        "refs": push(mission["refs"], mission["id"]), "details": {"method": "deterministic-mission-brief/v1"}})
+        "refs": push(refs, mission["id"]), "details": {"method": "deterministic-mission-brief/v1"}})
     return merge(draft, {"information_origin": "deterministic-mission-brief"})
 }
 

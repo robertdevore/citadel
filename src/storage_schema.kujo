@@ -1,5 +1,6 @@
 from policy import level
 from revision import sibling_parent
+from missions import validate_mission_state
 
 const KINDS := ["document", "note", "entity", "claim", "relationship", "event", "finding",
     "hypothesis", "gap", "dossier", "mission", "conversation"]
@@ -117,6 +118,7 @@ func valid_record(record, id, scope, records) {
     }
     identifier(id)
     let origin := stored_origin(record)
+    validate_mission_state(record)
     if origin == "operator-redaction" {
         let receipt := record["details"]["redaction"]
         let source := identifier(receipt["source_record"])

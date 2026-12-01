@@ -1,0 +1,259 @@
+from revision import revision_parents
+from policy import effective
+
+const TRANSITIONS := {
+    "draft": ["ready", "cancelled"],
+    "ready": ["draft", "active", "awaiting-authorization", "cancelled"],
+    "active": ["paused", "awaiting-authorization", "under-review", "cancelled"],
+    "paused": ["active", "awaiting-authorization", "cancelled"],
+    "awaiting-authorization": ["active", "paused", "cancelled"],
+    "under-review": ["active", "completed", "cancelled"],
+    "completed": ["archived"],
+    "cancelled": ["archived"],
+    "archived": []
+}
+const PLAN_FIELDS := ["scope", "required_inputs", "assigned_workflows", "research_questions",
+    "evidence_requirements", "acceptance_criteria", "approval_requirements", "findings", "deliverables"]
+const TASK_STATES := ["pending", "in-progress", "completed", "cancelled"]
+const EVENTS := ["plan", "transition", "task-add", "task-update"]
+
+export func managed_mission(record) {
+    return record["kind"] == "mission" && has_key(record, "mission_state") == 1
+}
+
+func checked_text(value, limit, required) {
+    if !is_string(value) || byte_length(value) > limit || (required && trim(value) == "") {
+        throw("invalid mission text")
+    }
+    return value
+}
+
+func checked_plan(plan) {
+    if !is_dict(plan) { throw("invalid mission plan") }
+    for key in keys(plan) {
+        if !contains(PLAN_FIELDS, key) { throw("unknown mission plan field") }
+        checked_text(plan[key], 768, false)
+    }
+    return plan
+}
+
+func checked_workflows(ids) {
+    if !is_array(ids) || len(ids) > 12 { throw("invalid mission workflow links") }
+    mut seen := {}
+    for id in ids {
+        if !is_string(id) || !regex_match(id, "^[A-Za-z0-9_-]{24}$") || has_key(seen, id) == 1 {
+            throw("invalid mission workflow link")
+        }
+        seen[id] = true
+    }
+    return ids
+}
+
+export func validate_mission_state(record) {
+    if has_key(record, "mission_state") == 0 { return }
+    let state := record["mission_state"]
+    if !managed_mission(record) || !is_dict(state) || len(keys(state)) != 5 || state["version"] != 1 ||
+        !contains(EVENTS, state["event"]) || !is_string(record["status"]) ||
+        has_key(TRANSITIONS, record["status"]) == 0 || !is_array(state["tasks"]) || len(state["tasks"]) > 24 ||
+        len(revision_parents(record)) != 1 {
+        throw("invalid stored mission state")
+    }
+    checked_plan(state["plan"])
+    checked_workflows(state["workflows"])
+    mut seen := {}
+    for task in state["tasks"] {
+        if !is_dict(task) || len(keys(task)) != 4 || !is_string(task["id"]) ||
+            !regex_match(task["id"], "^[A-Za-z0-9_-]{24}$") ||
+            has_key(seen, task["id"]) == 1 || !contains(TASK_STATES, task["status"]) {
+            throw("invalid stored mission task")
+        }
+        checked_text(task["title"], 180, true)
+        checked_text(task["assignee"], 180, false)
+        seen[task["id"]] = true
+    }
+}
+
+func mission_record(scope, id) {
+    let record := get_default(scope["records"], id, null)
+    if record == null || record["kind"] != "mission" { throw("mission unavailable") }
+    return record
+}
+
+export func mission_superseded(scope) {
+    mut superseded := {}
+    for record in values(scope["records"]) {
+        if record["kind"] == "mission" {
+            for parent in revision_parents(record) { superseded[parent] = true }
+        }
+    }
+    return superseded
+}
+
+export func mission_revision_managed(scope, id) {
+    let records := scope["records"]
+    mut seen := {}
+    for record in values(records) {
+        if !managed_mission(record) { continue }
+        mut pending := [record["id"]]
+        mut offset := 0
+        while offset < len(pending) {
+            let current := pending[offset]
+            offset += 1
+            if current == id { return true }
+            if has_key(seen, current) == 1 { continue }
+            seen[current] = true
+            pending = concat(pending, revision_parents(records[current]))
+        }
+    }
+    return false
+}
+
+export func mission_status(record) {
+    if managed_mission(record) { return record["status"] }
+    return "draft"
+}
+
+func mission_state(record) {
+    return get_default(record, "mission_state", {"version": 1, "plan": {}, "tasks": [], "workflows": [], "event": ""})
+}
+
+export func mission_evidence(record) {
+    let parents := revision_parents(record)
+    return filter(record["refs"], func(ref) { return !contains(parents, ref) })
+}
+
+func open_tasks(tasks) {
+    return len(filter(tasks, func(task) { return contains(["pending", "in-progress"], task["status"]) }))
+}
+
+func available_transitions(status, tasks) {
+    let choices := TRANSITIONS[status]
+    if open_tasks(tasks) == 0 { return choices }
+    return filter(choices, func(choice) { return !contains(["under-review", "completed"], choice) })
+}
+
+func editable(status) {
+    return contains(["draft", "ready", "active", "paused", "awaiting-authorization"], status)
+}
+
+export func read_mission(scope, id) {
+    let record := mission_record(scope, id)
+    let state := mission_state(record)
+    let status := mission_status(record)
+    let current := has_key(mission_superseded(scope), id) == 0
+    let can_edit := current && editable(status)
+    mut choices := []
+    if current { choices = available_transitions(status, state["tasks"]) }
+    mut history := []
+    mut entry := record
+    mut truncated := false
+    while len(history) < 32 {
+        let event := mission_state(entry)["event"]
+        history = push(history, {"id": entry["id"], "event": event, "status": mission_status(entry),
+            "timestamp_ms": entry["created_ms"]})
+        let parents := revision_parents(entry)
+        if len(parents) == 0 { break }
+        if len(history) == 32 {
+            truncated = true
+            break
+        }
+        entry = mission_record(scope, parents[0])
+    }
+    let jobs := get_default(scope, "automations", {})
+    mut workflows := []
+    for job_id in sort(keys(jobs)) {
+        let selected := contains(state["workflows"], job_id)
+        if !can_edit && !selected { continue }
+        let job := jobs[job_id]
+        mut result := null
+        if current && selected {
+            let receipt := get_default(job, "last_result", null)
+            if receipt != null { result = receipt["status"] }
+        }
+        workflows = push(workflows, {"id": job_id, "name": job["name"], "selected": selected, "last_status": result})
+    }
+    return {"id": id, "title": record["title"], "objective": record["body"], "status": status, "current": current,
+        "editable": can_edit, "transitions": choices, "plan": state["plan"], "tasks": state["tasks"],
+        "references": mission_evidence(record), "workflows": workflows, "history": history, "history_truncated": truncated}
+}
+
+func update_tasks(tasks, request, fresh_id, status) {
+    let fields := request["task"]
+    if !is_dict(fields) { throw("invalid mission task input") }
+    for key in keys(fields) {
+        if !contains(["id", "title", "assignee", "status"], key) { throw("unknown mission task field") }
+    }
+    if request["action"] == "task-add" {
+        if len(tasks) >= 24 || has_key(fields, "id") == 1 || has_key(fields, "status") == 1 {
+            throw("invalid new mission task")
+        }
+        return push(tasks, {"id": fresh_id, "title": checked_text(fields["title"], 180, true),
+            "assignee": checked_text(get_default(fields, "assignee", ""), 180, false), "status": "pending"})
+    }
+    mut result := []
+    mut found := false
+    for task in tasks {
+        mut next := task
+        if task["id"] == fields["id"] {
+            found = true
+            next = merge(task, fields)
+            if !contains(TASK_STATES, next["status"]) ||
+                (next["status"] != task["status"] && contains(["in-progress", "completed"], next["status"]) && status != "active") {
+                throw("start the mission before working on tasks")
+            }
+        }
+        result = push(result, next)
+    }
+    if !found { throw("mission task unavailable") }
+    return result
+}
+
+export func update_mission(scope, request, new_id, now) {
+    let previous := mission_record(scope, request["id"])
+    let state := mission_state(previous)
+    let action := request["action"]
+    if has_key(mission_superseded(scope), previous["id"]) == 1 || !contains(EVENTS, action) {
+        throw("invalid or stale mission change")
+    }
+    mut objective := previous["body"]
+    mut status := mission_status(previous)
+    mut plan := state["plan"]
+    mut tasks := state["tasks"]
+    mut workflows := state["workflows"]
+    if action == "transition" {
+        let next := request["status"]
+        if !contains(available_transitions(status, tasks), next) { throw("invalid mission transition") }
+        status = next
+    } else {
+        if !editable(status) { throw("mission is not editable in its current state") }
+        if action == "plan" {
+            objective = checked_text(get_default(request, "objective", objective), 65536, false)
+            plan = checked_plan(request["plan"])
+            workflows = checked_workflows(get_default(request, "workflow_ids", workflows))
+            let jobs := get_default(scope, "automations", {})
+            for job_id in workflows {
+                if has_key(jobs, job_id) == 0 { throw("mission workflow unavailable") }
+            }
+        } else {
+            tasks = update_tasks(tasks, request, new_id, status)
+        }
+    }
+    mut refs := mission_evidence(previous)
+    if action == "plan" { refs = get_default(request, "references", refs) }
+    if !is_array(refs) || len(refs) >= 32 { throw("invalid mission evidence references") }
+    mut seen := {}
+    mut sources := [previous]
+    for ref in refs {
+        if !is_string(ref) || has_key(scope["records"], ref) == 0 ||
+            ref == previous["id"] || has_key(seen, ref) == 1 { throw("invalid mission evidence reference") }
+        seen[ref] = true
+        sources = push(sources, scope["records"][ref])
+    }
+    let record := {"version": 1, "id": new_id, "title": previous["title"], "kind": "mission",
+        "scope": previous["scope"], "details": previous["details"], "body": objective, "status": status,
+        "classification": effective(previous["classification"], scope["floor"], sources), "created_ms": now,
+        "refs": push(refs, previous["id"]), "previous_revision": previous["id"], "information_origin": "operator-entry",
+        "mission_state": {"version": 1, "event": action, "plan": plan, "tasks": tasks, "workflows": workflows}}
+    validate_mission_state(record)
+    return record
+}

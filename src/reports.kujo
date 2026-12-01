@@ -1,4 +1,5 @@
 from intelligence import assess_claim, intelligence_record, record_for, summary
+from missions import mission_evidence
 from documents import verify_derivation
 from ledger import verify_ledger
 from protection import load_protection
@@ -211,7 +212,7 @@ func template_metrics(session, scope, kind, sample) {
         mut refs := 0
         mut generated := 0
         for record in sample["items"] {
-            if record["kind"] == "mission" { refs += len(record["refs"]) }
+            if record["kind"] == "mission" { refs += len(mission_evidence(record)) }
             if get_default(record, "information_origin", "") == "deterministic-mission-brief" { generated += 1 }
         }
         return {"Sampled mission references": refs, "Sampled generated mission briefings": generated}

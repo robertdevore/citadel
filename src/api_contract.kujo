@@ -9,6 +9,7 @@ const API := {
     "analyst": ["analyst-profile", "analyst-review", "analyst-discard-review", "analyst-performance"],
     "conversations": ["conversation-create", "conversation-list", "conversation-read", "conversation-append",
         "conversation-branch", "conversation-reset", "conversation-delete-plan", "conversation-delete"],
+    "missions": ["mission-list", "mission-read", "mission-update"],
     "activity": ["activity", "activity-feed"],
     "workflow": ["automation-list", "terminal-commands", "terminal-plan", "terminal-run"],
     "workstation": ["workstation-overview", "courier-identity", "dashboard-save", "visualization",

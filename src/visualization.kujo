@@ -1,4 +1,5 @@
 from intelligence import assess_claim, record_for, summary, timeline
+from missions import mission_evidence, mission_status, mission_superseded
 from storage_schema import current_limits
 
 const WINDOW := 120
@@ -224,6 +225,7 @@ func chronology(scope) {
 func mission_progress(scope) {
     let records := scope["records"]
     let ordered := ordered_records(scope)
+    let superseded := mission_superseded(scope)
     mut briefings := {}
     for item in values(records) {
         if get_default(item, "information_origin", "") != "deterministic-mission-brief" { continue }
@@ -234,9 +236,18 @@ func mission_progress(scope) {
     mut rows := []
     for id in ordered {
         let item := records[id]
-        if item["kind"] != "mission" { continue }
+        if item["kind"] != "mission" || has_key(superseded, id) == 1 { continue }
         if len(rows) >= WINDOW { return {"kind": "missions", "rows": rows, "bounded": true} }
-        rows = push(rows, merge(summary(item), {"sources": len(item["refs"]), "briefings": get_default(briefings, id, 0)}))
+        mut cursor := item
+        mut seen := {}
+        mut count := 0
+        while !is_null(cursor) && has_key(seen, cursor["id"]) == 0 {
+            seen[cursor["id"]] = true
+            count += get_default(briefings, cursor["id"], 0)
+            cursor = get_default(records, get_default(cursor, "previous_revision", ""), null)
+        }
+        rows = push(rows, merge(summary(item), {"status": mission_status(item),
+            "sources": len(mission_evidence(item)), "briefings": count}))
     }
     return {"kind": "missions", "rows": rows, "bounded": false}
 }

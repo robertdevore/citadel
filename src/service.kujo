@@ -40,6 +40,7 @@ from semantic import semantic_status, semantic_verify, semantic_refresh, semanti
 from relay import operate_relay, relay_operation
 from relay_transfer import operate_relay_transfer, relay_transfer_operation
 from intelligence import graph, intelligence_record, list_records, record_for, summary, timeline, assess_claim, revise_record, mission_brief_record
+from missions import mission_revision_managed, mission_status, mission_superseded, read_mission, update_mission
 
 func bounded_integer(request, key, fallback, minimum, maximum) {
     let value := get_default(request, key, fallback)
@@ -1069,6 +1070,9 @@ func scoped(session, request, command) {
         let prior := record_for(compartment, request["id"])
         if is_report(prior) { throw("use report creation for report revisions") }
         if managed_conversation(prior) { throw("use conversation turns for conversation revisions") }
+        if prior["kind"] == "mission" && mission_revision_managed(compartment, prior["id"]) {
+            throw("use the current mission plan")
+        }
         return add_record(session, compartment, revise_record(compartment, request))
     }
     if command == "claim-assess" { return assess_claim(compartment, request["id"]) }
@@ -1191,6 +1195,26 @@ func scoped(session, request, command) {
     if command == "overwatch-review" { return review_overwatch(compartment, request) }
     if command == "overwatch-import" { return import_overwatch(session, compartment, request) }
     if command == "overwatch-evidence" { return matched_overwatch_evidence(compartment, request["id"]) }
+    if command == "mission-list" {
+        let superseded := mission_superseded(compartment)
+        mut records := {}
+        for record in values(compartment["records"]) {
+            if record["kind"] != "mission" || has_key(superseded, record["id"]) == 1 { continue }
+            records[record["id"]] = merge(record, {"status": mission_status(record)})
+        }
+        return list_records(merge(compartment, {"records": records}), "mission",
+            bounded_integer(request, "offset", 0, 0, 100000), bounded_integer(request, "limit", 40, 1, 100))
+    }
+    if command == "mission-read" { return read_mission(compartment, need_id(request["id"])) }
+    if command == "mission-update" {
+        let next := update_mission(compartment, request, opaque_id(), current_timestamp())
+        with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            commit(session, stage_records(session, compartment, [next]), "mission." + request["action"],
+                compartment["id"], next["id"])
+        })
+        return summary(next)
+    }
     if command == "mission-brief" {
         return add_record(session, compartment, mission_brief_record(compartment, request["id"], request["title"]))
     }
@@ -1287,7 +1311,7 @@ func terminal_command(session, compartment, request, plan, arguments) {
     let fields := merge(arguments, {"compartment": compartment["id"], "confirmed": true})
     if action == "vault-info" { return vault_information(session) }
     if action == "record-inspect" { return scoped(session, fields, "inspect") }
-    if action == "mission-list" { return scoped(session, merge(fields, {"kind": "mission"}), "records") }
+    if action == "mission-list" { return scoped(session, fields, "mission-list") }
     if action == "policy-simulate" { return simulate_terminal_policy(compartment, arguments) }
     if action == "diagnostics" {
         return {"runtime": "Kujo 1.10.0", "capabilities": capabilities(),
