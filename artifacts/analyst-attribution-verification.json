@@ -1,0 +1,690 @@
+{
+  "schema": "citadel-analyst-attribution-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "provider": "Local-only Ollama 0.40.19",
+  "baseline_commit": "5bdb0f0902a9784d9deceae49c623faf44164b6b",
+  "runtime_commit": "01826540b054d3a2296590330181dd61b2b74d13",
+  "fixture": {
+    "path": "evals/fixtures/analyst-attribution-holdout.json",
+    "sha256": "8caf955c27b802fb7780413da48a88f84cffa112e5d69acff83cced086edbd2c"
+  },
+  "initial_deterministic_failure": {
+    "run_id": "eval-1d14114a-07ce-4800-bd0d-b4a2d2919c6d",
+    "case": "conflicting-observations",
+    "missing_evidence": "reading-a"
+  },
+  "approval_upgrade": {
+    "baseline_excerpt_field": "title",
+    "candidate_excerpt_field": "body",
+    "candidate_offset": 0,
+    "exact_candidate_order_preserved": true,
+    "previous_consent_rejected_before_commit": true
+  },
+  "focused_release_eval": {
+    "run_id": "eval-e5660e4a-3402-4481-a326-8164fee248b3",
+    "suite_version": "1.24.0",
+    "duration_ms": 18310,
+    "passed": 1,
+    "failed": 0,
+    "skipped": 28,
+    "execution_errors": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "dcda7c75e79a9696dbf536a940ef3182b863bec01568d9e623f849aacaf4f0ac"
+  },
+  "deterministic_regressions": {
+    "direction-holdout": true,
+    "event-holdout": true,
+    "evidence-selection": true,
+    "excerpt-window": true,
+    "holdout": true,
+    "north-pier": true
+  },
+  "vm_fixtures_passed": 6,
+  "approval_guard_integration_passed": true,
+  "strict_spec_passed": true,
+  "ordinary_reviewed_approval": {
+    "qwen2.5-coder:1.5b-instruct": {
+      "prior": {
+        "correct": 2,
+        "total": 9,
+        "questions": [
+          {
+            "id": "conflicting-observations",
+            "candidate_order": [
+              "reading-b",
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-a"
+            ],
+            "selected": [
+              "reading-b"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "scheduled-figure-is-relevant",
+            "candidate_order": [
+              "reading-b",
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-a"
+            ],
+            "selected": [
+              "reading-b"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "cancellation-reason-is-relevant",
+            "candidate_order": [
+              "reading-b",
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-a"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "different-date-and-attribute",
+            "candidate_order": [
+              "reading-b",
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-a"
+            ],
+            "selected": [
+              "reading-b"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "cost-not-public",
+            "candidate_order": [
+              "reading-b",
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-a"
+            ],
+            "selected": [
+              "reading-b"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "same-name-different-role-and-site",
+            "candidate_order": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "selected": [
+              "author"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "witness-is-relevant",
+            "candidate_order": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "selected": [
+              "author"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "no-observed-departure",
+            "candidate_order": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-record"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "expected-departure-is-relevant",
+            "candidate_order": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-record"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          }
+        ]
+      },
+      "current": {
+        "correct": 3,
+        "total": 9,
+        "questions": [
+          {
+            "id": "conflicting-observations",
+            "candidate_order": [
+              "cancelled",
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "blank"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "scheduled-figure-is-relevant",
+            "candidate_order": [
+              "cancelled",
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "blank"
+            ],
+            "selected": [
+              "scheduled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "cancellation-reason-is-relevant",
+            "candidate_order": [
+              "cancelled",
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "blank"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "different-date-and-attribute",
+            "candidate_order": [
+              "cancelled",
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "blank"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "cost-not-public",
+            "candidate_order": [
+              "cancelled",
+              "scheduled",
+              "reading-a",
+              "reading-b",
+              "blank"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "same-name-different-role-and-site",
+            "candidate_order": [
+              "witness",
+              "other-lift",
+              "author"
+            ],
+            "selected": [
+              "witness"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "witness-is-relevant",
+            "candidate_order": [
+              "witness",
+              "other-lift",
+              "author"
+            ],
+            "selected": [
+              "witness"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "no-observed-departure",
+            "candidate_order": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-record"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "expected-departure-is-relevant",
+            "candidate_order": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-record"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          }
+        ]
+      },
+      "questions_with_same_candidate_order": 2
+    },
+    "qwen2.5-coder:3b-instruct-q4_K_M": {
+      "prior": {
+        "correct": 3,
+        "total": 9,
+        "questions": [
+          {
+            "id": "conflicting-observations",
+            "candidate_order": [
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-b",
+              "reading-a"
+            ],
+            "selected": [
+              "reading-b"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "scheduled-figure-is-relevant",
+            "candidate_order": [
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-b",
+              "reading-a"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "cancellation-reason-is-relevant",
+            "candidate_order": [
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-b",
+              "reading-a"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "different-date-and-attribute",
+            "candidate_order": [
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-b",
+              "reading-a"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "cost-not-public",
+            "candidate_order": [
+              "scheduled",
+              "blank",
+              "cancelled",
+              "reading-b",
+              "reading-a"
+            ],
+            "selected": [
+              "blank"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "same-name-different-role-and-site",
+            "candidate_order": [
+              "author",
+              "witness",
+              "other-lift"
+            ],
+            "selected": [
+              "author"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "witness-is-relevant",
+            "candidate_order": [
+              "author",
+              "witness",
+              "other-lift"
+            ],
+            "selected": [
+              "author"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "no-observed-departure",
+            "candidate_order": [
+              "bay-plan",
+              "bay-record"
+            ],
+            "selected": [
+              "bay-plan"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "expected-departure-is-relevant",
+            "candidate_order": [
+              "bay-plan",
+              "bay-record"
+            ],
+            "selected": [
+              "bay-plan"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          }
+        ]
+      },
+      "current": {
+        "correct": 4,
+        "total": 9,
+        "questions": [
+          {
+            "id": "conflicting-observations",
+            "candidate_order": [
+              "cancelled",
+              "reading-b",
+              "blank",
+              "scheduled",
+              "reading-a"
+            ],
+            "selected": [
+              "reading-b"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "scheduled-figure-is-relevant",
+            "candidate_order": [
+              "cancelled",
+              "reading-b",
+              "blank",
+              "scheduled",
+              "reading-a"
+            ],
+            "selected": [
+              "blank"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "cancellation-reason-is-relevant",
+            "candidate_order": [
+              "cancelled",
+              "reading-b",
+              "blank",
+              "scheduled",
+              "reading-a"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "different-date-and-attribute",
+            "candidate_order": [
+              "cancelled",
+              "reading-b",
+              "blank",
+              "scheduled",
+              "reading-a"
+            ],
+            "selected": [
+              "reading-b"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "cost-not-public",
+            "candidate_order": [
+              "cancelled",
+              "reading-b",
+              "blank",
+              "scheduled",
+              "reading-a"
+            ],
+            "selected": [
+              "reading-b"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "same-name-different-role-and-site",
+            "candidate_order": [
+              "witness",
+              "author",
+              "other-lift"
+            ],
+            "selected": [
+              "author"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "witness-is-relevant",
+            "candidate_order": [
+              "witness",
+              "author",
+              "other-lift"
+            ],
+            "selected": [
+              "witness"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          },
+          {
+            "id": "no-observed-departure",
+            "candidate_order": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-record"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": true,
+            "observed_abstention": false,
+            "correct": false,
+            "error": null
+          },
+          {
+            "id": "expected-departure-is-relevant",
+            "candidate_order": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-plan"
+            ],
+            "invalid_citations": 0,
+            "expected_abstention": false,
+            "observed_abstention": false,
+            "correct": true,
+            "error": null
+          }
+        ]
+      },
+      "questions_with_same_candidate_order": 0
+    }
+  },
+  "limits": [
+    "All evidence is short synthetic English text.",
+    "Ordinary baseline and current model runs used separate disposable vaults. Their tied candidate order can differ, so scores do not isolate the excerpt change."
+  ]
+}
