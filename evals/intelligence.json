@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.26.0",
+  "version": "1.27.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -18,6 +18,8 @@
     "python3 tests/integration.py CitadelTests.test_courier_bundle_recipient_signature_and_binary_original",
     "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_transfers_courier_bundle",
     "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
+    "python3 tests/workstation.py WorkstationTests.test_workstation_recovery_reviews_bind_paths_and_session",
+    "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -112,6 +114,23 @@
       "params": {
         "command": "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
         "expected": "Chromium verified a pinned Courier sender and preserved the exact recipient original"
+      },
+      "timeout_seconds": 100
+    },
+    {
+      "name": "Recovery reviews bind storage slots, listener, source, and live vault state",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_workstation_recovery_reviews_bind_paths_and_session"
+      },
+      "timeout_seconds": 120
+    },
+    {
+      "name": "Chromium creates, verifies, and rehearses an encrypted backup in Recovery",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
+        "expected": "Chromium reviewed, verified and rehearsed a managed encrypted backup"
       },
       "timeout_seconds": 100
     },
@@ -371,6 +390,8 @@
         "python3 tests/integration.py CitadelTests.test_courier_bundle_recipient_signature_and_binary_original",
         "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_transfers_courier_bundle",
         "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
+        "python3 tests/workstation.py WorkstationTests.test_workstation_recovery_reviews_bind_paths_and_session",
+        "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -424,6 +445,8 @@
         "python3 tests/integration.py CitadelTests.test_courier_bundle_recipient_signature_and_binary_original",
         "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_transfers_courier_bundle",
         "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
+        "python3 tests/workstation.py WorkstationTests.test_workstation_recovery_reviews_bind_paths_and_session",
+        "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",

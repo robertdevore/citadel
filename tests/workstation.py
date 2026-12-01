@@ -48,6 +48,9 @@ class WorkstationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="citadel-web-")
         self.addCleanup(self.tmp.cleanup)
+        self.start_listener()
+
+    def start_listener(self, backup_home="", rehearsal_home=""):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
@@ -57,6 +60,8 @@ class WorkstationTests(unittest.TestCase):
             stderr=subprocess.PIPE, env={
                 **os.environ, "CITADEL_HOME": self.tmp.name,
                 "CITADEL_IDLE_SECONDS": "300", "CITADEL_LOCK_ON_HIDDEN": "0",
+                "CITADEL_WORKSTATION_BACKUP_HOME": str(backup_home),
+                "CITADEL_WORKSTATION_REHEARSAL_HOME": str(rehearsal_home),
             },
         )
         self.addCleanup(self.stop)
@@ -72,6 +77,143 @@ class WorkstationTests(unittest.TestCase):
             except OSError:
                 time.sleep(0.1)
         self.fail("local listener did not bind")
+
+    def managed_recovery_roots(self):
+        location = tempfile.TemporaryDirectory(prefix="citadel-managed-recovery-")
+        self.addCleanup(location.cleanup)
+        backup = Path(location.name) / "backups"
+        rehearsal = Path(location.name) / "rehearsals"
+        backup.mkdir(mode=0o700)
+        rehearsal.mkdir(mode=0o700)
+        self.stop()
+        self.start_listener(backup, rehearsal)
+        return backup, rehearsal
+
+    def test_workstation_recovery_reviews_bind_paths_and_session(self):
+        backup, rehearsal = self.managed_recovery_roots()
+        access = {"passphrase": "synthetic managed vault passphrase"}
+
+        def call(operation, status=200, **fields):
+            code, _, response = self.post({"operation": operation, **access, **fields},
+                                         Authorization="Bearer " + self.token)
+            self.assertEqual(code, status, response)
+            return json.loads(response).get("result")
+
+        def approve(plan, status=200, **fields):
+            request = {key: plan[key] for key in ("action", "source_slot", "slot", "approval", "expires_ms")}
+            return call("workstation-backup-run", status, **{**request, "confirmed": True, **fields})
+
+        vault = call("vault-create", name="Managed recovery fixture")["vault"]
+        access["vault"] = vault
+        scope = call("compartment-create", name="Restricted evidence", classification=3)["id"]
+        original = call("import-text", compartment=scope, title="Synthetic original", source="Archived field measurement.")
+        call("compartment-lock", compartment=scope)
+        self.assertEqual(call("workstation-backup-list")["slots"], [])
+        call("workstation-backup-review", 400, action="create", destination=self.tmp.name)
+        plan = call("workstation-backup-review", action="create")
+        self.assertEqual(list(backup.iterdir()), [])
+        approve(plan, 400, confirmed=False)
+        self.stop()
+        self.start_listener(backup, rehearsal)
+        approve(plan, 400)
+        self.assertEqual(list(backup.iterdir()), [])
+        stale = call("workstation-backup-review", action="create")
+        call("vault-rename", name="Renamed recovery fixture")
+        approve(stale, 400)
+        self.assertEqual(list(backup.iterdir()), [])
+
+        current = call("workstation-backup-review", action="create")
+        created = approve(current)
+        snapshot = backup / vault / current["slot"] / vault
+        self.assertEqual(created["path"], str(snapshot))
+        self.assertTrue((snapshot / "backup-manifest.json").is_file())
+        approve(current, 400)
+        call("workstation-backup-health", 400, slot="../" + current["slot"])
+        call("workstation-backup-health", 400, slot=current["slot"], backup_passphrase="incorrect snapshot phrase")
+        verified = call("workstation-backup-health", slot=current["slot"])
+        self.assertEqual((verified["health"], verified["objects_verified"]), ("verified", 1))
+
+        live = Path(self.tmp.name) / vault / "vault.json"
+        live_bytes = live.read_bytes()
+        planned = call("workstation-backup-review", action="rehearse", source_slot=current["slot"])
+        manifest = snapshot / "backup-manifest.json"
+        protected = manifest.read_bytes()
+        manifest.write_bytes(protected + b"\n")
+        try:
+            approve(planned, 400)
+            self.assertEqual(list(rehearsal.iterdir()), [])
+        finally:
+            manifest.write_bytes(protected)
+        restored = approve(planned)
+        self.assertTrue(restored["rehearsed"])
+        self.assertEqual(restored["restored_verification"]["objects_verified"], 1)
+        self.assertEqual(restored["path"], str(rehearsal / vault / planned["slot"] / vault))
+        self.assertEqual(live.read_bytes(), live_bytes)
+        approve(planned, 400)
+        self.assertEqual(call("workstation-backup-list")["rehearsals"], [{"id": planned["slot"], "state": "complete"}])
+
+        interrupted = call("workstation-backup-review", action="create")
+        object_path = Path(self.tmp.name) / vault / "objects" / original["id"]
+        ciphertext = object_path.read_bytes()
+        try:
+            object_path.write_bytes(ciphertext[:-1])
+            approve(interrupted, 400)
+        finally:
+            object_path.write_bytes(ciphertext)
+        self.assertIn({"id": interrupted["slot"], "state": "staged"}, call("workstation-backup-list")["slots"])
+        resume = call("workstation-backup-review", action="resume", source_slot=interrupted["slot"])
+        approve(resume)
+        self.assertEqual(call("workstation-backup-health", slot=interrupted["slot"])["objects_verified"], 1)
+        print("Managed recovery bound its reviewed source, destination, listener and live revision")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_creates_verifies_and_rehearses_managed_backup(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        backup, rehearsal = self.managed_recovery_roots()
+        access = {"passphrase": "synthetic recovery browser passphrase"}
+        headers = {"Authorization": "Bearer " + self.token}
+
+        def call(operation, **fields):
+            code, _, response = self.post({"operation": operation, **access, **fields}, **headers)
+            self.assertEqual(code, 200, response)
+            return json.loads(response)["result"]
+
+        vault = call("vault-create", name="Browser recovery fixture")["vault"]
+        access["vault"] = vault
+        scope = call("compartment-create", name="Survey evidence", classification=1)["id"]
+        call("import-text", compartment=scope, title="Field card", source="A fictional depth reading.")
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            page.goto(self.url)
+            page.locator("#vault").select_option(vault)
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            workstation = page.locator("#workstation")
+            expect(workstation).to_be_visible()
+            expect(workstation).not_to_have_attribute("inert", "")
+            page.get_by_role("button", name="Recovery", exact=True).click()
+            expect(page.get_by_role("heading", name="Managed encrypted backups")).to_be_visible()
+            page.get_by_role("button", name="Review new vault backup").click()
+            expect(page.get_by_role("heading", name="Reviewed encrypted vault backup")).to_be_visible()
+            self.assertEqual(list(backup.iterdir()), [])
+            page.get_by_role("button", name="Create encrypted backup", exact=True).click()
+            expect(page.get_by_role("heading", name="Encrypted backup completed")).to_be_visible()
+            slot = call("workstation-backup-list")["slots"][0]["id"]
+            page.get_by_text(slot + " · Complete", exact=True).click()
+            page.get_by_role("button", name="Verify backup", exact=True).click()
+            expect(page.get_by_role("heading", name="Backup verification")).to_be_visible()
+            page.get_by_role("button", name="Review rehearsal", exact=True).click()
+            expect(page.get_by_role("heading", name="Reviewed recovery rehearsal")).to_be_visible()
+            self.assertEqual(list(rehearsal.iterdir()), [])
+            page.get_by_role("button", name="Restore and verify separate copy").click()
+            expect(page.get_by_role("heading", name="Rehearsal copy verified")).to_be_visible()
+            expect(page.get_by_text("Verified restored originals", exact=True)).to_be_visible()
+            page.locator("#lock").click()
+            expect(page.get_by_role("heading", name="Rehearsal copy verified")).to_have_count(0)
+            browser.close()
+        print("Chromium reviewed, verified and rehearsed a managed encrypted backup")
 
     def stop(self):
         self.server.terminate()

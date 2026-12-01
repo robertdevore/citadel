@@ -223,6 +223,7 @@ static NSData *readStartupLine(NSFileHandle *output) {
     if (self.stopping) return;
     NSString *ready = @"document.title === 'Citadel' && location.hash === '' && "
         @"navigator.userAgent.includes('CitadelDesktop') && typeof showCourier === 'function' && "
+        @"typeof showRecovery === 'function' && "
         @"document.querySelector('#vault').options.length > 0";
     [self.webView evaluateJavaScript:ready completionHandler:^(id result, NSError *error) {
         if (self.stopping) return;

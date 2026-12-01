@@ -80,7 +80,7 @@ The command center presents recent records, compartment activity, storage usage,
 
 Eight built-in workspaces support scoped panel selection, ordering, half or full widths, saved layouts, and restoration of the default workspace. Layout state lives in the encrypted compartment catalog and revision checks reject stale edits. The Analyst and Research workspaces compare extracted previews of recent documents in scope. The Vault Management workspace reports the latest recorded completed backup. [Command center verification](../artifacts/command-center-verification.json), [Workspace layout verification](../artifacts/workspace-layout-verification.json)
 
-Provider process telemetry, workstation backup workflows, and live backup-media health remain open.
+Provider process telemetry and continuous backup-media monitoring remain open.
 
 ## Mission lifecycle
 
@@ -252,7 +252,7 @@ The axe-core scan uses desktop and 320-pixel viewports on four synthetic states.
 
 The Intel offline installation gate builds an archived candidate and an archived prior commit under process network denial. It installs the candidate bundle under a fresh synthetic home and restores a prior encrypted vault using the bundled runtime. The fixture also denies the installed process access to the source trees and Homebrew roots, rejects a changed bundle file, and verifies refusal to replace the restored vault. This is a same-host headless rehearsal. [Offline installation verification](../artifacts/offline-install-verification.json)
 
-Build Citadel and install Python Playwright and Chrome before running the 28-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+Build Citadel and install Python Playwright and Chrome before running the release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 For the optional TLS gateway check, set `CITADEL_MAILBOX_TEST_CADDY` to the absolute path to Caddy 2.11.9 and put OpenSSL on `PATH`. The mailbox fixture uses the gateway when that variable is set. It verifies plain loopback delivery by default.
 

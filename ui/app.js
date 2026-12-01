@@ -1107,7 +1107,10 @@ async function administration(target, data, marker) {
       ["Recovery credential", vault.recovery_enabled ? "Configured" : "Not configured"]];
     if (scope) rows.push(["Selected originals", sizeLabel(scope.original_bytes)]);
     if (view === "recovery") {
-      pane.append(facts(rows), element("p", "Backup verification and restore are available through the CLI.", "muted"));
+      pane.append(facts(rows));
+      target.append(pane);
+      await showRecovery(target, marker);
+      return true;
     } else {
       rows.push(["API transport", "Loopback"], ["Connection policy", transportOffline ? "Offline" : "Local"]);
       pane.append(facts(rows));

@@ -42,6 +42,15 @@ For `document-preview`, supply a document `id` and its `compartment`. PNG, JPEG,
 
 The workstation uses the same `courier-bundle-propose`, `courier-bundle-export`, `courier-bundle-review`, and `courier-bundle-import` operations as the CLI. `courier-bundle-discard` takes the pending export ID in the same compartment and returns whether it discarded the review. The export operation returns an encrypted envelope for local download or copy. It uses the reviewed selection, digest, destination, and explicit confirmation. Import uses the reviewed envelope and current destination policy. [Courier operator reference](operations.md#courier-bundles)
 
+## Managed recovery
+
+The workstation Recovery group uses the current vault credentials and private locations configured at listener startup. It accepts opaque storage slots. The service resolves the paths and invokes the existing backup and recovery verifier. [Operator configuration](operations.md#backup-and-recovery)
+
+- `workstation-backup-list` returns backup and rehearsal slots with their completion states.
+- `workstation-backup-health` takes a completed `slot`, an optional `backup_passphrase`, and optional `max_age_ms` for age-aware integrity verification.
+- `workstation-backup-review` accepts `action` equal to `create`, `resume`, or `rehearse`. Resume and rehearsal take a `source_slot`. The review returns the source and destination, the slot, the approval, and its expiry.
+- `workstation-backup-run` takes the reviewed `action`, `slot`, `source_slot`, `approval`, `expires_ms`, and `confirmed: true`. Rehearsal can take a separate `backup_passphrase`. Review binds the listener, vault revision, and selected source and destination.
+
 ## Missions
 
 Use `record-add` with `kind: "mission"` to create a draft. `mission-list` pages current revisions in the selected compartment. `mission-read` accepts a version `id` and returns the plan, tasks, evidence references, linked workflows, available transitions and up to 32 versions of history.
