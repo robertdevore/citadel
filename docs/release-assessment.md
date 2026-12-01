@@ -90,7 +90,9 @@ The inspector renders individual PDF pages on request with previous and next con
 
 ## File and directory batch intake
 
-The CLI accepts explicitly selected local paths and directory trees. The native reader checks each path component without following symbolic links and checks source size and timestamps while sealing. The authenticated workstation accepts groups of user-selected files, folder selections and dropped files. A batch publishes the records together and adds one activity entry. Synthetic checks exercised duplicate detection, inherited classification, scoped retrieval, rollback on invalid inputs and storage quotas, and rejection of local paths by the browser API. Importing archive members as individual records remains open. [Batch intake verification](../artifacts/batch-intake-verification.json)
+The CLI accepts explicitly selected local paths and directory trees. The native reader checks each path component without following symbolic links and checks source size and timestamps while sealing. The authenticated workstation accepts groups of user-selected files, folder selections and dropped files. A batch publishes the records together and adds one activity entry. Synthetic checks exercised duplicate detection, inherited classification, scoped retrieval, rollback on invalid inputs and storage quotas, and rejection of local paths by the browser API. [Batch intake verification](../artifacts/batch-intake-verification.json)
+
+Explicit ZIP intake preserves the encrypted archive and adds its regular files as separate scoped records in the same commit. The isolated worker enforces entry count, directory depth, allowed paths, and expansion limits before any member is registered. Member evidence verification also authenticates the archive. [ZIP intake Eval suite](../evals/zip-intake.json), [ZIP intake verification](../artifacts/zip-intake-verification.json)
 
 ## Reviewed redaction
 
@@ -217,7 +219,7 @@ kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/ci
 
 ## macOS desktop development gate
 
-The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office and PDF imports with verified original evidence, packaged PDF page rendering, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [PDF package evidence](../artifacts/pdf-preview-verification.json)
+The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office and PDF imports, batch and ZIP intake, packaged PDF page rendering, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [ZIP package evidence](../artifacts/zip-intake-verification.json)
 
 ## Unmet production gates
 

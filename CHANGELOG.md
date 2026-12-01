@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Explicit ZIP intake preserves the archive and its members as linked evidence in one compartment commit.
 - Annotated intelligence evaluation and separate live Ollama receipts. Both approved models failed the relevance gate.
 - Release acceptance and compatibility documentation, a verified staged Intel macOS source install, and an expanded two-vault fictional demonstration.
 - Bounded network worker admission, local operational diagnostics, opt-in Watchdog export, and native cryptographic and disk-pressure verification.

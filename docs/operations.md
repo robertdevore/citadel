@@ -160,6 +160,12 @@ The CLI supports `./citadel import directory VAULT COMPARTMENT /absolute/path` a
 
 The records retain their own digests, extracted text, and relative source paths under the batch ID. Local reads compare source size and change timestamps before publishing each encrypted original. Known staging failures remove new ciphertext before catalogue publication. A process interruption can leave encrypted, unreferenced objects for existing storage maintenance. Review selected names and classification before importing.
 
+### Importing a ZIP archive
+
+Use `./citadel import archive VAULT COMPARTMENT /absolute/path/to/archive.zip` or select one ZIP in **Import file** and check **Import ZIP members as documents**. Citadel preserves the complete archive as an encrypted original. It also imports each member as a separate document with its own digest and a reference to the archive. The archive and all members publish together in the chosen compartment.
+
+The CLI accepts ZIP originals up to 16 MiB. The browser accepts up to 256 KiB. Each archive must contain one to 16 regular files, with up to 128 total entries within eight nested directory levels. Expanded data is limited to 256 KiB per member and 288 KiB in total. The isolated worker refuses unsafe paths, links, encrypted entries and unsupported or malformed ZIPs. Nested ZIP files are preserved as opaque documents. All member bytes stay in memory until encrypted storage.
+
 ### Reviewed redaction
 
 Open **Redaction** in the document inspector. Select source text as an excerpt or as an exact replacement target. You can enter additional exact strings, regular expressions, or scoped entity record IDs. An entity selector uses its current title. Every occurrence of a matched string within the excerpt is removed, including overlaps. Review all text and the title before saving. A selector that matches nothing is rejected.

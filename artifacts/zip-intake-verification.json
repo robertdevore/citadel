@@ -1,0 +1,58 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "661661b",
+    "ececd92",
+    "9627417",
+    "cfb8ad5"
+  ],
+  "verified": [
+    "An archive plus nested Unicode text, empty, binary and opaque nested ZIP members published in one compartment transaction. Member digests match their original bytes.",
+    "The relative paths and archive ID and digest survive inspection. Member verification also authenticates the archive and rejects tampering with its ciphertext.",
+    "Traversal, symbolic links, duplicate and conflicting paths, excessive depth or counts, over-limit expansion, CRC errors, invalid archives and a record quota were rejected without partial publication or leftover ciphertext.",
+    "Chromium preserves a ZIP alone by default. Explicit opt-in preserved the same ZIP and registered its member. The UI displayed the member path and archive reference, and the browser API refused a server-side path.",
+    "The isolated worker profile denied fresh file opens and loopback connections. Legacy directory intake, Office extraction and rejection, and native cryptographic regression checks passed."
+  ],
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "zip_intake_eval": {
+    "run_id": "eval-fa83452e-acc0-4a9b-aacf-d1a8990f2fb2",
+    "passed": 2,
+    "total": 2,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_eval": {
+    "run_id": "eval-e80ed668-d831-49ce-b177-af59a379b034",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 60,
+    "packaged_zip_intake_verified": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_eval": {
+    "full_run_id": "eval-84a3155b-d9fb-49d1-9784-8f2daccbe02a",
+    "full_run_verdict": "fail",
+    "full_run_passed": 2,
+    "full_run_total": 3,
+    "full_run_verified_artifacts": 8,
+    "rerun_case": "OCR preserves native text, source digests, page provenance and compartment scope",
+    "rerun_id": "eval-02dbf27a-092d-43ef-9af3-d8b7007d3c56",
+    "rerun_verdict": "pass",
+    "rerun_verified_artifacts": 8,
+    "distinct_cases_verified": 3
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 71,
+    "packaged_zip_intake_verified": true,
+    "packaged_ocr_status": "extracted"
+  }
+}
