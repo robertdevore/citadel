@@ -1,5 +1,6 @@
 """Compare model instructions against identical, synthetic, Public approval previews."""
 import argparse
+import hashlib
 import http.client
 import json
 import time
@@ -204,6 +205,7 @@ def evaluate(cases, model, name, reverse_candidates=False):
         selected = []
         invalid_quotes = 0
         error = None
+        shared_request_sha256 = None
         if candidates:
             payload = dict(case["payloads"][model], keep_alive="4m")
             if reverse_candidates:
@@ -232,6 +234,8 @@ def evaluate(cases, model, name, reverse_candidates=False):
                 }
                 payload["options"] = dict(payload["options"], num_predict=512)
             sources = json.loads(payload["messages"][1]["content"])["sources"]
+            shared_request = {key: value for key, value in payload.items() if key not in {"model", "think"}}
+            shared_request_sha256 = hashlib.sha256(json.dumps(shared_request, sort_keys=True).encode()).hexdigest()
             try:
                 choices, invalid_quotes = select(payload, sources, name)
                 selected = [candidates[number - 1] for number in choices]
@@ -240,6 +244,7 @@ def evaluate(cases, model, name, reverse_candidates=False):
         expected = case["expected"]
         results.append({key: case[key] for key in ("dataset", "id", "expected")} |
                        {"candidates": candidates, "selected": selected,
+                        "shared_request_sha256": shared_request_sha256,
                         "correct": error is None and set(selected) == set(expected) and invalid_quotes == 0,
                         "error": error,
                         "invalid_quotes": invalid_quotes,
