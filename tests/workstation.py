@@ -833,6 +833,50 @@ class WorkstationTests(unittest.TestCase):
         print("Chromium edited a mission plan, assigned and completed a task, and opened read-only history")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_demo_opens_the_scripted_evidence_source(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        def seed_demo():
+            return subprocess.run([REPO / "citadel", "--json", "demo"], capture_output=True, text=True,
+                                  timeout=90, env={**os.environ, "CITADEL_HOME": self.tmp.name})
+
+        seeded = seed_demo()
+        self.assertEqual(seeded.returncode, 0, seeded.stderr)
+        demo = json.loads(seeded.stdout)["result"]
+        self.assertEqual(demo["mode"], "synthetic")
+        self.assertEqual(len(demo["vaults"]), 2)
+        self.assertNotEqual(seed_demo().returncode, 0)
+        access = {"vault": demo["vaults"][0], "passphrase": demo["demo_passphrase"]}
+        bearer = {"Authorization": "Bearer " + self.token}
+        status, _, body = self.post({"operation": "compartments", **access}, **bearer)
+        self.assertEqual(status, 200, body)
+        compartments = json.loads(body)["result"]["compartments"]
+        public = next(scope for scope in compartments if scope["name"] == "Public training material")
+        self.assertEqual(public["classification"], 0)
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            page.goto(self.url)
+            expect(page.locator("#vault option")).to_have_count(2)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(public["id"])
+            page.locator('nav button[data-view="analyst"]').click()
+            page.get_by_role("button", name="Citation walkthrough · scripted example", exact=True).click()
+            inspector = page.locator(".record-view")
+            history = inspector.locator(".conversation-turns")
+            expect(history.get_by_text("Operator turn", exact=True)).to_be_visible()
+            expect(history.get_by_text("Scripted response: The training bulletin records a reference valve.",
+                                       exact=False)).to_be_visible()
+            expect(inspector.get_by_role("button", name="Review model turn", exact=True)).to_have_count(0)
+            history.get_by_role("button", name="Open source").click()
+            expect(inspector.get_by_role("heading", name="Meridian public bulletin · synthetic", exact=True)).to_be_visible()
+            browser.close()
+        print("Chromium opened the scripted demo evidence from its saved conversation")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_saves_and_forks_document_conversation(self):
         from playwright.sync_api import expect, sync_playwright
 
