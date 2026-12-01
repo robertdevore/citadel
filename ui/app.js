@@ -363,7 +363,7 @@ function row(item, description = "", clickable = true, classification = true) {
   else title.textContent = item.title;
   if (clickable) {
     title.type = "button";
-    title.addEventListener("click", () => run(() => inspect(item.id)).then(() => {
+    title.addEventListener("click", () => run(() => inspect(item.id, undefined, item.source)).then(() => {
       byId("results").querySelector(".record-view h2")?.focus();
     }));
   }
@@ -376,10 +376,16 @@ function row(item, description = "", clickable = true, classification = true) {
     renderMarks(excerpt, description, item.highlights);
     line.append(excerpt);
   }
+  if (item.field === "body" && Number.isInteger(item.source?.line_start)) {
+    const { line_start: first, line_end: last } = item.source;
+    line.append(element("p", first === last ? `Line ${first}` : `Lines ${first}–${last}`, "muted"));
+  } else if (item.field === "body" && item.source?.part) {
+    line.append(element("p", item.source.part, "muted"));
+  }
   return line;
 }
 
-async function inspect(id, initial) {
+async function inspect(id, initial, source) {
   const marker = generation;
   const compartment = byId("compartment").value;
   const item = await api("inspect", { compartment, id, include_model: true, include_examination: true });
@@ -405,7 +411,7 @@ async function inspect(id, initial) {
     const controls = element("div", undefined, "actions record-actions");
     controls.append(verify, action("Import text version", () => openEditor("text", item)),
       action("Import file version", () => openEditor("file", item)));
-    article.append(controls, renderDocumentExamination(item, compartment, marker, initial));
+    article.append(controls, renderDocumentExamination(item, compartment, marker, initial, source));
   } else if (item.report_review) article.append(renderReport(item, compartment, marker));
   else {
     article.append(element("p", item.body || "No text available."));

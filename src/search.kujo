@@ -348,6 +348,19 @@ func match_span(text, query, requested) {
     return word_span(text, get_default(query, "sequence", []), requested)
 }
 
+func line_at(body, start, offset, first) {
+    mut prefix := substring(body, start, offset)
+    if ends_with(prefix, "\r") && substring(body, offset, offset + 1) == "\n" {
+        prefix = substring(prefix, 0, len(prefix) - 1)
+    }
+    return first + regex_count(prefix, "\\r\\n|\\r|\\n")
+}
+
+func source_line_numbers(body, position, start, first) {
+    return {"line_start": line_at(body, start, position["start"], first),
+        "line_end": line_at(body, start, position["end"] - 1, first)}
+}
+
 func source_reference(record, position) {
     let result := {"record": record["id"]}
     if record["kind"] != "document" { return result }
@@ -359,8 +372,14 @@ func source_reference(record, position) {
             mut span := merge(original, {"part": part["part"], "part_sha256": part["sha256"],
                 "part_start": position["start"] - part["start"], "part_end": position["end"] - part["start"]})
             if has_key(part, "method") == 1 { span["method"] = part["method"] }
+            if has_key(part, "line_start") == 1 {
+                span = merge(span, source_line_numbers(record["body"], position, part["start"], part["line_start"]))
+            }
             return span
         }
+    }
+    if get_default(processing, "processor", "") == "source-code-lines/v1" {
+        return merge(original, source_line_numbers(record["body"], position, 0, 1))
     }
     return original
 }

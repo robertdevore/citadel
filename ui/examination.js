@@ -107,7 +107,7 @@ function documentTextRegion(text) {
   return pre;
 }
 
-function documentPreview(item, compartment, marker) {
+function documentPreview(item, compartment, marker, source) {
   const panel = element("div");
   const processing = item.details?.processing;
   const parts = processing?.segments ?? [];
@@ -115,6 +115,13 @@ function documentPreview(item, compartment, marker) {
   const list = element("ul");
   const pre = documentTextRegion(item.body);
   const heading = element("h3", "Extracted text");
+  function showPart(part, ranges = []) {
+    heading.textContent = part.part;
+    const text = Array.from(item.body).slice(part.start, part.end).join("");
+    pre.replaceChildren();
+    renderMarks(pre, text, ranges);
+    pre.scrollTop = 0;
+  }
   sections.append(element("summary", "Source parts"), list);
   const all = element("li");
   all.append(action("All extracted text", () => {
@@ -125,12 +132,17 @@ function documentPreview(item, compartment, marker) {
   list.append(all);
   for (const part of parts) {
     const option = element("li");
-    option.append(action(part.part, () => {
-      heading.textContent = part.part;
-      pre.textContent = Array.from(item.body).slice(part.start, part.end).join("");
-      pre.scrollTop = 0;
-    }));
+    option.append(action(part.part, () => showPart(part)));
     list.append(option);
+  }
+  if (source?.part && source.original_sha256 === item.object?.sha256) {
+    const part = parts.find(candidate => candidate.part === source.part && candidate.sha256 === source.part_sha256);
+    if (part) {
+      showPart(part, [{start: source.part_start, end: source.part_end}]);
+      requestAnimationFrame(() => {
+        if (marker === generation && pre.isConnected) pre.querySelector("mark")?.scrollIntoView({block: "nearest"});
+      });
+    }
   }
   panel.append(heading, pre);
   if (parts.some(part => part.part !== "original")) panel.append(sections);
@@ -275,9 +287,9 @@ function comparisonPicker(item, compartment, marker) {
   return form;
 }
 
-function renderDocumentExamination(item, compartment, marker, initial) {
+function renderDocumentExamination(item, compartment, marker, initial, source) {
   const tabs = [
-    ["Preview", () => documentPreview(item, compartment, marker)],
+    ["Preview", () => documentPreview(item, compartment, marker, source)],
     ["Metadata", () => facts(documentFields(item))],
     ["Processing", () => processingHistory(item)],
     ["Related records", () => examinationRelations(item)],
