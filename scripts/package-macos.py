@@ -123,6 +123,8 @@ def package(destination, runtime, with_ocr):
         for name in ("src", "ui"):
             shutil.copytree(REPO / name, workstation / name)
         shutil.copy2(REPO / "citadel", workstation / "citadel")
+        (workstation / "scripts").mkdir()
+        shutil.copy2(REPO / "scripts" / "relay-mailbox-client.py", workstation / "scripts" / "relay-mailbox-client.py")
         bundled_native = [Path(shutil.copy2(binary, workstation / ".build" / binary.name)) for binary in native]
         command("/bin/cp", "-c", "-p", runtime, bin_dir / "kujo")
         libraries = bundle_dependencies(zip(native, bundled_native), frameworks)
