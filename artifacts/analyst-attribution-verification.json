@@ -686,5 +686,740 @@
   "limits": [
     "All evidence is short synthetic English text.",
     "Ordinary baseline and current model runs used separate disposable vaults. Their tied candidate order can differ, so scores do not isolate the excerpt change."
-  ]
+  ],
+  "matched_warm_trial": {
+    "runtime_used_quotes": false,
+    "command": "python3 tests/analyst_selection_trial.py --datasets attribution-holdout --variants baseline quoted-evidence",
+    "stable_candidate_order": true,
+    "runs": [
+      {
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "variant": "baseline",
+        "correct": 2,
+        "total": 9,
+        "rows": [
+          {
+            "dataset": "attribution-holdout",
+            "id": "conflicting-observations",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 6782.591
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "scheduled-figure-is-relevant",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "scheduled"
+            ],
+            "selected": [
+              "scheduled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 3229.939
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cancellation-reason-is-relevant",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "cancelled"
+            ],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 3280.639
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "different-date-and-attribute",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 3642.194
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cost-not-public",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 3692.913
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "same-name-different-role-and-site",
+            "candidates": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "expected": [
+              "author"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 2848.464
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "witness-is-relevant",
+            "candidates": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "expected": [
+              "witness"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 2554.405
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "no-observed-departure",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [],
+            "selected": [
+              "bay-record"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 1911.711
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "expected-departure-is-relevant",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-record"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 1968.641
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:1.5b-instruct",
+        "variant": "quoted-evidence",
+        "correct": 3,
+        "total": 9,
+        "rows": [
+          {
+            "dataset": "attribution-holdout",
+            "id": "conflicting-observations",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 9351.615
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "scheduled-figure-is-relevant",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "scheduled"
+            ],
+            "selected": [
+              "scheduled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 6718.427
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cancellation-reason-is-relevant",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "cancelled"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 8615.822
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "different-date-and-attribute",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 6397.087
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cost-not-public",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 7427.219
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "same-name-different-role-and-site",
+            "candidates": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "expected": [
+              "author"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 6678.04
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "witness-is-relevant",
+            "candidates": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "expected": [
+              "witness"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 6886.678
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "no-observed-departure",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [],
+            "selected": [
+              "bay-record"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 5311.049
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "expected-departure-is-relevant",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-record"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 6100.471
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "variant": "baseline",
+        "correct": 5,
+        "total": 9,
+        "rows": [
+          {
+            "dataset": "attribution-holdout",
+            "id": "conflicting-observations",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 29329.15
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "scheduled-figure-is-relevant",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "scheduled"
+            ],
+            "selected": [
+              "scheduled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 8329.062
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cancellation-reason-is-relevant",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "cancelled"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 8159.616
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "different-date-and-attribute",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [],
+            "selected": [
+              "cancelled"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 8969.005
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cost-not-public",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [],
+            "selected": [
+              "cancelled"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 8079.256
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "same-name-different-role-and-site",
+            "candidates": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "expected": [
+              "author"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 6462.17
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "witness-is-relevant",
+            "candidates": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "expected": [
+              "witness"
+            ],
+            "selected": [
+              "witness"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 7793.879
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "no-observed-departure",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [],
+            "selected": [
+              "bay-record"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 5040.696
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "expected-departure-is-relevant",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-plan"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 4323.368
+          }
+        ]
+      },
+      {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "variant": "quoted-evidence",
+        "correct": 5,
+        "total": 9,
+        "rows": [
+          {
+            "dataset": "attribution-holdout",
+            "id": "conflicting-observations",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "reading-a",
+              "reading-b"
+            ],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 20185.909
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "scheduled-figure-is-relevant",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "scheduled"
+            ],
+            "selected": [
+              "scheduled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 13777.936
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cancellation-reason-is-relevant",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [
+              "cancelled"
+            ],
+            "selected": [
+              "cancelled"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 11269.397
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "different-date-and-attribute",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [],
+            "selected": [
+              "reading-a"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 12236.895
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cost-not-public",
+            "candidates": [
+              "reading-a",
+              "cancelled",
+              "scheduled",
+              "reading-b",
+              "blank"
+            ],
+            "expected": [],
+            "selected": [
+              "reading-b"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 12489.366
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "same-name-different-role-and-site",
+            "candidates": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "expected": [
+              "author"
+            ],
+            "selected": [
+              "author"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 9966.556
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "witness-is-relevant",
+            "candidates": [
+              "author",
+              "other-lift",
+              "witness"
+            ],
+            "expected": [
+              "witness"
+            ],
+            "selected": [
+              "witness"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 11177.651
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "no-observed-departure",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [],
+            "selected": [
+              "bay-record"
+            ],
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 10945.115
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "expected-departure-is-relevant",
+            "candidates": [
+              "bay-record",
+              "bay-plan"
+            ],
+            "expected": [
+              "bay-plan"
+            ],
+            "selected": [
+              "bay-plan"
+            ],
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 11331.425
+          }
+        ]
+      }
+    ]
+  }
 }
