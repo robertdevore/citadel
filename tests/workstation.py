@@ -588,6 +588,7 @@ class WorkstationTests(unittest.TestCase):
             self.assertEqual(path.read_text(), encrypted)
             page.locator("#compartment").select_option(target)
             expect(page.get_by_label("Encrypted package JSON", exact=True)).to_have_count(0)
+            expect(workstation).not_to_have_attribute("inert", "")
             page.get_by_label("Encrypted package file").set_input_files(path)
             page.get_by_label("Incoming package passphrase", exact=True).fill(package_password)
             page.get_by_role("button", name="Review import", exact=True).click()
@@ -647,6 +648,7 @@ class WorkstationTests(unittest.TestCase):
                 page.locator("#compartment").select_option(scope)
                 expect(workstation).not_to_have_attribute("inert", "")
                 page.get_by_role("button", name="Courier", exact=True).click()
+                expect(workstation).not_to_have_attribute("inert", "")
 
             unlock(sender, source)
             page.get_by_role("button", name="Add Original field reading", exact=True).click()
