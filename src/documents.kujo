@@ -285,7 +285,7 @@ func structured_receipt(object, format, parts) {
     mut previous := 0
     for name in sort(keys(parts)) {
         if name == "Structured text" { continue }
-        if !regex_match(name, "^(JSON (document|member|item)|CSV record) [0-9]{4}$") ||
+        if !regex_match(name, "^(JSON (document|member|item)|CSV record|XML element|YAML section) [0-9]{4}$") ||
             !regex_match(parts[name], "^[0-9]{1,6}:[0-9]{1,6}$") {
             return stored(object, "structured-rejected")
         }
@@ -356,9 +356,10 @@ func image_ocr(session, compartment, object, format) {
 
 export func process_document(session, compartment, object, format, ocr) {
     if format == "zip" { return stored(object, "archive-original") }
-    if format == "json" || format == "csv" {
+    if contains(["json", "csv", "xml", "yaml", "yml"], format) {
         if object["bytes"] > 262144 { return stored(object, "structured-size-limit") }
-        return structured_receipt(object, format, document_members_or_empty(session, compartment, object, format))
+        let worker := get_default({"yml": "yaml"}, format, format)
+        return structured_receipt(object, worker, document_members_or_empty(session, compartment, object, worker))
     }
     if contains(["html", "htm", "xhtml", "xht", "mhtml", "mht"], format) {
         mut worker := "html"
