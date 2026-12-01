@@ -53,6 +53,50 @@ def zip_bundle(members, compression=zipfile.ZIP_DEFLATED):
     return buffer.getvalue()
 
 
+def mail_fixture(tracking_uri="http://example.invalid/pixel"):
+    rows = [
+        "From: survey@example.invalid",
+        "To: evidence@example.invalid",
+        "Date: Sat, 2 Jan 2021 03:04:05 +0000",
+        "Subject: =?iso-8859-1?Q?Caf=E9?=",
+        " =?UTF-8?B?IHN1cnZleQ==?=",
+        "Message-ID: <fictional-mail@example.invalid>",
+        "MIME-Version: 1.0",
+        'Content-Type: multipart/mixed; boundary="citadel-mixed"',
+        "",
+        "--citadel-mixed",
+        "Content-Type: multipart/alternative; boundary=citadel-text",
+        "",
+        "--citadel-text",
+        "Content-Type: text/html; charset=UTF-8",
+        "",
+        f'<img src="{tracking_uri}"> HTML-only beacon',
+        "--citadel-text",
+        "Content-Type: text/plain",
+        "",
+        "   ",
+        "--citadel-text",
+        "Content-Type: text/plain; charset=iso-8859-1",
+        "Content-Transfer-Encoding: quoted-printable",
+        "",
+        "Caf=E9 calibration=20=",
+        "reading 42.",
+        "--citadel-text",
+        "Content-Type: text/plain",
+        "",
+        "Duplicated alternate text",
+        "--citadel-text--",
+        "--citadel-mixed",
+        "Content-Type: text/plain",
+        "Content-Disposition: inline; filename*=UTF-8''attachment.txt",
+        "",
+        "Private attachment payload",
+        "--citadel-mixed--",
+        "",
+    ]
+    return "\r\n".join(rows).encode()
+
+
 def office_bundle(format_name, members):
     main = {
         "docx": ("word/document.xml", "wordprocessingml.document"),
@@ -1530,6 +1574,79 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(set(objects.iterdir()), published)
         self.assertEqual(self.call("records")["total"], len(members) + 1)
         self.assertEqual(self.call("storage-validate")["unreferenced_ciphertext"], [])
+
+    def test_email_processing_preserves_evidence_and_rejects_unbounded_content(self):
+        original = self.location / "survey.eml"
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(0.1)
+            encoded = mail_fixture(f"http://127.0.0.1:{listener.getsockname()[1]}/pixel")
+            original.write_bytes(encoded)
+            email = self.call("import-file", title="Survey message", source=str(original), classification=0)
+            with self.assertRaises(TimeoutError):
+                listener.accept()
+        self.assertEqual(email["classification"], 1)
+        self.assertEqual(email["object"]["sha256"], hashlib.sha256(encoded).hexdigest())
+        processing = email["details"]["processing"]
+        self.assertEqual(processing["processor"], "eml-text/v1")
+        self.assertEqual([part["part"] for part in processing["segments"]],
+                         ["Message 01 headers", "Message 01 text 01"])
+        message = self.call("inspect", id=email["id"])
+        self.assertIn("Subject: Café survey", message["body"])
+        self.assertIn("Café calibration reading 42.", message["body"])
+        self.assertIn("Message-ID: <fictional-mail@example.invalid>", message["body"])
+        for omitted in ("Private attachment payload", "HTML-only beacon", "Duplicated alternate text", "127.0.0.1"):
+            self.assertNotIn(omitted, message["body"])
+        hit = self.call("search", query="calibration reading 42")["hits"][0]
+        self.assertEqual(hit["source"]["part"], "Message 01 text 01")
+        self.assertEqual(hit["source"]["original_sha256"], email["object"]["sha256"])
+        self.assertEqual(self.call("search", query="calibration reading 42", compartment=self.other)["hits"], [])
+        self.assertTrue(self.call("evidence-verify", id=email["id"])["verified"])
+
+        mailbox = self.location / "archive.mbox"
+        separator = b"From survey@example.invalid Sat Jan  2 03:04:05 2021\n"
+        second = b"Subject: Second message\nContent-Transfer-Encoding: base64\n\n"
+        data = (separator + b"Subject: First message\n\nNotice from the field.\n"
+                b">From the east station\n>>From the archived dispatch\n\n" + separator +
+                second + base64.b64encode("Second reading from the harbor.".encode()) + b"\n\n" +
+                separator + b"Subject: Third message\nContent-Transfer-Encoding: quoted-printable\n\n"
+                b">From the decoded=20dispatch\n")
+        mailbox.write_bytes(data)
+        archive = self.call("import-file", title="Mailbox", source=str(mailbox))
+        self.assertEqual(archive["details"]["processing"]["processor"], "mbox-text/v1")
+        self.assertEqual(archive["object"]["sha256"], hashlib.sha256(data).hexdigest())
+        inspected = self.call("inspect", id=archive["id"])
+        self.assertIn("\nFrom the east station\n>From the archived dispatch\n", inspected["body"])
+        self.assertIn("\nFrom the decoded dispatch\n", inspected["body"])
+        hit = self.call("search", query="reading from the harbor")["hits"][0]
+        self.assertEqual((hit["id"], hit["source"]["part"]), (archive["id"], "Message 02 text 01"))
+        self.assertTrue(self.call("evidence-verify", id=archive["id"])["verified"])
+
+        missing_close = encoded.replace(b"--citadel-mixed--", b"--unrelated--")
+        duplicate_type = b"Subject: Test\nContent-Type: text/plain\nContent-Type: text/html\n\nDisposition ambiguity."
+        nested_entity = b"Content-Type: text/plain\n\nRepeated nesting payload."
+        for level in range(8):
+            marker = f"fixture-{level}".encode()
+            nested_entity = (b"Content-Type: multipart/mixed; boundary=" + marker + b"\n\n--" + marker +
+                             b"\n" + nested_entity + b"\n--" + marker + b"--\n")
+        cases = [
+            (original, missing_close, "mail-rejected"),
+            (original, duplicate_type, "mail-rejected"),
+            (original, b"Subject: Nested\n" + nested_entity, "mail-rejected"),
+            (original, b"Subject: Invalid UTF8\n\n\xff", "mail-rejected"),
+            (original, b"Subject: Test\nContent-Transfer-Encoding: base64\n\nbad!", "mail-rejected"),
+            (original, b"Subject: Oversized\n\n" + b"x" * (256 * 1024), "mail-size-limit"),
+            (mailbox, (separator + b"Subject: Many\n\nMailbox message.\n\n") * 33, "mail-rejected"),
+            (mailbox, separator + b"Subject: Length variant\nContent-Length: 20\n\nUntrusted length.", "mail-rejected"),
+        ]
+        for path, payload, status in cases:
+            with self.subTest(status=status, sample=payload[:45]):
+                path.write_bytes(payload)
+                opaque = self.call("import-file", title="Preserved mail evidence", source=str(path))
+                self.assertEqual(opaque["details"]["processing"]["status"], status)
+                self.assertEqual(self.call("inspect", id=opaque["id"])["body"], "")
+                self.assertTrue(self.call("evidence-verify", id=opaque["id"])["verified"])
 
     def test_authorization_and_courier(self):
         record = self.document()

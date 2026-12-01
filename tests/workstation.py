@@ -14,7 +14,7 @@ import time
 import unittest
 import zlib
 
-from integration import jpeg_scan_pdf, office_bundle, synthetic_pdf, word_document, zip_bundle
+from integration import jpeg_scan_pdf, mail_fixture, office_bundle, synthetic_pdf, word_document, zip_bundle
 
 REPO = Path(__file__).resolve().parents[1]
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -1466,6 +1466,48 @@ class WorkstationTests(unittest.TestCase):
             expect(inspector.get_by_text("Source archive", exact=True)).to_be_visible()
             browser.close()
         print("Chromium verified explicit ZIP member import and archive provenance")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_examines_email_as_inert_scoped_evidence(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "fictional email workspace password"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Mail workstation fixture")["vault"]
+        scope = call("compartment-create", name="Survey messages", classification=1)["id"]
+        url = "http://127.0.0.1:49823/mail-tracking-pixel"
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            requests = []
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.get_by_role("button", name="Import file", exact=True).click()
+            page.locator("#document-file").set_input_files({
+                "name": "survey.eml", "mimeType": "message/rfc822", "buffer": mail_fixture(url)})
+            page.locator("#editor").get_by_role("button", name="Save", exact=True).click()
+            page.get_by_role("button", name="survey.eml", exact=True).click()
+            inspector = page.locator(".record-view")
+            expect(inspector.get_by_text("Café calibration reading 42.", exact=False).first).to_be_visible(timeout=15000)
+            expect(inspector.get_by_text("HTML-only beacon", exact=False)).to_have_count(0)
+            expect(inspector.get_by_text("Private attachment payload", exact=False)).to_have_count(0)
+            expect(inspector.locator('img[src*="mail-tracking-pixel"]')).to_have_count(0)
+            self.assertNotIn(url, requests)
+            hit = call("search", compartment=scope, query="calibration reading 42")["hits"][0]
+            self.assertEqual(hit["source"]["part"], "Message 01 text 01")
+            self.assertTrue(call("evidence-verify", compartment=scope, id=hit["id"])["verified"])
+            browser.close()
+        print("Chromium verified inert email examination and message-part provenance")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):
