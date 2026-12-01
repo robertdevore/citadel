@@ -18,5 +18,29 @@
   "text_metadata_claim_and_csv_comparisons": "passed",
   "structured_mapping_fixtures": ["TSV", "JSON", "XLSX"],
   "inspected_render_widths_px": [1440, 390],
-  "open": ["PDF rendering", "OCR", "broader entity and claim extraction"]
+  "open": ["PDF rendering", "OCR", "broader entity and claim extraction"],
+  "dashboard_comparison_pagination": {
+    "date": "2026-12-01",
+    "candidate": "453dbe6887254b76a06fae9e9cc618509e6338a7",
+    "browser": "Google Chrome 158.0.8127.38",
+    "active_compartment_documents": 28,
+    "initial_dashboard_choices": 6,
+    "requests_to_load_all": 2,
+    "verified": [
+      "Both selectors offer all 28 documents with no duplicates",
+      "Initial selection survives pagination",
+      "The other compartment's document is excluded",
+      "Keyboard focus moves to the count when the final load button disappears",
+      "Two older documents can be compared in the panel",
+      "The existing two-document dashboard fixture still passes"
+    ],
+    "release_eval": {
+      "suite": "evals/image-previews.json",
+      "run_id": "eval-5c4f2b49-2c75-4bb0-8d8d-e1dc4b5fa2e1",
+      "passed": 2,
+      "failed": 0,
+      "manifest_files_verified": 8,
+      "manifest_sha256": "3daa614168a6ef90363e38fb1fb0e970c28995cbc5408a27ac84ffcafd056d3c"
+    }
+  }
 }
