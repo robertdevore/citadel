@@ -29,6 +29,8 @@ Commands listed with `--confirm` require explicit confirmation before an interac
 
 Analyst providers and models show the configured allowlist without contacting the provider. Use `citadel --json analyst propose --stdin` to review a request and `citadel --json analyst query --stdin` for the matching approval. `citadel request` keeps the existing separate `analyst-request` approval entry point. Policy simulation evaluates the classification floor and destination rules without issuing an authorization. Use the existing firewall and Courier workflows for approved external transfers.
 
+For a workstation review, run `citadel --json analyst run-reviewed VAULT COMPARTMENT ID --confirm`. Use the vault root that served the workstation. The command reads the passphrase from the terminal, verifies the stored reviewed context, and returns the selected citations or abstention as JSON.
+
 To enable public document collection from a separate Public compartment, review the URL and schedule through the Information Firewall. [Public-source research](research.md)
 
 ## Exit status

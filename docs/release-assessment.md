@@ -177,6 +177,8 @@ The formal threat model traces the loopback and CLI interfaces, scoped catalog a
 
 The Analyst fixture verifies role separation, Public-only retrieval, rejection of action-shaped provider output, fabricated citation indices, and altered sources. The supervised loopback fixture also verifies that rejected output produces no draft or other record. The validation constrains which evidence crosses the worker boundary. An approved model can misjudge the relevance or trustworthiness of an allowed excerpt. Independent review and broader adversarial evaluation remain release gates. [Analyst security fixture](../tests/analyst_security_test.kujo)
 
+The workstation displays the exact Public model payload, scope, destination, expiry, and original source receipts before the operator can take the review to the terminal. The named CLI rechecks the payload and source receipts and consumes the ticket once. A synthetic provider received exactly one byte-matched request after confirmation. Chromium exercised preview and discard while observing only local workstation requests. [Analyst review verification](../artifacts/analyst-review-verification.json)
+
 An optional Intel macOS check verifies installed executable and library digests against a trusted manifest and checks the platform volume seal. Tests used a generated inventory to check exact matching and rejection of modified or missing digests. Provenance for distributable dependencies and signed release artifacts remains open. [Verification procedure](operations.md#verify-installed-executable-dependencies)
 
 ## Measurements

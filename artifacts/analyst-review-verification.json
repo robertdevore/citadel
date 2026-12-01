@@ -1,0 +1,66 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "33f6caf",
+    "a892787",
+    "3e654dc"
+  ],
+  "verified": [
+    "The workstation review returned a Public-only payload, matching SHA-256, source receipts, fixed destination, optional draft title and expiry.",
+    "An approval attempt through the browser, a cross-compartment ticket, an unconfirmed CLI request, changed review fields, a stale context, and a discarded or consumed ticket were denied.",
+    "A synthetic loopback model received exactly one request. Its raw bytes matched the reviewed payload. The resulting draft retained the approved question, title, sources and payload digest.",
+    "Chromium displayed and discarded the payload, checked the passphrase-free handoff, and observed no provider traffic.",
+    "Local API and named terminal command regressions passed."
+  ],
+  "terminal_prompt": {
+    "interactive_command": true,
+    "hidden_passphrase_prompt": true,
+    "selected_sources": 0,
+    "expected_abstention": true,
+    "local_provider_needed": false
+  },
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "intelligence_eval": {
+    "run_id": "eval-3045cd3d-5e30-43ad-a7dc-db46984063a3",
+    "passed": 16,
+    "total": 16,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 61,
+    "webview_loaded": true,
+    "listener_port_closed": true,
+    "packaged_ocr_status": "unavailable",
+    "current_source_sha256": {
+      "src/service.kujo": "ee0e6535f358edef37ae50a9de1497bb86071700ae4a2ca5a509f69e13d6e02f",
+      "src/api_contract.kujo": "585d5b3707afc4edee622b22eef821b6fb1462b0b70930e532c82d4329888aeb",
+      "src/cli.kujo": "289b0c0b607bf3671fde4c44f29f1c8d9e96420fd622d2e4afb0f7f82f9b1640",
+      "ui/app.js": "5039cded5bbc9c1f3a674f1d4cb9df1b56687f8c29b721a5703a269d1c6cf910"
+    }
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 72,
+    "webview_loaded": true,
+    "listener_port_closed": true,
+    "packaged_ocr_status": "extracted",
+    "current_source_sha256": {
+      "src/service.kujo": "ee0e6535f358edef37ae50a9de1497bb86071700ae4a2ca5a509f69e13d6e02f",
+      "src/api_contract.kujo": "585d5b3707afc4edee622b22eef821b6fb1462b0b70930e532c82d4329888aeb",
+      "src/cli.kujo": "289b0c0b607bf3671fde4c44f29f1c8d9e96420fd622d2e4afb0f7f82f9b1640",
+      "ui/app.js": "5039cded5bbc9c1f3a674f1d4cb9df1b56687f8c29b721a5703a269d1c6cf910"
+    }
+  },
+  "small_workstation_view": {
+    "viewport_width": 390,
+    "visible_payload_fits_viewport": true,
+    "horizontal_overflow": false,
+    "discard_from_small_view": true
+  }
+}
