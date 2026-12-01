@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-01",
+  "candidate": "003d4ad9d025df27038f3309ff1759fdcfa72dcd",
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "fixture": "tests/workstation.py",
+  "viewport_px": [320, 660],
+  "reduced_motion": true,
+  "checks": [
+    "Unlock error feedback and visible keyboard focus after unlock",
+    "Mobile navigation, Escape dismissal and focus return",
+    "Empty and populated search status",
+    "Keyboard scrolling within a named document region",
+    "Named native modal, accessible error feedback and focus return",
+    "Analyst source count and protected context removal on lock"
+  ],
+  "browsers": [
+    {
+      "browser": "Google Chrome 158.0.8127.38",
+      "fixture_test": "WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree",
+      "advance_focus": "Tab",
+      "accessibility_evidence": "Playwright roles and ARIA snapshot, plus Chrome DevTools Protocol accessibility tree",
+      "result": "passed"
+    },
+    {
+      "browser": "Playwright WebKit 18.2 (build 2104, Playwright 1.49.0)",
+      "fixture_test": "WorkstationTests.test_webkit_keyboard_task_flow",
+      "advance_focus": "Option+Tab",
+      "keyboard_convention": "Unmodified Tab skipped the Modules button in the initial run. Option+Tab reached the control and completed the fixture.",
+      "accessibility_evidence": "Playwright roles and ARIA snapshot, plus DOM modal state",
+      "result": "passed"
+    }
+  ],
+  "chromium_release_stage_eval": {
+    "run_id": "eval-d8c04270-94a7-45e0-a860-db73b6945b93",
+    "selected_check": "Keyboard task flow and browser accessibility tree",
+    "passed": 1,
+    "failed": 0,
+    "unselected": 36,
+    "manifest_files_verified": 8,
+    "retry_reason": "The initial invocation omitted CITADEL_BROWSER_TEST=1. The fixture skipped and Eval detected the missing pass marker."
+  },
+  "remaining_coverage": [
+    "Safari and embedded WKWebView keyboard task flow",
+    "VoiceOver and full accessibility conformance",
+    "Recovery workflow in WebKit"
+  ]
+}
