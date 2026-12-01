@@ -136,11 +136,11 @@ static size_t raster_number(const char *format) {
 
 static int supported(const char *format) {
     return equal(format, "pdf") || equal(format, "docx") || equal(format, "xlsx") || equal(format, "pptx") ||
-        raster_number(format) != 0 || is_ocr(format);
+        raster_number(format) != 0 || is_ocr(format) || pdf_mask_format(format);
 }
 
 static int matches_format(const char *format, const unsigned char *data, size_t length) {
-    if (equal(format, "pdf") || equal(format, "ocr-pdf") || raster_number(format) != 0)
+    if (equal(format, "pdf") || equal(format, "ocr-pdf") || raster_number(format) != 0 || pdf_mask_format(format))
         return length >= 5 && memcmp(data, "%PDF-", 5) == 0;
     if (equal(format, "ocr-png")) return length >= 8 && memcmp(data, "\x89PNG\r\n\x1a\n", 8) == 0;
     if (equal(format, "ocr-jpg")) return length >= 3 && memcmp(data, "\xff\xd8\xff", 3) == 0;
@@ -161,6 +161,7 @@ int document_worker_main(const char *format) {
     if (!ferror(stdin) && size <= ARCHIVE_LIMIT && matches_format(format, archive, size)) {
         size_t page = raster_number(format);
         if (page != 0) ok = raster_pdf_page(archive, size, page, stdout);
+        else if (pdf_mask_format(format)) ok = redact_pdf(archive, size, format, stdout);
         else if (equal(format, "pdf")) ok = collect_pdf_pages(archive, size, stdout);
         else ok = collect(format, archive, size, stdout);
     }

@@ -10,5 +10,7 @@ int load_pdf_processor(void);
 int collect_pdf_pages(const unsigned char *data, size_t length, FILE *output);
 int raster_pdf_page(const unsigned char *data, size_t length, size_t page, FILE *output);
 CGImageRef draw_pdf_page(CGPDFPageRef page, size_t max_edge);
+int pdf_mask_format(const char *format);
+int redact_pdf(const unsigned char *data, size_t length, const char *format, FILE *output);
 
 #endif
