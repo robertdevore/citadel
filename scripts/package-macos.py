@@ -124,7 +124,7 @@ def package(destination, runtime, with_ocr):
             shutil.copytree(REPO / name, workstation / name)
         shutil.copy2(REPO / "citadel", workstation / "citadel")
         bundled_native = [Path(shutil.copy2(binary, workstation / ".build" / binary.name)) for binary in native]
-        shutil.copy2(runtime, bin_dir / "kujo")
+        command("/bin/cp", "-c", "-p", runtime, bin_dir / "kujo")
         libraries = bundle_dependencies(zip(native, bundled_native), frameworks)
         command("/usr/bin/cc", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror",
                 REPO / "desktop/Citadel.m", "-framework", "AppKit", "-framework", "WebKit",

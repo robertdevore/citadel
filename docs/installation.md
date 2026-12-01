@@ -60,6 +60,8 @@ The bundle contains Kujo 1.10.0, Citadel's native adapter and relocated non-syst
 
 Optional semantic search uses the host's installed English Natural Language sentence model revision 1. The development bundle links the operating system framework. The model is loaded when indexing or searching an existing semantic index. If that model is unavailable, use the lexical search modes. [Semantic search operation](operations.md#optional-semantic-and-hybrid-search)
 
+Packaging uses macOS copy-on-write cloning for the bundled Kujo executable where the filesystem supports it. The copy falls back to ordinary file copying across incompatible volumes. The packaged manifest still verifies the runtime's exact bytes.
+
 Use the packaged CLI from a terminal with the bundle's runtime on `PATH`.
 
 ```sh
