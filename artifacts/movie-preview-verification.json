@@ -1,0 +1,54 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "9ddbb6b",
+    "b43fa81",
+    "6d743f7"
+  ],
+  "fixtures": {
+    "synthetic.mp4": {
+      "origin": "Synthetic 96 × 64 moving color field encoded with AVAssetWriter",
+      "sha256": "b60a5b415ff8f2559789f32302c4ab14f783a070b02bb67ab4e8002a248e61e6"
+    },
+    "synthetic.m4a": {
+      "origin": "Synthetic 16 kHz mono sine tone encoded to AAC-LC with afconvert",
+      "sha256": "007a3eea1d7f9cc8ecc26ddae133f2a490464ca1a68229e4192d13e0f76f4e56"
+    }
+  },
+  "verified": [
+    "The CLI reassembled consecutive 256 KiB transport blocks with the expected original and derivative digests. The worker cleared synthetic metadata and unused media payload without changing expected playback length.",
+    "External data references, invalid chunk offsets, reference movie atoms, out-of-range blocks, cross-compartment reads and tampered originals were rejected.",
+    "Chromium played the H.264 video and AAC-LC tone from local blobs and released both players after leaving the preview. The fixture recorded no nonlocal requests.",
+    "The existing WAV and media metadata Eval checks passed. The native sandbox denied fresh file opens and loopback connections."
+  ],
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "media_eval": {
+    "run_id": "eval-ec9a1952-af0b-48a0-a980-ccb78b2215d0",
+    "passed": 5,
+    "total": 5,
+    "verified_artifacts": 8
+  },
+  "desktop_eval": {
+    "run_id": "eval-a683a26b-c581-41ff-af08-992b1b7813e0",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8
+  },
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 61,
+    "packaged_movie_preview_verified": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 72,
+    "packaged_movie_preview_verified": true,
+    "packaged_ocr_status": "extracted"
+  }
+}

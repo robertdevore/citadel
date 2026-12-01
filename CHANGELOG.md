@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The document inspector plays eligible H.264 MP4 and AAC-LC M4A previews from verified local memory.
 - The document inspector plays bounded, authenticated WAV excerpts on demand with next and previous navigation.
 - The inspector and image cards render bounded PNG, JPEG, GIF and TIFF previews on request from verified originals.
 - Markdown search cites source sections, and code search cites exact lines. The workstation can open and highlight a matching verified section.
