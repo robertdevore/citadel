@@ -1,5 +1,6 @@
 """Verify an Intel macOS development package with a disposable synthetic vault."""
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -11,7 +12,7 @@ import subprocess
 import tempfile
 import time
 
-from integration import office_bundle, word_document
+from integration import office_bundle, synthetic_pdf, word_document
 
 
 def verify_abrupt_parent_exit(launcher, environment):
@@ -99,6 +100,12 @@ def main():
         assert imported["details"]["processing"]["processor"] == "ooxml-docx/v1"
         proof = call("evidence-verify", compartment=scope, id=imported["id"])
         assert proof["verified"]
+        pdf = synthetic_pdf(["Synthetic packaged PDF text"])
+        imported_pdf = call("import-selected-file", compartment=scope, title="Packaged PDF original",
+                            filename="synthetic.pdf", source=base64.b64encode(pdf).decode())
+        pdf_receipt = imported_pdf["details"]["processing"]
+        assert pdf_receipt["processor"] == "pdfkit-text/v1" and pdf_receipt["status"] == "extracted"
+        assert call("evidence-verify", compartment=scope, id=imported_pdf["id"])["verified"]
         result = subprocess.run([contents / "MacOS/Citadel", "--verify"], text=True, capture_output=True,
                                 env=environment, timeout=30)
         if result.returncode:
@@ -111,10 +118,11 @@ def main():
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 1
+        assert call("verify")["objects_verified"] == 2
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
-                      "packaged_office_worker_verified": True, "webview_loaded": True,
+                      "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
+                      "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,
                       "listener_closed_after_abrupt_parent_exit": True,
                       "vault_verified_after_exit": True}, indent=2))

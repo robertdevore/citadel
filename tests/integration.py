@@ -71,6 +71,34 @@ def word_document(text):
     return f'<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>'
 
 
+def synthetic_pdf(pages, action_url=None):
+    """Write a small PDF with controlled ASCII text, preserving actual page numbers."""
+    action = f" /OpenAction << /S /URI /URI ({action_url}) >>" if action_url else ""
+    objects = [
+        f"<< /Type /Catalog /Pages 2 0 R{action} >>".encode(),
+        f"<< /Type /Pages /Count {len(pages)} /Kids [{' '.join(f'{5 + i * 2} 0 R' for i in range(len(pages)))}] >>".encode(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /FontDescriptor 4 0 R >>",
+        b"<< /Type /FontDescriptor /FontName /Helvetica /Flags 32 /FontBBox [-200 -250 1000 900] "
+        b"/ItalicAngle 0 /Ascent 750 /Descent -250 /CapHeight 700 /StemV 80 >>",
+    ]
+    for index, text in enumerate(pages):
+        content = f"BT /F1 12 Tf 30 110 Td ({text}) Tj ET".encode() if text else b""
+        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 160] "
+                       f"/Resources << /Font << /F1 3 0 R >> >> /Contents {6 + index * 2} 0 R >>".encode())
+        objects.append(f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"\nendstream")
+    data = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for number, value in enumerate(objects, 1):
+        offsets.append(len(data))
+        data.extend(f"{number} 0 obj\n".encode() + value + b"\nendobj\n")
+    xref = len(data)
+    data.extend(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode())
+    for offset in offsets[1:]:
+        data.extend(f"{offset:010d} 00000 n \n".encode())
+    data.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
+    return bytes(data)
+
+
 class CitadelTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="citadel-test-")
@@ -1740,6 +1768,56 @@ class CitadelTests(unittest.TestCase):
         evidence = self.call("import-file", title="External relationship", source=str(external))
         self.assertEqual(evidence["details"]["processing"]["status"], "office-rejected")
         self.assertEqual(self.call("search", query="rejected content")["hits"], [])
+
+    def test_pdf_text_is_page_scoped_and_original_is_verified(self):
+        payload = synthetic_pdf(["First calibration observation", "", "Third calibration observation"])
+        path = self.location / "calibration.pdf"
+        path.write_bytes(payload)
+        original = self.call("import-file", source=str(path), title="Fictional calibration PDF")
+        inspected = self.call("inspect", id=original["id"])
+        receipt = inspected["details"]["processing"]
+        self.assertEqual(receipt["processor"], "pdfkit-text/v1", receipt)
+        self.assertEqual(receipt["status"], "extracted")
+        self.assertEqual([section["part"] for section in receipt["segments"]], ["Page 1", "Page 3"])
+        self.assertEqual(receipt["source_sha256"], hashlib.sha256(payload).hexdigest())
+        match = self.call("search", query="Third calibration")["hits"][0]
+        self.assertEqual(match["id"], original["id"])
+        self.assertEqual(match["source"]["part"], "Page 3")
+        self.assertTrue(self.call("evidence-verify", id=original["id"])["verified"])
+        self.assertEqual(self.call("search", compartment=self.other, query="Third calibration")["hits"], [])
+
+        for name, contents, status in (
+            ("blank.pdf", synthetic_pdf([""]), "no-text"),
+            ("broken.pdf", b"%PDF-invalid and contains untrusted text", "pdf-rejected"),
+            ("over-page-limit.pdf", synthetic_pdf([""] * 65), "pdf-rejected"),
+        ):
+            candidate = self.location / name
+            candidate.write_bytes(contents)
+            record = self.call("import-file", source=str(candidate), title=name)
+            result = self.call("inspect", id=record["id"])
+            self.assertEqual(result["details"]["processing"]["status"], status, name)
+            self.assertEqual(result["body"], "", name)
+            self.assertTrue(self.call("evidence-verify", id=record["id"])["verified"])
+
+        oversized = self.location / "oversized.pdf"
+        with oversized.open("wb") as stream:
+            stream.write(payload)
+            stream.truncate(16777217)
+        record = self.call("import-file", source=str(oversized), title="Oversized synthetic PDF")
+        self.assertEqual(record["details"]["processing"]["status"], "pdf-size-limit")
+        self.assertTrue(self.call("evidence-verify", id=record["id"])["verified"])
+
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(0.1)
+            action = self.location / "action.pdf"
+            action.write_bytes(synthetic_pdf(["Action stays inert"], f"http://127.0.0.1:{listener.getsockname()[1]}/"))
+            imported = self.call("import-file", source=str(action), title="PDF action fixture")
+            extracted = self.call("inspect", id=imported["id"])
+            self.assertEqual(extracted["body"].strip(), "Action stays inert")
+            with self.assertRaises(TimeoutError):
+                listener.accept()
 
     def test_ranked_and_boolean_search_preserves_scope_filters_and_source_spans(self):
         original_text = "☀️ Calibration alpha, alpha alpha beta. Literal [detail]."
