@@ -1,0 +1,16 @@
+{
+  "name": "Raven ramp directional excerpts",
+  "documents": {
+    "mixed": {"title": "Raven ramp scale log", "body": "Δ Raven ramp log. Southbound traffic weighed 7 tonnes. Northbound traffic at the Raven ramp weighed 4.5 tonnes."},
+    "opposite": {"title": "Raven ramp evening report", "body": "Raven ramp accepted southbound carts at 19:50."},
+    "neutral": {"title": "Raven ramp scale maintenance", "body": "The Raven ramp scale was serviced at 11:30. The maintenance entry specifies no traffic direction."},
+    "joint": {"title": "Raven ramp combined summary", "body": "At the Raven ramp, northbound and southbound traffic shared a temporary lane."},
+    "opposite-title": {"title": "Raven ramp southbound shift", "body": "The Raven ramp log lists the final cart at 16:00."},
+    "west": {"title": "Slate spur track report", "body": "Westbound traffic used the Slate spur at 10:00."}
+  },
+  "questions": [
+    {"id": "direction-specific-measurement", "query": "What was the northbound weight at the Raven ramp?", "retrieval_query": "raven ramp", "candidates": ["mixed", "neutral", "joint"], "relevant": ["mixed"], "evidence_excerpts": {"mixed": "Northbound traffic at the Raven ramp weighed 4.5 tonnes.", "joint": "northbound and southbound traffic shared a temporary lane"}, "excluded_excerpt_text": {"mixed": "7 tonnes"}},
+    {"id": "comparison-retains-both-directions", "query": "Which Raven ramp entry reports both northbound and southbound weights?", "retrieval_query": "raven ramp", "candidates": ["mixed", "opposite", "neutral", "joint", "opposite-title"], "relevant": ["mixed"], "evidence_excerpts": {"mixed": "Southbound traffic weighed 7 tonnes. Northbound traffic"}},
+    {"id": "opposite-only-abstains", "query": "When did eastbound traffic use the Slate spur?", "retrieval_query": "slate spur", "candidates": [], "relevant": []}
+  ]
+}

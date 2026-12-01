@@ -15,6 +15,7 @@ DATASETS = {
     "excerpt-window": REPO / "evals/fixtures/analyst-excerpt-window.json",
     "evidence-selection": REPO / "evals/fixtures/analyst-evidence-selection.json",
     "event-holdout": REPO / "evals/fixtures/analyst-event-holdout.json",
+    "direction-holdout": REPO / "evals/fixtures/analyst-direction-holdout.json",
 }
 MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
 
@@ -114,6 +115,11 @@ def evaluate_retrieval(call, scope, questions, originals, documents, model, prev
                     and reference["part_sha256"] == part_spec["sha256"]
                     and hit["offset"] == part_spec["start"] + reference["part_start"]
                     and hit["offset"] + len(hit["excerpt"]) == part_spec["start"] + reference["part_end"])
+        if checks := question.get("excluded_excerpt_text"):
+            excerpts = {aliases.get(identifier): source["excerpt"] for identifier, source in candidates.items()}
+            row["excluded_excerpt_text"] = {
+                name: name in excerpts and forbidden not in excerpts[name] for name, forbidden in checks.items()
+            }
         if model:
             outcome = call(
                 "analyst-approve", **query, entry="analyst-request", id=proposal["id"],
@@ -282,7 +288,7 @@ def main():
         harness.setUp()
         scope = harness.call("compartment-create", name="Synthetic evaluation sources", classification=0)["id"]
         originals = load_documents(harness.call, data["documents"], scope, harness.other)
-        preview = args.dataset in ("excerpt-window", "evidence-selection", "event-holdout")
+        preview = args.dataset in ("excerpt-window", "evidence-selection", "event-holdout", "direction-holdout")
         if args.model or preview:
             harness.call("compartment-policy", compartment=scope, model_enabled=True)
         questions = evaluate_retrieval(
@@ -292,7 +298,8 @@ def main():
         passed = all(row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
                      and row.get("approved_context_matches", True)
                      for row in questions)
-        passed &= all(all(row.get(key, {}).values()) for row in questions for key in ("evidence_excerpts", "evidence_parts"))
+        passed &= all(all(row.get(key, {}).values()) for row in questions
+                      for key in ("evidence_excerpts", "evidence_parts", "excluded_excerpt_text"))
         if args.model:
             result["model"] = args.model
             passed &= model_passed(questions)
