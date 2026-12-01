@@ -1,4 +1,5 @@
 from intelligence import summary
+from semantic import semantic_matches, semantic_status
 
 const TOKEN := "[\\p{L}\\p{N}\\p{M}_]+"
 const RUN := "[\\p{L}\\p{N}\\p{M}_]+|[^\\p{L}\\p{N}\\p{M}_]+"
@@ -230,13 +231,17 @@ func make_query(request) {
         if len(terms) == 0 { throw("Boolean search requires a positive term") }
         return {"mode": mode, "all": all, "any": any, "exclude": exclude, "terms": terms}
     }
-    if !contains(["exact", "phrase", "full-text"], mode) { throw("unsupported search mode") }
+    if !contains(["exact", "phrase", "full-text", "semantic", "hybrid"], mode) { throw("unsupported search mode") }
     let query := request["query"]
     if !is_string(query) || byte_length(query) > 300 || trim(query) == "" { throw("invalid search query") }
     if mode == "exact" { return {"mode": mode, "expression": escape_literal(query)} }
+    if mode == "semantic" { return {"mode": mode, "text": query} }
     let sequence := words(query)
     if len(sequence) == 0 || len(sequence) > 24 { throw("search token limit exceeded") }
     let terms := unique(sequence)
+    if mode == "hybrid" {
+        return {"mode": mode, "text": query, "terms": terms, "all": [], "any": terms, "exclude": []}
+    }
     return {"mode": mode, "all": terms, "any": [], "exclude": [], "terms": terms, "sequence": sequence}
 }
 
@@ -463,6 +468,15 @@ func hit(record, query, requested, score) {
         "source": source_reference(record, body)})
 }
 
+func semantic_hit(record, similar, score) {
+    let field := similar["field"]
+    mut position := null
+    if field == "body" { position = {"start": similar["start"], "end": similar["end"]} }
+    return merge(summary(record), {"score": score, "semantic_score_milli": similar["score"],
+        "excerpt": substring(record[field], similar["start"], similar["end"]), "offset": similar["start"],
+        "field": field, "highlights": [], "source": source_reference(record, position)})
+}
+
 export func query_records(compartment, request, limit, offset, deadline) {
     let query := make_query(request)
     let options := filters(request)
@@ -476,11 +490,28 @@ export func query_records(compartment, request, limit, offset, deadline) {
     }
     mut ranks := {}
     mut scores := []
-    for id in identifiers {
+    let use_semantic := contains(["semantic", "hybrid"], query["mode"])
+    mut eligible := identifiers
+    mut semantic := {}
+    if use_semantic {
+        eligible = []
+        for id in identifiers {
+            deadline_check(deadline)
+            if matches_filters(records[id], options) { eligible = push(eligible, id) }
+        }
+        semantic = semantic_matches(compartment, query["text"], eligible, deadline)
+    }
+    mut lexical := {}
+    for id in eligible {
         deadline_check(deadline)
-        let record := records[id]
-        if !matches_filters(record, options) { continue }
-        let score := score_record(record, index, query, requested)
+        if !use_semantic && !matches_filters(records[id], options) { continue }
+        mut score := 0
+        if query["mode"] != "semantic" { score = score_record(records[id], index, query, requested) }
+        if query["mode"] == "hybrid" && score > 0 {
+            lexical[id] = true
+            score = to_int(min(score, 25)) * 20
+        }
+        if has_key(semantic, id) == 1 { score += semantic[id]["score"] }
         if score == 0 { continue }
         let key := to_string(score)
         if has_key(ranks, key) == 0 { scores = push(scores, score) }
@@ -500,14 +531,20 @@ export func query_records(compartment, request, limit, offset, deadline) {
                 seen[digest] = true
             }
             if total >= offset && len(results) < limit {
-                results = push(results, hit(record, query, requested, score))
+                if has_key(semantic, id) == 1 && has_key(lexical, id) == 0 {
+                    results = push(results, semantic_hit(record, semantic[id], score))
+                } else {
+                    results = push(results, hit(record, query, requested, score))
+                }
             }
             total += 1
         }
     }
     deadline_check(deadline)
-    return {"hits": results, "total": total, "offset": offset, "limit": limit,
+    let result := {"hits": results, "total": total, "offset": offset, "limit": limit,
         "mode": query["mode"], "duplicates_skipped": skipped}
+    if use_semantic { return merge(result, {"semantic": semantic_status(compartment)}) }
+    return result
 }
 
 export func search_records(compartment, query, limit) {

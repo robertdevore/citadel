@@ -93,6 +93,54 @@ class WorkstationTests(unittest.TestCase):
     def post(self, body, *, path="/api/v1/operations", **headers):
         return self.request("POST", path, json.dumps(body), **{"Content-Type": "application/json", **headers})
 
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_private_semantic_search(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        access = {"passphrase": "fictional workstation embedding password"}
+        bearer = {"Authorization": f"Bearer {self.token}"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Local embedding fixture")["vault"]
+        access["compartment"] = call("compartment-create", name="Medical shift notes", classification=2)["id"]
+        call("import-text", title="Operating room notes", source="Doctors perform surgery and nurses monitor recovery.")
+        call("import-text", title="Astronomy notes", source="A comet travels past a distant star.")
+        request = {"operation": "semantic-refresh", **access, "confirmed": True}
+        denied, _, _ = self.post(request, **bearer)
+        self.assertEqual(denied, 403)
+        refreshed = subprocess.run([REPO / "citadel", "request"], input=json.dumps(request) + "\n",
+                                   env={**os.environ, "CITADEL_HOME": self.tmp.name}, text=True,
+                                   capture_output=True, check=True, timeout=15)
+        self.assertEqual(json.loads(refreshed.stdout)["result"]["complete"], 2)
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page()
+            requests = []
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(access["compartment"])
+            expect(page.locator("#workstation:not([inert])")).to_be_visible()
+            page.locator("#search-mode").select_option("semantic")
+            page.locator("#query").fill("Surgeons operate on injured patients.")
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                                      response.request.post_data_json.get("operation") == "search") as pending:
+                page.get_by_role("button", name="Search", exact=True).click()
+            response = pending.value.json()
+            self.assertTrue(response["ok"], response)
+            self.assertEqual(response["result"]["hits"][0]["title"], "Operating room notes", response)
+            expect(page.get_by_role("button", name="Operating room notes")).to_be_visible(timeout=15000)
+            expect(page.locator("#search-summary")).to_contain_text("Semantic index covers 2 of 2 records.")
+            self.assertTrue(all(url.startswith(f"http://{self.authority}/") for url in requests))
+            browser.close()
+        print("Chromium verified scoped semantic search without browser egress")
+
     def test_local_api_boundaries(self):
         bearer = {"Authorization": "Bearer " + self.token}
         page_status, page_headers, _ = self.get("/")

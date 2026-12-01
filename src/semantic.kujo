@@ -1,0 +1,203 @@
+from host import rpc
+
+const MODEL := "apple-natural-language-en-sentence-r1"
+const DIMENSIONS := 512
+const MAX_BYTES := 192000
+const EXCERPT := 240
+const BATCH := 16
+
+func deadline_check(deadline) {
+    if performance_now() >= deadline { throw("semantic search deadline exceeded") }
+}
+
+func state(compartment) {
+    let index := get_default(compartment, "semantic_index", {"model": MODEL, "entries": {}})
+    if !is_dict(index) || index["model"] != MODEL || !is_dict(index["entries"]) ||
+        byte_length(to_json(index)) > MAX_BYTES { throw("invalid semantic index") }
+    return index
+}
+
+func binding(record) {
+    return sha256(to_json([record["id"], record["title"], record["body"], record["details"]]))
+}
+
+func next_excerpt(record, previous) {
+    let body := record["body"]
+    if trim(body) == "" {
+        if previous != null { return null }
+        return {"field": "title", "start": 0, "end": len(record["title"])}
+    }
+    let segments := get_default(get_default(record["details"], "processing", {}), "segments", [])
+    mut start := 0
+    if previous != null { start = previous["end"] }
+    for part in segments {
+        if part["end"] <= start { continue }
+        let begin := max(start, part["start"])
+        return {"field": "body", "start": begin, "end": min(begin + EXCERPT, part["end"])}
+    }
+    if len(segments) > 0 || start >= len(body) { return null }
+    return {"field": "body", "start": start, "end": min(len(body), start + EXCERPT)}
+}
+
+func read_vector(chunk) {
+    let encoded := chunk["vector"]
+    if !is_string(encoded) || byte_length(encoded) > 4200 { throw("invalid semantic vector encoding") }
+    let vector := parse_json(utf8_decode(gzip_decompress(decode_base64(encoded), 4096)))
+    if !vector_ok(vector) { throw("invalid semantic embedding vector") }
+    return vector
+}
+
+func vector_ok(vector) {
+    if !is_array(vector) || len(vector) != DIMENSIONS { return false }
+    mut squares := 0
+    for value in vector {
+        if !is_int(value) || value < -32767 || value > 32767 { return false }
+        squares += value * value
+    }
+    return squares >= 1070000000 && squares <= 1078000000
+}
+
+func native_vectors(texts, deadline) {
+    deadline_check(deadline)
+    let vectors := parse_json(utf8_decode(decode_base64(rpc("embed-texts " + encode_base64(to_json(texts))))))
+    if !is_array(vectors) || len(vectors) != len(texts) { throw("invalid embedding reply") }
+    for vector in vectors {
+        if !vector_ok(vector) { throw("invalid embedding vector") }
+    }
+    deadline_check(deadline)
+    return vectors
+}
+
+export func semantic_status(compartment) {
+    let entries := state(compartment)["entries"]
+    let records := compartment["records"]
+    mut excerpts := 0
+    mut complete := 0
+    for id in keys(entries) {
+        let entry := entries[id]
+        excerpts += len(entry["chunks"])
+        if entry["complete"] { complete += 1 }
+    }
+    return {"model": MODEL, "indexed": len(keys(entries)), "complete": complete,
+        "records": len(keys(records)), "excerpts": excerpts, "maximum_batch": BATCH,
+        "excerpt_characters": EXCERPT, "index_byte_limit": MAX_BYTES}
+}
+
+export func semantic_refresh(compartment, limit, deadline) {
+    let records := compartment["records"]
+    mut index := state(compartment)
+    mut entries := index["entries"]
+    mut pending := []
+    mut texts := []
+    for id in sort(keys(records)) {
+        deadline_check(deadline)
+        let record := records[id]
+        let digest := binding(record)
+        mut entry := {"source_sha256": digest, "chunks": [], "complete": false}
+        if has_key(entries, id) == 1 && entries[id]["source_sha256"] == digest { entry = entries[id] }
+        if entry["complete"] { continue }
+        let chunks := entry["chunks"]
+        mut previous := null
+        if len(chunks) > 0 { previous = chunks[len(chunks) - 1] }
+        let span := next_excerpt(record, previous)
+        if span == null { throw("invalid incomplete semantic entry") }
+        let text := substring(record[span["field"]], span["start"], span["end"])
+        let input := trim(record["title"] + "\n" + text)
+        pending = push(pending, {"id": id, "entry": entry, "span": span,
+            "complete": next_excerpt(record, span) == null})
+        texts = push(texts, input)
+        if len(pending) >= limit { break }
+    }
+    if len(pending) == 0 { return compartment }
+    let vectors := native_vectors(texts, deadline)
+    mut ordinal := 0
+    for item in pending {
+        deadline_check(deadline)
+        let id := item["id"]
+        let vector := encode_base64(gzip_compress(utf8_encode(to_json(vectors[ordinal]))))
+        let chunk := merge(item["span"], {"vector": vector})
+        let entry := item["entry"]
+        let candidate := merge(entry, {"complete": item["complete"], "chunks": push(entry["chunks"], chunk)})
+        mut next := entries
+        next[id] = candidate
+        if byte_length(to_json(merge(index, {"entries": next}))) > MAX_BYTES { break }
+        entries = next
+        ordinal += 1
+    }
+    if ordinal == 0 { throw("semantic index budget exceeded") }
+    index["entries"] = entries
+    return merge(compartment, {"semantic_index": index})
+}
+
+export func semantic_drop(compartment) {
+    return merge(compartment, {"semantic_index": {"model": MODEL, "entries": {}}})
+}
+
+export func semantic_prune(compartment, removed) {
+    if has_key(compartment, "semantic_index") == 0 { return compartment }
+    let index := state(compartment)
+    mut entries := {}
+    for id in keys(index["entries"]) {
+        if has_key(removed, id) == 0 { entries[id] = index["entries"][id] }
+    }
+    return merge(compartment, {"semantic_index": merge(index, {"entries": entries})})
+}
+
+func validate_entry(entry, record, deadline, check_vectors) {
+    if !is_dict(entry) || entry["source_sha256"] != binding(record) || !is_bool(entry["complete"]) ||
+        !is_array(entry["chunks"]) || len(entry["chunks"]) == 0 { throw("semantic index does not match its source") }
+    mut previous := null
+    for chunk in entry["chunks"] {
+        deadline_check(deadline)
+        let span := next_excerpt(record, previous)
+        if span == null || chunk["field"] != span["field"] || chunk["start"] != span["start"] ||
+            chunk["end"] != span["end"] { throw("invalid semantic excerpt") }
+        if check_vectors { read_vector(chunk) }
+        previous = span
+    }
+    if entry["complete"] != (next_excerpt(record, previous) == null) { throw("semantic index coverage mismatch") }
+}
+
+export func semantic_verify(compartment, deadline) {
+    let entries := state(compartment)["entries"]
+    let records := compartment["records"]
+    for id in keys(entries) {
+        deadline_check(deadline)
+        if has_key(records, id) == 0 { throw("semantic index references an unavailable record") }
+        validate_entry(entries[id], records[id], deadline, true)
+    }
+    return merge(semantic_status(compartment), {"verified": true})
+}
+
+export func semantic_matches(compartment, text, eligible, deadline) {
+    let entries := state(compartment)["entries"]
+    let records := compartment["records"]
+    mut ranks := {}
+    mut candidates := []
+    for id in eligible {
+        if has_key(entries, id) == 1 { candidates = push(candidates, id) }
+    }
+    if len(candidates) == 0 { return ranks }
+    let query := native_vectors([text], deadline)[0]
+    for id in candidates {
+        deadline_check(deadline)
+        let entry := entries[id]
+        validate_entry(entry, records[id], deadline, false)
+        mut best := 349
+        for chunk in entry["chunks"] {
+            deadline_check(deadline)
+            mut dot := 0
+            mut ordinal := 0
+            for value in read_vector(chunk) {
+                dot += value * query[ordinal]
+                ordinal += 1
+            }
+            let score := to_int(dot / 1073676)
+            if score > best {
+                best = score
+                ranks[id] = {"score": score, "field": chunk["field"], "start": chunk["start"], "end": chunk["end"]}
+            }
+        }
+    }
+    return ranks
+}

@@ -1114,6 +1114,13 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
       const range = `${result.offset + 1} to ${Math.min(result.offset + result.limit, result.total)}`;
       searchSummary.textContent = `Showing records ${range} of ${result.total}.`;
     }
+    if (result.semantic) {
+      const { indexed, records } = result.semantic;
+      const coverage = indexed
+        ? `Semantic index covers ${indexed} of ${records} records.`
+        : "The semantic index is empty. Build it with the Citadel CLI.";
+      searchSummary.textContent += " " + coverage;
+    }
   }
 }
 

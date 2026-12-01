@@ -2890,6 +2890,49 @@ class CitadelTests(unittest.TestCase):
         self.call("import-text", source="fictional content", title="OCR does not apply", ocr=True, success=False)
         print("Scoped optional OCR and original evidence verified")
 
+    def test_private_semantic_and_hybrid_search(self):
+        query = "Surgeons operate on injured patients."
+        source = self.location / "shift.pdf"
+        source.write_bytes(synthetic_pdf(["Warehouse inventory includes spare bolts.",
+                                         "Doctors perform surgery and nurses monitor recovery."]))
+        related = self.call("import-file", title="Shift notes", source=str(source))
+        self.document(title="Astronomy entry", source="A comet travels past a distant star.")
+        decoy = self.document(title="Private surgical record", source=query, compartment=self.other)
+        self.assertEqual(self.call("search", query=query)["hits"], [])
+        self.assertEqual(self.call("search", mode="semantic", query=query)["semantic"]["indexed"], 0)
+        self.call("semantic-refresh", success=False)
+        self.assertEqual(self.call("semantic-refresh", confirmed=True, limit=1)["indexed"], 1)
+        self.assertEqual(self.call("semantic-refresh", confirmed=True)["indexed"], 2)
+        self.assertEqual(self.call("semantic-refresh", confirmed=True)["excerpts"], 3)
+        self.assertEqual(self.call("semantic-refresh", confirmed=True, compartment=self.other)["indexed"], 1)
+        for mode in ("semantic", "hybrid"):
+            result = self.call("search", mode=mode, query=query, limit=1)
+            self.assertEqual(result["hits"][0]["id"], related["id"], result)
+            self.assertEqual(result["hits"][0]["source"]["original_sha256"], related["object"]["sha256"])
+            self.assertEqual(result["hits"][0]["source"]["part"], "Page 2")
+            self.assertNotIn(decoy["id"], json.dumps(result))
+            self.assertNotIn("vector", result["hits"][0])
+        self.assertEqual(self.call("search", mode="semantic", query=query, tag="unmatched")["total"], 0)
+        self.assertTrue(self.call("semantic-verify")["verified"])
+        self.assertEqual(self.call("storage-validate")["semantic_indexes_checked"], 2)
+        for path in (self.home / self.vault).rglob("*"):
+            if path.is_file():
+                self.assertNotIn(b"apple-natural-language-en-sentence-r1", path.read_bytes())
+        self.call("compartment-lock")
+        self.call("search", mode="semantic", query=query, success=False)
+        self.call("compartment-unlock")
+        self.assertEqual(self.call("search", mode="semantic", query=query)["hits"][0]["id"], related["id"])
+        self.call("offline-set", offline=True, confirmed=True)
+        self.assertEqual(self.call("search", mode="semantic", query=query)["hits"][0]["id"], related["id"])
+        plan = self.call("storage-delete-plan", ids=[related["id"]])
+        fields = {name: plan[name] for name in ("ids", "mode", "expires_ms", "approval")}
+        self.call("storage-delete", confirmed=True, **fields)
+        self.assertEqual(self.call("semantic-verify")["indexed"], 1)
+        self.assertEqual(self.call("search", mode="semantic", query=query)["hits"], [])
+        self.assertEqual(self.call("semantic-drop", confirmed=True)["indexed"], 0)
+        self.assertEqual(self.call("semantic-verify", compartment=self.other)["indexed"], 1)
+        self.assertEqual(self.call("search", query="comet")["total"], 1)
+
     def test_ranked_and_boolean_search_preserves_scope_filters_and_source_spans(self):
         original_text = "☀️ Calibration alpha, alpha alpha beta. Literal [detail]."
         first = self.document(title="Instrument log", source=original_text, tags=["Readings"])

@@ -36,6 +36,7 @@ from overwatch import inspect_overwatch, inspect_signed_overwatch, overwatch_pro
     overwatch_evidence_link, matched_overwatch_evidence
 from original_export import original_ticket, original_plan, publish_original
 from search import index_insert, rebuild_index, drop_index, verify_index, query_records, search_records
+from semantic import semantic_status, semantic_verify, semantic_refresh, semantic_drop
 from intelligence import graph, intelligence_record, list_records, record_for, summary, timeline, assess_claim, revise_record, mission_brief_record
 
 func bounded_integer(request, key, fallback, minimum, maximum) {
@@ -1108,6 +1109,25 @@ func scoped(session, request, command) {
         return query_records(compartment, request, bounded_integer(request, "limit", 20, 1, 40),
             bounded_integer(request, "offset", 0, 0, 10000), performance_now() + budget)
     }
+    if command == "semantic-status" { return semantic_status(compartment) }
+    if command == "semantic-verify" { return semantic_verify(compartment, performance_now() + 5000) }
+    if contains(["semantic-refresh", "semantic-drop"], command) {
+        if get_default(request, "confirmed", false) != true { throw("semantic index maintenance requires confirmation") }
+        let deadline := performance_now() + 5000
+        mut updated := semantic_drop(compartment)
+        if command == "semantic-refresh" {
+            updated = semantic_refresh(compartment, bounded_integer(request, "limit", 8, 1, 16), deadline)
+        }
+        let result := semantic_verify(updated, deadline)
+        if updated == compartment { return result }
+        let catalog := with_compartment(session, updated)
+        if byte_length(to_json(catalog)) >= 2400000 { throw("catalog budget exceeded") }
+        return with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            commit(session, catalog, command, id, id)
+            return result
+        })
+    }
     if command == "analyst-sources" {
         let hits := search_records(compartment, request["query"], bounded_integer(request, "limit", 20, 1, 40))
         mut status := "sources-available"
@@ -1329,12 +1349,18 @@ func authenticated(session, request, command) {
         let schema := verify_catalog_schema(catalog, session["vault"])
         let deadline := performance_now() + 10000
         mut indexes := 0
+        mut semantic_indexes := 0
         for scope in values(catalog["compartments"]) {
             require_vault_open(session["root"], session["vault"], session["epoch"])
             verify_index(scope, deadline)
             indexes += 1
+            if has_key(scope, "semantic_index") == 1 {
+                semantic_verify(scope, deadline)
+                semantic_indexes += 1
+            }
         }
-        return merge(verify_contents(session), {"schema": schema, "indexes_checked": indexes})
+        return merge(verify_contents(session), {"schema": schema, "indexes_checked": indexes,
+            "semantic_indexes_checked": semantic_indexes})
     }
     if command == "verify" {
         let result := verify_contents(session)

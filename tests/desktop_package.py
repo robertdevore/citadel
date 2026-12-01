@@ -225,6 +225,13 @@ def main():
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
         assert call("verify")["objects_verified"] == 22
+        semantic_scope = call("compartment-create", name="Packaged semantic fixture", classification=2)["id"]
+        original = call("import-text", compartment=semantic_scope, title="Operating room notes",
+                        source="Doctors perform surgery and nurses monitor recovery.")
+        assert call("semantic-refresh", compartment=semantic_scope, confirmed=True)["complete"] == 1
+        semantic = call("search", compartment=semantic_scope, mode="semantic", query="Surgeons operate on injured patients.")
+        assert semantic["hits"][0]["id"] == original["id"]
+        assert semantic["hits"][0]["source"]["original_sha256"] == original["object"]["sha256"]
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
@@ -243,6 +250,7 @@ def main():
                       "packaged_image_preview_verified": True,
                       "packaged_audio_preview_verified": True,
                       "packaged_movie_preview_verified": True,
+                      "packaged_semantic_search_verified": True,
                       "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,

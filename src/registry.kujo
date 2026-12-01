@@ -9,6 +9,7 @@ export func capabilities() {
                 "state": "active", "mandatory": true},
             {"name": "Documents and evidence", "contract": 1, "state": "active", "mandatory": false},
             {"name": "Private lexical search", "contract": 1, "state": "active", "mandatory": false},
+            {"name": "Private semantic and hybrid search", "contract": 1, "state": "explicit per-compartment indexing", "mandatory": false},
             {"name": "Vault storage validation and maintenance", "contract": 1, "state": "credentialed CLI", "mandatory": true},
             {"name": "Unified information model", "contract": 1, "state": "credentialed CLI", "mandatory": true},
             {"name": "Local analyst", "contract": 1, "state": "per-compartment opt-in", "mandatory": false},

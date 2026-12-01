@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -27,7 +27,9 @@
     "python3 scripts/verify-crash-boundaries.py",
     "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree",
     "python3 tests/integration.py CitadelTests.test_pdf_text_is_page_scoped_and_original_is_verified",
-    "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews"
+    "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews",
+    "python3 tests/integration.py CitadelTests.test_private_semantic_and_hybrid_search",
+    "python3 tests/workstation.py WorkstationTests.test_browser_private_semantic_search"
   ],
   "artifact_checksums": true,
   "tests": [
@@ -185,6 +187,23 @@
         "expected": "Document examination and scoped PDF page navigation verified"
       },
       "timeout_seconds": 120
+    },
+    {
+      "name": "Encrypted semantic and hybrid retrieval, offline isolation and PDF provenance",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_private_semantic_and_hybrid_search"
+      },
+      "timeout_seconds": 90
+    },
+    {
+      "name": "Chromium searches a locally built semantic index without browser egress",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_private_semantic_search",
+        "expected": "Chromium verified scoped semantic search without browser egress"
+      },
+      "timeout_seconds": 90
     }
   ],
   "command_pattern_match_mode": "token",
@@ -222,7 +241,9 @@
         "python3 scripts/verify-crash-boundaries.py",
         "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree",
         "python3 tests/integration.py CitadelTests.test_pdf_text_is_page_scoped_and_original_is_verified",
-        "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews"
+        "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews",
+        "python3 tests/integration.py CitadelTests.test_private_semantic_and_hybrid_search",
+        "python3 tests/workstation.py WorkstationTests.test_browser_private_semantic_search"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [
@@ -259,7 +280,9 @@
         "python3 scripts/verify-crash-boundaries.py",
         "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree",
         "python3 tests/integration.py CitadelTests.test_pdf_text_is_page_scoped_and_original_is_verified",
-        "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews"
+        "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews",
+        "python3 tests/integration.py CitadelTests.test_private_semantic_and_hybrid_search",
+        "python3 tests/workstation.py WorkstationTests.test_browser_private_semantic_search"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [

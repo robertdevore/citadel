@@ -2,6 +2,7 @@ from storage import key_for, need_id, object_filename
 from storage_schema import retention_age
 from intelligence import record_for, summary
 from search import index_prune
+from semantic import semantic_prune
 
 const MAX_BATCH := 128
 const REVIEW_MS := 300000
@@ -142,6 +143,6 @@ export func apply_deletion(session, scope, request) {
         }
         updated = merge(updated, {"report_reviews": reviews})
     }
-    return {"compartment": index_prune(updated, chosen), "ids": sort(keys(chosen)),
+    return {"compartment": semantic_prune(index_prune(updated, chosen), chosen), "ids": sort(keys(chosen)),
         "original_bytes_removed": bytes, "pending_ciphertext": len(retired)}
 }
