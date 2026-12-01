@@ -28,30 +28,35 @@ function documentTabs(tabs, initial = 0) {
   return workspace;
 }
 
+async function documentRasterCanvas(encoded, label) {
+  const data = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+  const header = new DataView(data.buffer);
+  const width = header.getUint32(16);
+  const height = header.getUint32(20);
+  if (!width || !height || width > 2048 || height > 2048) throw new Error("Unsupported image dimensions.");
+  const bitmap = await createImageBitmap(new Blob([data], {type: "image/png"}));
+  try {
+    const canvas = element("canvas", undefined, "document-raster");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", label);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Image rendering unavailable.");
+    context.drawImage(bitmap, 0, 0);
+    return canvas;
+  } finally { bitmap.close(); }
+}
+
 async function drawDocumentRaster(output, compartment, id, marker, page) {
   output.replaceChildren(element("p", "Loading verified image."));
   try {
     const response = await api("document-preview", {compartment, id, page});
     if (marker !== generation || !output.isConnected) return;
-    const data = Uint8Array.from(atob(response.encoded), character => character.charCodeAt(0));
-    const header = new DataView(data.buffer);
-    const width = header.getUint32(16);
-    const height = header.getUint32(20);
-    if (!width || !height || width > 2048 || height > 2048) throw new Error("Unsupported image dimensions.");
-    const bitmap = await createImageBitmap(new Blob([data], {type: response.type}));
-    try {
-      if (marker !== generation || !output.isConnected) return;
-      const canvas = element("canvas", undefined, "document-raster");
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      canvas.setAttribute("role", "img");
-      canvas.setAttribute("aria-label", page === undefined ? "Verified original PNG" : `PDF page ${response.page}`);
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("Image rendering unavailable.");
-      context.drawImage(bitmap, 0, 0);
-      output.replaceChildren(canvas);
-      return response.pages;
-    } finally { bitmap.close(); }
+    const canvas = await documentRasterCanvas(response.encoded, page === undefined ? "Verified original PNG" : `PDF page ${response.page}`);
+    if (marker !== generation || !output.isConnected) return;
+    output.replaceChildren(canvas);
+    return response.pages;
   } catch (failure) {
     if (failure.status === 403 || failure.name === "AbortError") throw failure;
     if (marker === generation && output.isConnected) output.replaceChildren(
@@ -277,8 +282,111 @@ function renderDocumentExamination(item, compartment, marker, initial) {
     ["Versions", () => documentVersions(item, compartment, marker)],
     ["Compare", () => comparisonPicker(item, compartment, marker)],
   ];
+  if (item.examination.pdf_preview) tabs.splice(6, 0, ["PDF regions", () => redactPdfRegions(item, compartment, marker)]);
   const active = tabs.findIndex(([name]) => name === initial);
   return documentTabs(tabs, Math.max(0, active));
+}
+
+function redactPdfRegions(item, compartment, marker) {
+  const panel = element("div");
+  const access = {compartment, id: item.id, format: "pdf"};
+  const source = element("div");
+  const outcome = element("div");
+  const list = element("ul");
+  const title = element("input");
+  title.value = "Redacted PDF";
+  title.maxLength = 80;
+  const page = element("input");
+  page.type = "number";
+  page.min = 1;
+  page.max = 8;
+  page.value = 1;
+  let visiblePage = 0;
+  let regions = [];
+  const coordinates = ["X", "Y", "Width", "Height"].map((name, index) => {
+    const input = element("input");
+    input.type = "number";
+    input.min = index < 2 ? 0 : 1;
+    input.max = 10000;
+    input.value = index < 2 ? 0 : 1000;
+    return {input, name};
+  });
+  function renderRegions() {
+    outcome.replaceChildren();
+    list.replaceChildren(...regions.map((region, index) => {
+      const row = element("li", `Page ${region.page}, x ${region.x}, y ${region.y}, ${region.width} × ${region.height} `);
+      row.append(action(`Remove region ${index + 1}`, () => {
+        regions = regions.filter((_, position) => position !== index);
+        renderRegions();
+      }));
+      return row;
+    }));
+  }
+  function point(canvas, event) {
+    const frame = canvas.getBoundingClientRect();
+    const limit = value => Math.max(0, Math.min(10000, Math.round(value * 10000)));
+    return {x: limit((event.clientX - frame.left - canvas.clientLeft) / canvas.clientWidth),
+      y: limit((event.clientY - frame.top - canvas.clientTop) / canvas.clientHeight)};
+  }
+  const show = action("Show source page", () => run(async () => {
+    const selected = Number(page.value);
+    if (!page.checkValidity() || !selected) throw new Error("Enter a page number from 1 to 8.");
+    visiblePage = 0;
+    const pages = await drawDocumentRaster(source, compartment, item.id, marker, selected);
+    if (!pages || marker !== generation || !source.isConnected) return;
+    if (pages > 8) { notice("PDF region redaction supports documents with up to eight pages."); return; }
+    visiblePage = selected;
+    page.max = pages;
+    const canvas = source.querySelector("canvas");
+    canvas.classList.add("pdf-region-source");
+    let start;
+    canvas.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      start = point(canvas, event);
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener("pointerup", event => {
+      if (!start) return;
+      const end = point(canvas, event);
+      [Math.min(start.x, end.x), Math.min(start.y, end.y), Math.abs(start.x - end.x), Math.abs(start.y - end.y)]
+        .forEach((value, index) => { coordinates[index].input.value = value; });
+      start = undefined;
+    });
+    canvas.addEventListener("pointercancel", () => { start = undefined; });
+  }));
+  const add = action("Add region", () => {
+    const [x, y, width, height] = coordinates.map(({input}) => Number(input.value));
+    if (!visiblePage || visiblePage !== Number(page.value)) { notice("Show the source page first."); return; }
+    if ([x, y, width, height].some(value => !Number.isInteger(value)) || x < 0 || y < 0 ||
+        width < 1 || height < 1 || x + width > 10000 || y + height > 10000 || regions.length >= 24) {
+      notice("Enter a region within the page and select at most 24 regions.");
+      return;
+    }
+    regions.push({page: visiblePage, x, y, width, height});
+    renderRegions();
+  });
+  const review = action("Preview redacted PDF", () => run(async () => {
+    if (!regions.length) throw new Error("Add at least one page region.");
+    outcome.replaceChildren();
+    const request = {...access, page: Number(page.value), regions: regions.slice(), title: title.value};
+    const preview = await api("document-redaction-preview", request);
+    const canvas = await documentRasterCanvas(preview.encoded, `Redacted PDF page ${preview.page}`);
+    if (marker !== generation || !outcome.isConnected) return;
+    const save = action("Confirm and save redacted PDF", () => run(async () => {
+      const saved = await api("document-redaction-save", {...request, confirmed: true, review_sha256: preview.receipt.review_sha256});
+      if (marker === generation && outcome.isConnected) await inspect(saved.id, "Redaction");
+    }));
+    outcome.append(element("h3", `Redacted PDF preview · Page ${preview.page} of ${preview.pages}`), canvas,
+      facts([["SHA-256", preview.receipt.output_sha256]]), save);
+  }));
+  for (const input of [title, page]) input.addEventListener("input", () => outcome.replaceChildren());
+  const geometry = element("div", undefined, "pdf-region-fields");
+  geometry.append(...coordinates.map(({input, name}) => labeledField(name, input, `pdf-region-${name.toLowerCase()}`)));
+  panel.append(labeledField("Redacted PDF title", title, "redacted-pdf-title"),
+    labeledField("Page number", page, "redacted-pdf-page"), show, source,
+    element("p", "Drag on the source page or enter coordinates from 0 to 10,000, measured from the top left."),
+    geometry, add, list, review, outcome);
+  return panel;
 }
 
 function redactDocument(item, compartment, marker) {
