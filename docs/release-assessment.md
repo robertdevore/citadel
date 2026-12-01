@@ -179,7 +179,9 @@ The Relay CLI verified separate device and authority identities, compartment gra
 
 The record transfer fixture uses two independently initialized local vault roots in offline mode. Both endpoints review the batch under their current compartment policy. The test verifies recipient sealing, original digests, remapped source references, replay-safe receipts, stale membership denial, replica reuse, and preservation of conflicting sibling revisions. A restored outbox cannot resume its old chain. [Transfer verification](../artifacts/relay-transfer-verification.json)
 
-The mailbox fixture interrupted an upload, retried it, abruptly stopped the listener, and recovered the queued ciphertext after restart. It exercised signed delivery, route revocation, scoped receipt processing, and offline refusal. The optional Caddy TLS gateway carried the full exchange between separate synthetic vaults on the Intel host. The client rejected an untrusted certificate and a trusted certificate for a different name. Independent two-host deployment and bulk content keys remain open. [Mailbox verification](../artifacts/relay-mailbox-verification.json), [TLS verification](../artifacts/relay-tls-verification.json)
+The mailbox fixture interrupted an upload, retried it, abruptly stopped the listener, and recovered the queued ciphertext after restart. It exercised signed delivery, route revocation, scoped receipt processing, and offline refusal. The optional Caddy TLS gateway carried the full exchange between separate synthetic vaults on the Intel host. The client rejected an untrusted certificate and a trusted certificate for a different name. Independent two-host deployment and bulk transfer remain open. [Mailbox verification](../artifacts/relay-mailbox-verification.json), [TLS verification](../artifacts/relay-tls-verification.json)
+
+The keyed fixture upgraded an established group, revoked a device, and verified that only its affected compartment key rotated. Before receiving the new key, the remaining peer could not open the current batch. After accepting the new membership, it verified the original digest and returned a keyed receipt. A VM fixture held the capsule seed constant and verified that the former scope secret could not open current content. The mailbox fixture also exercised keyed batches and tombstones over the TLS gateway. [Rotation verification](../artifacts/relay-key-rotation-verification.json)
 
 The source and packaged Relay fixture exercised operator-reviewed reconciliation with two immutable sibling parents. It verified write-grant enforcement, review binding, classification inheritance, both version graph edges, and encrypted re-import with remapped parents. Cross-writer identity matching and automatic reconciliation remain open. [Reconciliation verification](../artifacts/relay-reconciliation-verification.json)
 
@@ -244,7 +246,7 @@ The axe-core scan uses desktop and 320-pixel viewports on four synthetic states.
 
 ## Deterministic evaluation gate
 
-Build Citadel and install Python Playwright and Chrome before running the 24-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
+Build Citadel and install Python Playwright and Chrome before running the 25-case release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 For the optional TLS gateway check, set `CITADEL_MAILBOX_TEST_CADDY` to the absolute path to Caddy 2.11.9 and put OpenSSL on `PATH`. The mailbox fixture uses the gateway when that variable is set. It verifies plain loopback delivery by default.
 

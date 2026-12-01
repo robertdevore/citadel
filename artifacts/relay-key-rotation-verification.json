@@ -1,0 +1,54 @@
+{
+  "schema": "citadel-relay-key-rotation-verification/v1",
+  "date": "2026-12-01",
+  "platform": "Intel Core i7-9750H, 16 GiB RAM, macOS 26.6.2 (25G83), Kujo 1.10.0",
+  "runtime_commit": "000e49fbfd3b8274f43466145292c5ef1af31a44",
+  "fixture_commit": "fae15dbbea6c562cedd7563d0ea1a75a290cb36b",
+  "fixture": {
+    "commands": [
+      "python3 tests/relay_keys.py",
+      "python3 tests/relay_mailbox.py",
+      "./scripts/verify-vm-fixtures"
+    ],
+    "source_elapsed_seconds": 24.87,
+    "packaged_elapsed_seconds": 20.587,
+    "loopback_mailbox_elapsed_seconds": 22.582,
+    "packaged_tls_mailbox_elapsed_seconds": 29.849,
+    "verified": [
+      "An existing v1 group upgraded without changing the member set. After activation, publication without content keys and an earlier v1 batch were rejected.",
+      "Revoking one of three synthetic devices changed the affected scope epoch and its key commitment while preserving the second scope's commitment.",
+      "The removed device could no longer obtain an envelope or a new batch. The remaining peer could not open a newly sealed batch before accepting the rotated membership.",
+      "A current keyed original transferred with an identical digest and a keyed acknowledgement. The updated receiver denied stale generations, wrong scope, changed ciphertext and a changed sealed capsule.",
+      "A VM fixture held the recipient capsule seed and current context constant. A former scope secret could not authenticate the current ciphertext.",
+      "The loopback and packaged TLS mailbox paths handled keyed batches, acknowledgements and tombstones."
+    ]
+  },
+  "release_eval": {
+    "suite_version": "1.20.0",
+    "run_id": "eval-ef8a5b50-ec39-4928-9863-0c4daad32c9b",
+    "passed": 25,
+    "failed": 0,
+    "skipped": 0,
+    "verified_artifacts": 8,
+    "manifest_sha256": "5e01e8f98c87d6d5b9846d3dbb7509788031a9765ed63bb98a4a81eccccd457e",
+    "fixture_temp_storage": "Synthetic fixtures, the app bundle and Eval publication used an isolated APFS RAM volume."
+  },
+  "desktop": {
+    "manifest_files_verified": 73,
+    "webview_started": true,
+    "listener_closed": true
+  },
+  "vm_fixtures": {
+    "passed": 6,
+    "failed": 0
+  },
+  "strict_spec": {
+    "passed": 2,
+    "failed": 0
+  },
+  "limits": [
+    "Physical multi-host and large-object deployment remain unverified. Current bounds are the existing 96 KiB manifest and 48 KiB eligible original.",
+    "Authority custody, device custody, and independent cryptographic protocol review remain release gates.",
+    "Previously retained keys, plaintext, and filesystem or backup copies may survive revocation."
+  ]
+}
