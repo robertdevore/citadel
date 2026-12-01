@@ -276,7 +276,7 @@ export func materialize_bundle_record(session, scope, pending) {
         }
     }
     let object := {"id": id, "bytes": stored["bytes"], "sha256": stored["sha256"]}
-    let derived := process_document(session, scope, object, "courier." + format)
+    let derived := process_document(session, scope, object, format, false)
     let details := merge(draft["details"], {"acquisition": acquired, "document_type": format,
         "extraction": derived["extraction"], "processing": derived["processing"], "tags": []})
     return merge(draft, {"body": derived["body"], "object": object, "details": details})
