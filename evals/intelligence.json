@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.25.0",
+  "version": "1.26.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -14,6 +14,10 @@
     "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
     "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope",
     "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
+    "python3 tests/integration.py CitadelTests.test_courier_bundle_redaction_structure_and_import_policy",
+    "python3 tests/integration.py CitadelTests.test_courier_bundle_recipient_signature_and_binary_original",
+    "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_transfers_courier_bundle",
+    "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -74,6 +78,40 @@
       "params": {
         "command": "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
         "expected": "Chromium edited a mission plan, assigned and completed a task, and opened read-only history"
+      },
+      "timeout_seconds": 100
+    },
+    {
+      "name": "Courier selection, discard, redaction and scoped import review",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_courier_bundle_redaction_structure_and_import_policy"
+      },
+      "timeout_seconds": 100
+    },
+    {
+      "name": "Courier recipient signatures and exact binary originals",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_courier_bundle_recipient_signature_and_binary_original"
+      },
+      "timeout_seconds": 100
+    },
+    {
+      "name": "Chromium reviews, downloads and imports a scoped Courier passphrase bundle",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_transfers_courier_bundle",
+        "expected": "Chromium reviewed, downloaded, and imported a redacted Courier bundle in scope"
+      },
+      "timeout_seconds": 100
+    },
+    {
+      "name": "Chromium verifies a pinned Courier sender and recipient original",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
+        "expected": "Chromium verified a pinned Courier sender and preserved the exact recipient original"
       },
       "timeout_seconds": 100
     },
@@ -329,6 +367,10 @@
         "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
         "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope",
         "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
+        "python3 tests/integration.py CitadelTests.test_courier_bundle_redaction_structure_and_import_policy",
+        "python3 tests/integration.py CitadelTests.test_courier_bundle_recipient_signature_and_binary_original",
+        "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_transfers_courier_bundle",
+        "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -378,6 +420,10 @@
         "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
         "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope",
         "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
+        "python3 tests/integration.py CitadelTests.test_courier_bundle_redaction_structure_and_import_policy",
+        "python3 tests/integration.py CitadelTests.test_courier_bundle_recipient_signature_and_binary_original",
+        "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_transfers_courier_bundle",
+        "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",

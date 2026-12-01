@@ -1098,6 +1098,7 @@ async function administration(target, data, marker) {
     const pane = section("Public exchange identity");
     pane.append(facts([["Recipient", identity.destination], ["Signing key", identity.signing_key]]));
     target.append(pane);
+    if (scope) await showCourier(target, scope, marker);
     return true;
   }
   if (view === "recovery" || view === "diagnostics") {

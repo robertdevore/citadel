@@ -54,7 +54,7 @@ The CLI fixtures verify exact approval binding, one-time use, compartment isolat
 
 The passphrase fixture exports a redacted document with dependent claim and dossier records. It verifies policy rejection for a restricted source, selection closure, request replay rejection, fresh review after lockdown, classification floors, mapped references, and duplicate-package rejection. The recipient fixture verifies the pinned sender and destination, rejects a modified signature, and preserves an exact Office original through destination evidence verification. Near-limit synthetic bundles opened in both encryption modes, and an over-limit projection was rejected.
 
-The bundle path is available through the CLI. Workstation selection and review, larger streaming packages, and independent cryptographic review remain open. [Courier verification](../artifacts/courier-verification.json)
+The workstation selects scoped records and their dependencies, reviews redaction and attachment projections, and creates encrypted packages after confirmation. Chromium verified passphrase-encrypted download and file import, pinned recipient encryption and signature verification, destination classification, duplicate detection, and original provenance. Larger streaming packages and independent cryptographic review remain open. [CLI Courier verification](../artifacts/courier-verification.json)
 
 ## Backup and recovery
 
@@ -80,7 +80,7 @@ The command center presents recent records, compartment activity, storage usage,
 
 Eight built-in workspaces support scoped panel selection, ordering, half or full widths, saved layouts, and restoration of the default workspace. Layout state lives in the encrypted compartment catalog and revision checks reject stale edits. The Analyst and Research workspaces compare extracted previews of recent documents in scope. The Vault Management workspace reports the latest recorded completed backup. [Command center verification](../artifacts/command-center-verification.json), [Workspace layout verification](../artifacts/workspace-layout-verification.json)
 
-Provider process telemetry, workstation Courier exchange and backup workflows, and live backup-media health remain open.
+Provider process telemetry, workstation backup workflows, and live backup-media health remain open.
 
 ## Mission lifecycle
 

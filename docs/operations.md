@@ -140,6 +140,12 @@ To verify a run receipt, submit `terminal-receipt-verify` with the parsed receip
 
 ## Courier bundles
 
+Open **Courier** in the source compartment. Adding a record includes its eligible dependencies. Expand a selected record to use replacement text, change its title, or include an eligible verified original. Saved redaction derivatives can also be selected. Enter a pinned recipient destination or leave it blank to encrypt with a separate package passphrase.
+
+Choose **Review export** to inspect the projected text, references, digests, classification, and original attachments before creating the package. Discard the review to change the selection. After creation, download the encrypted JSON in a browser or use **Select encrypted package JSON** to copy it, including from the desktop shell.
+
+In the destination compartment, choose an encrypted JSON file or paste its contents. Use the package passphrase or the independently pinned sender signing key. **Review import** verifies the envelope and shows the effective destination classifications before confirmation. Recipients can keep copies after decryption.
+
 Use `courier-bundle-propose` in `./citadel request` to select 1–16 Public or Internal records from an unlocked compartment. Each item has an `id` and can include a reviewed replacement `title` or `body`. Include referenced records in the same selection. Citadel orders dependencies before their references and carries only the structured fields required to reconstruct supported records. Review every selected title, body, reference, and derived field. A document can include its exact original with `include_original: true`. It must be non-empty, no larger than 48 KiB, and free of title or body replacements. Without an attachment, the imported document contains the approved UTF-8 text. The complete plaintext bundle is capped at 96 KiB.
 
 For a passphrase bundle select `local-stdout` and supply a separately conveyed `package_passphrase` at export. For recipient encryption use the recipient’s independently pinned `x25519:…` destination. Obtain your public identity with `./citadel courier-identity VAULT`. Submit the same selection and destination with `id`, `sha256`, and `confirmed: true` to `courier-bundle-export`. The five-minute authorization is consumed before returning the encrypted package. Transfer the returned `package` with any ordinary user-controlled transport.

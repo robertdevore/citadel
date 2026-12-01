@@ -36,6 +36,12 @@ Conversation operations take a selected `compartment`. Create with `title` and a
 
 For `document-preview`, supply a document `id` and its `compartment`. PNG, JPEG, GIF and TIFF originals up to 16 MiB can return an isolated, single-frame PNG raster with `type`, base64 `encoded`, and `rendered: true`. Send `rendered: true` for PNG originals up to 128 KiB to request the raster. Omit it to receive the original PNG bytes under the existing API contract. Eligible PDF records accept a one-based integer `page` (default `1`) and return one page as an `image/png` with `page` and `pages` for navigation. The PDF renderer allows up to 16 MiB and 64 pages per source. Both renderers cap output at 576 pixels on the longest edge and 300 KiB. Preview errors leave the encrypted original intact.
 
+## Courier
+
+`courier-bundle-candidates` lists Public and Internal records in the selected compartment. Use `offset` and `limit` to page, or pass an exact `id` to resolve a referenced record. Results include evidence references and whether an original is eligible for attachment.
+
+The workstation uses the same `courier-bundle-propose`, `courier-bundle-export`, `courier-bundle-review`, and `courier-bundle-import` operations as the CLI. `courier-bundle-discard` takes the pending export ID in the same compartment and returns whether it discarded the review. The export operation returns an encrypted envelope for local download or copy. It uses the reviewed selection, digest, destination, and explicit confirmation. Import uses the reviewed envelope and current destination policy. [Courier operator reference](operations.md#courier-bundles)
+
 ## Missions
 
 Use `record-add` with `kind: "mission"` to create a draft. `mission-list` pages current revisions in the selected compartment. `mission-read` accepts a version `id` and returns the plan, tasks, evidence references, linked workflows, available transitions and up to 32 versions of history.

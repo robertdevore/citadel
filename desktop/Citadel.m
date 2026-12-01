@@ -170,6 +170,7 @@ static NSData *readStartupLine(NSFileHandle *output) {
 
 - (void)showWorkstation {
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
+    config.applicationNameForUserAgent = @"CitadelDesktop";
     config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
     self.webView = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 1100, 740) configuration:config];
     self.webView.navigationDelegate = self;
@@ -220,7 +221,9 @@ static NSData *readStartupLine(NSFileHandle *output) {
 
 - (void)checkWorkstation {
     if (self.stopping) return;
-    NSString *ready = @"document.title === 'Citadel' && location.hash === '' && document.querySelector('#vault').options.length > 0";
+    NSString *ready = @"document.title === 'Citadel' && location.hash === '' && "
+        @"navigator.userAgent.includes('CitadelDesktop') && typeof showCourier === 'function' && "
+        @"document.querySelector('#vault').options.length > 0";
     [self.webView evaluateJavaScript:ready completionHandler:^(id result, NSError *error) {
         if (self.stopping) return;
         if (error || ![result isKindOfClass:NSNumber.class]) { [self fail:@"workstation-content"]; return; }

@@ -384,6 +384,164 @@ class WorkstationTests(unittest.TestCase):
         print("Chromium reviewed and discarded an exact Public model payload without provider traffic")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_reviews_and_transfers_courier_bundle(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic Courier browser vault passphrase"}
+        package_password = "synthetic encrypted package passphrase"
+
+        def call(operation, **fields):
+            code, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(code, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Courier workstation fixture")["vault"]
+        source = call("compartment-create", name="Survey source", classification=1)["id"]
+        target = call("compartment-create", name="Review destination", classification=2)["id"]
+        card = call("import-text", compartment=source, title="Survey field card",
+                    source="Raw field serial 99412. Survey depth 5 metres.", classification=1)
+        call("record-add", compartment=source, kind="note", title="Survey briefing",
+             body="Use the verified depth.", refs=[card["id"]])
+        call("import-text", compartment=source, title="Restricted card", source="Scope canary", classification=3)
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(accept_downloads=True)
+            requests = []
+            page.on("request", lambda request: requests.append(request.url))
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            workstation = page.locator("#workstation")
+            expect(workstation).to_be_visible()
+            expect(workstation).not_to_have_attribute("inert", "")
+            page.locator("#compartment").select_option(source)
+            expect(workstation).not_to_have_attribute("inert", "")
+            page.get_by_role("button", name="Courier", exact=True).click()
+            expect(page.get_by_role("button", name="Add Restricted card")).to_have_count(0)
+            page.get_by_role("button", name="Add Survey briefing", exact=True).click()
+            expect(page.get_by_role("heading", name="Selected records (2)")).to_be_visible()
+            summary = page.get_by_text("Survey field card", exact=True)
+            summary.click()
+            projected_card = summary.locator("..")
+            projected_card.get_by_label("Use replacement text").check()
+            projected_card.get_by_label("Replacement text", exact=True).fill("Survey depth 5 metres.")
+            expect(projected_card.get_by_label("Include verified original")).to_be_disabled()
+            page.get_by_role("button", name="Review export", exact=True).click()
+            expect(page.get_by_role("heading", name="Reviewed export")).to_be_visible()
+            expect(page.get_by_text("Raw field serial 99412.", exact=False)).to_have_count(0)
+            page.get_by_role("button", name="Discard export review", exact=True).click()
+            expect(page.get_by_role("heading", name="Reviewed export")).to_have_count(0)
+            page.get_by_role("button", name="Review export", exact=True).click()
+            page.get_by_label("New package passphrase").fill(package_password)
+            page.get_by_role("button", name="Create encrypted package").click()
+            expect(page.get_by_role("heading", name="Encrypted package ready")).to_be_visible()
+            encrypted = page.get_by_label("Encrypted package JSON", exact=True).input_value()
+            self.assertNotIn("Survey depth", encrypted)
+            self.assertNotIn(package_password, encrypted)
+            with page.expect_download() as downloaded:
+                page.get_by_role("button", name="Download encrypted package").click()
+            path = downloaded.value.path()
+            self.assertEqual(path.read_text(), encrypted)
+            page.locator("#compartment").select_option(target)
+            expect(page.get_by_label("Encrypted package JSON", exact=True)).to_have_count(0)
+            page.get_by_label("Encrypted package file").set_input_files(path)
+            page.get_by_label("Incoming package passphrase", exact=True).fill(package_password)
+            page.get_by_role("button", name="Review import", exact=True).click()
+            expect(page.get_by_role("heading", name="Reviewed import into Review destination")).to_be_visible()
+            self.assertEqual(call("records", compartment=target)["total"], 0)
+            page.get_by_label("Confirm incoming package passphrase", exact=True).fill(package_password)
+            page.get_by_role("button", name="Import reviewed package").click()
+            expect(page.get_by_text("Imported 2 records.", exact=True)).to_be_visible()
+            page.get_by_label("Paste encrypted package JSON").fill(encrypted)
+            page.get_by_label("Incoming package passphrase", exact=True).fill(package_password)
+            page.get_by_role("button", name="Review import", exact=True).click()
+            expect(page.get_by_text("This package was already imported into this compartment.")).to_be_visible()
+            expect(page.get_by_role("button", name="Import reviewed package")).to_have_count(0)
+            self.assertTrue(all(url.startswith(f"http://{self.authority}/") for url in requests), requests)
+            page.locator("#lock").click()
+            expect(page.get_by_role("heading", name="Reviewed import into Review destination")).to_have_count(0)
+            browser.close()
+        records = call("records", compartment=target)["records"]
+        self.assertEqual([record["classification"] for record in records], [2, 2])
+        restored = next(record for record in records if record["kind"] == "document")
+        copy = call("inspect", compartment=target, id=restored["id"])
+        self.assertEqual(copy["body"], "Survey depth 5 metres.")
+        print("Chromium reviewed, downloaded, and imported a redacted Courier bundle in scope")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_checks_pinned_courier_recipient_and_sender(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        passphrase = "synthetic recipient exchange passphrase"
+
+        def call(operation, **fields):
+            code, _, body = self.post({"operation": operation, "passphrase": passphrase, **fields}, **bearer)
+            self.assertEqual(code, 200, body)
+            return json.loads(body)["result"]
+
+        sender = call("vault-create", name="Sending vault")["vault"]
+        recipient = call("vault-create", name="Receiving vault")["vault"]
+        source = call("compartment-create", vault=sender, name="Survey scope", classification=0)["id"]
+        target = call("compartment-create", vault=recipient, name="Recipient review", classification=0)["id"]
+        original = call("import-text", vault=sender, compartment=source, title="Original field reading",
+                        source="An observed value of 41 units.", classification=0)
+        sender_key = call("courier-identity", vault=sender)["signing_key"]
+        destination = call("courier-identity", vault=recipient)["destination"]
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(user_agent="CitadelDesktop courier compatibility fixture")
+            page.goto(self.url)
+            workstation = page.locator("#workstation")
+
+            def unlock(vault, scope):
+                page.locator("#vault").select_option(vault)
+                page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(passphrase)
+                page.get_by_role("button", name="Unlock vault").click()
+                expect(workstation).to_be_visible()
+                expect(workstation).not_to_have_attribute("inert", "")
+                page.locator("#compartment").select_option(scope)
+                expect(workstation).not_to_have_attribute("inert", "")
+                page.get_by_role("button", name="Courier", exact=True).click()
+
+            unlock(sender, source)
+            page.get_by_role("button", name="Add Original field reading", exact=True).click()
+            page.get_by_text("Original field reading", exact=True).click()
+            page.get_by_label("Include verified original").check()
+            page.get_by_label("Pinned recipient destination").fill(destination)
+            page.get_by_role("button", name="Review export", exact=True).click()
+            expect(page.get_by_role("heading", name="Reviewed export")).to_be_visible()
+            expect(page.get_by_label("New package passphrase")).to_have_count(0)
+            page.get_by_role("button", name="Create encrypted package").click()
+            page.get_by_role("heading", name="Encrypted package ready").wait_for()
+            encrypted = page.get_by_label("Encrypted package JSON", exact=True).input_value()
+            expect(page.get_by_role("button", name="Download encrypted package")).to_have_count(0)
+            page.get_by_role("button", name="Select encrypted package JSON").click()
+            self.assertTrue(page.get_by_label("Encrypted package JSON", exact=True).evaluate(
+                "field => field.selectionStart === 0 && field.selectionEnd === field.value.length"))
+            self.assertEqual(json.loads(encrypted)["destination"], destination)
+            page.locator("#lock").click()
+            unlock(recipient, target)
+            page.get_by_label("Paste encrypted package JSON").fill(encrypted)
+            page.get_by_label("Pinned sender signing key").fill("0" * 64)
+            page.get_by_role("button", name="Review import", exact=True).click()
+            expect(workstation).not_to_have_attribute("inert", "")
+            expect(page.get_by_role("button", name="Import reviewed package")).to_have_count(0)
+            page.get_by_label("Pinned sender signing key").fill(sender_key)
+            page.get_by_role("button", name="Review import", exact=True).click()
+            expect(page.get_by_role("heading", name="Reviewed import into Recipient review")).to_be_visible()
+            expect(page.get_by_text("Verified sender signing key", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Import reviewed package").click()
+            expect(page.get_by_text("Imported 1 record.", exact=True)).to_be_visible()
+            browser.close()
+        restored = call("records", vault=recipient, compartment=target)["records"][0]
+        evidence = call("evidence-verify", vault=recipient, compartment=target, id=restored["id"])
+        self.assertEqual(evidence["evidence"]["sha256"], original["object"]["sha256"])
+        print("Chromium verified a pinned Courier sender and preserved the exact recipient original")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_updates_mission_and_task(self):
         from playwright.sync_api import expect, sync_playwright
 
