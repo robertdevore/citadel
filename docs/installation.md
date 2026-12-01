@@ -94,6 +94,17 @@ open .build/Citadel.app
 
 The bundle contains Kujo 1.10.0, Citadel's native adapter and relocated non-system libraries, the workstation, and a file checksum manifest. The AppKit wrapper uses a nonpersistent WebKit data store and opens a per-launch loopback listener. Before loading the workstation, it verifies the listener's one-time startup proof through a credential-free request. WebKit checks the exact origin and proof on navigation. Closing the window or choosing Quit stops the supervised listener and discards the browser session. The native host also watches the desktop process so its listener closes after an abrupt parent exit. Display preferences in that session are temporary. The wrapper uses the same private vault location as the CLI. [Desktop verification receipt](../artifacts/desktop-package-verification.json), [Apple WebKit data stores](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent())
 
+The desktop app also closes when it receives a macOS sleep, session deactivation, or screen-lock notification. It releases the WebKit session and stops its listener. Open Citadel again and enter the vault passphrase to resume. These settings apply to the desktop app's own listener. Foreground CLI listeners use their configured inactivity and visibility policies. [Apple sleep notification](https://developer.apple.com/documentation/appkit/nsworkspace/willsleepnotification), [Apple session notification](https://developer.apple.com/documentation/appkit/nsworkspace/sessiondidresignactivenotification)
+
+Both desktop settings default to enabled. To disable either setting, run the corresponding command and restart the app. Use `YES` to enable it again.
+
+```sh
+defaults write ai.kujolang.citadel LockOnSleep -bool NO
+defaults write ai.kujolang.citadel LockOnSessionLock -bool NO
+```
+
+Run `python3 tests/desktop_package.py .build/Citadel.app --expect-lock-events` to exercise the handlers with synthetic dispatch.
+
 The bundle includes the optional Relay mailbox client at `Contents/Resources/workstation/scripts/relay-mailbox-client.py` and the gateway configuration at `Contents/Resources/workstation/deploy/relay.Caddyfile`. The client uses Python 3 and the adjacent workstation installation. Operators start the mailbox separately and provide Caddy only when they want a TLS gateway. [Relay transport](synchronization.md#optional-tls-gateway)
 
 ### Embed third-party notices
