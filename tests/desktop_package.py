@@ -117,6 +117,12 @@ def main():
         assert redaction["text"].strip() == "Synthetic [REDACTED] text"
         copy = call("document-redaction-save", **rules, confirmed=True, review_sha256=redaction["receipt"]["review_sha256"])
         assert call("document-redaction-verify", compartment=scope, id=copy["id"])["source_verified"]
+        mask = {"compartment": scope, "id": imported_pdf["id"], "format": "pdf",
+                "regions": [{"page": 1, "x": 0, "y": 0, "width": 10000, "height": 5000}]}
+        masked = call("document-redaction-preview", **mask)
+        raster_copy = call("document-redaction-save", **mask, confirmed=True,
+                           review_sha256=masked["receipt"]["review_sha256"])
+        assert call("document-redaction-verify", compartment=scope, id=raster_copy["id"])["source_verified"]
         scan = (REPO / "fixtures/ocr/calibration.png").read_bytes()
         imported_scan = call("import-selected-file", compartment=scope, title="Packaged OCR evidence", filename="calibration.png",
                              source=base64.b64encode(scan).decode(), ocr=True)
@@ -138,12 +144,13 @@ def main():
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 4
+        assert call("verify")["objects_verified"] == 5
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
                       "packaged_pdf_preview_verified": True,
                       "packaged_redaction_verified": True,
+                      "packaged_pdf_redaction_verified": True,
                       "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,

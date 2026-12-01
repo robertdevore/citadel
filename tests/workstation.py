@@ -1293,6 +1293,61 @@ class WorkstationTests(unittest.TestCase):
         print("Chromium verified redaction preview, confirmation and history")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_reviews_pdf_regions_and_verifies_saved_copy(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic PDF redaction browser passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="PDF redaction archive")["vault"]
+        scope = call("compartment-create", name="Synthetic PDF documents", classification=1)["id"]
+        payload = synthetic_pdf([""], drawings=(b"1 0 0 rg 0 0 200 160 re f",))
+        call("import-selected-file", compartment=scope, title="PDF review sheet", filename="review.pdf",
+             source=base64.b64encode(payload).decode("ascii"))
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.locator('nav button[data-view="documents"]').click()
+            page.get_by_role("button", name="PDF review sheet", exact=True).click()
+            inspector = page.locator(".record-view")
+            inspector.get_by_role("button", name="PDF regions", exact=True).click()
+            inspector.get_by_role("button", name="Show source page", exact=True).click()
+            source = inspector.get_by_role("img", name="PDF page 1", exact=True)
+            expect(source).to_be_visible()
+            source.scroll_into_view_if_needed()
+            rect = source.bounding_box()
+            page.mouse.move(rect["x"] + rect["width"] * .1, rect["y"] + rect["height"] * .1)
+            page.mouse.down()
+            page.mouse.move(rect["x"] + rect["width"] * .6, rect["y"] + rect["height"] * .6)
+            page.mouse.up()
+            inspector.get_by_role("button", name="Add region", exact=True).click()
+            expect(inspector.get_by_role("button", name="Remove region 1", exact=True)).to_be_visible()
+            inspector.get_by_role("button", name="Preview redacted PDF", exact=True).click()
+            result = inspector.get_by_role("img", name="Redacted PDF page 1", exact=True)
+            expect(result).to_be_visible()
+            colors = result.evaluate("""canvas => {
+                const pixels = canvas.getContext('2d');
+                return [0.3, 0.85].map(x => Array.from(pixels.getImageData(canvas.width * x, canvas.height * .3, 1, 1).data));
+            }""")
+            self.assertEqual(colors, [[0, 0, 0, 255], [255, 0, 0, 255]])
+            inspector.get_by_role("button", name="Confirm and save redacted PDF", exact=True).click()
+            expect(inspector.get_by_role("heading", name="Redacted PDF", exact=True)).to_be_visible()
+            inspector.get_by_role("button", name="Verify redacted copy", exact=True).click()
+            expect(inspector.get_by_text("Redacted copy and source verified.", exact=True)).to_be_visible()
+            browser.close()
+        print("Chromium verified PDF region selection and masked artifact review")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):
         from playwright.sync_api import expect, sync_playwright
 

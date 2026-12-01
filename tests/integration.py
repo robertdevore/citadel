@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import re
 import select
 import shutil
 import signal
@@ -24,6 +25,7 @@ import time
 import unittest
 import warnings
 import zipfile
+import zlib
 
 REPO = Path(__file__).resolve().parents[1]
 PASSWORD = "fictional Meridian vault password"
@@ -1274,6 +1276,66 @@ class CitadelTests(unittest.TestCase):
         ciphertext.write_bytes(ciphertext.read_bytes()[:-1])
         self.call("document-redaction-verify", id=derivative, success=False)
         self.call("export-propose", id=derivative, destination=destination, success=False)
+
+    def test_pdf_redaction_exports_only_reviewed_raster_pages(self):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(0.1)
+            source_file = self.location / "source.pdf"
+            source_bytes = synthetic_pdf(["PDF SOURCE CANARY", "Visible note"],
+                f"http://127.0.0.1:{listener.getsockname()[1]}/", rotations=(0, 90),
+                drawings=(b"1 0 0 rg 0 80 200 80 re f 0 1 0 rg 0 0 200 80 re f",
+                          b"0 0 1 rg 0 0 200 160 re f"))
+            source_file.write_bytes(source_bytes)
+            imported = self.call("import-file", title="Original PDF", source=str(source_file))
+            regions = [{"page": 1, "x": 0, "y": 0, "width": 5000, "height": 5000}]
+            request = {"id": imported["id"], "format": "pdf", "regions": regions}
+            preview = self.call("document-redaction-preview", **request)
+            second = self.call("document-redaction-preview", **request, page=2)
+            self.assertEqual((preview["page"], second["page"], preview["pages"]), (1, 2, 2))
+            self.assertEqual(preview["receipt"], second["receipt"])
+            self.assertTrue(base64.b64decode(preview["encoded"], validate=True).startswith(b"\x89PNG"))
+            for bad in ({**regions[0], "page": 3}, {**regions[0], "width": 10001}, {**regions[0], "x": False}):
+                self.call("document-redaction-preview", **{**request, "regions": [bad]}, success=False)
+            confirmation = {**request, "confirmed": True, "review_sha256": preview["receipt"]["review_sha256"]}
+            self.call("document-redaction-save", **{**confirmation, "regions": [{**regions[0], "width": 3000}]}, success=False)
+            copy = self.call("document-redaction-save", **confirmation)
+            self.assertEqual(self.call("document-redaction-save", **confirmation)["id"], copy["id"])
+            with self.assertRaises(TimeoutError):
+                listener.accept()
+        proof = self.call("document-redaction-verify", id=copy["id"])
+        self.assertTrue(proof["verified"] and proof["source_verified"])
+        self.assertEqual(self.call("inspect", id=copy["id"])["body"], "")
+        self.assertEqual(self.call("inspect", id=imported["id"])["object"]["sha256"], hashlib.sha256(source_bytes).hexdigest())
+        self.call("document-redaction-preview", compartment=self.other, **request, success=False)
+        self.call("courier-bundle-propose", selection=[{"id": copy["id"], "include_original": True}],
+                  destination="local-stdout", success=False)
+        self.assertEqual(self.call("storage-validate")["objects_verified"], 2)
+        file = self.location / "reviewed.pdf"
+        ticket = self.call("export-original-propose", id=copy["id"], destination=str(file))
+        self.call("export-original-approve", id=ticket["id"], destination=str(file), sha256=ticket["sha256"])
+        output = file.read_bytes()
+        self.assertEqual(hashlib.sha256(output).hexdigest(), preview["receipt"]["output_sha256"])
+        for forbidden in (b"PDF SOURCE CANARY", b"Visible note", b"/Font", b"/OpenAction", b"/URI", b"/Annots", b"/Metadata"):
+            self.assertNotIn(forbidden, output)
+        images = list(re.finditer(rb"/Subtype /Image /Width (\d+) /Height (\d+) .*? /Length (\d+) >>\nstream\n", output))
+        self.assertEqual(len(images), 2)
+        self.assertEqual([tuple(map(int, image.groups()[:2])) for image in images], [(576, 461), (461, 576)])
+        image = images[0]
+        width, height, size = map(int, image.groups())
+        filtered = zlib.decompress(output[image.end():image.end() + size])
+        stride = 1 + width * 3
+        self.assertEqual(len(filtered), stride * height)
+
+        def pixel(x, y):
+            return tuple(sum(filtered[row * stride + 1 + x * 3 + channel] for row in range(y + 1)) % 256
+                         for channel in range(3))
+
+        self.assertTrue(all(filtered[offset] == 2 for offset in range(0, len(filtered), stride)))
+        self.assertEqual(pixel(width // 4, height // 4), (0, 0, 0))
+        self.assertEqual(pixel(3 * width // 4, height // 4), (255, 0, 0))
+        self.assertEqual(pixel(width // 4, 3 * height // 4), (0, 255, 0))
 
     def test_nested_redaction_fields_and_overlapping_occurrences(self):
         data = {"accounts": [{"name": "Synthetic owner", "secret": "folded text"}, "remove this"], "retain": 42}
