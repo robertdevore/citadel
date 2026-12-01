@@ -84,13 +84,18 @@ function renderConversation(data, compartment, marker) {
       entry.append(element("strong", "Context reset"));
     } else {
       const label = turn.event === "model" ? "Model evidence selection" : "Operator turn";
-      entry.append(element("strong", label), documentTextRegion(turn.body));
+      const citations = turn.model_receipt.citations ?? [];
+      entry.append(element("strong", label));
+      if (turn.event === "model" && citations.length > 0) {
+        entry.append(element("p", "Compare the cited originals with the question before relying on this selection.", "muted"));
+      }
+      entry.append(documentTextRegion(turn.body));
       if (turn.model_receipt.performance) {
         const timing = element("details");
         timing.append(element("summary", "Model performance"), modelPerformanceFacts(turn.model_receipt.performance));
         entry.append(timing);
       }
-      for (const cite of turn.model_receipt.citations ?? []) {
+      for (const cite of citations) {
         entry.append(action("Open cited source " + cite.id, () => run(() => inspect(cite.id, true, cite.source))));
       }
       for (const id of turn.evidence ?? []) {

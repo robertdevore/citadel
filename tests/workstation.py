@@ -506,7 +506,6 @@ class WorkstationTests(unittest.TestCase):
         self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {"id": stale["id"],
                             "compartment": scope, "confirmed": True})["ok"])
         self.assertEqual(len(captured), 1)
-        print("Workstation review authorized exactly one byte-matched local CLI payload")
         irrelevant = call("analyst-review", **{**question, "query": "Where is the Meridian permit number?"},
                           conversation=abstained["conversation"], report_draft_title="No draft from abstention")
         outcome = cli(["analyst", "run-reviewed", "--stdin"], {
@@ -522,6 +521,32 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(saved["model_receipt"]["evidence_assessment"], outcome["evidence_assessment"])
         self.assertEqual(captured[-1], ("/api/chat", irrelevant["payload"].encode()))
         self.assertEqual(len(captured), 2)
+
+        if os.environ.get("CITADEL_BROWSER_TEST") == "1":
+            from playwright.sync_api import expect, sync_playwright
+
+            with sync_playwright() as runtime:
+                browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+                page = browser.new_page()
+                page.goto(self.url)
+                page.locator("#vault").select_option(access["vault"])
+                page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+                page.get_by_role("button", name="Unlock vault").click()
+                page.locator("#compartment").select_option(scope)
+                page.locator('nav button[data-view="analyst"]').click()
+                page.get_by_role("button", name="Reservoir question", exact=True).click()
+                history = page.locator(".conversation-turns")
+                prompt = "Compare the cited originals with the question before relying on this selection."
+                expect(history.get_by_text(prompt, exact=True)).to_have_count(1)
+                selected = history.get_by_role("listitem").filter(has=page.get_by_text(prompt, exact=True))
+                expect(selected.get_by_text("Model evidence selection", exact=True)).to_be_visible()
+                expect(history.get_by_text("No matching Public excerpts were available", exact=False)).to_be_visible()
+                expect(history.get_by_text("The local model selected none of the reviewed excerpts.", exact=False)).to_be_visible()
+                selected.get_by_role("button", name="Open cited source " + public["id"], exact=True).click()
+                expect(page.locator(".record-view").get_by_role("heading", name="Survey notes", exact=True)).to_be_visible()
+                browser.close()
+            print("Chromium verified the source-review prompt and opened the cited original")
+        print("Workstation review authorized exactly one byte-matched local CLI payload")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_reviews_and_discards_analyst_payload(self):
