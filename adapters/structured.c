@@ -4,12 +4,17 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <expat.h>
 #include <sodium.h>
+#include <yaml.h>
 
 #define SECTION_LIMIT 512
 #define CSV_COLUMNS 128
-#define JSON_DEPTH 32
-#define JSON_VALUES 8192
+#define STRUCTURED_DEPTH 32
+#define STRUCTURED_VALUES 8192
+#define XML_ATTRIBUTES 128
+#define YAML_DOCUMENTS 32
 
 struct range { size_t start, end; unsigned ordinal; };
 
@@ -36,6 +41,7 @@ static void skip_space(struct source *in) {
 }
 
 static int range(struct source *in, size_t start, size_t end, unsigned ordinal) {
+    if (end > in->size || start > end || (in->sections && start < in->ranges[in->sections - 1].end)) return 0;
     if (start == end) return 1;
     if (in->sections == SECTION_LIMIT) return 0;
     in->ranges[in->sections++] = (struct range){start, end, ordinal};
@@ -221,7 +227,7 @@ static int json_object(struct source *in, unsigned depth) {
 }
 
 static int json_value(struct source *in, unsigned depth) {
-    if (depth > JSON_DEPTH || ++in->values > JSON_VALUES) return 0;
+    if (depth > STRUCTURED_DEPTH || ++in->values > STRUCTURED_VALUES) return 0;
     skip_space(in);
     switch (peek(in)) {
         case '"': return json_string(in, NULL);
@@ -285,6 +291,251 @@ static int csv(struct source *in) {
     return 1;
 }
 
+struct xml_span {
+    size_t start, opening_end;
+    int empty;
+};
+
+struct xml_state {
+    struct source *in;
+    XML_Parser parser;
+    unsigned depth;
+    struct xml_span outer[2];
+};
+
+static void xml_abort(struct xml_state *state) {
+    XML_StopParser(state->parser, XML_FALSE);
+}
+
+static int xml_position(struct xml_state *state, size_t *start, size_t *end) {
+    XML_Index position = XML_GetCurrentByteIndex(state->parser);
+    int length = XML_GetCurrentByteCount(state->parser);
+    if (position < 0 || length < 0 || (size_t)position > state->in->size ||
+        (size_t)length > state->in->size - (size_t)position) return 0;
+    *start = (size_t)position;
+    *end = *start + (size_t)length;
+    return 1;
+}
+
+static void XMLCALL xml_open(void *context, const XML_Char *name, const XML_Char **attributes) {
+    (void)name;
+    struct xml_state *state = context;
+    unsigned attributes_count = 0;
+    while (attributes[2 * attributes_count] != NULL) {
+        if (++attributes_count > XML_ATTRIBUTES) { xml_abort(state); return; }
+    }
+    if (state->depth == STRUCTURED_DEPTH || ++state->in->values > STRUCTURED_VALUES) {
+        xml_abort(state);
+        return;
+    }
+    if (state->depth < 2) {
+        struct xml_span *span = &state->outer[state->depth];
+        if (!xml_position(state, &span->start, &span->opening_end) || span->opening_end - span->start < 3) {
+            xml_abort(state);
+            return;
+        }
+        span->empty = state->in->bytes[span->opening_end - 2] == '/';
+    }
+    ++state->depth;
+}
+
+static void XMLCALL xml_close(void *context, const XML_Char *name) {
+    (void)name;
+    struct xml_state *state = context;
+    if (!state->depth) { xml_abort(state); return; }
+    --state->depth;
+    if (state->depth > 1 || (state->depth == 0 && state->in->sections != 0)) return;
+    const struct xml_span *span = &state->outer[state->depth];
+    size_t end = span->opening_end;
+    if (!span->empty) {
+        size_t close;
+        if (!xml_position(state, &close, &end) || close < span->opening_end || end <= close) {
+            xml_abort(state);
+            return;
+        }
+    }
+    if (!range(state->in, span->start, end, state->in->sections + 1)) xml_abort(state);
+}
+
+static void XMLCALL xml_declaration(void *context, const XML_Char *version, const XML_Char *encoding, int standalone) {
+    (void)standalone;
+    if (version == NULL || strcmp(version, "1.0") || (encoding != NULL && strcasecmp(encoding, "UTF-8"))) {
+        xml_abort(context);
+    }
+}
+
+static void XMLCALL xml_doctype(void *context, const XML_Char *name, const XML_Char *system,
+                                const XML_Char *public_id, int subset) {
+    (void)name;
+    (void)system;
+    (void)public_id;
+    (void)subset;
+    xml_abort(context);
+}
+
+static int XMLCALL xml_external(XML_Parser parser, const XML_Char *context, const XML_Char *base,
+                                const XML_Char *system, const XML_Char *public_id) {
+    (void)parser;
+    (void)context;
+    (void)base;
+    (void)system;
+    (void)public_id;
+    return XML_STATUS_ERROR;
+}
+
+static int xml(struct source *in) {
+    struct xml_state state = {.in = in, .parser = XML_ParserCreateNS("UTF-8", '\x1f')};
+    if (state.parser == NULL) return 0;
+    in->label = "XML element";
+    XML_SetUserData(state.parser, &state);
+    XML_SetElementHandler(state.parser, xml_open, xml_close);
+    XML_SetXmlDeclHandler(state.parser, xml_declaration);
+    XML_SetStartDoctypeDeclHandler(state.parser, xml_doctype);
+    XML_SetExternalEntityRefHandler(state.parser, xml_external);
+    XML_SetParamEntityParsing(state.parser, XML_PARAM_ENTITY_PARSING_NEVER);
+    int ok = XML_Parse(state.parser, (const char *)in->bytes, (int)in->size, XML_TRUE) == XML_STATUS_OK &&
+        in->sections > 0;
+    XML_ParserFree(state.parser);
+    return ok;
+}
+
+struct yaml_frame {
+    size_t start, key_start;
+    unsigned entries;
+    int mapping, pending_key;
+    unsigned char (*keys)[crypto_hash_sha256_BYTES];
+};
+
+struct yaml_state {
+    struct source *in;
+    struct yaml_frame stack[STRUCTURED_DEPTH];
+    const size_t *byte_offsets;
+    size_t characters;
+    unsigned depth, documents, initial_sections;
+};
+
+static int yaml_range(struct yaml_state *state, size_t start, size_t end) {
+    if (start > end || end > state->characters) return 0;
+    return range(state->in, state->byte_offsets[start], state->byte_offsets[end], state->in->sections + 1);
+}
+
+static int yaml_key(struct yaml_frame *frame, const yaml_event_t *event) {
+    const unsigned char *name = event->data.scalar.value;
+    size_t length = event->data.scalar.length;
+    if (frame->entries == SECTION_LIMIT ||
+        (event->data.scalar.style == YAML_PLAIN_SCALAR_STYLE && length == 2 && !memcmp(name, "<<", 2))) return 0;
+    if (frame->keys == NULL) {
+        frame->keys = malloc(SECTION_LIMIT * sizeof *frame->keys);
+        if (frame->keys == NULL) return 0;
+    }
+    unsigned char *digest = frame->keys[frame->entries];
+    if (crypto_hash_sha256(digest, name, length) != 0) return 0;
+    for (unsigned i = 0; i < frame->entries; ++i) {
+        if (!memcmp(frame->keys[i], digest, crypto_hash_sha256_BYTES)) return 0;
+    }
+    frame->key_start = event->start_mark.index;
+    frame->pending_key = 1;
+    return 1;
+}
+
+static int yaml_complete(struct yaml_state *state, size_t start, size_t end) {
+    if (!state->depth) {
+        return state->in->sections != state->initial_sections || yaml_range(state, start, end);
+    }
+    struct yaml_frame *parent = &state->stack[state->depth - 1];
+    if (parent->mapping) {
+        if (!parent->pending_key) return 0;
+        start = parent->key_start;
+        parent->pending_key = 0;
+        ++parent->entries;
+    }
+    return state->depth > 1 || yaml_range(state, start, end);
+}
+
+static void yaml_release(struct yaml_frame *frame) {
+    if (frame->keys != NULL) {
+        sodium_memzero(frame->keys, SECTION_LIMIT * sizeof *frame->keys);
+        free(frame->keys);
+    }
+    *frame = (struct yaml_frame){0};
+}
+
+static int yaml_node(struct yaml_state *state, const yaml_event_t *event) {
+    if (++state->in->values > STRUCTURED_VALUES) return 0;
+    struct yaml_frame *parent = state->depth ? &state->stack[state->depth - 1] : NULL;
+    int key = parent != NULL && parent->mapping && !parent->pending_key;
+    if (event->type == YAML_SCALAR_EVENT) {
+        if (event->data.scalar.anchor || event->data.scalar.tag) return 0;
+        if (key) return yaml_key(parent, event);
+        return yaml_complete(state, event->start_mark.index, event->end_mark.index);
+    }
+    int mapping = event->type == YAML_MAPPING_START_EVENT;
+    if (key || state->depth == STRUCTURED_DEPTH) return 0;
+    if (mapping) {
+        if (event->data.mapping_start.anchor || event->data.mapping_start.tag) return 0;
+    } else if (event->data.sequence_start.anchor || event->data.sequence_start.tag) {
+        return 0;
+    }
+    state->stack[state->depth++] = (struct yaml_frame){.start = event->start_mark.index, .mapping = mapping};
+    return 1;
+}
+
+static int yaml_extract_event(struct yaml_state *state, const yaml_event_t *event) {
+    switch (event->type) {
+        case YAML_STREAM_START_EVENT:
+        case YAML_STREAM_END_EVENT: return 1;
+        case YAML_DOCUMENT_START_EVENT:
+            state->initial_sections = state->in->sections;
+            return ++state->documents <= YAML_DOCUMENTS &&
+                event->data.document_start.tag_directives.start == event->data.document_start.tag_directives.end;
+        case YAML_DOCUMENT_END_EVENT: return state->depth == 0;
+        case YAML_SCALAR_EVENT:
+        case YAML_MAPPING_START_EVENT:
+        case YAML_SEQUENCE_START_EVENT: return yaml_node(state, event);
+        case YAML_MAPPING_END_EVENT:
+        case YAML_SEQUENCE_END_EVENT: {
+            if (!state->depth) return 0;
+            struct yaml_frame *frame = &state->stack[--state->depth];
+            size_t start = frame->start;
+            int complete = !frame->pending_key && frame->mapping == (event->type == YAML_MAPPING_END_EVENT);
+            yaml_release(frame);
+            return complete && yaml_complete(state, start, event->end_mark.index);
+        }
+        default: return 0;
+    }
+}
+
+static int yaml_document(struct source *in) {
+    size_t *offsets = malloc((in->size + 1) * sizeof *offsets);
+    if (offsets == NULL) return 0;
+    // LibYAML marks count Unicode characters. The common receipt emitter takes byte ranges.
+    size_t characters = 0;
+    for (size_t i = 0; i < in->size; ++i) {
+        if ((in->bytes[i] & 0xc0) != 0x80) offsets[characters++] = i;
+    }
+    offsets[characters] = in->size;
+    struct yaml_state state = {.in = in, .byte_offsets = offsets, .characters = characters};
+    yaml_parser_t parser;
+    int ok = yaml_parser_initialize(&parser);
+    in->label = "YAML section";
+    if (ok) {
+        yaml_parser_set_encoding(&parser, YAML_UTF8_ENCODING);
+        yaml_parser_set_input_string(&parser, in->bytes, in->size);
+        int done = 0;
+        while (ok && !done) {
+            yaml_event_t event;
+            if (!yaml_parser_parse(&parser, &event)) { ok = 0; break; }
+            done = event.type == YAML_STREAM_END_EVENT;
+            ok = yaml_extract_event(&state, &event);
+            yaml_event_delete(&event);
+        }
+        yaml_parser_delete(&parser);
+    }
+    while (state.depth) yaml_release(&state.stack[--state.depth]);
+    free(offsets);
+    return ok;
+}
+
 static int emit(FILE *out, const char *name, const unsigned char *data, size_t length) {
     return print_encoded(out, (const unsigned char *)name, strlen(name)) &&
         fputc(',', out) != EOF && print_encoded(out, data, length);
@@ -313,7 +564,10 @@ static int emit_ranges(struct source *in, FILE *out) {
     return fflush(out) == 0;
 }
 
-int structured_format(const char *format) { return !strcmp(format, "json") || !strcmp(format, "csv"); }
+int structured_format(const char *format) {
+    return !strcmp(format, "json") || !strcmp(format, "csv") || !strcmp(format, "xml") ||
+        !strcmp(format, "yaml") || !strcmp(format, "yml");
+}
 
 int collect_structured(const char *format, const unsigned char *data, size_t size, FILE *output) {
     if (size > STRUCTURED_LIMIT) return 0;
@@ -321,6 +575,10 @@ int collect_structured(const char *format, const unsigned char *data, size_t siz
     if (size >= 3 && !memcmp(data, "\xef\xbb\xbf", 3)) { data += 3; size -= 3; }
     if (!valid_text(data, size)) return 0;
     struct source in = {.bytes = data, .size = size};
-    int ok = !strcmp(format, "json") ? json(&in) : csv(&in);
+    int ok;
+    if (!strcmp(format, "json")) ok = json(&in);
+    else if (!strcmp(format, "csv")) ok = csv(&in);
+    else if (!strcmp(format, "xml")) ok = xml(&in);
+    else ok = yaml_document(&in);
     return ok && emit_ranges(&in, output);
 }
