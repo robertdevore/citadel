@@ -60,6 +60,23 @@ def tiff_fixture(pages=((12, 8, 25), (8, 12, 190))):
     return bytes(image)
 
 
+def gif_fixture(width=12, height=8):
+    def frame(left, top, columns, rows, color, disposal):
+        # Clear the LZW table before each pixel so every code is three bits.
+        codes = [4, color] * (columns * rows) + [5]
+        packed = sum(code << (3 * index) for index, code in enumerate(codes))
+        pixels = packed.to_bytes((3 * len(codes) + 7) // 8, "little")
+        control = b"\x21\xf9\x04" + bytes([disposal << 2]) + b"\x06\x00\x00\x00"
+        descriptor = b"," + struct.pack("<HHHHB", left, top, columns, rows, 0)
+        return control + descriptor + b"\x02" + bytes([len(pixels)]) + pixels + b"\x00"
+
+    palette = bytes([255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 0, 0])
+    return (b"GIF89a" + struct.pack("<HHBBB", width, height, 0x81, 0, 0) + palette
+            + frame(0, 0, 12, 8, 0, 1)
+            + frame(6, 2, 4, 4, 1, 3)
+            + frame(2, 1, 3, 3, 2, 1) + b";")
+
+
 class WorkstationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="citadel-web-")
@@ -1379,6 +1396,27 @@ class WorkstationTests(unittest.TestCase):
                            source=base64.b64encode(tiff_fixture(pages)).decode("ascii"))["id"]
             call("document-preview", compartment=scope, id=limited, image_page=1, expected=first_status)
             call("document-preview", compartment=scope, id=limited, image_page=selected, expected=400)
+        gif_id = call("import-selected-file", compartment=scope, title="GIF sequence", filename="sequence.gif",
+                      source=base64.b64encode(gif_fixture()).decode("ascii"))["id"]
+        default_gif = call("document-preview", compartment=scope, id=gif_id)
+        renders = []
+        for frame in (1, 2, 3):
+            preview = call("document-preview", compartment=scope, id=gif_id, image_frame=frame)
+            self.assertEqual((preview["frame"], preview["frames"], preview["rendered"]), (frame, 3, True))
+            png = base64.b64decode(preview["encoded"], validate=True)
+            self.assertEqual(struct.unpack(">II", png[16:24]), (12, 8))
+            renders.append(preview["encoded"])
+        self.assertEqual(renders[0], default_gif["encoded"])
+        self.assertEqual(len(set(renders)), 3)
+        for invalid in (0, 4, 129, "2", True):
+            call("document-preview", compartment=scope, id=gif_id, image_frame=invalid, expected=400)
+        call("document-preview", compartment=scope, id=gif_id, image_frame=2, image_page=2, expected=400)
+        call("document-preview", compartment=scope, id=pixels, image_frame=1, expected=400)
+        call("document-preview", compartment=other, id=gif_id, image_frame=2, expected=400)
+        self.assertTrue(call("evidence-verify", compartment=scope, id=gif_id)["verified"])
+        oversized_gif = call("import-selected-file", compartment=scope, title="Oversized GIF canvas",
+                             filename="large.gif", source=base64.b64encode(gif_fixture(width=8193)).decode("ascii"))
+        call("document-preview", compartment=scope, id=oversized_gif["id"], image_frame=2, expected=400)
         corrupt = call("import-selected-file", compartment=scope, title="Incomplete JPEG",
                        filename="incomplete.jpg", source="/9j/AA==")["id"]
         call("document-preview", compartment=scope, id=corrupt, expected=400)
@@ -1402,6 +1440,7 @@ class WorkstationTests(unittest.TestCase):
         call("document-preview", compartment=scope, id=pixels, expected=400)
         call("document-preview", compartment=scope, id=pdf_id, expected=400)
         call("document-preview", compartment=scope, id=tiff_id, image_page=2, expected=400)
+        call("document-preview", compartment=scope, id=gif_id, image_frame=2, expected=400)
 
     def test_visualization_data_and_board_relationship_provenance(self):
         bearer = {"Authorization": "Bearer " + self.token}
@@ -2761,6 +2800,8 @@ class WorkstationTests(unittest.TestCase):
         scope = call("compartment-create", name="Read documents", classification=0)["id"]
         call("import-selected-file", compartment=scope, title="TIFF pages", filename="pages.tif",
              source=base64.b64encode(tiff_fixture()).decode("ascii"))
+        call("import-selected-file", compartment=scope, title="GIF frames", filename="frames.gif",
+             source=base64.b64encode(gif_fixture()).decode("ascii"))
         primary = "port,reading\nAlpha,42\nEntity: Harbor Valve\nClaim: The report recorded 42.\n"
         secondary = 'port,reading\nAlpha,"45, estimated"\nClaim: The reading changed.\n'
         for name, text in [("Reference", primary), ("New reading", secondary)]:
@@ -2861,6 +2902,39 @@ class WorkstationTests(unittest.TestCase):
             page.keyboard.press("Enter")
             expect(first_tiff).to_be_visible()
 
+            page.get_by_role("button", name="GIF frames", exact=True).click()
+            expect(inspector.get_by_role("img", name="GIF frame 1")).to_have_count(0)
+            inspector.get_by_role("button", name="Show GIF preview").press("Enter")
+            gif_status = inspector.get_by_role("status")
+            expect(gif_status).to_have_text("Frame 1 of 3")
+            expect(gif_status).to_be_focused()
+
+            def frame_pixels(frame):
+                canvas = inspector.get_by_role("img", name=f"GIF frame {frame}", exact=True)
+                expect(canvas).to_be_visible()
+                return canvas.evaluate("""node => [[0, 0], [7, 3], [3, 2]].map(([x, y]) =>
+                    Array.from(node.getContext('2d').getImageData(x, y, 1, 1).data))""")
+
+            red, blue, green = [255, 0, 0, 255], [0, 0, 255, 255], [0, 255, 0, 255]
+            self.assertEqual(frame_pixels(1), [red, red, red])
+            page.keyboard.press("Tab")
+            next_frame = inspector.get_by_role("button", name="Next frame")
+            expect(next_frame).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(gif_status).to_have_text("Frame 2 of 3")
+            self.assertEqual(frame_pixels(2), [red, blue, red])
+            expect(next_frame).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(gif_status).to_have_text("Frame 3 of 3")
+            expect(gif_status).to_be_focused()
+            self.assertEqual(frame_pixels(3), [red, red, green])
+            self.assertTrue(next_frame.is_disabled())
+            page.keyboard.press("Shift+Tab")
+            expect(inspector.get_by_role("button", name="Previous frame")).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(gif_status).to_have_text("Frame 2 of 3")
+            self.assertEqual(frame_pixels(2), [red, blue, red])
+
             page.get_by_role("button", name="PDF pages", exact=True).click()
             expect(inspector.get_by_role("img", name="PDF page 1")).to_have_count(0)
             inspector.get_by_role("button", name="Show PDF preview").click()
@@ -2900,10 +2974,10 @@ class WorkstationTests(unittest.TestCase):
             expect(more).to_be_visible()
             more.press("Enter")
             expect(more).to_be_hidden()
-            compare_status = page.get_by_role("status").filter(has_text="28 of 28 documents available")
+            compare_status = page.get_by_role("status").filter(has_text="29 of 29 documents available")
             expect(compare_status).to_be_focused()
-            expect(first.locator("option")).to_have_count(28)
-            expect(second.locator("option")).to_have_count(28)
+            expect(first.locator("option")).to_have_count(29)
+            expect(second.locator("option")).to_have_count(29)
             expect(first.locator("option").filter(has_text="Excluded comparison source")).to_have_count(0)
             expect(first).to_have_value(initial_choice)
             first.select_option(label="Reference")

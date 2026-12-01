@@ -80,22 +80,27 @@ async function documentRasterCanvas(encoded, label) {
 
 async function drawDocumentRaster(output, compartment, id, marker, page, format = "PDF") {
   output.replaceChildren(element("p", "Loading verified image."));
+  const unit = format === "GIF" ? "frame" : "page";
   try {
-    const selection = format === "TIFF" ? {image_page: page} : {page, rendered: page === undefined};
+    const selector = {GIF: "image_frame", TIFF: "image_page", PDF: "page"}[format];
+    const selection = page === undefined ? {rendered: true} : {[selector]: page};
     const response = await api("document-preview", {compartment, id, ...selection});
     if (marker !== generation || !output.isConnected) return;
-    const canvas = await documentRasterCanvas(response.encoded, page === undefined ? "Verified image preview" : `${format} page ${response.page}`);
+    const count = response[unit + "s"];
+    if (page !== undefined && (response[unit] !== page || !Number.isInteger(count) || count < page))
+      throw new Error("Invalid image preview position.");
+    const canvas = await documentRasterCanvas(response.encoded, page === undefined ? "Verified image preview" : `${format} ${unit} ${page}`);
     if (marker !== generation || !output.isConnected) return;
     output.replaceChildren(canvas);
-    return response.pages;
+    return count;
   } catch (failure) {
     if (failure.status === 403 || failure.name === "AbortError") throw failure;
     if (marker === generation && output.isConnected) output.replaceChildren(
-      element("p", page === undefined ? "The verified image preview is unavailable." : `This ${format} page could not be rendered.`, "muted"));
+      element("p", page === undefined ? "The verified image preview is unavailable." : `This ${format} ${unit} could not be rendered.`, "muted"));
   }
 }
 
-function pagedDocumentPreview(compartment, id, marker, format) {
+function indexedRasterPreview(compartment, id, marker, format) {
   const panel = element("div");
   const image = element("div");
   const position = element("span");
@@ -103,10 +108,12 @@ function pagedDocumentPreview(compartment, id, marker, format) {
   position.tabIndex = -1;
   let current = 1;
   let total = 0;
+  const unit = format === "GIF" ? "frame" : "page";
+  const label = format === "GIF" ? "Frame" : "Page";
   const show = action(`Show ${format} preview`, () => load(current));
-  const previous = action("Previous page", () => load(current - 1));
-  const next = action("Next page", () => load(current + 1));
-  const controls = element("div", undefined, "pdf-preview-controls");
+  const previous = action(`Previous ${unit}`, () => load(current - 1));
+  const next = action(`Next ${unit}`, () => load(current + 1));
+  const controls = element("div", undefined, "raster-preview-controls");
   controls.hidden = true;
   controls.append(previous, position, next);
   panel.append(show, controls, image);
@@ -121,7 +128,7 @@ function pagedDocumentPreview(compartment, id, marker, format) {
       show.hidden = pages !== undefined;
       if (!show.hidden) show.textContent = `Retry ${format} preview`;
       controls.hidden = total === 0;
-      position.textContent = pages === undefined ? `Page ${page} unavailable` : `Page ${current} of ${total}`;
+      position.textContent = pages === undefined ? `${label} ${page} unavailable` : `${label} ${current} of ${total}`;
       previous.disabled = current <= 1;
       next.disabled = current >= total;
       if ((trigger === show && show.hidden) || (trigger === previous && previous.disabled) ||
@@ -266,12 +273,14 @@ function documentPreview(item, compartment, marker, source) {
   panel.append(heading, pre);
   if (parts.some(part => part.part !== "original")) panel.append(sections);
   if (item.examination.image_preview && ["tiff", "tif"].includes(item.details.document_type)) {
-    panel.append(pagedDocumentPreview(compartment, item.id, marker, "TIFF"));
+    panel.append(indexedRasterPreview(compartment, item.id, marker, "TIFF"));
+  } else if (item.examination.image_preview && item.details.document_type === "gif") {
+    panel.append(indexedRasterPreview(compartment, item.id, marker, "GIF"));
   } else if (item.examination.image_preview) {
     const image = element("div");
     panel.append(action("Show image preview", () => run(() => drawDocumentRaster(image, compartment, item.id, marker))), image);
   }
-  if (item.examination.pdf_preview) panel.append(pagedDocumentPreview(compartment, item.id, marker, "PDF"));
+  if (item.examination.pdf_preview) panel.append(indexedRasterPreview(compartment, item.id, marker, "PDF"));
   if (item.examination.audio_preview) panel.append(audioPreview(compartment, item.id, marker));
   if (item.examination.movie_preview) panel.append(moviePreview(compartment, item, marker));
   return panel;

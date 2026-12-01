@@ -3,6 +3,7 @@
 
 #include <dlfcn.h>
 #include <math.h>
+#include <string.h>
 
 #include "crypto.h"
 #include "pdf.h"
@@ -128,6 +129,10 @@ static CGImageRef draw_image_thumbnail(CGImageSourceRef source, size_t index, si
     return preview;
 }
 
+static int image_dimensions_allowed(size_t width, size_t height) {
+    return width > 0 && width <= 8192 && height > 0 && height <= 8192 && width * height <= 16000000;
+}
+
 static int image_preview_allowed(CGImageSourceRef source, NSString *expected, size_t index, size_t pages) {
     if (![expected isEqualToString:(__bridge NSString *)CGImageSourceGetType(source)] ||
         CGImageSourceGetStatus(source) != kCGImageStatusComplete ||
@@ -136,10 +141,17 @@ static int image_preview_allowed(CGImageSourceRef source, NSString *expected, si
     NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, index, NULL));
     size_t width = [properties[(__bridge NSString *)kCGImagePropertyPixelWidth] unsignedLongLongValue];
     size_t height = [properties[(__bridge NSString *)kCGImagePropertyPixelHeight] unsignedLongLongValue];
-    return width > 0 && width <= 8192 && height > 0 && height <= 8192 && width * height <= 16000000;
+    return image_dimensions_allowed(width, height);
 }
 
 int raster_image(const unsigned char *data, size_t length, const char *type, size_t page, FILE *output) {
+    if (strcmp(type, "com.compuserve.gif") == 0) {
+        if (length < 10) return 0;
+        // GIF frames can occupy only part of the logical screen.
+        size_t width = data[6] | ((size_t)data[7] << 8);
+        size_t height = data[8] | ((size_t)data[9] << 8);
+        if (!image_dimensions_allowed(width, height)) return 0;
+    }
     @autoreleasepool {
         NSData *input = [NSData dataWithBytesNoCopy:(void *)data length:length freeWhenDone:NO];
         NSDictionary *options = @{(__bridge NSString *)kCGImageSourceShouldCache: @NO};

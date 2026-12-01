@@ -212,20 +212,28 @@ func document_movie_preview(session, scope, document, block) {
 
 export func document_preview(session, scope, request) {
     let document := record_for(scope, request["id"])
-    if has_key(request, "image_page") == 1 {
-        let page := request["image_page"]
-        if !image_preview_available(document) || !contains(["tif", "tiff"], document["details"]["document_type"]) ||
-            has_key(request, "page") == 1 || has_key(request, "start_frame") == 1 ||
-            has_key(request, "movie_block") == 1 {
-            throw("image page requires a TIFF document")
+    let gif := has_key(request, "image_frame") == 1
+    let tiff := has_key(request, "image_page") == 1
+    if gif || tiff {
+        let type := get_default(document["details"], "document_type", "")
+        if !image_preview_available(document) || (gif && (tiff || type != "gif")) ||
+            (tiff && !contains(["tif", "tiff"], type)) || has_key(request, "page") == 1 ||
+            has_key(request, "start_frame") == 1 || has_key(request, "movie_block") == 1 {
+            throw("use one GIF frame or TIFF page selector for this preview")
         }
-        if !is_int(page) || page < 1 || page > 128 { throw("invalid TIFF page number") }
-        let reply := split(document_worker_receipt(session, scope, document["object"], "image-tiff-" + to_string(page)), ",")
+        mut selector := "image_page"
+        if gif { selector = "image_frame" }
+        let position := request[selector]
+        if !is_int(position) || position < 1 || position > 128 { throw("invalid image position") }
+        let worker := IMAGE_WORKERS[type] + "-" + to_string(position)
+        let reply := split(document_worker_receipt(session, scope, document["object"], worker), ",")
         if len(reply) != 2 || !regex_match(reply[0], "^[1-9][0-9]{0,2}$") ||
-            !starts_with(reply[1], "iVBORw0KGgoAAAANSUhEUg") { throw("invalid TIFF preview receipt") }
+            !starts_with(reply[1], "iVBORw0KGgoAAAANSUhEUg") { throw("invalid image preview receipt") }
         let count := parse_int(reply[0])
-        if count < page || count > 128 { throw("invalid TIFF preview page count") }
-        return {"type": "image/png", "encoded": reply[1], "rendered": true, "page": page, "pages": count}
+        if count < position || count > 128 { throw("invalid image position count") }
+        let preview := {"type": "image/png", "encoded": reply[1], "rendered": true}
+        if gif { return merge(preview, {"frame": position, "frames": count}) }
+        return merge(preview, {"page": position, "pages": count})
     }
     if movie_preview_available(document) {
         if has_key(request, "page") == 1 || has_key(request, "start_frame") == 1 {

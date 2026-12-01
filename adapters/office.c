@@ -169,19 +169,23 @@ static size_t raster_number(const char *format) {
 
 static const char *image_type(const char *format, size_t *page) {
     *page = 0;
-    const char prefix[] = "image-tiff-";
-    if (strncmp(format, prefix, sizeof(prefix) - 1) == 0) {
-        const char *number = format + sizeof(prefix) - 1;
-        size_t digits = strlen(number);
-        if (digits == 0 || digits > 3 || number[0] == '0' || strspn(number, "0123456789") != digits) return NULL;
-        *page = (size_t)atoi(number);
-        return *page <= IMAGE_PAGE_LIMIT ? "public.tiff" : NULL;
-    }
     if (equal(format, "image-png")) return "public.png";
     if (equal(format, "image-jpeg")) return "public.jpeg";
     if (equal(format, "image-gif")) return "com.compuserve.gif";
     if (equal(format, "image-tiff")) return "public.tiff";
-    return NULL;
+    const char *type;
+    const char *number;
+    if (strncmp(format, "image-tiff-", 11) == 0) {
+        type = "public.tiff";
+        number = format + 11;
+    } else if (strncmp(format, "image-gif-", 10) == 0) {
+        type = "com.compuserve.gif";
+        number = format + 10;
+    } else return NULL;
+    size_t digits = strlen(number);
+    if (digits == 0 || digits > 3 || number[0] == '0' || strspn(number, "0123456789") != digits) return NULL;
+    *page = (size_t)atoi(number);
+    return *page <= IMAGE_PAGE_LIMIT ? type : NULL;
 }
 
 static int supported(const char *format) {
@@ -217,9 +221,10 @@ static int matches_format(const char *format, const unsigned char *data, size_t 
         return length >= 8 && memcmp(data, "\x89PNG\r\n\x1a\n", 8) == 0;
     if (equal(format, "ocr-jpg") || equal(format, "image-jpeg"))
         return length >= 3 && memcmp(data, "\xff\xd8\xff", 3) == 0;
-    if (equal(format, "image-gif"))
+    const char *image = image_type(format, &frame);
+    if (image && equal(image, "com.compuserve.gif"))
         return length >= 6 && (memcmp(data, "GIF87a", 6) == 0 || memcmp(data, "GIF89a", 6) == 0);
-    if (image_type(format, &frame) != NULL && (frame > 0 || equal(format, "image-tiff")))
+    if (image && equal(image, "public.tiff"))
         return length >= 8 && (memcmp(data, "II\x2a\0", 4) == 0 || memcmp(data, "MM\0\x2a", 4) == 0);
     if (wave_preview_start(format, &frame))
         return length >= 12 && memcmp(data, "RIFF", 4) == 0 && memcmp(data + 8, "WAVE", 4) == 0;
