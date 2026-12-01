@@ -82,7 +82,7 @@ CGImageRef draw_pdf_page(CGPDFPageRef page, size_t max_edge) {
     return image;
 }
 
-static int write_png(CGImageRef image, size_t pages, FILE *output) {
+static int write_png(CGImageRef image, size_t pages, size_t duration_ms, FILE *output) {
     CFMutableDataRef png = CFDataCreateMutable(NULL, 0);
     if (!png) return 0;
     CGImageDestinationRef encoder = CGImageDestinationCreateWithData(png, CFSTR("public.png"), 1, NULL);
@@ -94,6 +94,7 @@ static int write_png(CGImageRef image, size_t pages, FILE *output) {
                 ok = -1;
             } else {
                 if (pages != 0) fprintf(output, "%zu,", pages);
+                if (duration_ms != 0) fprintf(output, "%zu,", duration_ms);
                 print_encoded(output, CFDataGetBytePtr(png), (size_t)CFDataGetLength(png));
                 ok = fflush(output) == 0 && !ferror(output);
             }
@@ -133,19 +134,27 @@ static int image_dimensions_allowed(size_t width, size_t height) {
     return width > 0 && width <= 8192 && height > 0 && height <= 8192 && width * height <= 16000000;
 }
 
-static int image_preview_allowed(CGImageSourceRef source, NSString *expected, size_t index, size_t pages) {
+static NSDictionary *image_preview_properties(CGImageSourceRef source, NSString *expected, size_t index, size_t pages) {
     if (![expected isEqualToString:(__bridge NSString *)CGImageSourceGetType(source)] ||
         CGImageSourceGetStatus(source) != kCGImageStatusComplete ||
         pages > IMAGE_PAGE_LIMIT || index >= pages ||
-        CGImageSourceGetStatusAtIndex(source, index) != kCGImageStatusComplete) return 0;
+        CGImageSourceGetStatusAtIndex(source, index) != kCGImageStatusComplete) return nil;
     NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, index, NULL));
     size_t width = [properties[(__bridge NSString *)kCGImagePropertyPixelWidth] unsignedLongLongValue];
     size_t height = [properties[(__bridge NSString *)kCGImagePropertyPixelHeight] unsignedLongLongValue];
-    return image_dimensions_allowed(width, height);
+    return image_dimensions_allowed(width, height) ? properties : nil;
+}
+
+static size_t gif_frame_duration(NSDictionary *properties) {
+    NSDictionary *gif = properties[(__bridge NSString *)kCGImagePropertyGIFDictionary];
+    double seconds = [gif[(__bridge NSString *)kCGImagePropertyGIFUnclampedDelayTime] doubleValue];
+    if (!isfinite(seconds) || seconds < 0.15) seconds = 0.15;
+    return (size_t)lround(fmin(seconds, 10.0) * 1000.0);
 }
 
 int raster_image(const unsigned char *data, size_t length, const char *type, size_t page, FILE *output) {
-    if (strcmp(type, "com.compuserve.gif") == 0) {
+    int gif = strcmp(type, "com.compuserve.gif") == 0;
+    if (gif) {
         if (length < 10) return 0;
         // GIF frames can occupy only part of the logical screen.
         size_t width = data[6] | ((size_t)data[7] << 8);
@@ -161,12 +170,14 @@ int raster_image(const unsigned char *data, size_t length, const char *type, siz
         int ok = 0;
         size_t pages = CGImageSourceGetCount(source);
         size_t index = page > 0 ? page - 1 : 0;
-        if (image_preview_allowed(source, [NSString stringWithUTF8String:type], index, pages)) {
+        NSDictionary *properties = image_preview_properties(source, [NSString stringWithUTF8String:type], index, pages);
+        if (properties) {
+            size_t duration_ms = gif && page > 0 ? gif_frame_duration(properties) : 0;
             const size_t edges[] = {RASTER_EDGE, RASTER_FALLBACK_EDGE};
             for (size_t attempt = 0; attempt < sizeof(edges) / sizeof(edges[0]); ++attempt) {
                 CGImageRef preview = draw_image_thumbnail(source, index, edges[attempt]);
                 if (!preview) break;
-                ok = write_png(preview, page > 0 ? pages : 0, output);
+                ok = write_png(preview, page > 0 ? pages : 0, duration_ms, output);
                 CGImageRelease(preview);
                 if (ok >= 0) break;
             }
@@ -191,7 +202,7 @@ int raster_pdf_page(const unsigned char *data, size_t length, size_t number, FIL
             for (size_t index = 0; index < sizeof(edges) / sizeof(edges[0]); ++index) {
                 CGImageRef image = draw_pdf_page(page, edges[index]);
                 if (!image) break;
-                ok = write_png(image, pages, output);
+                ok = write_png(image, pages, 0, output);
                 CGImageRelease(image);
                 if (ok >= 0) break;
             }

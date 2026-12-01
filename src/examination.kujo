@@ -227,12 +227,19 @@ export func document_preview(session, scope, request) {
         if !is_int(position) || position < 1 || position > 128 { throw("invalid image position") }
         let worker := IMAGE_WORKERS[type] + "-" + to_string(position)
         let reply := split(document_worker_receipt(session, scope, document["object"], worker), ",")
-        if len(reply) != 2 || !regex_match(reply[0], "^[1-9][0-9]{0,2}$") ||
-            !starts_with(reply[1], "iVBORw0KGgoAAAANSUhEUg") { throw("invalid image preview receipt") }
+        mut expected := 2
+        if gif { expected = 3 }
+        if len(reply) != expected || !regex_match(reply[0], "^[1-9][0-9]{0,2}$") ||
+            !starts_with(reply[expected - 1], "iVBORw0KGgoAAAANSUhEUg") { throw("invalid image preview receipt") }
         let count := parse_int(reply[0])
         if count < position || count > 128 { throw("invalid image position count") }
-        let preview := {"type": "image/png", "encoded": reply[1], "rendered": true}
-        if gif { return merge(preview, {"frame": position, "frames": count}) }
+        let preview := {"type": "image/png", "encoded": reply[expected - 1], "rendered": true}
+        if gif {
+            if !regex_match(reply[1], "^[1-9][0-9]{2,4}$") { throw("invalid GIF duration receipt") }
+            let duration := parse_int(reply[1])
+            if duration < 150 || duration > 10000 { throw("invalid GIF duration receipt") }
+            return merge(preview, {"frame": position, "frames": count, "duration_ms": duration})
+        }
         return merge(preview, {"page": position, "pages": count})
     }
     if movie_preview_available(document) {

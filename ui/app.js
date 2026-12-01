@@ -33,6 +33,8 @@ let lockOnHidden = false;
 let authorizationRevoked = false;
 let verifyingProtection = false;
 let sessionRequests = new AbortController();
+let activeGifPlayback;
+let gifPreviewRequest;
 let activeSearch;
 
 function notice(message) {
@@ -127,6 +129,10 @@ async function run(work) {
   workstation.inert = true;
   notice("");
   try {
+    if (activeGifPlayback || gifPreviewRequest) {
+      activeGifPlayback?.();
+      await waitForGifPreview();
+    }
     await work();
   } catch (error) {
     if (error.status === 403 && (!error.code || error.code === "authorization_required")) revokeWorkstation();
@@ -138,6 +144,11 @@ async function run(work) {
     if (document.activeElement === document.body && previousFocus?.isConnected &&
         previousFocus.getClientRects().length && !previousFocus.disabled) previousFocus.focus();
   }
+}
+
+async function waitForGifPreview() {
+  // A frame request already in the listener must release its gate before a foreground operation.
+  try { await gifPreviewRequest; } catch {}
 }
 
 function lock() {

@@ -2,7 +2,12 @@
 
 let activeDocumentMedia;
 
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) activeGifPlayback?.();
+});
+
 function releaseDocumentMedia() {
+  activeGifPlayback?.(true);
   if (!activeDocumentMedia) return;
   const {player, url} = activeDocumentMedia;
   player.pause();
@@ -78,18 +83,23 @@ async function documentRasterCanvas(encoded, label) {
   } finally { bitmap.close(); }
 }
 
+async function fetchDocumentRaster(compartment, id, page, format, signal) {
+  const unit = format === "GIF" ? "frame" : "page";
+  const selector = {GIF: "image_frame", TIFF: "image_page", PDF: "page"}[format];
+  const selection = page === undefined ? {rendered: true} : {[selector]: page};
+  const response = await api("document-preview", {compartment, id, ...selection}, undefined, signal);
+  const count = response[unit + "s"];
+  if (page !== undefined && (response[unit] !== page || !Number.isInteger(count) || count < page))
+    throw new Error("Invalid image preview position.");
+  const canvas = await documentRasterCanvas(response.encoded, page === undefined ? "Verified image preview" : `${format} ${unit} ${page}`);
+  return {canvas, count, duration: response.duration_ms};
+}
+
 async function drawDocumentRaster(output, compartment, id, marker, page, format = "PDF") {
   output.replaceChildren(element("p", "Loading verified image."));
   const unit = format === "GIF" ? "frame" : "page";
   try {
-    const selector = {GIF: "image_frame", TIFF: "image_page", PDF: "page"}[format];
-    const selection = page === undefined ? {rendered: true} : {[selector]: page};
-    const response = await api("document-preview", {compartment, id, ...selection});
-    if (marker !== generation || !output.isConnected) return;
-    const count = response[unit + "s"];
-    if (page !== undefined && (response[unit] !== page || !Number.isInteger(count) || count < page))
-      throw new Error("Invalid image preview position.");
-    const canvas = await documentRasterCanvas(response.encoded, page === undefined ? "Verified image preview" : `${format} ${unit} ${page}`);
+    const {canvas, count} = await fetchDocumentRaster(compartment, id, page, format);
     if (marker !== generation || !output.isConnected) return;
     output.replaceChildren(canvas);
     return count;
@@ -113,10 +123,84 @@ function indexedRasterPreview(compartment, id, marker, format) {
   const show = action(`Show ${format} preview`, () => load(current));
   const previous = action(`Previous ${unit}`, () => load(current - 1));
   const next = action(`Next ${unit}`, () => load(current + 1));
+  const play = format === "GIF" ? action("Play GIF once", togglePlayback) : null;
+  let stopPlayback;
   const controls = element("div", undefined, "raster-preview-controls");
   controls.hidden = true;
   controls.append(previous, position, next);
+  if (play) controls.append(play);
   panel.append(show, controls, image);
+  function updateControls() {
+    previous.disabled = Boolean(stopPlayback) || current <= 1;
+    next.disabled = Boolean(stopPlayback) || current >= total;
+    if (play) {
+      play.hidden = total < 2;
+      play.textContent = stopPlayback ? "Stop GIF playback" : "Play GIF once";
+    }
+  }
+
+  async function togglePlayback() {
+    if (stopPlayback) {
+      stopPlayback();
+      return;
+    }
+    releaseDocumentMedia();
+    const controller = new AbortController();
+    let timer;
+    let wake;
+    function stop(abort = false) {
+      if (stopPlayback !== stop) return;
+      if (abort) controller.abort();
+      clearTimeout(timer);
+      wake?.();
+      stopPlayback = undefined;
+      if (activeGifPlayback === stop) activeGifPlayback = undefined;
+      position.setAttribute("aria-live", "polite");
+      updateControls();
+    }
+    stopPlayback = activeGifPlayback = stop;
+    position.setAttribute("aria-live", "off");
+    updateControls();
+    function stillCurrent() {
+      return stopPlayback === stop && marker === generation && panel.isConnected;
+    }
+    function frame(number) {
+      const request = fetchDocumentRaster(compartment, id, number, "GIF", controller.signal);
+      gifPreviewRequest = request;
+      function settled() {
+        if (gifPreviewRequest === request) gifPreviewRequest = undefined;
+      }
+      request.then(settled, settled);
+      return request;
+    }
+    try {
+      await waitForGifPreview();
+      if (!stillCurrent()) return;
+      let nextFrame = await frame(1);
+      for (let number = 1; stillCurrent(); number++) {
+        const {canvas, count, duration} = nextFrame;
+        if (count !== total || !Number.isInteger(duration) || duration < 150 || duration > 10000)
+          throw new Error("Invalid GIF playback receipt.");
+        image.replaceChildren(canvas);
+        current = number;
+        position.textContent = `Frame ${current} of ${total}`;
+        if (number === total) break;
+        const advance = new Promise(resolve => {
+          wake = resolve;
+          timer = setTimeout(resolve, duration);
+        });
+        [nextFrame] = await Promise.all([frame(number + 1), advance]);
+      }
+    } catch (error) {
+      if (stillCurrent()) {
+        if (error.status === 403 && (!error.code || error.code === "authorization_required")) revokeWorkstation();
+        else notice("GIF playback is unavailable.");
+      }
+    } finally {
+      stop();
+    }
+  }
+
   async function load(page) {
     const trigger = document.activeElement;
     let focus;
@@ -129,8 +213,7 @@ function indexedRasterPreview(compartment, id, marker, format) {
       if (!show.hidden) show.textContent = `Retry ${format} preview`;
       controls.hidden = total === 0;
       position.textContent = pages === undefined ? `${label} ${page} unavailable` : `${label} ${current} of ${total}`;
-      previous.disabled = current <= 1;
-      next.disabled = current >= total;
+      updateControls();
       if ((trigger === show && show.hidden) || (trigger === previous && previous.disabled) ||
           (trigger === next && next.disabled)) focus = position;
     });

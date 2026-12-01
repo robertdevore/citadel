@@ -61,20 +61,20 @@ def tiff_fixture(pages=((12, 8, 25), (8, 12, 190))):
 
 
 def gif_fixture(width=12, height=8):
-    def frame(left, top, columns, rows, color, disposal):
+    def frame(left, top, columns, rows, color, disposal, centiseconds):
         # Clear the LZW table before each pixel so every code is three bits.
         codes = [4, color] * (columns * rows) + [5]
         packed = sum(code << (3 * index) for index, code in enumerate(codes))
         pixels = packed.to_bytes((3 * len(codes) + 7) // 8, "little")
-        control = b"\x21\xf9\x04" + bytes([disposal << 2]) + b"\x06\x00\x00\x00"
+        control = b"\x21\xf9\x04" + struct.pack("<BHBB", disposal << 2, centiseconds, 0, 0)
         descriptor = b"," + struct.pack("<HHHHB", left, top, columns, rows, 0)
         return control + descriptor + b"\x02" + bytes([len(pixels)]) + pixels + b"\x00"
 
     palette = bytes([255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 0, 0])
     return (b"GIF89a" + struct.pack("<HHBBB", width, height, 0x81, 0, 0) + palette
-            + frame(0, 0, 12, 8, 0, 1)
-            + frame(6, 2, 4, 4, 1, 3)
-            + frame(2, 1, 3, 3, 2, 1) + b";")
+            + frame(0, 0, 12, 8, 0, 1, 40)
+            + frame(6, 2, 4, 4, 1, 3, 60)
+            + frame(2, 1, 3, 3, 2, 1, 6) + b";")
 
 
 class WorkstationTests(unittest.TestCase):
@@ -1400,9 +1400,10 @@ class WorkstationTests(unittest.TestCase):
                       source=base64.b64encode(gif_fixture()).decode("ascii"))["id"]
         default_gif = call("document-preview", compartment=scope, id=gif_id)
         renders = []
-        for frame in (1, 2, 3):
+        for frame, duration in enumerate((400, 600, 150), 1):
             preview = call("document-preview", compartment=scope, id=gif_id, image_frame=frame)
             self.assertEqual((preview["frame"], preview["frames"], preview["rendered"]), (frame, 3, True))
+            self.assertEqual(preview["duration_ms"], duration)
             png = base64.b64decode(preview["encoded"], validate=True)
             self.assertEqual(struct.unpack(">II", png[16:24]), (12, 8))
             renders.append(preview["encoded"])
@@ -2935,7 +2936,26 @@ class WorkstationTests(unittest.TestCase):
             expect(gif_status).to_have_text("Frame 2 of 3")
             self.assertEqual(frame_pixels(2), [red, blue, red])
 
+            play = inspector.get_by_role("button", name="Play GIF once")
+            stop = inspector.get_by_role("button", name="Stop GIF playback")
+            play.press("Enter")
+            expect(stop).to_be_visible()
+            expect(gif_status).to_have_text("Frame 1 of 3")
+            expect(gif_status).to_have_text("Frame 2 of 3")
+            expect(play).to_be_visible()
+            expect(gif_status).to_have_text("Frame 3 of 3")
+            self.assertEqual(frame_pixels(3), [red, red, green])
+            play.press("Enter")
+            expect(gif_status).to_have_text("Frame 1 of 3")
+            stop.press("Enter")
+            expect(play).to_be_visible()
+            expect(gif_status).to_have_text("Frame 1 of 3")
+            play.press("Enter")
+            expect(stop).to_be_visible()
+
             page.get_by_role("button", name="PDF pages", exact=True).click()
+            expect(stop).to_have_count(0)
+            self.assertTrue(page.evaluate("activeGifPlayback === undefined"))
             expect(inspector.get_by_role("img", name="PDF page 1")).to_have_count(0)
             inspector.get_by_role("button", name="Show PDF preview").click()
             expect(inspector.get_by_role("status")).to_have_text("Page 1 of 2")
@@ -3012,8 +3032,15 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_label("Saved boards").select_option(board)
             page.get_by_role("button", name="Preview image").click()
             expect(page.locator(".board-card").get_by_role("img", name="Verified image preview")).to_be_visible()
+            page.get_by_role("button", name="Modules", exact=True).click()
+            page.locator('nav button[data-view="documents"]').click()
+            page.get_by_role("button", name="GIF frames", exact=True).click()
+            inspector.get_by_role("button", name="Show GIF preview").press("Enter")
+            play.press("Enter")
+            expect(stop).to_be_visible()
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#results")).to_be_empty()
+            self.assertTrue(page.evaluate("activeGifPlayback === undefined"))
             browser.close()
         print("Document examination and scoped PDF page navigation verified")
         print("Chromium rendered an authenticated JPEG preview in the inspector and on a board")
