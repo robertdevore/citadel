@@ -46,14 +46,16 @@ static NSData *readStartupLine(NSFileHandle *output) {
     return nil;
 }
 
-@interface CitadelDesktop : NSObject <NSApplicationDelegate, WKNavigationDelegate, NSURLSessionTaskDelegate>
+@interface CitadelDesktop : NSObject <NSApplicationDelegate, NSMenuItemValidation, WKNavigationDelegate, NSURLSessionTaskDelegate>
 @property BOOL verifyMode;
 @property BOOL verifiedWorkstation;
 @property BOOL stopping;
-@property BOOL lockOnSleep;
-@property BOOL lockOnSessionLock;
 @property BOOL systemProtectionTriggered;
+@property BOOL verificationSettingsExercised;
 @property (copy) NSString *verificationLockEvent;
+@property (copy) NSString *verificationPreferencesDomain;
+@property (strong) NSUserDefaults *preferences;
+@property (strong) NSMenu *protectionMenu;
 @property NSInteger port;
 @property (copy) NSString *proof;
 @property (strong) NSURL *launchURL;
@@ -65,12 +67,45 @@ static NSData *readStartupLine(NSFileHandle *output) {
 @end
 
 @implementation CitadelDesktop
+- (void)addProtectionSettingsToMenu:(NSMenu *)applicationMenu {
+    self.protectionMenu = [[NSMenu alloc] initWithTitle:@"Session Protection"];
+    NSMenuItem *sleep = [self.protectionMenu addItemWithTitle:@"Lock on Sleep"
+        action:@selector(toggleProtectionSetting:) keyEquivalent:@""];
+    sleep.target = self;
+    sleep.representedObject = LockOnSleep;
+    NSMenuItem *session = [self.protectionMenu addItemWithTitle:@"Lock on Screen Lock or Session Switch"
+        action:@selector(toggleProtectionSetting:) keyEquivalent:@""];
+    session.target = self;
+    session.representedObject = LockOnSessionLock;
+    NSMenuItem *submenu = [[NSMenuItem alloc] initWithTitle:self.protectionMenu.title action:nil keyEquivalent:@""];
+    submenu.submenu = self.protectionMenu;
+    [applicationMenu addItem:submenu];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (item.action == @selector(toggleProtectionSetting:)) {
+        item.state = [self.preferences boolForKey:item.representedObject] ? NSControlStateValueOn : NSControlStateValueOff;
+        return self.preferences != nil && !self.stopping;
+    }
+    return YES;
+}
+
+- (void)toggleProtectionSetting:(NSMenuItem *)item {
+    if (![self validateMenuItem:item]) return;
+    NSString *key = item.representedObject;
+    [self.preferences setBool:![self.preferences boolForKey:key] forKey:key];
+    [self validateMenuItem:item];
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     (void)notification;
-    NSUserDefaults *preferences = NSUserDefaults.standardUserDefaults;
-    [preferences registerDefaults:@{LockOnSleep: @YES, LockOnSessionLock: @YES}];
-    self.lockOnSleep = [preferences boolForKey:LockOnSleep];
-    self.lockOnSessionLock = [preferences boolForKey:LockOnSessionLock];
+    if (self.verificationLockEvent) {
+        self.verificationPreferencesDomain = [@"ai.kujolang.citadel.fixture." stringByAppendingString:NSUUID.UUID.UUIDString];
+        self.preferences = [[NSUserDefaults alloc] initWithSuiteName:self.verificationPreferencesDomain];
+    } else {
+        self.preferences = NSUserDefaults.standardUserDefaults;
+    }
+    [self.preferences registerDefaults:@{LockOnSleep: @YES, LockOnSessionLock: @YES}];
     NSNotificationCenter *workspace = NSWorkspace.sharedWorkspace.notificationCenter;
     [workspace addObserver:self selector:@selector(systemLockEvent:) name:NSWorkspaceWillSleepNotification object:nil];
     [workspace addObserver:self selector:@selector(systemLockEvent:) name:NSWorkspaceSessionDidResignActiveNotification object:nil];
@@ -126,8 +161,9 @@ static NSData *readStartupLine(NSFileHandle *output) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self systemLockEvent:notification]; });
         return;
     }
-    BOOL enabled = [notification.name isEqualToString:NSWorkspaceWillSleepNotification]
-        ? self.lockOnSleep : self.lockOnSessionLock;
+    NSString *key = [notification.name isEqualToString:NSWorkspaceWillSleepNotification]
+        ? LockOnSleep : LockOnSessionLock;
+    BOOL enabled = [self.preferences boolForKey:key];
     if (!enabled || self.stopping) return;
     self.systemProtectionTriggered = YES;
     [NSApp terminate:self];
@@ -280,16 +316,28 @@ static NSData *readStartupLine(NSFileHandle *output) {
 }
 
 - (void)verifySystemLock {
-    // Exercise both settings without writing or broadcasting a system preference or event.
-    self.lockOnSleep = NO;
-    self.lockOnSessionLock = NO;
+    BOOL sleep = [self.verificationLockEvent isEqualToString:@"sleep"];
+    NSMenuItem *item = [self.protectionMenu itemAtIndex:sleep ? 0 : 1];
+    NSMenuItem *other = [self.protectionMenu itemAtIndex:sleep ? 1 : 0];
+    NSString *key = item.representedObject;
+    if (![self validateMenuItem:item] || item.state != NSControlStateValueOn ||
+        ![NSApp sendAction:item.action to:item.target from:item] || item.state != NSControlStateValueOff ||
+        ![[self.preferences persistentDomainForName:self.verificationPreferencesDomain][key] isEqual:@NO] ||
+        ![self validateMenuItem:other] || other.state != NSControlStateValueOn) {
+        [self fail:@"disable-system-lock-setting"];
+        return;
+    }
     [self deliverVerificationLockEvent];
     if (self.stopping || !self.listener.running || !self.webView) {
         [self fail:@"disabled-system-lock"];
         return;
     }
-    self.lockOnSleep = [self.verificationLockEvent isEqualToString:@"sleep"];
-    self.lockOnSessionLock = !self.lockOnSleep;
+    if (![NSApp sendAction:item.action to:item.target from:item] || item.state != NSControlStateValueOn ||
+        ![[self.preferences persistentDomainForName:self.verificationPreferencesDomain][key] isEqual:@YES]) {
+        [self fail:@"enable-system-lock-setting"];
+        return;
+    }
+    self.verificationSettingsExercised = YES;
     [self deliverVerificationLockEvent];
     if (!self.systemProtectionTriggered) [self fail:@"enabled-system-lock"];
 }
@@ -309,6 +357,9 @@ static NSData *readStartupLine(NSFileHandle *output) {
     self.webView = nil;
     self.launchURL = nil;
     self.proof = nil;
+    if (self.verificationPreferencesDomain) {
+        [self.preferences removePersistentDomainForName:self.verificationPreferencesDomain];
+    }
     if (!self.listener.running) return YES;
     pid_t host = self.listener.processIdentifier;
     BOOL isolatedGroup = getpgid(host) == host;
@@ -344,10 +395,12 @@ static NSData *readStartupLine(NSFileHandle *output) {
     BOOL stopped = [self stop];
     if (self.verifyMode) {
         if (!self.verifiedWorkstation || !stopped || self.webView || self.launchURL || self.proof ||
-            (self.verificationLockEvent && !self.systemProtectionTriggered)) exit(1);
+            (self.verificationLockEvent && (!self.systemProtectionTriggered || !self.verificationSettingsExercised))) exit(1);
         printf("{\"webview_loaded\":true,\"listener_group_isolated\":true,\"listener_stopped\":true,"
-               "\"protected_state_discarded\":true,\"system_lock_triggered\":%s,\"port\":%ld}\n",
-               self.systemProtectionTriggered ? "true" : "false", (long)self.port);
+               "\"protected_state_discarded\":true,\"system_lock_triggered\":%s,"
+               "\"system_lock_settings_verified\":%s,\"port\":%ld}\n",
+               self.systemProtectionTriggered ? "true" : "false",
+               self.verificationSettingsExercised ? "true" : "false", (long)self.port);
         fflush(stdout);
     }
     return stopped || self.systemProtectionTriggered ? NSTerminateNow : NSTerminateCancel;
@@ -372,7 +425,9 @@ int main(int argc, const char **argv) {
         NSMenu *bar = [NSMenu new];
         NSMenuItem *application = [NSMenuItem new];
         [bar addItem:application];
-        application.submenu = [NSMenu new];
+        application.submenu = [[NSMenu alloc] initWithTitle:@"Citadel"];
+        [desktop addProtectionSettingsToMenu:application.submenu];
+        [application.submenu addItem:NSMenuItem.separatorItem];
         [application.submenu addItemWithTitle:@"Quit Citadel" action:@selector(terminate:) keyEquivalent:@"q"];
         NSMenuItem *editing = [NSMenuItem new];
         editing.submenu = [[NSMenu alloc] initWithTitle:@"Edit"];

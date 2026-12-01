@@ -245,6 +245,7 @@ def main():
             desktop = json.loads(result.stdout)
             assert desktop["webview_loaded"] and desktop["listener_stopped"] and desktop["listener_group_isolated"]
             assert desktop["protected_state_discarded"] and desktop["system_lock_triggered"] == bool(event)
+            assert desktop["system_lock_settings_verified"] == bool(event)
             with socket.socket() as probe:
                 probe.settimeout(2)
                 assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
