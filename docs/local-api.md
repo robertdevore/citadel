@@ -28,6 +28,8 @@ Use capability discovery for the complete allowlist and the [operator reference]
 
 For `document-preview`, supply a document `id` and its `compartment`. PNG records return `type` and base64 `encoded` as before. Eligible PDF records also accept a one-based integer `page` (default `1`) and return the page rendered as an `image/png` with `page` and `pages` for navigation. The local renderer allows up to 16 MiB and 64 pages per source and returns one page with a maximum edge of 576 pixels and a 300 KiB PNG limit. A request for an unavailable page fails without modifying the original.
 
+`import-selected-file` accepts `ocr: true` for PDF, PNG, and JPEG files. The response includes `details.processing.ocr` and labels recognized parts with `method: "ocr"`. Status is `extracted`, `no-text`, `not-needed`, `unavailable`, `limit`, or `rejected`. The encrypted original remains available in each case. The browser upload cap of 256 KiB still applies. Omit `ocr` for ordinary import.
+
 Records use optional `offset` and `limit` of 1 to 100. Model listings allow limits of 1 to 50. Search allows 1 to 40 per page. Each operation validates its own filters and sort semantics.
 
 ## Compartment activity

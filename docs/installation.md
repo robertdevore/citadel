@@ -34,6 +34,17 @@ Verify an encrypted backup and keep its credentials and an independently stored 
 
 Stop the listener and remove the source installation after preserving backups. Confirm the location of the data root first, especially if you placed `CITADEL_HOME` under the installation directory. Keep the vault directory private and separately owned by the operator.
 
+## Optional local OCR
+
+Build the regular host first. With Tesseract 5.5 or later, Leptonica, and a trusted English `eng.traineddata` file already installed, build the optional worker. The builder reads the local model and embeds it in the worker. It never fetches a model from a catalog or a URL.
+
+```sh
+./scripts/build
+./scripts/build-ocr /absolute/path/to/eng.traineddata
+```
+
+To include that worker and its native libraries in a local development app, use `python3 scripts/package-macos.py --with-ocr --output .build/Citadel-OCR.app`. A standard package omits the OCR worker. To verify the OCR variant, use `python3 tests/desktop_package.py .build/Citadel-OCR.app --expect-ocr`.
+
 ## Intel macOS desktop development bundle
 
 Build the native adapter and the local application bundle with the pinned Kujo runtime installed. Use a fresh output path when rebuilding. The package script publishes the complete bundle without overwriting a prior build.

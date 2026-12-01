@@ -14,6 +14,19 @@
   "allowed_paths": ["./tests", "./fixtures", "./.build", "./.state"],
   "path_policy_mode": "allowlist-required",
   "artifact_checksums": true,
+  "policy_stage_overlays": {
+    "release": {
+      "allowed_commands": ["python3"],
+      "allowed_command_patterns": [
+        "python3 tests/integration.py CitadelTests.test_optional_ocr_keeps_native_text_and_cites_scanned_pages",
+        "python3 tests/workstation.py WorkstationTests.test_browser_opt_in_ocr_of_selected_image",
+        "python3 tests/desktop_package.py .build/Citadel-OCR.app --expect-ocr"
+      ],
+      "command_pattern_match_mode": "token",
+      "allowed_paths": ["./tests", "./fixtures", "./.build", "./.state"],
+      "path_policy_mode": "allowlist-required"
+    }
+  },
   "tests": [
     {
       "name": "OCR preserves native text, source digests, page provenance and compartment scope",

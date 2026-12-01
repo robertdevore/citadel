@@ -1,0 +1,55 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "engine": "Tesseract 5.5.2 and Leptonica 1.87.0",
+  "model": {
+    "language": "eng",
+    "bytes": 4113088,
+    "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+  },
+  "observed": [
+    "Ordinary import omits OCR. Direct and workstation imports can opt in.",
+    "Mixed PDF import retains native text and recognizes a second-page scan with page and method provenance.",
+    "OCR output is confined to the selected compartment and the original digest verifies.",
+    "A URI action made no connection to the synthetic loopback listener during extraction or OCR.",
+    "The worker recognized a synthetic JPEG and rejected a truncated JPEG and an over-width PNG.",
+    "The same document sandbox profile denied new file opens and loopback connections."
+  ],
+  "ocr_eval": {
+    "run_id": "eval-877e7004-89fb-45c0-88cb-a834d62a2274",
+    "passed": 3,
+    "total": 3,
+    "verified_artifacts": 8,
+    "verified_optional_package_files": 69
+  },
+  "standard_desktop_eval": {
+    "run_id": "eval-193cbc76-9fd5-4ed6-86ae-da806d08cef0",
+    "passed": 1,
+    "total": 1,
+    "verified_artifacts": 8,
+    "verified_standard_package_files": 58,
+    "ocr_status": "unavailable"
+  },
+  "synthetic_worker_measurements": {
+    "conditions": "Three fresh worker runs per fixture while the release suite was running. Peak RSS from /usr/bin/time -l.",
+    "one_png": {"source_bytes": 8209, "wall_seconds": [0.488, 0.491, 0.390], "peak_rss_bytes": [37814272, 37453824, 37654528]},
+    "four_pdf_pages": {"source_bytes": 10118, "wall_seconds": [1.054, 1.041, 1.058], "peak_rss_bytes": [57839616, 57802752, 58077184]}
+  },
+  "initial_release_eval": {
+    "run_id": "eval-e9ee8286-3b7e-4f7d-9c25-5f5c1b2a58c5",
+    "passed": 8,
+    "total": 13,
+    "timed_out": 3,
+    "other_failures": 2,
+    "verified_artifacts": 8
+  },
+  "final_release_eval": {
+    "run_id": "eval-6f041c07-938c-40f1-bf1a-d40ff6fbaf07",
+    "passed": 13,
+    "total": 13,
+    "verified_artifacts": 8
+  },
+  "limits": [
+    "Local verification covers English printed text in synthetic PDF, PNG and JPEG samples.",
+    "Recognition accuracy across real corpora, other languages and handwriting remains unverified."
+  ]
+}
