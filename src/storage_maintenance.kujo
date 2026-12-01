@@ -56,6 +56,11 @@ func protected_records(scope, candidates) {
     return blocked
 }
 
+export func deletion_conflicts(scope, ids) {
+    if len(ids) == 0 { return [] }
+    return sort(keys(protected_records(scope, selection(scope, ids))))
+}
+
 func review_message(session, scope, mode, ids, expiry) {
     mut entries := []
     for id in sort(keys(ids)) {
@@ -109,6 +114,14 @@ export func apply_deletion(session, scope, request) {
         review_message(session, scope, mode, chosen, expiry), request["approval"]) {
         throw("deletion differs from its reviewed selection")
     }
+    return stage_deletion(scope, chosen, mode, now)
+}
+
+export func stage_reviewed_deletion(scope, ids) {
+    return stage_deletion(scope, selection(scope, ids), "selection", current_timestamp())
+}
+
+func stage_deletion(scope, chosen, mode, now) {
     if len(keys(protected_records(scope, chosen))) != 0 { throw("retained records now reference the selection") }
     let age := retention_age(scope)
     let records := scope["records"]

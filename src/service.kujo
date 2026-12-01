@@ -1435,7 +1435,7 @@ func authenticated(session, request, command) {
             if has_key(result, "additions") == 1 { next = stage_records(session, scope, result["additions"]) }
             with_protection_lock(session["root"], func() {
                 require_vault_open(session["root"], session["vault"], session["epoch"])
-                commit(session, next, command, scope["id"], session["vault"])
+                commit(session, next, command, scope["id"], get_default(result, "audit_subject", session["vault"]))
             })
         }
         return result["result"]

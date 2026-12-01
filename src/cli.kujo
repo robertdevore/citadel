@@ -111,6 +111,8 @@ func catalog() {
         command("relay bind", "relay-bind", [], "Bind an authorized Relay scope to a local compartment.", {}, ["stdin", "json", "confirm"]),
         command("relay review-send", "relay-review-send", [], "Review an immutable Relay batch and its recipient.", {}, ["stdin", "json"]),
         command("relay send", "relay-send", [], "Seal the approved Relay batch and retain its outbox copy.", {}, ["stdin", "json", "confirm"]),
+        command("relay review-delete", "relay-review-delete", [], "Review removal of previously acknowledged Relay records.", {}, ["stdin", "json"]),
+        command("relay send-delete", "relay-send-delete", [], "Apply the approved local deletion and queue its sealed tombstones.", {}, ["stdin", "json", "confirm"]),
         command("relay outbox", "relay-outbox", [], "Retrieve the pending encrypted batch.", {}, ["stdin", "json", "confirm"]),
         command("relay review-receive", "relay-review-receive", [], "Verify the encrypted batch and review its local placement.", {}, ["stdin", "json"]),
         command("relay receive", "relay-receive", [], "Apply the reviewed batch and issue an encrypted receipt.", {}, ["stdin", "json", "confirm"]),

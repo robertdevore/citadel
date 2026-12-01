@@ -1,13 +1,15 @@
 from relay import relay_transfer_context, relay_transfer_member, seal_relay_transfer, open_relay_transfer, sign_relay_mailbox
 from relay_mailbox_contract import mailbox_hex, mailbox_request_message
-from courier_bundle import make_bundle, validate_bundle, bundle_review, prepare_linked_bundle_import, materialize_bundle_record
+from courier_bundle import make_bundle, validate_bundle, bundle_review, prepare_linked_bundle_import, materialize_bundle_record,
+    relay_version_digest
+from relay_deletion import acknowledged_exports, outgoing_tombstones, incoming_tombstones, apply_relay_deletion
 from storage import key_for, opaque_id, need_id
 from storage_schema import check_growth
 from protection import require_vault_open, load_protection
 from intelligence import intelligence_record, record_for, summary
 from revision import revision_parents, sibling_parent
 
-const SEND := ["relay-review-send", "relay-send", "relay-outbox", "relay-ack"]
+const SEND := ["relay-review-send", "relay-send", "relay-review-delete", "relay-send-delete", "relay-outbox", "relay-ack"]
 const RECEIVE := ["relay-review-receive", "relay-receive"]
 const RECONCILE := ["relay-review-reconcile", "relay-reconcile"]
 const PORTABLE := ["document", "note", "entity", "claim", "relationship", "event", "finding", "hypothesis", "gap"]
@@ -187,8 +189,44 @@ func reconcile(session, ctx, request, preview) {
         "result": merge(summary(resolved), {"parents": ids, "common_parent": common})}
 }
 
+func queue_batch(session, ctx, transfer, target, member, payload, announced) {
+    let digest := sha256(to_json(payload))
+    let envelope := seal_relay_transfer(ctx, target, member, payload)
+    mut outgoing := transfer["outgoing"]
+    outgoing[target] = {"sequence": payload["sequence"], "sha256": digest, "envelope": envelope,
+        "session_epoch": session["epoch"], "policy_version": ctx["scope"]["policy_version"], "exports": announced}
+    return changed(ctx, merge(transfer, {"outgoing": outgoing}),
+        {"sequence": payload["sequence"], "batch_sha256": digest, "envelope": envelope})
+}
+
+func require_clear_deletion_outbox(transfer, plan) {
+    if len(plan["ids"]) == 0 { return }
+    for pending in values(transfer["outgoing"]) {
+        if get_default(pending, "envelope", null) != null {
+            throw("acknowledge pending Relay batches before changing local records")
+        }
+    }
+}
+
+func send_deletion(session, ctx, transfer, request, head, member, preview) {
+    let target := head["recipient"]
+    let plan := outgoing_tombstones(ctx["scope"], target, request["ids"])
+    let payload := merge(head, {"kind": "tombstone", "targets": plan["targets"]})
+    let proposal := [payload, plan]
+    if preview {
+        return result(merge(review(session, ctx, "send-delete", proposal, current_timestamp()),
+            merge(plan, {"recipient": target, "sequence": head["sequence"]})))
+    }
+    confirm_review(session, ctx, "send-delete", proposal, request)
+    require_clear_deletion_outbox(transfer, plan)
+    let scope := apply_relay_deletion(ctx["scope"], plan)
+    let queued := queue_batch(session, merge(ctx, {"scope": scope}), transfer, target, member, payload, {})
+    return merge(queued, {"audit_subject": queued["result"]["batch_sha256"]})
+}
+
 func send(session, ctx, transfer, request, command) {
-    if ctx["membership"]["members"][ctx["device"]]["grants"][ctx["remote_scope"]] != "write" {
+    let active := ctx["membership"]["members"]
+    if active[ctx["device"]]["grants"][ctx["remote_scope"]] != "write" {
         throw("Relay sender lacks write access")
     }
     let target := request["recipient"]
@@ -214,45 +252,105 @@ func send(session, ctx, transfer, request, command) {
         let receipt := {"sequence": last, "batch_sha256": previous, "acknowledged": true}
         if pending == null { return result(receipt) }
         outgoing[target] = {"sequence": last, "sha256": previous}
-        return changed(ctx, merge(transfer, {"outgoing": outgoing}), receipt)
+        let scope := acknowledged_exports(ctx["scope"], target, get_default(prior, "exports", {}), active)
+        return changed(merge(ctx, {"scope": scope}), merge(transfer, {"outgoing": outgoing}), receipt)
     }
     if pending != null { throw("acknowledge the pending Relay batch before sending another") }
+    let head := merge(frame(ctx, "batch", ctx["device"], target, last + 1), {"previous": previous})
+    if contains(["relay-review-delete", "relay-send-delete"], command) {
+        return send_deletion(session, ctx, transfer, request, head, member, command == "relay-review-delete")
+    }
     let preview := command == "relay-review-send"
     mut time := current_timestamp()
     mut id := opaque_id()
     if !preview { time = request["reviewed_ms"]; id = need_id(request["batch_id"]) }
     let destination := "x25519:" + member["exchange_key"]
     let bundle := export_bundle(session, ctx, request, destination, id, time)
-    let head := frame(ctx, "batch", ctx["device"], target, last + 1)
-    let payload := merge(head, {"previous": previous, "bundle": bundle, "lineage": revision_links(ctx["scope"], bundle)})
+    let lineage := revision_links(ctx["scope"], bundle)
+    let payload := merge(head, {"bundle": bundle, "lineage": lineage})
+    mut announced := {}
+    for entry in bundle["records"] { announced[entry["origin"]] = relay_version_digest(entry, lineage) }
+    acknowledged_exports(ctx["scope"], target, announced, active)
     if byte_length(to_json(payload)) > 98304 { throw("Relay batch exceeds 96 KiB") }
     if preview {
         return result(merge(review(session, ctx, "send", payload, time),
             {"batch_id": id, "sequence": last + 1, "recipient": target, "manifest": bundle_review(bundle, ""),
                 "lineage": payload["lineage"]}))
     }
-    let digest := confirm_review(session, ctx, "send", payload, request)
-    let envelope := seal_relay_transfer(ctx, target, member, payload)
-    outgoing[target] = {"sequence": last + 1, "sha256": digest, "envelope": envelope,
-        "session_epoch": session["epoch"], "policy_version": ctx["scope"]["policy_version"]}
-    return changed(ctx, merge(transfer, {"outgoing": outgoing}),
-        {"sequence": last + 1, "batch_sha256": digest, "envelope": envelope})
+    confirm_review(session, ctx, "send", payload, request)
+    return queue_batch(session, ctx, transfer, target, member, payload, announced)
+}
+
+func receive_receipt(ctx, transfer, sender, seq, digest, output) {
+    let member := relay_transfer_member(ctx, sender, "write")
+    let ack := merge(frame(ctx, "ack", ctx["device"], sender, seq), {"batch_sha256": digest})
+    let receipt := merge(output, {"sequence": seq, "batch_sha256": digest,
+        "acknowledgement": seal_relay_transfer(ctx, sender, member, ack)})
+    mut incoming := transfer["incoming"]
+    incoming[sender] = {"sequence": seq, "sha256": digest, "receipt": receipt}
+    return changed(ctx, merge(transfer, {"incoming": incoming}), receipt)
+}
+
+func receive_deletion(session, ctx, transfer, request, payload, digest, preview) {
+    let scope := ctx["scope"]
+    let sender := payload["sender"]
+    mut origins := get_default(scope, "relay_origins", {})
+    mut history := get_default(origins, sender, {})
+    let plan := incoming_tombstones(scope, payload["targets"], history)
+    let resolution := get_default(request, "deletion_resolution", "apply")
+    if !contains(["apply", "retain"], resolution) { throw("invalid Relay deletion resolution") }
+    let proposal := [payload, plan, resolution]
+    if preview {
+        return result(merge(review(session, ctx, "receive-delete", proposal, current_timestamp()),
+            merge(plan, {"tombstones": sort(keys(payload["targets"])), "sender": sender,
+                "compartment": scope["id"], "deletion_resolution": resolution})))
+    }
+    confirm_review(session, ctx, "receive-delete", proposal, request)
+    mut next := scope
+    mut removed := []
+    mut retained := plan["ids"]
+    if resolution == "apply" {
+        require_clear_deletion_outbox(transfer, plan)
+        next = apply_relay_deletion(scope, plan)
+        removed = plan["ids"]
+        retained = []
+    }
+    for id in keys(payload["targets"]) {
+        let previous := history[id]
+        let deleted := resolution == "apply" || get_default(previous, "deleted", false)
+        history[id] = merge(previous, {"deleted": deleted,
+            "last_tombstone": digest, "deletion_resolution": resolution,
+            "deletion_conflict": contains(plan["blocked_ids"], previous["id"])})
+    }
+    origins[sender] = history
+    let updated := merge(ctx, {"scope": merge(next, {"relay_origins": origins})})
+    let received := receive_receipt(updated, transfer, sender, payload["sequence"], digest,
+        {"deleted": removed, "retained": retained, "already_absent": plan["already_absent"],
+            "conflicting_ids": plan["blocked_ids"], "deletion_resolution": resolution})
+    return merge(received, {"audit_subject": digest})
 }
 
 func receive(session, ctx, transfer, request, command) {
     let envelope := request["envelope"]
     let payload := open_relay_transfer(ctx, envelope, "write")
     let sender := envelope["sender"]
-    validate_frame(ctx, payload, sender, "batch")
-    if len(keys(payload)) != 11 { throw("invalid Relay manifest") }
+    let tombstone := payload["kind"] == "tombstone"
+    if tombstone {
+        validate_frame(ctx, payload, sender, "tombstone")
+        if len(keys(payload)) != 10 { throw("invalid Relay tombstone manifest") }
+    } else {
+        validate_frame(ctx, payload, sender, "batch")
+        if len(keys(payload)) != 11 { throw("invalid Relay manifest") }
+    }
     let digest := sha256(to_json(payload))
-    mut incoming := transfer["incoming"]
+    let incoming := transfer["incoming"]
     let prior := get_default(incoming, sender, {})
     let seq := payload["sequence"]
     let old := get_default(prior, "sequence", 0)
     let previous := get_default(prior, "sha256", "genesis")
     if seq == old && digest == previous { return result(prior["receipt"]) }
     if seq != old + 1 || payload["previous"] != previous { throw("Relay history gap or conflicting batch") }
+    if tombstone { return receive_deletion(session, ctx, transfer, request, payload, digest, command == "relay-review-receive") }
     let destination := "x25519:" + ctx["relay"]["device"]["exchange_key"]
     let bundle := validate_bundle({"payload": to_json(payload["bundle"]), "destination": destination})
     validate_links(bundle, payload["lineage"])
@@ -295,17 +393,13 @@ func receive(session, ctx, transfer, request, command) {
         received = push(received, summary(stored))
     }
     origins[sender] = history
-    let ack := merge(frame(ctx, "ack", ctx["device"], sender, seq), {"batch_sha256": digest})
-    let receipt := {"sequence": seq, "batch_sha256": digest, "records": received, "conflicting_parents": conflicts,
-        "acknowledgement": seal_relay_transfer(ctx, sender, member, ack)}
-    incoming[sender] = {"sequence": seq, "sha256": digest, "receipt": receipt}
-    let staged := changed(merge(ctx, {"scope": merge(scope, {"relay_origins": origins})}),
-        merge(transfer, {"incoming": incoming}), receipt)
+    let staged := receive_receipt(merge(ctx, {"scope": merge(scope, {"relay_origins": origins})}),
+        transfer, sender, seq, digest, {"records": received, "conflicting_parents": conflicts})
     return merge(staged, {"additions": additions})
 }
 
 export func operate_relay_transfer(session, request, command) {
-    if !contains(["relay-review-send", "relay-review-receive", "relay-review-reconcile", "relay-mailbox-state"], command) &&
+    if !contains(["relay-review-send", "relay-review-delete", "relay-review-receive", "relay-review-reconcile", "relay-mailbox-state"], command) &&
         get_default(request, "confirmed", false) != true {
         throw("Relay operation requires explicit confirmation")
     }

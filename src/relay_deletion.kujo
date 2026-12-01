@@ -1,0 +1,69 @@
+from storage import need_id
+from intelligence import record_for, summary
+from storage_maintenance import deletion_conflicts, stage_reviewed_deletion
+
+const MAX_TARGETS := 16
+const MAX_EXPORTS := 1024
+
+export func acknowledged_exports(scope, recipient, announced, active) {
+    if len(keys(announced)) == 0 { return scope }
+    let inventory := get_default(scope, "relay_exports", {})
+    mut members := {}
+    for id in keys(inventory) {
+        if has_key(active, id) == 1 { members[id] = inventory[id] }
+    }
+    let previous := get_default(members, recipient, {})
+    let versions := merge(previous, announced)
+    if len(keys(versions)) > MAX_EXPORTS { throw("Relay export inventory exceeds its bound") }
+    members[recipient] = versions
+    return merge(scope, {"relay_exports": members})
+}
+
+export func outgoing_tombstones(scope, recipient, ids) {
+    if scope["floor"] > 1 || !is_array(ids) || len(ids) == 0 || len(ids) > MAX_TARGETS {
+        throw("invalid Relay deletion selection")
+    }
+    let members := get_default(scope, "relay_exports", {})
+    let versions := get_default(members, recipient, {})
+    mut targets := {}
+    for id in ids {
+        need_id(id)
+        if has_key(versions, id) == 0 || has_key(targets, id) == 1 {
+            throw("Relay deletion requires distinct acknowledged exports to this recipient")
+        }
+        targets[id] = versions[id]
+    }
+    let present := filter(sort(keys(targets)), func(id) { return has_key(scope["records"], id) == 1 })
+    let records := map(present, func(id) { return summary(record_for(scope, id)) })
+    for record in records {
+        if record["classification"] > 1 { throw("record is outside the Relay deletion profile") }
+    }
+    return {"targets": targets, "ids": present, "records": records, "blocked_ids": deletion_conflicts(scope, present)}
+}
+
+export func incoming_tombstones(scope, targets, history) {
+    if !is_dict(targets) || len(keys(targets)) == 0 || len(keys(targets)) > MAX_TARGETS {
+        throw("invalid Relay tombstone manifest")
+    }
+    mut ids := []
+    mut absent := []
+    for origin in sort(keys(targets)) {
+        need_id(origin)
+        let known := get_default(history, origin, {})
+        let version := targets[origin]
+        if !is_string(version) || !regex_match(version, "^[0-9a-f]{64}$") || version != get_default(known, "sha256", "") {
+            throw("Relay deletion does not match an accepted version from this writer")
+        }
+        let id := need_id(known["id"])
+        if has_key(scope["records"], id) == 1 { ids = push(ids, id) }
+        else { absent = push(absent, id) }
+    }
+    let present := sort(ids)
+    return {"ids": present, "already_absent": sort(absent), "blocked_ids": deletion_conflicts(scope, present),
+        "records": map(present, func(id) { return summary(record_for(scope, id)) })}
+}
+
+export func apply_relay_deletion(scope, plan) {
+    if len(plan["ids"]) == 0 { return scope }
+    return stage_reviewed_deletion(scope, plan["ids"])["compartment"]
+}

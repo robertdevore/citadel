@@ -234,6 +234,10 @@ export func prepare_bundle_import(scope, bundle, sender) {
     return prepare_linked_bundle_import(scope, bundle, sender, {}, "", {})
 }
 
+export func relay_version_digest(entry, lineage) {
+    return sha256(to_json([entry["sha256"], get_default(lineage, entry["origin"], "")]))
+}
+
 export func prepare_linked_bundle_import(scope, bundle, sender, history, relay_group, lineage) {
     mut prepared := scope
     mut records := scope["records"]
@@ -242,9 +246,10 @@ export func prepare_linked_bundle_import(scope, bundle, sender, history, relay_g
     for entry in bundle["records"] {
         let parent := get_default(lineage, entry["origin"], "")
         mut version := ""
-        if relay_group != "" { version = sha256(to_json([entry["sha256"], parent])) }
+        if relay_group != "" { version = relay_version_digest(entry, lineage) }
         let former := get_default(history, entry["origin"], null)
         if former != null {
+            if get_default(former, "deleted", false) { throw("Relay version was deleted") }
             if former["sha256"] != version || former["source_vault"] != bundle["source_vault"] {
                 throw("conflicting Relay record projection")
             }
