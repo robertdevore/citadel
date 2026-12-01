@@ -1240,6 +1240,59 @@ class WorkstationTests(unittest.TestCase):
         print("Workstation OCR opt-in and provenance verified")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_reviews_and_saves_a_redacted_excerpt(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic redaction browser passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Redaction archive")["vault"]
+        scope = call("compartment-create", name="Synthetic documents", classification=1)["id"]
+        call("import-text", compartment=scope, title="Original worksheet", source="🧪 internal PRIVATE-NAME repeats PRIVATE-NAME.")
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.goto(self.url)
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(scope)
+            page.locator('nav button[data-view="documents"]').click()
+            page.get_by_role("button", name="Original worksheet", exact=True).click()
+            inspector = page.locator(".record-view")
+            inspector.get_by_role("button", name="Redaction", exact=True).click()
+            original = inspector.get_by_role("region", name="Source text for redaction")
+            original.evaluate("""element => {
+                const index = element.textContent.indexOf('PRIVATE-NAME');
+                const range = document.createRange();
+                range.setStart(element.firstChild, index);
+                range.setEnd(element.firstChild, index + 'PRIVATE-NAME'.length);
+                window.getSelection().removeAllRanges();
+                window.getSelection().addRange(range);
+            }""")
+            inspector.get_by_role("button", name="Redact selected text").click()
+            inspector.get_by_role("button", name="Preview redacted text").click()
+            preview = inspector.get_by_role("region", name="Verified redaction preview")
+            expect(preview).to_have_text("🧪 internal [REDACTED] repeats [REDACTED].")
+            expect(original).to_contain_text("PRIVATE-NAME")
+            inspector.get_by_role("button", name="Confirm and save redacted copy").click()
+            expect(inspector.get_by_role("heading", name="Redacted document", exact=True)).to_be_visible()
+            inspector.get_by_role("button", name="Verify redacted copy").click()
+            expect(inspector.get_by_text("Redacted copy and source verified.", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Original worksheet", exact=True).click()
+            inspector.get_by_role("button", name="Redaction", exact=True).click()
+            inspector.get_by_role("button", name="Show redaction history").click()
+            expect(inspector.get_by_role("button", name="Redacted document", exact=True)).to_be_visible()
+            browser.close()
+        print("Chromium verified redaction preview, confirmation and history")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):
         from playwright.sync_api import expect, sync_playwright
 

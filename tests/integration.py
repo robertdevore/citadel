@@ -1200,6 +1200,92 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual((slot / "objects" / retained.name).stat().st_ino, old_inode)
         self.assertEqual(self.call("backup-verify", source=str(target))["objects_verified"], 2)
 
+    def test_verified_redaction_creates_an_independent_scoped_export(self):
+        text = "Omit outside. 🧪 SECRET; secret@example.invalid met Harbor Valve. SECRET; retain this."
+        source = self.document(title="Original source", source=text)
+        entity = self.call("record-add", kind="entity", title="Harbor Valve")
+        outside = self.call("record-add", kind="entity", title="Harbor Valve", compartment=self.other)
+        excerpt = {"start": text.index("🧪"), "end": len(text)}
+        secret = text[excerpt["start"]:].index("SECRET")
+        fields = {"id": source["id"], "title": "Reviewed excerpt", "excerpt": excerpt,
+                  "ranges": [{"start": secret, "end": secret + len("SECRET")}],
+                  "entities": [entity["id"]], "patterns": [r"[a-z]+@example\.invalid"]}
+        self.call("document-redaction-preview", **{**fields, "entities": [outside["id"]]}, success=False)
+        self.call("document-redaction-preview", **{**fields, "title": "SECRET"}, success=False)
+        self.call("document-redaction-preview", **{**fields, "patterns": ["^"]}, success=False)
+        review = self.call("document-redaction-preview", **fields)
+        expected = "🧪 [REDACTED]; [REDACTED] met [REDACTED]. [REDACTED]; retain this."
+        self.assertEqual(review["text"], expected)
+        self.assertEqual(review["receipt"]["redactions"], 4)
+        self.assertEqual(review["receipt"]["source_sha256"], source["object"]["sha256"])
+        self.assertEqual(self.call("document-redaction-history", id=source["id"])["records"], [])
+        approval = {**fields, "confirmed": True, "review_sha256": review["receipt"]["review_sha256"]}
+        self.call("document-redaction-save", **{**approval, "title": "Changed after review"}, success=False)
+        self.call("document-redaction-save", **{**approval, "confirmed": False}, success=False)
+        saved = self.call("document-redaction-save", **approval)
+        derivative = saved["id"]
+        self.assertEqual(self.call("document-redaction-save", **approval)["id"], derivative)
+        self.assertEqual(saved["classification"], source["classification"])
+        proof = self.call("document-redaction-verify", id=derivative)
+        self.assertTrue(proof["verified"] and proof["source_verified"])
+        self.assertEqual(self.call("inspect", id=source["id"])["body"], text)
+        self.assertEqual(self.call("inspect", id=derivative, include_model=True)["model"]["provenance"]["source_document"],
+                         source["id"])
+        self.assertEqual([item["id"] for item in self.call("document-redaction-history", id=source["id"])["records"]],
+                         [derivative])
+        self.call("document-redaction-verify", id=derivative, compartment=self.other, success=False)
+        self.call("document-redaction-history", id=source["id"], compartment=self.other, success=False)
+        self.assertEqual(self.call("storage-validate")["objects_verified"], 2)
+
+        destination = "local-stdout"
+        ticket = self.call("export-propose", destination=destination, id=derivative)
+        fields = {"destination": destination, "id": ticket["id"], "sha256": ticket["sha256"]}
+        self.assertEqual(ticket["preview"], expected)
+        self.assertEqual(self.call("export-approve", **fields)["payload"], expected)
+        attachment = self.location / "safe.txt"
+        ticket = self.call("export-original-propose", id=derivative, destination=str(attachment))
+        self.call("export-original-approve", id=ticket["id"], sha256=ticket["sha256"], destination=str(attachment))
+        self.assertEqual(attachment.read_bytes(), expected.encode())
+        selection = [{"id": derivative}]
+        ticket = self.call("courier-bundle-propose", destination=destination, selection=selection)
+        entry = ticket["review"]["records"][0]
+        self.assertEqual((entry["body"], entry["redacted"], entry["original"], entry["source_sha256"]),
+                         (expected, True, None, ""))
+        self.call("courier-bundle-propose", destination=destination,
+                  selection=[{"id": derivative, "include_original": True}], success=False)
+        self.call("courier-bundle-propose", destination=destination,
+                  selection=[{"id": derivative, "body": text}], success=False)
+        encrypted = self.call("courier-bundle-export", destination=destination, selection=selection,
+                              id=ticket["id"], sha256=ticket["sha256"], confirmed=True,
+                              package_passphrase=COURIER_PASSWORD)
+        opened = self.call("courier-bundle-review", compartment=self.other, package=encrypted["package"],
+                           package_passphrase=COURIER_PASSWORD)
+        self.assertEqual(opened["records"][0]["body"], expected)
+        self.assertNotIn(source["id"], json.dumps(opened))
+        self.assertNotIn("SECRET", json.dumps(opened))
+        restricted = self.document(compartment=self.other, source="Public words PRIVATE-CANARY")
+        limited_fields = {"compartment": self.other, "id": restricted["id"], "literals": ["PRIVATE-CANARY"]}
+        restricted_preview = self.call("document-redaction-preview", **limited_fields)
+        restricted_copy = self.call("document-redaction-save", **limited_fields, confirmed=True,
+                                    review_sha256=restricted_preview["receipt"]["review_sha256"])
+        self.assertEqual(restricted_copy["classification"], 3)
+        self.call("export-propose", id=restricted_copy["id"], compartment=self.other, destination=destination, success=False)
+        ciphertext = self.home / self.vault / "objects" / derivative
+        ciphertext.write_bytes(ciphertext.read_bytes()[:-1])
+        self.call("document-redaction-verify", id=derivative, success=False)
+        self.call("export-propose", id=derivative, destination=destination, success=False)
+
+    def test_nested_redaction_fields_and_overlapping_occurrences(self):
+        data = {"accounts": [{"name": "Synthetic owner", "secret": "folded text"}, "remove this"], "retain": 42}
+        document = self.document(source=json.dumps(data))
+        request = {"id": document["id"], "fields": [["accounts", 0, "secret"], ["accounts", 1]]}
+        review = self.call("document-redaction-preview", **request)
+        self.assertEqual(json.loads(review["text"]), {"accounts": [{"name": "Synthetic owner"}, None], "retain": 42})
+        self.call("document-redaction-preview", **{**request, "fields": [["accounts", 0, "missing"]]}, success=False)
+        record = self.document(source="keep aaaa over abcde retain")
+        preview = self.call("document-redaction-preview", id=record["id"], literals=["aa", "abcd", "bcde"])
+        self.assertEqual(preview["text"], "keep [REDACTED] over [REDACTED] retain")
+
     def test_authorization_and_courier(self):
         record = self.document()
         dest = "local-stdout"

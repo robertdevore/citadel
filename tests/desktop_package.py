@@ -112,6 +112,11 @@ def main():
         raster = call("document-preview", compartment=scope, id=imported_pdf["id"], page=1)
         assert (raster["page"], raster["pages"], raster["type"]) == (1, 1, "image/png")
         assert base64.b64decode(raster["encoded"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
+        rules = {"compartment": scope, "id": imported_pdf["id"], "literals": ["packaged PDF"], "title": "Reviewed copy"}
+        redaction = call("document-redaction-preview", **rules)
+        assert redaction["text"].strip() == "Synthetic [REDACTED] text"
+        copy = call("document-redaction-save", **rules, confirmed=True, review_sha256=redaction["receipt"]["review_sha256"])
+        assert call("document-redaction-verify", compartment=scope, id=copy["id"])["source_verified"]
         scan = (REPO / "fixtures/ocr/calibration.png").read_bytes()
         imported_scan = call("import-selected-file", compartment=scope, title="Packaged OCR evidence", filename="calibration.png",
                              source=base64.b64encode(scan).decode(), ocr=True)
@@ -133,11 +138,12 @@ def main():
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 3
+        assert call("verify")["objects_verified"] == 4
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
                       "packaged_pdf_preview_verified": True,
+                      "packaged_redaction_verified": True,
                       "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,
