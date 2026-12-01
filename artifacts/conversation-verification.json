@@ -1,0 +1,56 @@
+{
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "implementation_commits": [
+    "5f85acf",
+    "82a157d",
+    "9be14e1"
+  ],
+  "verified": [
+    "Independent, document-linked and mission-linked conversations remained readable in the selected compartment. Cross-scope reads and subjects were rejected.",
+    "A branch preserved its selected source version and remained distinct from later context resets. Case-insensitive conversation search returned current heads for matches in inherited history.",
+    "An approved transcript export matched the exact reviewed JSON. Deletion required its reviewed selection and confirmation. A retained branch blocked deletion of referenced history. Deleting the branch preserved the parent and the source original.",
+    "A confirmed document conversation review sent only the new question and its approved source. The result carried exact citations and became a saved turn. Reset invalidated an older review. An empty retrieval saved an abstention without provider traffic.",
+    "Chromium started a document conversation from its source inspector and exercised save, search, reset, branching, deletion, and clearing the protected interface on lock.",
+    "The existing CLI model cancellation, offline invalidation, and draft completion fixture passed."
+  ],
+  "strict_spec": {
+    "passed": 2,
+    "total": 2
+  },
+  "intelligence_eval": {
+    "run_id": "eval-8ee6bbbc-1b5c-4a09-8bcf-a9a4741b4811",
+    "passed": 18,
+    "total": 18,
+    "verified_artifacts": 8
+  },
+  "packaged_workflow": [
+    {
+      "package": "Citadel.app",
+      "conversation_code_matches_checkout": true,
+      "terminal_reviewed_export": true,
+      "ledger_entries_verified": 5
+    },
+    {
+      "package": "Citadel-OCR.app",
+      "conversation_code_matches_checkout": true,
+      "terminal_reviewed_export": true,
+      "ledger_entries_verified": 5
+    }
+  ],
+  "standard_desktop_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 63,
+    "webview_loaded": true,
+    "listener_port_closed": true,
+    "packaged_ocr_status": "unavailable"
+  },
+  "optional_ocr_package": {
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "manifest_files_verified": 74,
+    "webview_loaded": true,
+    "listener_port_closed": true,
+    "packaged_ocr_status": "extracted"
+  }
+}

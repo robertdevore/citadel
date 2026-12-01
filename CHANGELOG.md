@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Analyst conversations now save scoped turns and sources, branch at saved versions, reset context, and support reviewed transcript export and deletion.
 - The Analyst workstation previews an exact Public model request and produces a one-time terminal approval command.
 - Analyst previews can select question-relevant passages later in retrieved originals while retaining exact evidence citations.
 - The document inspector plays eligible H.264 MP4 and AAC-LC M4A previews from verified local memory.

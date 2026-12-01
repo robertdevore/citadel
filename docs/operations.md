@@ -272,6 +272,14 @@ In a Public compartment whose policy permits model use, open **Analyst** and pre
 
 When attaching model-selected excerpts to a report, inspect the draft's Public question, model tag, approved payload digest, and linked originals. Compare each selected passage with the question before treating it as evidence. Existing drafts created before the question was recorded still open with their original references.
 
+### Saved conversations
+
+Create an independent conversation under **Analyst**, or use **Start conversation** in a document or mission inspector. The selected compartment stores the history. A linked subject and each cited source contribute to its classification. Write operator turns or review a model turn in a Public conversation with model use enabled. The approved CLI saves the selected evidence or abstention as a new turn. Its provider payload carries the new question and reviewed excerpts. A linked document supplies its own text, and a linked mission limits candidates to that mission and its direct references.
+
+Search saved titles and turn text in **Analyst**. Resetting context leaves the saved history visible and marks the start of a new context. Branching attaches a new conversation to the selected version, so the new branch inherits that snapshot and can continue independently. Saved histories contain up to 128 versions including inherited history. A review for an older version must be prepared again after another turn or reset.
+
+Use the [conversation CLI](cli.md) for reviewed JSON transcript export. In the inspector, review a conversation deletion before confirming it. A branch deletion lists its own versions. Retained branches and other records protect the history they reference. Conversation versions use the vault's regular retention and backup rules.
+
 ## Interrupted original export
 
 If the process ends without a completion receipt, check the selected private destination before requesting another export. Verify an existing file against the SHA-256 digest in the reviewed request. The original authorization is already consumed when publication starts. If publication was interrupted before the destination appeared, look for an owner-only `.citadel-export-*` staging file in that directory and handle it according to the original's classification. The verified path uses exclusive rename on the tested macOS filesystem. [Crash evidence](../artifacts/publication-crash-verification.json), [Apple filesystem capability](https://developer.apple.com/documentation/foundation/urlresourcevalues/volumesupportsexclusiverenaming)

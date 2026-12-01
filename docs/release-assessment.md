@@ -179,6 +179,8 @@ The Analyst fixture verifies role separation, Public-only retrieval, rejection o
 
 The workstation displays the exact Public model payload, scope, destination, expiry, and original source receipts before the operator can take the review to the terminal. The named CLI rechecks the payload and source receipts and consumes the ticket once. A synthetic provider received exactly one byte-matched request after confirmation. Chromium exercised preview and discard while observing only local workstation requests. [Analyst review verification](../artifacts/analyst-review-verification.json)
 
+The saved conversation fixture verifies independent, document-linked and mission-linked histories. It preserves version and branch references, bounds model retrieval to an expressly selected subject, and saves exact citations or abstention after terminal approval. Chromium created, searched, reset, branched and reviewed deletion of a document conversation. Export used the existing approval path and returned the same reviewed transcript. [Conversation verification](../artifacts/conversation-verification.json)
+
 An optional Intel macOS check verifies installed executable and library digests against a trusted manifest and checks the platform volume seal. Tests used a generated inventory to check exact matching and rejection of modified or missing digests. Provenance for distributable dependencies and signed release artifacts remains open. [Verification procedure](operations.md#verify-installed-executable-dependencies)
 
 ## Measurements

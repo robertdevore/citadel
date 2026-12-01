@@ -31,6 +31,8 @@ Analyst providers and models show the configured allowlist without contacting th
 
 For a workstation review, run `citadel --json analyst run-reviewed VAULT COMPARTMENT ID --confirm`. Use the vault root that served the workstation. The command reads the passphrase from the terminal, verifies the stored reviewed context, and returns the selected citations or abstention as JSON.
 
+`citadel help conversations` lists the named conversation commands. Use `conversations export-plan --stdin` with the saved version `id` and destination `local-stdout` to review the JSON transcript. Complete it through `conversations export --stdin` using the approval ID, matching destination and digest, and `confirmed: true`. The approved snapshot includes ordered turns, source references, and the reset marker.
+
 To enable public document collection from a separate Public compartment, review the URL and schedule through the Information Firewall. [Public-source research](research.md)
 
 ## Exit status
