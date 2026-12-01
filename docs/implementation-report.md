@@ -8,19 +8,20 @@ The implemented workflow uses Kujo Spec for acceptance contracts, Eval for deter
 
 ## Measured application source
 
-Counts include all physical lines, including comments and blanks. Scope is Git-tracked runtime source and browser assets under `src`, `adapters`, and `ui`, plus the `citadel` launcher. Docs, test fixtures, tooling and generated artifacts are outside the count. Baseline `6ea0c87`.
+Counts include all physical lines, including comments and blanks. Scope is the Git-tracked runtime source and assets under `src`, `adapters`, `ui`, and `desktop`, plus the `citadel` launcher. The baseline is commit `4168b92`. Documentation, tests, build tooling, generated artifacts, and bundled dependencies are outside this measurement.
 
 | Language | Files | Lines |
 |---|---:|---:|
-| Kujo | 39 | 7,998 |
-| C and C headers | 9 | 1,608 |
-| JavaScript | 6 | 2,565 |
-| CSS | 1 | 351 |
-| HTML | 1 | 180 |
+| Kujo | 42 | 9,395 |
+| C and C headers | 22 | 4,418 |
+| Objective-C | 3 | 699 |
+| JavaScript | 7 | 3,364 |
+| CSS | 1 | 364 |
+| HTML | 1 | 191 |
 | POSIX shell | 1 | 24 |
-| **Total** | **57** | **12,726** |
+| **Total** | **77** | **18,455** |
 
-Reproduce the per-file counts with `git ls-files src adapters ui citadel | xargs wc -l`.
+To reproduce the per-file counts from a checkout of the baseline, run `git ls-files -z src adapters ui desktop citadel | xargs -0 wc -l`.
 
 ## Runtime gaps
 

@@ -259,26 +259,13 @@ The AppKit and WebKit bundle contains the pinned runtime, relocated native depen
 
 ## Unmet production gates
 
-- Independently review format details, key management, API/session boundary, file-export crash residue, backup behavior, dependency integrity, and model egress. Establish automated custody of external checkpoint state or explicitly operationalize manual custody.
-- Add platform credential stores, hardware-backed keys, independently governed checkpoint and Courier identity rollover, encrypted device synchronization, and migration tooling for future schemas.
-- Verify larger corpora and workload isolation. Add bounded workers, background task cancellation and quota management, corpus-specific semantic retrieval, and scheduled workflows with explicit credential custody.
-- Extend sandboxed parsing to more formats, expand OCR and redaction coverage, and build a policy-mediated network gateway before enabling any authorized remote transport.
-- Expand historical/event uncertainty, source independence, workflow lifecycle, intelligence evaluation quality, and visualization performance and accessibility measurements.
-- Test Apple Silicon, Linux, and Windows packages before making compatibility claims. The current workstation is delivered in a local browser. Native installer, Code Signing, Gatekeeper verification and offline distribution bundles remain open.
-
-The implementation keeps these capabilities outside the advertised product surface. The full engineering directive remains open.
+- Obtain independent review of cryptographic formats, key custody, session and API boundaries, crash residue, backup behavior, dependency integrity, and model egress. Establish operational custody for external checkpoints and independently governed checkpoint and Courier identity rollover.
+- Implement platform credential stores, hardware-backed keys, encrypted device synchronization, and corpus-specific semantic retrieval.
+- Verify isolation and resource use on larger corpora and longer mixed workloads. Workflows that run unattended require an explicit credential custody design.
+- Expand sandboxed parsing, OCR and redaction coverage. Remote Analyst transport requires policy-mediated egress and destination verification.
+- Validate source independence, uncertainty handling, workflow lifecycle, model relevance and abstention, and visualization accessibility on representative sources and tasks.
+- Sign, notarize, and verify the Intel AppKit and WebKit bundle on a clean offline host. Apple Silicon, Linux, and Windows each require their own implementation or verification. [Platform compatibility](compatibility.md), [release acceptance gates](release-gates.md)
 
 ## Implementation composition
 
-Measured with tracked-file line counts at the development milestone. Counts include blank lines and comments.
-
-| Surface | Files | Lines |
-|---|---:|---:|
-| Kujo production core, CLI, API, and synthetic demo | 15 | 1,463 |
-| C adapter and header | 3 | 599 |
-| Workstation HTML, CSS, and JavaScript | 3 | 507 |
-| POSIX launch, build and verification wrappers | 3 | 50 |
-| Kujo policy and analyst verification fixture | 1 | 25 |
-| Python application/browser tests and benchmark | 3 | 538 |
-
-Kujo owns data models, policy, authorization, storage publication, ledger logic, search, intelligence, backup, CLI and HTTP routing. Native code provides POSIX terminal input and pipe transport, Argon2id, secretstream, signing, sealed boxes, and authenticated export publication. Kujo supplies CSPRNG, HMAC, SHA-256, AES integration, confined filesystem operations, advisory locking and HTTP primitives. The repository adds no reusable upstream packages. Candidate upstream work includes secret-carrying anonymous child stdin, caller-bound stream context, and verification without plaintext publication.
+The implementation report records the measured Kujo, native adapter, desktop, browser, and launcher source and describes the runtime boundaries. [Measured application source](implementation-report.md#measured-application-source)
