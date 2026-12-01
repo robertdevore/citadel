@@ -58,6 +58,8 @@ python3 tests/offline_install.py --candidate HEAD --previous 7f48604ba2a38dc8ee2
   --native-prefix /absolute/path/to/native-prefix
 ```
 
+The previous build uses the host's installed development libraries. Pass `--previous-native-prefix` when rehearsing an upgrade from a previous installation built with a separate staged prefix.
+
 The fixture compares repeated archives, verifies their tracked file lists, builds both commits with process networking denied, and installs a copy of the candidate bundle under a fresh synthetic home. It tests the installed CLI with Homebrew roots, the source checkouts, and the staging runtime denied. It verifies a prior-version backup restore through the bundled runtime, confirms the original digest and search result, checks the activity ledger, and tests refusal to overwrite the restored vault. [Offline installation receipt](../artifacts/offline-install-verification.json), [Release-stage Eval](../evals/offline-install.json)
 
 The rehearsal uses the Intel development machine and exercises the headless path. A physically disconnected clean host, Apple Silicon, signing, and notarization remain open. The macOS sandbox profile is a fixture control for process access.

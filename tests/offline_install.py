@@ -107,7 +107,7 @@ def verify_bundle(contents):
     return hashlib.sha256(manifest.read_bytes()).hexdigest(), len(found)
 
 
-def rehearse(candidate, previous, root, native_prefix=None):
+def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=None):
     runtime = shutil.which("kujo")
     pkg_config = shutil.which("pkg-config")
     if not runtime or not pkg_config:
@@ -120,9 +120,9 @@ def rehearse(candidate, previous, root, native_prefix=None):
     prior_source = extract(archive(previous), root / "previous-source", previous)
     prior_env = environment(root / "prior-user", tools, root)
     candidate_env = environment(root / "candidate-source-user", tools, root)
-    if native_prefix is not None:
-        for env in (prior_env, candidate_env):
-            env["PKG_CONFIG_PATH"] = str(native_prefix / "lib/pkgconfig")
+    for env, prefix in ((prior_env, prior_native_prefix), (candidate_env, native_prefix)):
+        if prefix is not None:
+            env["PKG_CONFIG_PATH"] = str(prefix / "lib/pkgconfig")
     assert_network_denied(root, prior_env)
     for source, env in ((prior_source, prior_env), (candidate_source, candidate_env)):
         command([source / "scripts/build"], source, env)
@@ -159,8 +159,10 @@ def rehearse(candidate, previous, root, native_prefix=None):
     assert verify_bundle(contents) == (manifest_digest, manifest_files)
     runtime_path = Path(runtime).resolve(strict=True)
     denied_roots = ("/usr/local", "/opt/homebrew", str(candidate_source), str(prior_source))
-    if native_prefix is not None:
-        denied_roots += (str(native_prefix),)
+    supplied_prefixes = tuple(dict.fromkeys(
+        prefix for prefix in (native_prefix, prior_native_prefix) if prefix is not None
+    ))
+    denied_roots += tuple(str(prefix) for prefix in supplied_prefixes)
     install_profile = NO_NETWORK + "".join(f"(deny file-read* (subpath {json.dumps(path)}))"
                                             for path in denied_roots)
     install_profile += f"(deny file-read* (literal {json.dumps(str(runtime_path))}))"
@@ -171,8 +173,8 @@ def rehearse(candidate, previous, root, native_prefix=None):
     denied = command([Path(sys.executable).resolve(), "-c", probe, runtime_path], installed_home, installed_env,
                      profile=install_profile)
     assert denied.stdout.strip() in {str(errno.EPERM), str(errno.EACCES)}, denied.stdout
-    if native_prefix is not None:
-        metadata = native_prefix / "lib/pkgconfig/libarchive.pc"
+    for prefix in supplied_prefixes:
+        metadata = prefix / "lib/pkgconfig/libarchive.pc"
         probe_result = command([Path(sys.executable).resolve(), "-c", probe, metadata], installed_home,
                                installed_env, profile=install_profile)
         assert probe_result.stdout.strip() in {str(errno.EPERM), str(errno.EACCES)}, probe_result.stdout
@@ -226,20 +228,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", default="HEAD")
     parser.add_argument("--previous", required=True)
-    parser.add_argument("--native-prefix", type=Path, help="Use a staged dependency prefix for both source builds.")
+    parser.add_argument("--native-prefix", type=Path, help="Use a staged dependency prefix for the candidate.")
+    parser.add_argument("--previous-native-prefix", type=Path, help="Use a separate prefix for the previous build.")
     args = parser.parse_args()
     candidate = git("rev-parse", "--verify", "--end-of-options", args.candidate + "^{commit}").decode().strip()
     previous = git("rev-parse", "--verify", "--end-of-options", args.previous + "^{commit}").decode().strip()
     if previous == candidate:
         parser.error("provide two distinct commits")
     native_prefix = args.native_prefix.resolve() if args.native_prefix else None
-    if native_prefix is not None:
+    prior_native_prefix = args.previous_native_prefix.resolve() if args.previous_native_prefix else None
+    for prefix in (native_prefix, prior_native_prefix):
+        if prefix is None:
+            continue
         for library in ("libarchive", "libsodium"):
-            if not (native_prefix / "lib/pkgconfig" / (library + ".pc")).is_file():
+            if not (prefix / "lib/pkgconfig" / (library + ".pc")).is_file():
                 parser.error(f"staged native prefix lacks {library} pkg-config metadata")
     try:
         with tempfile.TemporaryDirectory(prefix="citadel-install-") as root:
-            print(json.dumps(rehearse(candidate, previous, Path(root).resolve(), native_prefix), indent=2))
+            print(json.dumps(rehearse(candidate, previous, Path(root).resolve(), native_prefix, prior_native_prefix),
+                             indent=2))
     except subprocess.CalledProcessError as error:
         raise SystemExit(f"Offline fixture command failed ({error.returncode}): {error.stderr}") from None
 
