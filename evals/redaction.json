@@ -1,6 +1,6 @@
 {
   "name": "citadel-reviewed-document-redaction",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Verify exact redaction review, safe derivatives, and preservation of ordinary Courier imports.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -11,6 +11,7 @@
     "python3 tests/integration.py CitadelTests.test_courier_bundle_redaction_structure_and_import_policy",
     "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_saves_a_redacted_excerpt",
     "python3 tests/integration.py CitadelTests.test_pdf_redaction_exports_only_reviewed_raster_pages",
+    "python3 tests/integration.py CitadelTests.test_embedded_jpeg_pdf_preview_and_redaction_keep_original",
     "python3 tests/workstation.py WorkstationTests.test_browser_reviews_pdf_regions_and_verifies_saved_copy"
   ],
   "command_pattern_match_mode": "token",
@@ -26,6 +27,7 @@
         "python3 tests/integration.py CitadelTests.test_courier_bundle_redaction_structure_and_import_policy",
         "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_saves_a_redacted_excerpt",
         "python3 tests/integration.py CitadelTests.test_pdf_redaction_exports_only_reviewed_raster_pages",
+        "python3 tests/integration.py CitadelTests.test_embedded_jpeg_pdf_preview_and_redaction_keep_original",
         "python3 tests/workstation.py WorkstationTests.test_browser_reviews_pdf_regions_and_verifies_saved_copy"
       ],
       "command_pattern_match_mode": "token",
@@ -45,6 +47,12 @@
       "check": "command_succeeds",
       "params": {"command": "python3 tests/integration.py CitadelTests.test_pdf_redaction_exports_only_reviewed_raster_pages"},
       "timeout_seconds": 100
+    },
+    {
+      "name": "Embedded JPEG scanner PDF previews and redacts inside the document worker",
+      "check": "command_succeeds",
+      "params": {"command": "python3 tests/integration.py CitadelTests.test_embedded_jpeg_pdf_preview_and_redaction_keep_original"},
+      "timeout_seconds": 80
     },
     {
       "name": "Chromium reviews the exact masked PDF and verifies the saved copy",

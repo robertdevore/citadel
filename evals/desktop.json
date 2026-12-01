@@ -1,6 +1,6 @@
 {
   "name": "citadel-macos-desktop",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Verify a prebuilt unsigned macOS package with a disposable synthetic vault.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -25,7 +25,7 @@
       "check": "output_contains",
       "params": {
         "command": "python3 tests/desktop_package.py .build/Citadel.app",
-        "expected": "\"packaged_pdf_redaction_verified\": true"
+        "expected": "\"packaged_embedded_jpeg_pdf_verified\": true"
       },
       "timeout_seconds": 100
     }

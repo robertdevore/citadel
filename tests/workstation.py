@@ -14,7 +14,7 @@ import time
 import unittest
 import zlib
 
-from integration import office_bundle, synthetic_pdf, word_document
+from integration import jpeg_scan_pdf, office_bundle, synthetic_pdf, word_document
 
 REPO = Path(__file__).resolve().parents[1]
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -1306,7 +1306,7 @@ class WorkstationTests(unittest.TestCase):
 
         access["vault"] = call("vault-create", name="PDF redaction archive")["vault"]
         scope = call("compartment-create", name="Synthetic PDF documents", classification=1)["id"]
-        payload = synthetic_pdf([""], drawings=(b"1 0 0 rg 0 0 200 160 re f",))
+        payload = jpeg_scan_pdf()
         call("import-selected-file", compartment=scope, title="PDF review sheet", filename="review.pdf",
              source=base64.b64encode(payload).decode("ascii"))
         with sync_playwright() as runtime:
@@ -1324,6 +1324,9 @@ class WorkstationTests(unittest.TestCase):
             inspector.get_by_role("button", name="Show source page", exact=True).click()
             source = inspector.get_by_role("img", name="PDF page 1", exact=True)
             expect(source).to_be_visible()
+            self.assertTrue(source.evaluate("""canvas => canvas.getContext('2d')
+                .getImageData(0, 0, canvas.width, canvas.height).data
+                .some((value, index) => index % 4 !== 3 && value < 128)"""))
             source.scroll_into_view_if_needed()
             rect = source.bounding_box()
             page.mouse.move(rect["x"] + rect["width"] * .1, rect["y"] + rect["height"] * .1)
@@ -1339,7 +1342,7 @@ class WorkstationTests(unittest.TestCase):
                 const pixels = canvas.getContext('2d');
                 return [0.3, 0.85].map(x => Array.from(pixels.getImageData(canvas.width * x, canvas.height * .3, 1, 1).data));
             }""")
-            self.assertEqual(colors, [[0, 0, 0, 255], [255, 0, 0, 255]])
+            self.assertEqual(colors, [[0, 0, 0, 255], [255, 255, 255, 255]])
             inspector.get_by_role("button", name="Confirm and save redacted PDF", exact=True).click()
             expect(inspector.get_by_role("heading", name="Redacted PDF", exact=True)).to_be_visible()
             inspector.get_by_role("button", name="Verify redacted copy", exact=True).click()

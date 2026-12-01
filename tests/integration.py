@@ -74,7 +74,7 @@ def word_document(text):
     return f'<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>'
 
 
-def synthetic_pdf(pages, action_url=None, *, drawings=(), rotations=(), image=None):
+def synthetic_pdf(pages, action_url=None, *, drawings=(), rotations=(), image=None, jpeg=False):
     """Write a small PDF with controlled ASCII text, preserving actual page numbers."""
     action = f" /OpenAction << /S /URI /URI ({action_url}) >>" if action_url else ""
     objects = [
@@ -95,9 +95,10 @@ def synthetic_pdf(pages, action_url=None, *, drawings=(), rotations=(), image=No
         objects.append(f"<< /Length {len(content)} >>\nstream\n".encode() + content + b"\nendstream")
     if image:
         width, height, compressed = image
+        codec = "/Filter /DCTDecode" if jpeg else (
+            f"/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns {width} >>")
         header = (f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceRGB "
-                  f"/BitsPerComponent 8 /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 "
-                  f"/BitsPerComponent 8 /Columns {width} >> /Length {len(compressed)} >>\nstream\n")
+                  f"/BitsPerComponent 8 {codec} /Length {len(compressed)} >>\nstream\n")
         objects.append(header.encode() + compressed + b"\nendstream")
     data = bytearray(b"%PDF-1.4\n")
     offsets = [0]
@@ -125,6 +126,12 @@ def scanned_pdf(scan, action_url=None):
     return synthetic_pdf(["Verified native dispatch 61", ""], action_url,
                          drawings=(b"", b"q 200 0 0 57 0 51 cm /Scan Do Q"),
                          image=(width, height, b"".join(idat)))
+
+
+def jpeg_scan_pdf(action_url=None):
+    scan = (REPO / "fixtures/ocr/calibration.jpg").read_bytes()
+    return synthetic_pdf([""], action_url, drawings=(b"q 200 0 0 57 0 51 cm /Scan Do Q",),
+                         image=(840, 240, scan), jpeg=True)
 
 
 class CitadelTests(unittest.TestCase):
@@ -1336,6 +1343,39 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(pixel(width // 4, height // 4), (0, 0, 0))
         self.assertEqual(pixel(3 * width // 4, height // 4), (255, 0, 0))
         self.assertEqual(pixel(width // 4, 3 * height // 4), (0, 255, 0))
+
+    def test_embedded_jpeg_pdf_preview_and_redaction_keep_original(self):
+        path = self.location / "synthetic-scan.pdf"
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            listener.settimeout(0.1)
+            source = jpeg_scan_pdf(f"http://127.0.0.1:{listener.getsockname()[1]}/")
+            path.write_bytes(source)
+            original = self.call("import-file", title="Synthetic scanner PDF", source=str(path))
+            original_preview = self.call("document-preview", id=original["id"])
+            self.assertTrue(base64.b64decode(original_preview["encoded"], validate=True).startswith(b"\x89PNG"))
+            fields = {"id": original["id"], "format": "pdf",
+                      "regions": [{"page": 1, "x": 500, "y": 4200, "width": 8800, "height": 1500}]}
+            plan = self.call("document-redaction-preview", **fields)
+            self.assertNotEqual(plan["encoded"], original_preview["encoded"])
+            saved = self.call("document-redaction-save", **fields, confirmed=True,
+                              review_sha256=plan["receipt"]["review_sha256"])
+            with self.assertRaises(TimeoutError):
+                listener.accept()
+        derivative = self.call("document-preview", id=saved["id"])
+        self.assertEqual(derivative["encoded"], plan["encoded"])
+        self.assertTrue(self.call("document-redaction-verify", id=saved["id"])["source_verified"])
+        self.assertEqual(self.call("inspect", id=original["id"])["object"]["sha256"], hashlib.sha256(source).hexdigest())
+        self.assertEqual(self.call("inspect", id=saved["id"])["body"], "")
+        output = self.location / "redacted-scan.pdf"
+        ticket = self.call("export-original-propose", id=saved["id"], destination=str(output))
+        self.call("export-original-approve", id=ticket["id"], destination=str(output), sha256=ticket["sha256"])
+        pdf = output.read_bytes()
+        self.assertEqual(hashlib.sha256(pdf).hexdigest(), plan["receipt"]["output_sha256"])
+        self.assertIn(b"/FlateDecode", pdf)
+        self.assertNotIn(b"/DCTDecode", pdf)
+        self.assertNotIn(b"/OpenAction", pdf)
 
     def test_nested_redaction_fields_and_overlapping_occurrences(self):
         data = {"accounts": [{"name": "Synthetic owner", "secret": "folded text"}, "remove this"], "retain": 42}

@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import time
 
-from integration import REPO, office_bundle, synthetic_pdf, word_document
+from integration import REPO, jpeg_scan_pdf, office_bundle, synthetic_pdf, word_document
 
 
 def verify_abrupt_parent_exit(launcher, environment):
@@ -117,8 +117,17 @@ def main():
         assert redaction["text"].strip() == "Synthetic [REDACTED] text"
         copy = call("document-redaction-save", **rules, confirmed=True, review_sha256=redaction["receipt"]["review_sha256"])
         assert call("document-redaction-verify", compartment=scope, id=copy["id"])["source_verified"]
-        mask = {"compartment": scope, "id": imported_pdf["id"], "format": "pdf",
-                "regions": [{"page": 1, "x": 0, "y": 0, "width": 10000, "height": 5000}]}
+        scanner_pdf = jpeg_scan_pdf()
+        scanned_pdf = call("import-selected-file", compartment=scope, title="Packaged JPEG scan", filename="scan.pdf",
+                           source=base64.b64encode(scanner_pdf).decode(), ocr=args.expect_ocr)
+        scanner_raster = call("document-preview", compartment=scope, id=scanned_pdf["id"], page=1)
+        assert base64.b64decode(scanner_raster["encoded"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
+        if args.expect_ocr:
+            assert scanned_pdf["details"]["processing"]["ocr"] == "extracted"
+            scanned_document = call("inspect", compartment=scope, id=scanned_pdf["id"])
+            assert "MERIDIAN CALIBRATION 42" in scanned_document["body"]
+        mask = {"compartment": scope, "id": scanned_pdf["id"], "format": "pdf",
+                "regions": [{"page": 1, "x": 0, "y": 4000, "width": 10000, "height": 2000}]}
         masked = call("document-redaction-preview", **mask)
         raster_copy = call("document-redaction-save", **mask, confirmed=True,
                            review_sha256=masked["receipt"]["review_sha256"])
@@ -144,13 +153,14 @@ def main():
             probe.settimeout(2)
             assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 5
+        assert call("verify")["objects_verified"] == 6
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "packaged_office_worker_verified": True, "packaged_pdf_worker_verified": True,
                       "packaged_pdf_preview_verified": True,
                       "packaged_redaction_verified": True,
                       "packaged_pdf_redaction_verified": True,
+                      "packaged_embedded_jpeg_pdf_verified": True,
                       "packaged_ocr_status": ocr_status,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,
