@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -21,6 +21,7 @@
     "python3 tests/intelligence_quality.py --dataset holdout",
     "python3 tests/intelligence_quality.py --dataset excerpt-window",
     "python3 tests/intelligence_quality.py --dataset evidence-selection",
+    "python3 tests/relay_membership.py",
     "python3 tests/workstation.py WorkstationTests.test_analyst_workstation_review_is_bound_to_confirmed_cli_execution",
     "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_discards_analyst_payload",
     "python3 tests/integration.py CitadelTests.test_conversation_history_branch_context_export_and_reviewed_deletion",
@@ -190,6 +191,14 @@
       "timeout_seconds": 120
     },
     {
+      "name": "Encrypted Relay membership, scope authentication, revocation and restore",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/relay_membership.py"
+      },
+      "timeout_seconds": 90
+    },
+    {
       "name": "Fresh Analyst evidence corpus uses exact approved Public excerpts",
       "check": "command_succeeds",
       "params": {
@@ -244,6 +253,7 @@
         "python3 tests/intelligence_quality.py --dataset holdout",
         "python3 tests/intelligence_quality.py --dataset excerpt-window",
         "python3 tests/intelligence_quality.py --dataset evidence-selection",
+        "python3 tests/relay_membership.py",
         "python3 tests/workstation.py WorkstationTests.test_analyst_workstation_review_is_bound_to_confirmed_cli_execution",
         "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_discards_analyst_payload",
         "python3 tests/integration.py CitadelTests.test_conversation_history_branch_context_export_and_reviewed_deletion",
@@ -284,6 +294,7 @@
         "python3 tests/intelligence_quality.py --dataset holdout",
         "python3 tests/intelligence_quality.py --dataset excerpt-window",
         "python3 tests/intelligence_quality.py --dataset evidence-selection",
+        "python3 tests/relay_membership.py",
         "python3 tests/workstation.py WorkstationTests.test_analyst_workstation_review_is_bound_to_confirmed_cli_execution",
         "python3 tests/workstation.py WorkstationTests.test_browser_reviews_and_discards_analyst_payload",
         "python3 tests/integration.py CitadelTests.test_conversation_history_branch_context_export_and_reviewed_deletion",
