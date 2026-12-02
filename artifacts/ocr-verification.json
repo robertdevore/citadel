@@ -31,32 +31,8 @@
   },
   "synthetic_worker_measurements": {
     "conditions": "Three fresh worker runs per fixture while the release suite was running. Peak RSS from /usr/bin/time -l.",
-    "one_png": {
-      "source_bytes": 8209,
-      "wall_seconds": [
-        0.488,
-        0.491,
-        0.39
-      ],
-      "peak_rss_bytes": [
-        37814272,
-        37453824,
-        37654528
-      ]
-    },
-    "four_pdf_pages": {
-      "source_bytes": 10118,
-      "wall_seconds": [
-        1.054,
-        1.041,
-        1.058
-      ],
-      "peak_rss_bytes": [
-        57839616,
-        57802752,
-        58077184
-      ]
-    }
+    "one_png": {"source_bytes": 8209, "wall_seconds": [0.488, 0.491, 0.390], "peak_rss_bytes": [37814272, 37453824, 37654528]},
+    "four_pdf_pages": {"source_bytes": 10118, "wall_seconds": [1.054, 1.041, 1.058], "peak_rss_bytes": [57839616, 57802752, 58077184]}
   },
   "initial_release_eval": {
     "run_id": "eval-e9ee8286-3b7e-4f7d-9c25-5f5c1b2a58c5",
