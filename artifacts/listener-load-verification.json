@@ -339,5 +339,337 @@
       "writes_verified": 10
     },
     "scope": "Same Intel host, using a private APFS disk image for the disposable vault. Other local development checks overlapped part of the run. The recorded retry policy wording denotes the start window for new attempts. This 180-second run used a larger corpus and a different retry policy than the earlier 900-second run, so the results cannot isolate the effect of either change."
+  },
+  "fixed_corpus_admission_timing": {
+    "date": "2026-12-02",
+    "listener_source_commit": "39a9e1e24a4c567e64d1bb9407bf7163effd5d7c",
+    "benchmark_harness_commit": "de7ea022bf5ac7f8a4d2ad4dabfab04e9a03f531",
+    "workload": "Two sequential 75-second runs using the same 768-document synthetic corpus generator and one periodic writer. One reader in the first run and four in the second.",
+    "measurement": "Successful-attempt time includes loopback HTTP, API work, and response reading and decoding. Prior-attempt and backoff time is measured from the start of the operation to the start of its successful attempt. Percentiles are computed independently.",
+    "limits": "Private APFS disk image on the same Intel development host. Separate disposable vaults, a single run per reader count, and occasional concurrent Chromium checks. These timings do not establish a production latency limit.",
+    "runs": [
+      {
+        "command": "python3 scripts/benchmark-listener.py --seconds 75 --clients 1 --documents 768 --write-interval 15",
+        "raw_sha256": "28cdd82e0c6c865ee9cda58be93b752430c0a4439bc25a23fdb34f32cbca4acb",
+        "result": {
+          "target_seconds": 75,
+          "elapsed_seconds": 75.32,
+          "workload": {
+            "readers": 1,
+            "corpus_documents": 768,
+            "separate_scope_documents": 1,
+            "write_interval_seconds": 15,
+            "corpus_setup_seconds": 12.053
+          },
+          "latency": {
+            "evidence_verify": {
+              "iterations": 5,
+              "p50_ms": 167.426,
+              "p95_ms": 168.263,
+              "max_ms": 168.263
+            },
+            "graph": {
+              "iterations": 51,
+              "p50_ms": 179.464,
+              "p95_ms": 186.64,
+              "max_ms": 205.724
+            },
+            "import_text": {
+              "iterations": 4,
+              "p50_ms": 211.997,
+              "p95_ms": 224.12,
+              "max_ms": 224.12
+            },
+            "protection_status": {
+              "iterations": 51,
+              "p50_ms": 2.19,
+              "p95_ms": 2.538,
+              "max_ms": 5.855
+            },
+            "read_after_write": {
+              "iterations": 4,
+              "p50_ms": 192.943,
+              "p95_ms": 214.216,
+              "max_ms": 214.216
+            },
+            "search_exact": {
+              "iterations": 26,
+              "p50_ms": 193.245,
+              "p95_ms": 202.999,
+              "max_ms": 205.605
+            },
+            "search_full_text": {
+              "iterations": 25,
+              "p50_ms": 316.666,
+              "p95_ms": 1303.188,
+              "max_ms": 1426.857
+            }
+          },
+          "successful_attempt_latency": {
+            "evidence_verify": {
+              "iterations": 5,
+              "p50_ms": 167.426,
+              "p95_ms": 168.263,
+              "max_ms": 168.263
+            },
+            "graph": {
+              "iterations": 51,
+              "p50_ms": 179.463,
+              "p95_ms": 186.64,
+              "max_ms": 205.724
+            },
+            "import_text": {
+              "iterations": 4,
+              "p50_ms": 211.997,
+              "p95_ms": 224.12,
+              "max_ms": 224.12
+            },
+            "protection_status": {
+              "iterations": 51,
+              "p50_ms": 2.19,
+              "p95_ms": 2.538,
+              "max_ms": 5.855
+            },
+            "read_after_write": {
+              "iterations": 4,
+              "p50_ms": 192.943,
+              "p95_ms": 214.216,
+              "max_ms": 214.216
+            },
+            "search_exact": {
+              "iterations": 26,
+              "p50_ms": 193.245,
+              "p95_ms": 202.999,
+              "max_ms": 205.604
+            },
+            "search_full_text": {
+              "iterations": 25,
+              "p50_ms": 315.908,
+              "p95_ms": 346.32,
+              "max_ms": 395.198
+            }
+          },
+          "prior_attempts_and_backoff_latency": {
+            "evidence_verify": {
+              "iterations": 5,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "graph": {
+              "iterations": 51,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "import_text": {
+              "iterations": 4,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "protection_status": {
+              "iterations": 51,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "read_after_write": {
+              "iterations": 4,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "search_exact": {
+              "iterations": 26,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "search_full_text": {
+              "iterations": 25,
+              "p50_ms": 0.0,
+              "p95_ms": 1031.841,
+              "max_ms": 1080.537
+            }
+          },
+          "retry_policy": "Retry-After plus up to 99 ms of jitter, with a 10 second retry window",
+          "retry_counts": {
+            "busy": 2
+          },
+          "successful_operations_per_second": 2.204,
+          "listener_tree_rss_mib": {
+            "first": 74.781,
+            "peak": 154.383,
+            "end": 90.426,
+            "samples": 9
+          },
+          "final_objects_verified": 773,
+          "final_ledger_entries_verified": 57,
+          "writes_verified": 4
+        }
+      },
+      {
+        "command": "python3 scripts/benchmark-listener.py --seconds 75 --clients 4 --documents 768 --write-interval 15",
+        "raw_sha256": "c8640f5c0c787e956a56af3d913af34b5ae8c24bbce5a90151cb56cb8a0d4426",
+        "result": {
+          "target_seconds": 75,
+          "elapsed_seconds": 77.756,
+          "workload": {
+            "readers": 4,
+            "corpus_documents": 768,
+            "separate_scope_documents": 1,
+            "write_interval_seconds": 15,
+            "corpus_setup_seconds": 12.47
+          },
+          "latency": {
+            "evidence_verify": {
+              "iterations": 8,
+              "p50_ms": 163.984,
+              "p95_ms": 179.686,
+              "max_ms": 179.686
+            },
+            "graph": {
+              "iterations": 92,
+              "p50_ms": 178.28,
+              "p95_ms": 201.496,
+              "max_ms": 223.017
+            },
+            "import_text": {
+              "iterations": 4,
+              "p50_ms": 1269.695,
+              "p95_ms": 5434.938,
+              "max_ms": 5434.938
+            },
+            "protection_status": {
+              "iterations": 92,
+              "p50_ms": 2.154,
+              "p95_ms": 2.67,
+              "max_ms": 3.235
+            },
+            "read_after_write": {
+              "iterations": 4,
+              "p50_ms": 196.381,
+              "p95_ms": 206.516,
+              "max_ms": 206.516
+            },
+            "search_exact": {
+              "iterations": 46,
+              "p50_ms": 1244.062,
+              "p95_ms": 5521.984,
+              "max_ms": 7531.577
+            },
+            "search_full_text": {
+              "iterations": 46,
+              "p50_ms": 2383.197,
+              "p95_ms": 5643.905,
+              "max_ms": 5648.583
+            }
+          },
+          "successful_attempt_latency": {
+            "evidence_verify": {
+              "iterations": 8,
+              "p50_ms": 163.984,
+              "p95_ms": 179.685,
+              "max_ms": 179.685
+            },
+            "graph": {
+              "iterations": 92,
+              "p50_ms": 178.28,
+              "p95_ms": 201.496,
+              "max_ms": 223.017
+            },
+            "import_text": {
+              "iterations": 4,
+              "p50_ms": 211.362,
+              "p95_ms": 226.295,
+              "max_ms": 226.295
+            },
+            "protection_status": {
+              "iterations": 92,
+              "p50_ms": 2.154,
+              "p95_ms": 2.67,
+              "max_ms": 3.235
+            },
+            "read_after_write": {
+              "iterations": 4,
+              "p50_ms": 196.381,
+              "p95_ms": 206.516,
+              "max_ms": 206.516
+            },
+            "search_exact": {
+              "iterations": 46,
+              "p50_ms": 193.039,
+              "p95_ms": 210.296,
+              "max_ms": 226.858
+            },
+            "search_full_text": {
+              "iterations": 46,
+              "p50_ms": 311.811,
+              "p95_ms": 376.073,
+              "max_ms": 550.147
+            }
+          },
+          "prior_attempts_and_backoff_latency": {
+            "evidence_verify": {
+              "iterations": 8,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "graph": {
+              "iterations": 92,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "import_text": {
+              "iterations": 4,
+              "p50_ms": 1050.419,
+              "p95_ms": 5224.471,
+              "max_ms": 5224.471
+            },
+            "protection_status": {
+              "iterations": 92,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "read_after_write": {
+              "iterations": 4,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "search_exact": {
+              "iterations": 46,
+              "p50_ms": 1066.603,
+              "p95_ms": 5325.47,
+              "max_ms": 7337.469
+            },
+            "search_full_text": {
+              "iterations": 46,
+              "p50_ms": 2078.589,
+              "p95_ms": 5312.993,
+              "max_ms": 5338.098
+            }
+          },
+          "retry_policy": "Retry-After plus up to 99 ms of jitter, with a 10 second retry window",
+          "retry_counts": {
+            "busy": 172
+          },
+          "successful_operations_per_second": 3.755,
+          "listener_tree_rss_mib": {
+            "first": 77.234,
+            "peak": 167.023,
+            "end": 101.988,
+            "samples": 9
+          },
+          "final_objects_verified": 773,
+          "final_ledger_entries_verified": 57,
+          "writes_verified": 4
+        }
+      }
+    ]
   }
 }
