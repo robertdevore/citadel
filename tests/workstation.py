@@ -424,7 +424,8 @@ class WorkstationTests(unittest.TestCase):
         vault = call("vault-create", name="Browser recovery fixture")["vault"]
         access["vault"] = vault
         scope = call("compartment-create", name="Survey evidence", classification=1)["id"]
-        call("import-text", compartment=scope, title="Field card", source="A fictional depth reading.")
+        source = "A fictional depth reading."
+        original = call("import-text", compartment=scope, title="Field card", source=source)
         with sync_playwright() as runtime:
             browser = (runtime.webkit.launch(headless=True) if use_webkit
                        else runtime.chromium.launch(executable_path=str(CHROME), headless=True))
@@ -499,12 +500,32 @@ class WorkstationTests(unittest.TestCase):
             expect(page.get_by_text("Vault format version", exact=True)).to_be_visible()
             expect(page.get_by_text("30 days", exact=True)).to_be_visible()
             expect(page.get_by_text("Less than one day", exact=True)).to_be_visible()
+            live_catalog = Path(self.tmp.name) / vault / "vault.json"
+            live_before = live_catalog.read_bytes()
             activate(page.get_by_role("button", name="Review rehearsal", exact=True), backwards=True)
             focused_heading("Reviewed recovery rehearsal")
             self.assertEqual(list(rehearsal.iterdir()), [])
-            activate(page.get_by_role("button", name="Restore and verify separate copy", exact=True))
+            with operation_response(page, "workstation-backup-run") as rehearsal_response:
+                activate(page.get_by_role("button", name="Restore and verify separate copy", exact=True))
             focused_heading("Rehearsal copy verified")
             expect(page.get_by_text("Verified restored originals", exact=True)).to_be_visible()
+
+            response = rehearsal_response.value
+            request = response.request.post_data_json
+            self.assertEqual(request["action"], "rehearse")
+            self.assertEqual(request["source_slot"], slot)
+            result = response.json()["result"]
+            restored_root = rehearsal / vault / request["slot"]
+            self.assertEqual(result["path"], str(restored_root / vault))
+            self.assertEqual(result["restored_verification"]["objects_verified"], 1)
+            inspected = subprocess.run([REPO / "citadel", "request"], input=json.dumps({
+                **access, "operation": "inspect", "compartment": scope, "id": original["id"],
+            }) + "\n", env={**os.environ, "CITADEL_HOME": str(restored_root)},
+                text=True, capture_output=True, check=True, timeout=15)
+            restored = json.loads(inspected.stdout)["result"]
+            self.assertEqual(restored["body"], source)
+            self.assertEqual(restored["object"]["sha256"], original["object"]["sha256"])
+            self.assertEqual(live_catalog.read_bytes(), live_before)
             activate(page.locator("#lock"))
             expect(page.get_by_role("heading", name="Rehearsal copy verified")).to_have_count(0)
             browser.close()
