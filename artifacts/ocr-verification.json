@@ -31,8 +31,32 @@
   },
   "synthetic_worker_measurements": {
     "conditions": "Three fresh worker runs per fixture while the release suite was running. Peak RSS from /usr/bin/time -l.",
-    "one_png": {"source_bytes": 8209, "wall_seconds": [0.488, 0.491, 0.390], "peak_rss_bytes": [37814272, 37453824, 37654528]},
-    "four_pdf_pages": {"source_bytes": 10118, "wall_seconds": [1.054, 1.041, 1.058], "peak_rss_bytes": [57839616, 57802752, 58077184]}
+    "one_png": {
+      "source_bytes": 8209,
+      "wall_seconds": [
+        0.488,
+        0.491,
+        0.39
+      ],
+      "peak_rss_bytes": [
+        37814272,
+        37453824,
+        37654528
+      ]
+    },
+    "four_pdf_pages": {
+      "source_bytes": 10118,
+      "wall_seconds": [
+        1.054,
+        1.041,
+        1.058
+      ],
+      "peak_rss_bytes": [
+        57839616,
+        57802752,
+        58077184
+      ]
+    }
   },
   "initial_release_eval": {
     "run_id": "eval-e9ee8286-3b7e-4f7d-9c25-5f5c1b2a58c5",
@@ -156,5 +180,175 @@
     },
     "scope": "Synthetic short English printed scans, one local font, no human or handwriting samples.",
     "receipt_bundle_sha256": "3148210a42bc11f1da2f46860c224a243cc78777aa5425ebd321b2e25eab90d5"
+  },
+  "camera_jpeg_orientation_recheck": {
+    "date": "2026-12-02",
+    "implementation_commit": "6ac3be1",
+    "qualification_candidate": "e8b92f7ef1332fc668644b74da55b45c493a6eda",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "embedded_model_sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+    "scope": "Synthetic JPEG camera rotations and reflections, upright controls, one unknown orientation and one truncated input on Intel macOS.",
+    "non_default_orientations": {
+      "evaluated": 7,
+      "exact_previous": 1,
+      "exact_candidate": 7
+    },
+    "worker_comparison_sha256": "88384aa0fddb986e1a129c2e0063a3ec66beef56f090c009225d9c802e4fb93d",
+    "worker_comparison": [
+      {
+        "case": "orientation-2",
+        "source_sha256": "0ae0a8203025ba0d000bd9845b67ca597a4b8059118607e19deb53c74102e06f",
+        "previous": {
+          "exit": 0,
+          "exact": false
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      },
+      {
+        "case": "orientation-3",
+        "source_sha256": "dc03ab1b11377f1d143a0a20425b8aa6192460e5da26f1c02cef94c7285d5162",
+        "previous": {
+          "exit": 0,
+          "exact": false
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      },
+      {
+        "case": "orientation-4",
+        "source_sha256": "9a4ae3f151f982f95b98931b5cb2674922f3c79ed0e90ccb802198605c5504e2",
+        "previous": {
+          "exit": 0,
+          "exact": false
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      },
+      {
+        "case": "orientation-5",
+        "source_sha256": "fde4e6c9367c0c051b71da850108fbfbca41f2ea4efaa30ffc4e738db34a0877",
+        "previous": {
+          "exit": 0,
+          "exact": false
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      },
+      {
+        "case": "orientation-6",
+        "source_sha256": "71c4c4dfaa9bde29f6a3fff49c58468f3c1cd757cb6d25fbca55c987cbb40170",
+        "previous": {
+          "exit": 0,
+          "exact": false
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      },
+      {
+        "case": "orientation-7",
+        "source_sha256": "c3463d95265de9764ab634040c8316f958d48fe0c3d0fd5aeac5af7ec4c5871c",
+        "previous": {
+          "exit": 0,
+          "exact": false
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      },
+      {
+        "case": "orientation-8",
+        "source_sha256": "aea480372825090617286607f6472f8d93aa95c6dea40292bf4a9d8a0cb7002f",
+        "previous": {
+          "exit": 0,
+          "exact": true
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      },
+      {
+        "case": "png",
+        "source_sha256": "7353263463919c3465205924a8b11a0a466b0813b30ac18681b3af111057508f",
+        "previous": {
+          "exit": 0,
+          "exact": true
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      },
+      {
+        "case": "jpeg",
+        "source_sha256": "47c0182ca98a24520395d08a2c55098d630ecea0353218854ac2b5c60497b242",
+        "previous": {
+          "exit": 0,
+          "exact": true
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      },
+      {
+        "case": "unknown-orientation",
+        "source_sha256": "fb0e5817ada9e9edb21763db1b26455e87623853807f29fe32efe02dbda6c0da",
+        "previous": {
+          "exit": 0,
+          "exact": true
+        },
+        "candidate": {
+          "exit": 0,
+          "exact": true
+        }
+      }
+    ],
+    "truncation_control": {
+      "fixture": "orientation-6.jpg first half",
+      "sha256": "68458c5baea491d071efcd3fb8c9f67b15eef4c5c8266cce819e072fcd9c5352",
+      "previous": {
+        "exit": 1,
+        "text_emitted": false
+      },
+      "candidate": {
+        "exit": 1,
+        "text_emitted": false
+      }
+    },
+    "cli_receipt_sha256": "40cb6a47e164d88a621063026e0e658a9cc72e1e0e1ee46e3159eb0d4b6f7b00",
+    "bundle": {
+      "verified_files": 114,
+      "manifest_sha256": "d76cfbd0a5e66c2cac43532b1fd1c90bcb987074a0c5a3f1c5a468c8a6717d5d",
+      "notice_components_verified": 19,
+      "packaged_jpeg_orientation_verified": true
+    },
+    "initial_eval": {
+      "run_id": "eval-98606a77-0ec7-4ae0-85a5-7942c445d1c8",
+      "passed": 3,
+      "failed": 1,
+      "failure": "The smoke fixture retained its previous expected original count after adding the camera JPEG.",
+      "receipt_sha256": "332ca8eb664f993b01784758d66d091cb9d14eb5f940ed1adb8d57bf49e4a770"
+    },
+    "release_eval": {
+      "run_id": "eval-3cca764a-61cc-48a2-a5ad-b85cae0f6a12",
+      "suite_version": "1.1.0",
+      "passed": 4,
+      "duration_ms": 93280,
+      "verified_artifacts": 8,
+      "receipt_sha256": "4d980b3a137b31454a4a3c5162e6b82e69471eee14f90e66ff1f7a8883a5b263"
+    }
   }
 }
