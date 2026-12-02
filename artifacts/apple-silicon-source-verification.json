@@ -94,7 +94,152 @@
   },
   "receipt_bundle_sha256": "ee95302dbd1d00637d869159b7ced2e8e75cc6381e8fbf5aa4eb3fc044fc0f22",
   "remaining": [
-    "Apple Silicon native dependency linkage and optional OCR",
-    "Apple Silicon Kujo runtime, a complete app bundle, and physical hardware verification"
-  ]
+    "Apple Silicon Kujo runtime, optional OCR, and complete app bundle with validated signatures",
+    "Physical Apple Silicon execution and verification of dependency version symbols"
+  ],
+  "native_linkage": {
+    "candidate_commit": "d0b5f0afeed9228c0329971e59dd1527648053b0",
+    "dependency_origin": "Homebrew arm64_tahoe bottles, verified against published bottle SHA-256 values",
+    "dependency_inputs": {
+      "libarchive": {
+        "version": "3.8.11",
+        "bottle_sha256": "ae94cc6cd4ecd7bed1cc80889b704806eba9d43c6e9afefc7f5ce7191f64ee92",
+        "bottle_url": "https://ghcr.io/v2/homebrew/core/libarchive/blobs/sha256:ae94cc6cd4ecd7bed1cc80889b704806eba9d43c6e9afefc7f5ce7191f64ee92",
+        "library_id": "libarchive.13.dylib",
+        "source_library_sha256": "7b6626bc4c2fdbe4a4758551dedf83d4ecfc1e1f0aea3231cfa00e2a1c5b1e0a"
+      },
+      "libsodium": {
+        "version": "1.0.22",
+        "bottle_sha256": "665929906297818edf15955cf4e4faefca7d717271c9fa448291989d2511d266",
+        "bottle_url": "https://ghcr.io/v2/homebrew/core/libsodium/blobs/sha256:665929906297818edf15955cf4e4faefca7d717271c9fa448291989d2511d266",
+        "library_id": "libsodium.26.dylib",
+        "source_library_sha256": "cf3232ad6652e05729556f71e6eced5915ca90673fde6fbdeb2452fcb4a1a9b9"
+      },
+      "libyaml": {
+        "version": "0.2.7",
+        "bottle_sha256": "ccfa9b03cc309ee805fe13767172a1fb1698cbdda862919a883cdf052c60cb48",
+        "bottle_url": "https://ghcr.io/v2/homebrew/core/libyaml/blobs/sha256:ccfa9b03cc309ee805fe13767172a1fb1698cbdda862919a883cdf052c60cb48",
+        "library_id": "libyaml-0.2.dylib",
+        "source_library_sha256": "aa59254b2b282b28146f60f3341eb30c430af9a27ddf9a97407c52a43a8c613a"
+      },
+      "xz": {
+        "version": "5.8.4",
+        "bottle_sha256": "d291ad2277682238329b0e4d249e5e2c948c4b10cd64dba1963d897330ad88dd",
+        "bottle_url": "https://ghcr.io/v2/homebrew/core/xz/blobs/sha256:d291ad2277682238329b0e4d249e5e2c948c4b10cd64dba1963d897330ad88dd",
+        "library_id": "liblzma.5.dylib",
+        "source_library_sha256": "ada111ff58da937d745d6aa982783617770d54026a48f2fe73b3521c1f191975"
+      },
+      "libb2": {
+        "version": "0.98.1",
+        "bottle_sha256": "4c161a089a39249a589b88d39f57998c6a2183426647ce886708861774b001eb",
+        "bottle_url": "https://ghcr.io/v2/homebrew/core/libb2/blobs/sha256:4c161a089a39249a589b88d39f57998c6a2183426647ce886708861774b001eb",
+        "library_id": "libb2.1.dylib",
+        "source_library_sha256": "ecbe672d1e09e20a34055d57672e6bf9f2865978c3e709c6d35c6aac9c76a78e"
+      },
+      "lz4": {
+        "version": "1.11.1",
+        "bottle_sha256": "9ab0175d769ca830f573defafb22b020f3e9b4e0862ee6ee9f47e0b46a29468d",
+        "bottle_url": "https://ghcr.io/v2/homebrew/core/lz4/blobs/sha256:9ab0175d769ca830f573defafb22b020f3e9b4e0862ee6ee9f47e0b46a29468d",
+        "library_id": "liblz4.1.dylib",
+        "source_library_sha256": "7d76e595e0e61d29d814df7db99f172edf1275c5d0316b29bf6397ae4d1ca5ee"
+      },
+      "zstd": {
+        "version": "1.6.0",
+        "bottle_sha256": "406c93bb4ed7d09e857ba4d00e30fb72c2f6e7d610bd5e888a498b9269c957c4",
+        "bottle_url": "https://ghcr.io/v2/homebrew/core/zstd/blobs/sha256:406c93bb4ed7d09e857ba4d00e30fb72c2f6e7d610bd5e888a498b9269c957c4",
+        "library_id": "libzstd.1.dylib",
+        "source_library_sha256": "22ee69b237ce3f6f5aa34f38f15f17fccaf2294c13782a2b3f56791b2b132a7e"
+      }
+    },
+    "native_host_before_relocation_sha256": "7768be3996435fe1f09cc181f0111d04650e7760a719c151e69bd561f2cb2a05",
+    "relocation": "Citadel bundle_dependencies with the ordinary native host and Frameworks layout",
+    "relocated_files": {
+      "Resources/tools/citadel-host": {
+        "architecture": "arm64",
+        "sha256": "503663aa0489e92e40009dbe6b2bd56a7e64f9254267fc1bae8c71abe2ff1ebe",
+        "install_names": [
+          "@loader_path/../../Frameworks/libsodium.26.dylib",
+          "@loader_path/../../Frameworks/libarchive.13.dylib",
+          "@loader_path/../../Frameworks/libyaml-0.2.dylib",
+          "/usr/lib/libcurl.4.dylib",
+          "/usr/lib/libz.1.dylib",
+          "/usr/lib/libxml2.2.dylib",
+          "/usr/lib/libexpat.1.dylib",
+          "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+          "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+          "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+          "/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText",
+          "/System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO",
+          "/System/Library/Frameworks/NaturalLanguage.framework/Versions/A/NaturalLanguage",
+          "/usr/lib/libobjc.A.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      },
+      "Frameworks/libarchive.13.dylib": {
+        "architecture": "arm64",
+        "sha256": "e9ad99e0389a01aaade4de5a15d5c56d2bbf6dd3597852044a3cb0b820e8c6c3",
+        "install_names": [
+          "@loader_path/libarchive.13.dylib",
+          "/usr/lib/libexpat.1.dylib",
+          "@loader_path/liblzma.5.dylib",
+          "@loader_path/libzstd.1.dylib",
+          "@loader_path/liblz4.1.dylib",
+          "@loader_path/libb2.1.dylib",
+          "/usr/lib/libbz2.1.0.dylib",
+          "/usr/lib/libz.1.dylib",
+          "/usr/lib/libiconv.2.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      },
+      "Frameworks/libb2.1.dylib": {
+        "architecture": "arm64",
+        "sha256": "072a7337dac674b46bf55ea70c05351722f0c3951b3eb0de915bf97857a466d1",
+        "install_names": [
+          "@loader_path/libb2.1.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      },
+      "Frameworks/liblz4.1.dylib": {
+        "architecture": "arm64",
+        "sha256": "d64691bb5be7c77073776050f211db23ecd444faf9b7c38023cbb9606e2923de",
+        "install_names": [
+          "@loader_path/liblz4.1.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      },
+      "Frameworks/liblzma.5.dylib": {
+        "architecture": "arm64",
+        "sha256": "ad642d1200dfbb5ab62d446ee54428660c8740790c14959217573b41c795911b",
+        "install_names": [
+          "@loader_path/liblzma.5.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      },
+      "Frameworks/libsodium.26.dylib": {
+        "architecture": "arm64",
+        "sha256": "8b369f6d9eaba0d34dd1183b2c0bf4552b958013b4cc050348aca0ec4b00a941",
+        "install_names": [
+          "@loader_path/libsodium.26.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      },
+      "Frameworks/libyaml-0.2.dylib": {
+        "architecture": "arm64",
+        "sha256": "d32b137d9d3e5de8e08a0e4308dea60e6e60a6bb1b4d6dfb1ca373223ac7872d",
+        "install_names": [
+          "@loader_path/libyaml-0.2.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      },
+      "Frameworks/libzstd.1.dylib": {
+        "architecture": "arm64",
+        "sha256": "7b820861a0133b044b5d134ba0d6135662dc7522a0ac23a9d47f5d5fa2db5b74",
+        "install_names": [
+          "@loader_path/libzstd.1.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      }
+    },
+    "receipt_bundle_sha256": "aa6a0f747d34d9261dd760886b468a62f846dc8be4d290a8a571cf14f69885b9"
+  }
 }
