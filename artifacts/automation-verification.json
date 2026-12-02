@@ -44,6 +44,31 @@
       "disabled retention and changed compartment policy require explicit reauthorization"
     ]
   },
+  "scheduled_semantic_index": {
+    "date": "2026-12-02",
+    "implementation_commit": "5f6f32e694fd98beac37255045eb8a64764176d0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_scheduled_semantic_refresh_is_local_scoped_and_explicit",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "filtered_release_eval": {
+      "run_id": "eval-ab9fd0ed-f113-425a-b99f-812f3fe5ee80",
+      "suite_version": "1.47.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "5d6a01a705ffb6487a9728c4b9966618e03cefd0adcc2a648459742e77f1c948",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 53
+    },
+    "manifest_sha256": "baafdb85e3c9b81657c3ed93ae66f5e12d9c1ce0886c03b7c548c40413c13dc5",
+    "verified_artifacts": 8,
+    "manual_semantic_search_and_automation_cancellation_regressions": "passed",
+    "coverage": [
+      "ordinary imports leave semantic index empty",
+      "workflow requires confirmation and rejects network and out-of-bounds input",
+      "an offline due run verifies and records one excerpt in the selected compartment",
+      "explicit repeat adds bounded coverage and publishes matching history",
+      "future occurrence remains idle until due and cancellation prevents further updates"
+    ]
+  },
   "foreground_document_intake": {
     "date": "2026-12-02",
     "implementation_commit": "985aaf401d7a7e0a9403fe9ef470f5e251f4a2c0",
