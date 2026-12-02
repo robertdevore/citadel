@@ -56,5 +56,27 @@
         "artifact_credential_scan": "passed"
       }
     }
+  },
+  "workstation_diagnostic_history": {
+    "candidate_commit": "7dd75f74fe75d58e25d576bd8c51d7fcffc5cd0c",
+    "eval_runner_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "coverage": [
+      "Opened a selected compartment with one saved receipt.",
+      "Ran an explicit check and displayed the second receipt first.",
+      "Switched to an empty compartment and returned to the original receipts.",
+      "Removed the selected compartment history on vault lock."
+    ],
+    "release_eval": {
+      "run_id": "eval-c4c7241e-6746-4393-80e4-318822c78fc4",
+      "suite_version": "1.59.0",
+      "active_policy_stage": "release",
+      "duration_ms": 20520,
+      "total": 60,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 59
+    },
+    "verified_eval_artifacts": 8,
+    "receipt_bundle_sha256": "60f3bc7e60806e2d4cba427511acca431da416594f0f4d7b1383738b736f84fb"
   }
 }

@@ -130,6 +130,8 @@ The command center presents recent records, compartment activity, storage usage,
 
 Eight built-in workspaces support scoped panel selection, ordering, half or full widths, saved layouts, and restoration of the default workspace. Layout state lives in the encrypted compartment catalog and revision checks reject stale edits. The Analyst and Research workspaces compare extracted previews of recent documents in scope. The Vault Management workspace reports the latest recorded completed backup. [Command center verification](../artifacts/command-center-verification.json), [Workspace layout verification](../artifacts/workspace-layout-verification.json)
 
+The Diagnostics workstation displays the selected compartment's saved index, evidence, and ledger checks with the most recent first. Chromium verified display of an existing receipt, refresh after a confirmed check, an empty second compartment, and history removal on lock. [Workstation diagnostic history evidence](../artifacts/worker-observability-verification.json)
+
 Provider process telemetry and continuous backup-media monitoring remain open.
 
 ## Mission lifecycle
