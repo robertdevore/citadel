@@ -118,6 +118,8 @@ The CLI exposes all 23 versioned information types over the vault records and au
 
 The workstation inspector uses the information model for provenance and revision labels. Independently authored artifact, source, and evidence lifecycles remain open. [Information model verification](../artifacts/information-model-verification.json)
 
+Claim assessment counts original records and their locally reviewed redaction copies in the same group. Existing SHA-256 groups remain available. Reports and corroboration charts use the lineage counts. The targeted Intel release Eval verified transitive local redactions, a source group present on both sides of a claim, and compartment denial. [Corroboration verification](../artifacts/release-eval-policy-verification.json)
+
 ## Workstation command center
 
 The command center presents recent records, compartment activity, storage usage, classification, due workflows, and current approvals from authenticated data. The API fixture verifies a real due workflow and pending approval and checks that another compartment’s content stays outside the projection. The workstation tests cover 21 module destinations, keyboard navigation and focus, persisted display preferences, narrow-screen navigation, and protected context removal on lock. Chrome renders were inspected at 1440 and 390 pixels.

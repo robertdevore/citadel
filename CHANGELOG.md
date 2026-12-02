@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claim assessments, corroboration charts, and reports group originals with their recorded local redaction copies. [Verification](artifacts/release-eval-policy-verification.json)
 - The local listener allows one bounded admission wait while preserving immediate protection status and emergency lockdown. Workstation searches honor the advertised retry delay and cancel on session lock. [Local API contract](docs/local-api.md), [performance evidence](artifacts/listener-load-verification.json)
 - The CLI can start a managed background listener, return its verified loopback link, and stop it from another terminal. [CLI verification](artifacts/cli-verification.json)
 - Mission plans have scoped task updates, workflow links, and immutable lifecycle history. [Mission verification](artifacts/mission-lifecycle-verification.json)

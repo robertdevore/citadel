@@ -1,6 +1,6 @@
 # Citadel deliverable evidence
 
-The source baseline for this inventory is `b06b5b0e73ea5f0a3689f74cab0e43597b8abb0f`. It is an Intel macOS development build for synthetic data. Receipts identify the exact revisions and workloads they cover. Release approval requires the open checks in the [release gates](release-gates.md) and independent review described in the [security assurance report](security-assurance.md).
+The source baseline for this inventory is `a59cb9b4abc7c3459b1d11f530105bde9ce9c4ca`. It is an Intel macOS development build for synthetic data. Receipts identify the exact revisions and workloads they cover. Release approval requires the open checks in the [release gates](release-gates.md) and independent review described in the [security assurance report](security-assurance.md).
 
 ## Requested deliverables
 
@@ -17,7 +17,7 @@ The source baseline for this inventory is `b06b5b0e73ea5f0a3689f74cab0e43597b8ab
 | 9 | Document intelligence | [Intake and supported formats](operations.md#document-processing), [examination evidence](../artifacts/document-examination-verification.json), and [optional OCR evidence](../artifacts/ocr-verification.json). Expanded parser, OCR and redaction coverage remains open. |
 | 10 | Private search and retrieval | [Search source](../src/search.kujo), [lexical verification](../artifacts/search-verification.json), and [opt-in semantic retrieval evidence](../artifacts/semantic-retrieval-verification.json). The listener receipt tracks tested corpus and concurrency limits. |
 | 11 | Local AI Analyst | [Local operator workflow](operations.md#local-analyst), [approved payload verification](../artifacts/analyst-review-verification.json), and [live evaluations](intelligence-evaluation.md). The representative relevance and abstention gate remains open. |
-| 12 | Intelligence engine | [Intelligence record source](../src/intelligence.kujo), [information model evidence](../artifacts/information-model-verification.json), and [annotated quality evidence](../artifacts/intelligence-quality-verification.json). |
+| 12 | Intelligence engine | [Intelligence record source](../src/intelligence.kujo), [information model evidence](../artifacts/information-model-verification.json), [annotated quality evidence](../artifacts/intelligence-quality-verification.json), and [local redaction corroboration verification](../artifacts/release-eval-policy-verification.json). |
 | 13 | Evidence management | [Evidence and lineage contract](information-model.md), [original and document verification](../artifacts/document-verification.json), and scoped [backup and provenance fixtures](../tests/integration.py). |
 | 14 | Relationship graph | [Visualization source](../src/visualization.kujo) and [graph and board verification](../artifacts/visualization-verification.json). |
 | 15 | Timeline | [Workstation visualization guide](operations.md#visualizations-and-intelligence-boards) and [timeline and graph verification](../artifacts/visualization-verification.json). |

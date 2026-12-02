@@ -1252,5 +1252,29 @@
     "distinct_cases_passing_across_archived_run_and_rechecks": 40,
     "raw_archive_sha256": "fe577a3e719d4c62344d43fcf558ef61e367f095a67dd5a949133fd3298df3a0",
     "scope": "The archived full run remains inconclusive. The remaining case passed on a test-fixture correction."
+  },
+  "local_redaction_corroboration": {
+    "date": "2026-12-02",
+    "candidate": "a59cb9b4abc7c3459b1d11f530105bde9ce9c4ca",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "suite_version": "1.51.0",
+    "policy_stage": "release",
+    "filter": "Claim corroboration groups reviewed local redaction lineage",
+    "run_id": "eval-78b9cfa1-6bdf-4fa1-a584-7935aa5345a7",
+    "passed": 1,
+    "failed": 0,
+    "excluded_by_filter": 57,
+    "definition_sha256": "2f4443465d7ad7d01226af2ef6aee004ca94f7b37b62d9c4fd1eca5a00e3c4ea",
+    "manifest_items_verified": 8,
+    "manifest_sha256": "eafd6f7072a34296801b008af4047d87e23dae805813802c8e4bab0a7278324d",
+    "raw_receipts_archive_sha256": "43e69b9562cf223bf60779a3be2c59b64655ccb2d5333e23c1b066e60b4c96c2",
+    "direct_regressions": [
+      "byte-identical duplicate and immutable revision history",
+      "scoped visualization and board provenance",
+      "report export and scheduling",
+      "Chromium visualization and board"
+    ],
+    "scope": "Synthetic local redaction lineage in one compartment. External republication and factual source independence remain unverified."
   }
 }
