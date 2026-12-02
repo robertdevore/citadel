@@ -126,5 +126,40 @@
     },
     "verified_eval_artifacts": 8,
     "receipt_bundle_sha256": "e1e901b1fa9c2674a6150c409535143d2f8986d1b986c380096df37279f4ecd4"
+  },
+  "support_report_narrow_viewport": {
+    "candidate_commit": "360d22914ee81a2fbdb1070f8d63a56d5b44f7f3",
+    "eval_runner_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "before": {
+      "viewport_px": 320,
+      "client_px": 262,
+      "content_px": 285
+    },
+    "after": [
+      {
+        "viewport_px": 320,
+        "client_px": 262,
+        "content_px": 262
+      },
+      {
+        "viewport_px": 390,
+        "client_px": 332,
+        "content_px": 332
+      }
+    ],
+    "report_text_preserved": true,
+    "release_eval": {
+      "run_id": "eval-641cfacd-fccc-4346-94ab-a0a637919b24",
+      "suite_version": "1.61.0",
+      "active_policy_stage": "release",
+      "duration_ms": 26802,
+      "total": 60,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 59
+    },
+    "verified_eval_artifacts": 8,
+    "receipt_bundle_sha256": "3360bc092de92c6a4700a7d60f8c7305156190386534d5e2d857150268c3228a"
   }
 }
