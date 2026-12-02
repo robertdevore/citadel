@@ -87,6 +87,8 @@ Build the worker with the same staged libsodium prefix as the regular host. The 
 
 ## Intel macOS desktop development bundle
 
+The desktop packager copies workstation source paths from the checked-in inventory. Keep it in sync with new runtime modules or browser assets. The bundle's manifest records the inventory digest alongside the packaged file digests. [Workstation inventory](../scripts/workstation-files.txt)
+
 Build the native adapter and the local application bundle with the pinned Kujo runtime installed. Use a fresh output path when rebuilding. The package script publishes the complete bundle without overwriting a prior build.
 
 ```sh

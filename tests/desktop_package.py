@@ -85,6 +85,13 @@ def main():
                 for path in contents.rglob("*") if path.is_file() and path != resources / "manifest.json"}
     if observed != manifest["sha256"]:
         raise SystemExit("Package file manifest did not verify")
+    if "workstation_inventory_sha256" in manifest:
+        inventory = (REPO / "scripts/workstation-files.txt").read_bytes()
+        prefix = "Resources/workstation/"
+        packaged_sources = {name.removeprefix(prefix) for name in observed
+                            if name.startswith(prefix) and not name.startswith(prefix + ".build/")}
+        assert packaged_sources == set(inventory.decode("utf-8").splitlines())
+        assert manifest["workstation_inventory_sha256"] == hashlib.sha256(inventory).hexdigest()
     native_versions = manifest["native_versions"]
     assert set(native_versions).issubset(manifest["libraries"])
     for component in ("libarchive", "libsodium"):
