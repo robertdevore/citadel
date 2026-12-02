@@ -10,6 +10,13 @@ const viewTitles = {
   recovery: "Recovery", diagnostics: "Diagnostics", settings: "Settings",
 };
 const preferences = { density: ["comfortable", "compact"], motion: ["system", "reduced"] };
+const diagnosticRecommendations = {
+  review_index_then_rebuild: "Review the search index, then rebuild it if needed.",
+  verify_backup_before_recovery: "Verify an encrypted backup before recovering evidence.",
+  compare_external_checkpoint: "Compare the activity ledger with an independently stored checkpoint.",
+  run_vault_verification_cli: "Run vault verification from the CLI.",
+  verify_an_encrypted_backup: "Verify an encrypted backup.",
+};
 const scopedFields = ["vault-title", "context-compartment", "scope", "context-provider",
   "context-jobs", "context-approvals", "context-storage"];
 let token = location.hash.slice(1).replace(/^token=/, "");
@@ -1158,6 +1165,7 @@ async function administration(target, data, marker) {
       if (scope) {
         const details = element("div");
         const history = element("div");
+        const support = element("div");
         async function refreshHistory() {
           let entries;
           try {
@@ -1205,6 +1213,12 @@ async function administration(target, data, marker) {
           if (process.available) latest.push(["Runtime memory footprint", sizeLabel(process.runtime_footprint_bytes)]);
           for (const [kind, check] of Object.entries(info.checks)) latest.push([caption(kind), caption(check.state)]);
           details.replaceChildren(facts(latest));
+          const recommendations = (info.recommendations ?? []).map(code => diagnosticRecommendations[code]).filter(Boolean);
+          if (recommendations.length) {
+            const list = element("ul");
+            list.append(...recommendations.map(message => element("li", message)));
+            details.append(element("h3", "Recovery recommendations"), list);
+          }
         }
         pane.append(details);
         try {
@@ -1215,9 +1229,14 @@ async function administration(target, data, marker) {
             const info = await api("diagnostics-check", {compartment: scope.id, confirmed: true});
             if (marker !== generation) return;
             show(info);
+            support.replaceChildren();
             await refreshHistory();
           })));
-          pane.append(history);
+          pane.append(action("Show support report", () => run(async () => {
+            const report = await api("diagnostics-support", {compartment: scope.id});
+            if (marker === generation) support.replaceChildren(element("h3", "Support report"),
+              element("pre", JSON.stringify(report, null, 2)));
+          })), support, history);
           await refreshHistory();
         } catch (error) {
           if (error.code !== "operation_unavailable") throw error;

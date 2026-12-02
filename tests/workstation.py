@@ -1784,6 +1784,8 @@ class WorkstationTests(unittest.TestCase):
         access["vault"] = call("vault-create", name="Diagnostic history vault")["vault"]
         first = call("compartment-create", name="First diagnostics scope", classification=1)["id"]
         second = call("compartment-create", name="Second diagnostics scope", classification=1)["id"]
+        canary = "Synthetic private diagnostic canary"
+        original = call("import-text", compartment=first, title=canary, source=canary, classification=1)
         prior = call("diagnostics-check", compartment=first, confirmed=True)
 
         with sync_playwright() as runtime:
@@ -1797,8 +1799,9 @@ class WorkstationTests(unittest.TestCase):
             page.locator("#compartment").select_option(first)
             page.locator('nav button[data-view="diagnostics"]').click()
             title = page.get_by_role("heading", name="Diagnostic check history")
-            rows = page.locator("#results li")
+            rows = page.locator("#results ol li")
             expect(title).to_be_visible()
+            expect(page.get_by_text("Verify an encrypted backup.", exact=True)).to_be_visible()
             expect(rows).to_have_count(1)
             self.assertEqual(rows.first.locator("time").evaluate("node => Date.parse(node.dateTime)"),
                              prior["timestamp_ms"])
@@ -1810,16 +1813,34 @@ class WorkstationTests(unittest.TestCase):
             times = rows.locator("time").evaluate_all("nodes => nodes.map(node => Date.parse(node.dateTime))")
             self.assertGreater(times[0], times[1])
 
+            support = page.locator("#results pre")
+            page.get_by_role("button", name="Show support report").click()
+            expect(support).to_be_visible()
+            safe_text = support.inner_text()
+            self.assertEqual(json.loads(safe_text), {
+                "schema": "citadel-support/v1", "runtime": "Kujo 1.10.0", "transport": "local-loopback",
+                "checks": {"index": "verified", "evidence": "verified", "ledger": "verified"},
+            })
+            for private in (canary, original["id"], access["vault"], first, access["passphrase"]):
+                self.assertNotIn(private, safe_text)
+
             page.locator("#compartment").select_option(second)
             expect(page.get_by_text("No checks recorded for this compartment.")).to_be_visible()
             expect(rows).to_have_count(0)
+            expect(support).to_have_count(0)
+            page.get_by_role("button", name="Show support report").click()
+            expect(support).to_be_visible()
+            self.assertEqual(json.loads(support.inner_text())["checks"], {})
             page.locator("#compartment").select_option(first)
             expect(rows).to_have_count(2)
+            page.get_by_role("button", name="Show support report").click()
+            expect(support).to_be_visible()
             page.locator("#lock").click()
             expect(title).to_have_count(0)
             expect(rows).to_have_count(0)
+            expect(support).to_have_count(0)
             browser.close()
-        print("Chromium verified scoped diagnostic history and lock cleanup")
+        print("Chromium verified scoped diagnostic history, safe support report and lock cleanup")
 
     def test_document_examination_annotations_and_raster_are_scoped(self):
         bearer = {"Authorization": "Bearer " + self.token}
