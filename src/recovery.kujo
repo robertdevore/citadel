@@ -66,7 +66,13 @@ func write_sealed(session, path, filename, purpose, data, overwrite) {
 
 func authority_check(session) {
     require_vault_open(session["root"], session["vault"], session["epoch"])
+    let source := get_default(session, "read_only_source", "")
+    if source != "" && snapshot_source_identity(session["path"]) != source {
+        throw("read-only snapshot source changed")
+    }
 }
+
+func snapshot_source_identity(path) { return rpc("snapshot-source-identity " + encode_base64(path)) }
 
 func inventory(session, limit) {
     mut objects := {}
@@ -305,14 +311,20 @@ export func recover(root, request, command, epoch) {
     let path := source + "/" + vault
     directory(path, false)
     directory(path + "/objects", false)
-    let lock := file_lock(path + "/.lock", 10000)
+    let identity := snapshot_source_identity(path)
+    mut lock := null
+    mut read_only := ""
+    if identity == "writable" { lock = file_lock(path + "/.lock", 10000) }
+    else { read_only = identity }
     try {
         let token := get_default(request, "recovery_token", "")
-        let session := merge(open_snapshot_source(path, vault, request), {"root": root, "epoch": epoch})
+        let session := merge(open_snapshot_source(path, vault, request), {"root": root, "epoch": epoch,
+            "read_only_source": read_only})
         mut result := verify_snapshot(session, request)
         if has_key(request, "checkpoint") == 1 {
             result = merge(result, {"anchor": verify_anchor(session, request["checkpoint"], request["trusted_public_key"])})
         }
+        authority_check(session)
         if command == "backup-restore" || command == "backup-rehearse" {
             mut destination := root
             if command == "backup-rehearse" {
@@ -333,10 +345,10 @@ export func recover(root, request, command, epoch) {
                 result = merge(result, {"rehearsed": true, "restored_verification": verify_contents(opened)})
             }
         }
-        file_unlock(lock)
+        if lock != null { file_unlock(lock) }
         return result
     } except err {
-        file_unlock(lock)
+        if lock != null { file_unlock(lock) }
         throw(err)
     }
 }

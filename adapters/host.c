@@ -9,6 +9,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <inttypes.h>
 #include <libproc.h>
 #include <pthread.h>
 #include <readpassphrase.h>
@@ -17,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/event.h>
+#include <sys/mount.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -157,6 +159,34 @@ static int separate_snapshot_paths(const char *left, const char *right, FILE *re
     free(first);
     free(second);
     if (ok) fputs("OK separate\n", reply);
+    return ok;
+}
+
+static int snapshot_source_identity(const char *encoded, FILE *reply) {
+    char *path = decode_absolute_path(encoded);
+    if (path == NULL) return 0;
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    free(path);
+    if (fd < 0) return 0;
+    struct stat source;
+    struct statfs volume;
+    int ok = fstat(fd, &source) == 0 && private_stat(&source) && fstatfs(fd, &volume) == 0;
+    if (ok && (volume.f_flags & MNT_RDONLY) == 0) {
+        fputs("OK writable\n", reply);
+    } else if (ok) {
+        int objects = openat(fd, "objects", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        struct stat directory;
+        struct statfs object_volume;
+        ok = objects >= 0 && fstat(objects, &directory) == 0 && private_stat(&directory) &&
+            fstatfs(objects, &object_volume) == 0 && (object_volume.f_flags & MNT_RDONLY) != 0 &&
+            memcmp(&volume.f_fsid, &object_volume.f_fsid, sizeof volume.f_fsid) == 0;
+        if (objects >= 0) close(objects);
+        if (ok) {
+            fprintf(reply, "OK readonly:%d:%d:%" PRIuMAX ":%" PRIuMAX "\n", volume.f_fsid.val[0], volume.f_fsid.val[1],
+                    (uintmax_t)source.st_ino, (uintmax_t)directory.st_ino);
+        }
+    }
+    close(fd);
     return ok;
 }
 
@@ -385,6 +415,7 @@ static int rpc(char *line, FILE *reply) {
         return 1;
     }
     if (count == 3 && strcmp(op, "snapshot-separate") == 0) return separate_snapshot_paths(fields[1], fields[2], reply);
+    if (count == 2 && strcmp(op, "snapshot-source-identity") == 0) return snapshot_source_identity(fields[1], reply);
     if (count == 4 && strcmp(op, "snapshot-publish") == 0) return publish_snapshot(fields[1], fields[2], fields[3], reply);
     if (count == 3 && strcmp(op, "snapshot-remove-temp") == 0) return remove_snapshot_temporary(fields[1], fields[2], reply);
     if (count == 3 && strcmp(op, "directory") == 0) {
