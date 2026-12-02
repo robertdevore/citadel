@@ -27,4 +27,34 @@ mut expired_rejected := false
 try { query_records(legacy, {"query": "alpha"}, 10, 0, performance_now() - 1) }
 except err { expired_rejected = true }
 assert(expired_rejected)
+mut tie_records := {}
+for i in range(8) {
+    let id := "tie-" + to_string(i)
+    mut title := "Shared heading"
+    if i == 7 { title = "alpha result" }
+    tie_records[id] = merge(record, {"id": id, "title": title})
+}
+let ties := {"records": tie_records}
+let query := {"mode": "full-text", "query": "alpha"}
+let page_deadline := performance_now() + 3000
+let first_page := query_records(ties, query, 2, 0, page_deadline)
+assert(first_page["total"] == 8)
+assert(map(first_page["hits"], func(hit) { return hit["id"] }) == ["tie-7", "tie-0"])
+let middle_page := query_records(ties, query, 2, 3, page_deadline)
+assert(middle_page["total"] == 8)
+assert(map(middle_page["hits"], func(hit) { return hit["id"] }) == ["tie-2", "tie-3"])
+let absent_page := query_records(ties, query, 2, 100000, page_deadline)
+assert(absent_page["total"] == 8 && absent_page["hits"] == [])
+let collapsed := query_records(ties, merge(query, {"collapse_duplicates": true}), 2, 3, page_deadline)
+assert(collapsed == middle_page)
+let tail := index_insert(ties, tie_records["tie-6"])
+mut tail_index := tail["search_index"]
+mut tail_entries := tail_index["entries"]
+tail_entries["tie-6"] = merge(tail_entries["tie-6"], {"data_sha256": "invalid"})
+tail_index["entries"] = tail_entries
+mut tail_corruption_rejected := false
+try {
+    query_records(merge(tail, {"search_index": tail_index}), query, 1, 0, page_deadline)
+} except err { tail_corruption_rejected = true }
+assert(tail_corruption_rejected)
 print("search integrity, legacy parity, and deadline assertions passed")

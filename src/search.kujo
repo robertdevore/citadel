@@ -579,6 +579,9 @@ export func query_records(compartment, request, limit, offset, deadline) {
     }
     mut ranks := {}
     mut scores := []
+    mut matched_records := 0
+    let window_end := offset + limit
+    let collapse := options["collapse"]
     let use_semantic := contains(["semantic", "hybrid"], query["mode"])
     mut eligible := identifiers
     mut semantic := {}
@@ -600,34 +603,40 @@ export func query_records(compartment, request, limit, offset, deadline) {
         }
         if has_key(semantic, id) == 1 { score += semantic[id]["score"] }
         if score == 0 { continue }
+        matched_records += 1
         let key := to_string(score)
-        if has_key(ranks, key) == 0 { scores = push(scores, score) }
-        ranks[key] = push(get_default(ranks, key, []), id)
+        let bucket := get_default(ranks, key, [])
+        # Identifiers arrive in tie order. A record beyond this many ties cannot enter the page.
+        if !collapse && len(bucket) >= window_end { continue }
+        if len(bucket) == 0 { scores = push(scores, score) }
+        ranks[key] = push(bucket, id)
     }
     mut results := []
-    mut total := 0
+    mut position := 0
     mut skipped := 0
     mut seen := {}
     for score in reverse(sort(scores)) {
         for id in ranks[to_string(score)] {
             deadline_check(deadline)
             let record := records[id]
-            if options["collapse"] && record["kind"] == "document" {
+            if collapse && record["kind"] == "document" {
                 let digest := record["object"]["sha256"]
                 if has_key(seen, digest) == 1 { skipped += 1; continue }
                 seen[digest] = true
             }
-            if total >= offset && len(results) < limit {
+            if position >= offset && len(results) < limit {
                 if has_key(semantic, id) == 1 {
                     results = push(results, semantic_hit(record, semantic[id], score, query, requested))
                 } else {
                     results = push(results, hit(record, query, requested, score))
                 }
             }
-            total += 1
+            position += 1
         }
     }
     deadline_check(deadline)
+    mut total := matched_records
+    if collapse { total = position }
     let result := {"hits": results, "total": total, "offset": offset, "limit": limit,
         "mode": query["mode"], "duplicates_skipped": skipped}
     if use_semantic { return merge(result, {"semantic": semantic_status(compartment)}) }
