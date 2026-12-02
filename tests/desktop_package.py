@@ -288,7 +288,7 @@ def main():
                 probe.settimeout(2)
                 assert probe.connect_ex(("127.0.0.1", desktop["port"])) != 0
         verify_abrupt_parent_exit(workstation / "citadel", environment)
-        assert call("verify")["objects_verified"] == 23
+        assert call("verify")["objects_verified"] == 23 + int(args.expect_ocr)
         semantic_scope = call("compartment-create", name="Packaged semantic fixture", classification=2)["id"]
         original = call("import-text", compartment=semantic_scope, title="Operating room notes",
                         source="Doctors perform surgery and nurses monitor recovery.")
