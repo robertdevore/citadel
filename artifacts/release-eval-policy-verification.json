@@ -1294,5 +1294,24 @@
     "manifest_sha256": "8a022baf81907f53afc679e254f3dd667bc4df0a6086dca7ebf7ecf325646eb2",
     "raw_receipts_archive_sha256": "46829e13187a49cedd0824f7857eb65b17853cfccdc9d69956ffc2909a05d5e5",
     "scope": "The signed Courier original and non-redacted text projection are one reported source group. Unrelated bytes from unsigned or redacted projections retained distinct groups. Cross-device Relay provenance and source independence remain open."
+  },
+  "authenticated_relay_corroboration": {
+    "date": "2026-12-02",
+    "candidate": "777c456674ed57a73862012cdaa8f87e6c765752",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "suite_version": "1.53.0",
+    "policy_stage": "release",
+    "filter": "Reviewed Relay batches, reconciliation, deletion and source corroboration",
+    "run_id": "eval-63254dd0-ecd9-41f9-be23-05c321666191",
+    "passed": 1,
+    "failed": 0,
+    "excluded_by_filter": 57,
+    "definition_sha256": "58a8b40f4031ee537e990f427fc48ee07d494181680080ac4a24f41c13f40623",
+    "duration_ms": 119672,
+    "manifest_items_verified": 8,
+    "manifest_sha256": "796b2f18f4b495544ae7dae96cd32e18f6054f10e396eff69e0159305edee1a9",
+    "raw_receipts_archive_sha256": "3c18aabb8be5220be7712d166a4b3cb77ebce67126750c5dbad19091f58f7aa6",
+    "scope": "Two local synthetic Relay peers. An authenticated unredacted text projection and a separately acquired binary original with distinct local digests count as one reported source group. Physical two-host operation and factual independence remain open."
   }
 }

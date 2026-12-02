@@ -122,6 +122,8 @@ Claim assessment counts original records and their locally reviewed redaction co
 
 A corroboration check grouped the binary original and a separate unredacted Courier text copy using the pinned sender's reported original digest. The passphrase-only and redacted imports had different stored digests and remained distinct. The assessment still treats independence as unverified. [Courier corroboration receipt](../artifacts/release-eval-policy-verification.json)
 
+The Relay fixture grouped an authenticated text projection with a separately imported binary original on a second local vault. Their stored SHA-256 digests differed. The source grouping used the enrolled sender's reported original digest and left independence unverified. [Relay corroboration receipt](../artifacts/release-eval-policy-verification.json)
+
 ## Workstation command center
 
 The command center presents recent records, compartment activity, storage usage, classification, due workflows, and current approvals from authenticated data. The API fixture verifies a real due workflow and pending approval and checks that another compartment’s content stays outside the projection. The workstation tests cover 21 module destinations, keyboard navigation and focus, persisted display preferences, narrow-screen navigation, and protected context removal on lock. Chrome renders were inspected at 1440 and 390 pixels.
