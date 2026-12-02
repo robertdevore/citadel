@@ -103,5 +103,28 @@
       "diagnostic_history_recorded_and_cleared": true
     },
     "receipt_bundle_sha256": "24c3a7de84e525ca0f5cd614418fac761cf025a311cc078242f5c9f047cc720a"
+  },
+  "workstation_support_report": {
+    "candidate_commit": "2c82552a9d928d5c5d178f9d818becc629985550",
+    "eval_runner_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "coverage": [
+      "Displayed the scoped backup verification recommendation.",
+      "Support JSON included only its schema, runtime, transport, and check states.",
+      "The support report excluded the protected canary, original, scope, vault, and passphrase.",
+      "A second compartment had empty checks and lock removed the report."
+    ],
+    "release_eval": {
+      "run_id": "eval-747a383b-62ba-47c3-aa46-407fc9d40e25",
+      "suite_version": "1.60.0",
+      "active_policy_stage": "release",
+      "duration_ms": 40151,
+      "total": 60,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 59
+    },
+    "verified_eval_artifacts": 8,
+    "receipt_bundle_sha256": "e1e901b1fa9c2674a6150c409535143d2f8986d1b986c380096df37279f4ecd4"
   }
 }

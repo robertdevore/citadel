@@ -134,6 +134,8 @@ The Diagnostics workstation displays the selected compartment's saved index, evi
 
 Provider process telemetry and continuous backup-media monitoring remain open.
 
+Diagnostics presents recovery recommendations and a compartment-scoped support report. Chromium with patched Intel Kujo verified that the support JSON contained only schema, runtime, transport, and check states. It excluded synthetic protected content, identifiers, and credentials, and cleared the report when changing compartments or locking the vault. [Support report verification](../artifacts/worker-observability-verification.json)
+
 ## Mission lifecycle
 
 The CLI and workstation manage plans, task assignment and resolution, review, and archival. Each accepted edit writes a new scoped revision and ledger entry. The integration fixture checks all nine lifecycle states, same-compartment workflow and evidence links, classification inheritance, concurrent edits from the same version, and generation of a briefing from the linked evidence. Chromium verifies editing and opening immutable history. The Intel package opened a draft from an earlier build and restored its updated task history and verified original from backup. Mission lifecycle state and task metadata stay local to the vault. Parallel mission orchestration and independently signed review decisions remain open. [Mission verification](../artifacts/mission-lifecycle-verification.json)
