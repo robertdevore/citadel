@@ -1464,7 +1464,7 @@ class CitadelTests(unittest.TestCase):
 
     def test_configuration_backup_and_restore_preserve_policy_without_data_or_grants(self):
         original = self.document(title="Excluded vault contents")
-        self.call("compartment-policy", export_restrictions=["relay", "plaintext"], confirmed=True)
+        self.call("compartment-policy", export_restrictions=["relay", "plaintext", "network"], confirmed=True)
         public = self.call("compartment-create", name="Public review", classification=0)["id"]
         self.call("compartment-policy", compartment=public, model_enabled=True)
         self.call("compartment-lock", compartment=self.other)
@@ -1543,7 +1543,7 @@ class CitadelTests(unittest.TestCase):
                       confirmed=True, success=False)
             self.call("vault-unarchive", **access)
             self.assertEqual(self.call("model-read", type="policy", **access)["attributes"]["export_restrictions"],
-                             ["plaintext", "relay"])
+                             ["network", "plaintext", "relay"])
             self.assertEqual(self.call("storage-delete-plan", **access, mode="retention")["ids"], [])
             self.assertEqual(self.call("automation-list", **access)["automations"], [])
         self.assertEqual(self.call("backup-verify", source=str(source))["objects_verified"], 1)
@@ -1743,6 +1743,10 @@ class CitadelTests(unittest.TestCase):
             def log_message(self, *args):
                 pass
 
+            def do_POST(self):
+                arrivals.append(("POST " + self.path, int(self.headers.get("Content-Length", 0))))
+                self.send_error(501)
+
             def do_GET(self):
                 with arrived:
                     arrivals.append(self.path)
@@ -1861,6 +1865,25 @@ class CitadelTests(unittest.TestCase):
             self.assertEqual(observed["model_status"], "available")
             self.assertEqual(arrivals, [("/api/tags", 0)])
             self.assertEqual(self.call("diagnostics-status", compartment=scope)["provider"]["available_models"], [MODEL])
+            self.document(compartment=scope, classification=0, source="Meridian approved fixture excerpt.")
+            request = {"compartment": scope, "query": "Meridian", "model": MODEL}
+            ticket = self.call("analyst-propose", **request)
+            approval = {**request, "id": ticket["id"], "destination": ticket["destination"],
+                        "sha256": ticket["sha256"], "public_query_confirmed": True}
+            self.call("compartment-policy", compartment=scope, export_restrictions=["network"], confirmed=True)
+            self.assertFalse(self.call("diagnostics-status", compartment=scope)["provider"]["policy_enabled"])
+            self.call("diagnostics-provider-probe", compartment=scope, confirmed=True, success=False)
+            self.call("analyst-propose", **request, success=False)
+            self.call("analyst-approve", **approval, entry="analyst-request", success=False)
+            self.assertEqual(self.call("workstation-overview", compartment=scope)["compartment"]["analyst"],
+                             "disabled-by-policy")
+            report = self.call("report-create", compartment=scope, type="security", title="Synthetic policy check")
+            inspected = self.call("inspect", id=report["id"], compartment=scope)
+            self.assertFalse(inspected["details"]["report"]["metrics"]["Local model permitted"])
+            self.assertFalse(self.call("protection-status")["offline"])
+            self.call("compartment-policy", compartment=scope, export_restrictions=[], confirmed=True)
+            self.call("analyst-approve", **approval, entry="analyst-request", success=False)
+            self.assertEqual(len(arrivals), 1)
             self.call("offline-set", confirmed=True, offline=True)
             self.assertEqual(self.call("diagnostics-status", compartment=scope)["provider"]["endpoint_status"], "unchecked")
             self.call("diagnostics-provider-probe", compartment=scope, confirmed=True, success=False)
@@ -1869,6 +1892,7 @@ class CitadelTests(unittest.TestCase):
             listener.shutdown()
             listener.server_close()
             worker.join(timeout=2)
+        print("Compartment network restriction denied local provider contact and expired prior consent")
 
     def test_diagnostics_checks_are_scoped_and_support_is_redacted(self):
         title = "Synthetic diagnostic protected title"
@@ -3419,6 +3443,18 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(approved["history"], [])
         self.call("research-enable", **enable_fields(reviewed), success=False)
         self.assertEqual(self.call("firewall-pending", compartment=public)["count"], 0)
+        self.call("compartment-policy", compartment=public, export_restrictions=["network"], confirmed=True)
+        self.assertFalse(self.call("research-list", compartment=public)["sources"][0]["authorized"])
+        self.call("research-review", **fields, success=False)
+        self.call("research-collect", compartment=public, id=approved["id"], confirmed=True, success=False)
+        self.call("research-tick", compartment=public, confirmed=True, success=False)
+        self.assertFalse((self.home / ".research-rate.control").exists())
+        other_public = self.call("compartment-create", name="Separate Public standards", classification=0)["id"]
+        self.assertIn("sha256", self.call("research-review", **{**fields, "compartment": other_public}))
+        self.call("compartment-policy", compartment=public, export_restrictions=[], confirmed=True)
+        self.call("research-collect", compartment=public, id=approved["id"], confirmed=True, success=False)
+        allowed = self.call("research-review", **fields)
+        self.assertEqual(self.call("research-enable", **enable_fields(allowed))["id"], approved["id"])
         self.call("offline-set", offline=True, confirmed=True)
         self.assertFalse(self.call("research-list", compartment=public)["sources"][0]["authorized"])
         self.call("research-collect", compartment=public, id=approved["id"], confirmed=True, success=False)

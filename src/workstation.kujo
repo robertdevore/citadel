@@ -2,6 +2,7 @@ from automation import operate_automation
 from dashboard import dashboard_state
 from intelligence import summary
 from missions import mission_status, mission_superseded
+from policy import scope_network_allowed
 from protection import load_protection
 from storage import active_compartment
 from storage_schema import current_limits
@@ -134,7 +135,7 @@ func describe_scope(session, scope, dashboard) {
     }
     mut analyst := "disabled-by-policy"
     if state["offline"] { analyst = "offline" }
-    else if enabled { analyst = "local-provider-permitted" }
+    else if enabled && scope_network_allowed(scope) { analyst = "local-provider-permitted" }
     let result := {"id": scope["id"], "name": scope["name"], "classification": scope["floor"],
         "policy_version": scope["policy_version"], "analyst": analyst, "model_enabled": enabled, "total": len(keys(records)),
         "key_generation": get_default(scope, "key_generation", 1),

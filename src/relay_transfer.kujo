@@ -8,7 +8,7 @@ from storage_schema import check_growth
 from protection import require_vault_open, load_protection
 from intelligence import intelligence_record, record_for, summary
 from revision import revision_parents, sibling_parent
-from policy import scope_export_allowed
+from policy import scope_export_allowed, scope_network_allowed
 
 const SEND := ["relay-review-send", "relay-send", "relay-review-delete", "relay-send-delete", "relay-outbox", "relay-ack"]
 const RECEIVE := ["relay-review-receive", "relay-receive"]
@@ -412,10 +412,12 @@ export func operate_relay_transfer(session, request, command) {
     if command == "relay-mailbox-state" {
         let protection := load_protection(session["root"])
         let digest := sha256(to_json([protection["digest"], ctx["head"], ctx["scope"]["policy_version"]]))
-        return result({"device": ctx["device"], "offline": protection["offline"], "authorization_sha256": digest})
+        let offline := protection["offline"] || !scope_network_allowed(ctx["scope"])
+        return result({"device": ctx["device"], "offline": offline, "authorization_sha256": digest})
     }
     let transfer := state(ctx)
     if command == "relay-mailbox-sign" {
+        if !scope_network_allowed(ctx["scope"]) { throw("Relay mailbox access denied by compartment policy") }
         return result(mailbox_sign(session, ctx, transfer, request))
     }
     if contains(SEND, command) { return send(session, ctx, transfer, request, command) }

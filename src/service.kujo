@@ -17,7 +17,7 @@ from board import board_index, board_read, board_update, board_original
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal_bounded, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
 from storage_maintenance import apply_deletion, deletion_review
-from policy import authorized, destination_allowed, effective, level, export_restrictions, scope_export_allowed
+from policy import authorized, destination_allowed, effective, level, export_restrictions, scope_export_allowed, scope_network_allowed
 from documents import process_document, verify_derivation, exchange_document, document_format
 from examination import document_examination, document_annotation, document_preview
 from redaction import document_redaction, document_pdf_redaction, document_declassification, redaction_history, verify_redaction
@@ -819,7 +819,9 @@ func model_operation(session, compartment, request, command) {
     if command == "analyst-discard-review" { return discard_model_review(session, compartment, request) }
     let state := load_protection(session["root"])
     if state["offline"] { throw("model processing disabled by offline mode") }
-    if !get_default(compartment, "model_enabled", false) { throw("model processing disabled by policy") }
+    if !scope_network_allowed(compartment) || !get_default(compartment, "model_enabled", false) {
+        throw("model processing disabled by policy")
+    }
     mut approval := {}
     mut fields := request
     if command == "analyst-approve" {

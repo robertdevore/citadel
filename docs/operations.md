@@ -118,9 +118,11 @@ The workflow links show the latest recorded result of each linked job. Running o
 
 ## Compartment export restrictions
 
-Use `citadel --json policy change --stdin` with vault credentials, the compartment ID, `confirmed: true`, and `export_restrictions`. Include `"plaintext"` to deny reviewed text, report, and original-file exports, `"courier"` to deny passphrase and recipient-encrypted Courier exports, or `"relay"` to deny outbound synchronization of records and deletions. The restrictions can apply together. Send `[]` to remove the additional restrictions. Existing classification and destination checks apply throughout.
+Use `citadel --json policy change --stdin` with vault credentials, the compartment ID, `confirmed: true`, and `export_restrictions`. Include `"plaintext"` to deny reviewed text, report, and original-file exports, `"courier"` to deny passphrase and recipient-encrypted Courier exports, `"relay"` to deny outbound synchronization of records and deletions, or `"network"` to deny provider connections, provider diagnostics, public research collection, and Relay mailbox transport. The restrictions can apply together. Send `[]` to remove the additional restrictions. Existing classification and destination checks apply throughout.
 
 Use `policy inspect` to see the active restrictions and `policy simulate` to evaluate a plaintext or Courier transfer. Policy edits invalidate earlier approvals, including when you remove a restriction. Local reads, inbound Courier, inbound Relay, and encrypted backups follow their own controls. Backups and restores preserve the export settings. Use a build that supports these restrictions when opening or restoring the vault.
+
+The network restriction applies to new operations after the policy change commits. Local search, on-device embeddings, and offline exchange remain available under their current controls. Use vault lockdown or installation-wide offline mode to interrupt supervised network work already in progress.
 
 ## Local automations
 

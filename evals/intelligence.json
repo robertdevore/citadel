@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.48.0",
+  "version": "1.49.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -35,6 +35,7 @@
     "python3 tests/integration.py CitadelTests.test_foreground_intake_reviews_source_and_skips_retained_digests",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_compartment_export_restrictions_enforce_independent_channels",
+    "python3 tests/integration.py CitadelTests.test_diagnostics_provider_probes_only_local_model_inventory CitadelTests.test_research_firewall_registration_consent_and_revocation",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
     "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
@@ -269,6 +270,15 @@
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/integration.py CitadelTests.test_compartment_export_restrictions_enforce_independent_channels"
+      },
+      "timeout_seconds": 150
+    },
+    {
+      "name": "Compartment network policy denies provider and public research access",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_diagnostics_provider_probes_only_local_model_inventory CitadelTests.test_research_firewall_registration_consent_and_revocation",
+        "expected": "Compartment network restriction denied local provider contact and expired prior consent"
       },
       "timeout_seconds": 150
     },
@@ -571,6 +581,7 @@
         "python3 tests/integration.py CitadelTests.test_foreground_intake_reviews_source_and_skips_retained_digests",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_compartment_export_restrictions_enforce_independent_channels",
+        "python3 tests/integration.py CitadelTests.test_diagnostics_provider_probes_only_local_model_inventory CitadelTests.test_research_firewall_registration_consent_and_revocation",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
         "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",
@@ -645,6 +656,7 @@
         "python3 tests/integration.py CitadelTests.test_foreground_intake_reviews_source_and_skips_retained_digests",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_compartment_export_restrictions_enforce_independent_channels",
+        "python3 tests/integration.py CitadelTests.test_diagnostics_provider_probes_only_local_model_inventory CitadelTests.test_research_firewall_registration_consent_and_revocation",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
         "python3 tests/integration.py CitadelTests.test_contradictions_duplicates_and_immutable_revision_history",

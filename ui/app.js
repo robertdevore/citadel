@@ -804,7 +804,7 @@ function sizeLabel(bytes) {
 
 function providerCaption(scope) {
   if (transportOffline) return "Offline";
-  return scope.model_enabled ? "Local permitted" : "Disabled";
+  return scope.analyst === "local-provider-permitted" ? "Local permitted" : "Disabled";
 }
 
 function showContext(data) {

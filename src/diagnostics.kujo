@@ -3,6 +3,7 @@ from automation import operate_automation
 from documents import verify_derivation
 from host import rpc
 from ledger import verify_ledger
+from policy import scope_network_allowed
 from protection import load_protection, protection_path, require_vault_open
 from search import verify_index
 from storage import check_object
@@ -28,7 +29,8 @@ func resources() {
 }
 
 export func require_provider_probe(scope, state) {
-    if state["offline"] || scope["floor"] != 0 || !get_default(scope, "model_enabled", false) {
+    if state["offline"] || scope["floor"] != 0 || !scope_network_allowed(scope) ||
+        !get_default(scope, "model_enabled", false) {
         throw("local provider diagnostic is disabled by policy")
     }
 }
@@ -153,7 +155,8 @@ export func diagnostic_status(session, scope, check) {
         checks["evidence"] = check_evidence(session, scope, deadline)
         checks["ledger"] = check_ledger(session)
     }
-    mut provider := {"policy_enabled": get_default(scope, "model_enabled", false), "offline": state["offline"],
+    let permitted := scope_network_allowed(scope) && get_default(scope, "model_enabled", false)
+    mut provider := {"policy_enabled": permitted, "offline": state["offline"],
         "endpoint_status": "unchecked", "model_status": "unchecked"}
     let observed := get_default(scope, "diagnostics_provider", {})
     if !state["offline"] && provider["policy_enabled"] && get_default(observed, "epoch", "") == state["provider_epoch"] &&

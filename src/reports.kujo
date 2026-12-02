@@ -4,7 +4,7 @@ from documents import verify_derivation
 from ledger import verify_ledger
 from protection import load_protection
 from storage import check_object, label
-from policy import level
+from policy import level, scope_network_allowed
 from host import rpc
 
 const DAY := 86400000
@@ -207,8 +207,9 @@ func template_metrics(session, scope, kind, sample) {
     }
     if kind == "security" {
         let state := load_protection(session["root"])
+        let permitted := get_default(scope, "model_enabled", false) && scope_network_allowed(scope)
         return {"Classification floor": scope["floor"], "Policy revision": scope["policy_version"],
-            "Local model permitted": get_default(scope, "model_enabled", false), "Offline protection": state["offline"]}
+            "Local model permitted": permitted, "Offline protection": state["offline"]}
     }
     if kind == "mission" {
         mut refs := 0

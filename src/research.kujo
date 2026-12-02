@@ -1,5 +1,6 @@
 from automation import ensure_root_binding, root_binding
 from host import rpc
+from policy import scope_network_allowed
 from protection import load_protection, protection_path, require_vault_open, with_protection_lock
 from storage import label, need_id, opaque_id
 
@@ -27,14 +28,14 @@ export func require_research_lease(session, state) {
 }
 
 func admit(session, scope, state) {
-    if scope["floor"] != 0 || state["offline"] {
+    if scope["floor"] != 0 || state["offline"] || !scope_network_allowed(scope) {
         throw("Information Firewall denies public research in this scope")
     }
     require_research_lease(session, state)
 }
 
 func grant_current(session, scope, state, source) {
-    return source["enabled"] && scope["floor"] == 0 && !state["offline"] &&
+    return source["enabled"] && scope["floor"] == 0 && !state["offline"] && scope_network_allowed(scope) &&
         source["policy_version"] == scope["policy_version"] &&
         source["provider_epoch"] == state["provider_epoch"] &&
         source["session_epoch"] == state["session_epoch"] &&
