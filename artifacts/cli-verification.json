@@ -25,5 +25,20 @@
     "checks_passed": 2,
     "coverage": ["foreground compatibility", "stale endpoint recovery", "owner-only socket", "duplicate registration rejection", "data directory isolation", "shutdown and port closure", "repeated stop", "unsafe endpoint rejection"]
   },
-  "open": ["managed background startup"]
+  "managed_background_listener": {
+    "date": "2026-12-01",
+    "implementation_commit": "cedf432297cdd03cf51005f996dc797a6f2e7c66",
+    "native_host_sha256": "15b8bd2d101b155ce3e24349077f72baaede7735b7f8236a06064fa30ded1b63",
+    "command": "cd tests && python3 -m unittest integration.CitadelTests.test_background_listener_returns_after_its_own_loopback_bind integration.CitadelTests.test_managed_listener_stops_from_another_process integration.CitadelTests.test_named_cli_secure_prompt_and_foreground_start",
+    "checks_passed": 3,
+    "coverage": ["occupied port failure", "one readiness response in each output format", "authenticated loopback API after foreground command exit", "duplicate root rejection on another port", "shutdown and port closure", "foreground compatibility"],
+    "intel_package": {
+      "manifest_sha256": "596343f9bb64257d3dfc986f6a00ba00f2eb9f54be98cebb79c6dc0e40ab60ef",
+      "manifest_files_verified": 90,
+      "notice_components_verified": 8,
+      "background_start_and_stop": "passed",
+      "desktop_listener_shutdown_on_parent_exit": "passed"
+    }
+  },
+  "open": []
 }
