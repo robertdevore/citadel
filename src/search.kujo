@@ -7,6 +7,7 @@ const WHOLE_TOKEN := "^[\\p{L}\\p{N}\\p{M}_]+$"
 const MAX_VOCABULARY := 2048
 const MAX_ENTRY := 8192
 const MAX_INDEX_BYTES := 131072
+const MAX_QUERY_VOCABULARIES := 8
 const ANALYST_EXCERPT_WIDTH := 240
 const DIRECTION_PAIRS := [["inbound", "outbound"], ["northbound", "southbound"], ["eastbound", "westbound"]]
 const QUESTION_STOP_WORDS := ["a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does", "for",
@@ -79,6 +80,25 @@ func decode_entry(entry) {
         throw("invalid search vocabulary")
     }
     return counts
+}
+
+func query_entry_decoder() {
+    mut decoded := {}
+    mut cached := 0
+    return func(entry) {
+        let encoded := entry["terms"]
+        if is_string(encoded) && has_key(decoded, encoded) == 1 {
+            let previous := decoded[encoded]
+            if entry["data_sha256"] != previous["data_sha256"] { throw("invalid search index entry") }
+            return previous["counts"]
+        }
+        let counts := decode_entry(entry)
+        if cached < MAX_QUERY_VOCABULARIES {
+            decoded[encoded] = {"data_sha256": entry["data_sha256"], "counts": counts}
+            cached += 1
+        }
+        return counts
+    }
 }
 
 func include(index, record) {
@@ -201,12 +221,12 @@ func retained_counts(text, requested) {
     return counts
 }
 
-func record_counts(index, record, requested) {
+func record_counts(index, record, requested, decode) {
     let entries := index["entries"]
     if index["enabled"] && has_key(entries, record["id"]) == 1 {
         let entry := entries[record["id"]]
         if entry["source_sha256"] != digest(record) { throw("search index source changed, rebuild required") }
-        return decode_entry(entry)
+        return decode(entry)
     }
     return {"title": retained_counts(record["title"], requested), "body": retained_counts(record["body"], requested)}
 }
@@ -284,14 +304,14 @@ func phrase_suffix(sequence, matched) {
     return 0
 }
 
-func score_record(record, index, query, requested) {
+func score_record(record, index, query, requested, decode) {
     if query["mode"] == "exact" {
         let expression := "(?is)" + query["expression"]
         if regex_match(record["title"], expression) { return 10 }
         if regex_match(record["body"], expression) { return 1 }
         return 0
     }
-    let counts := record_counts(index, record, requested)
+    let counts := record_counts(index, record, requested, decode)
     if !contains_all(counts, query["all"]) ||
         (len(query["any"]) > 0 && !contains_any(counts, query["any"])) ||
         contains_any(counts, query["exclude"]) { return 0 }
@@ -577,6 +597,7 @@ export func query_records(compartment, request, limit, offset, deadline) {
     for term in concat(get_default(query, "terms", []), get_default(query, "exclude", [])) {
         requested[term] = true
     }
+    let decode := query_entry_decoder()
     mut ranks := {}
     mut scores := []
     let use_semantic := contains(["semantic", "hybrid"], query["mode"])
@@ -594,7 +615,7 @@ export func query_records(compartment, request, limit, offset, deadline) {
         deadline_check(deadline)
         if !use_semantic && !matches_filters(records[id], options) { continue }
         mut score := 0
-        if query["mode"] != "semantic" { score = score_record(records[id], index, query, requested) }
+        if query["mode"] != "semantic" { score = score_record(records[id], index, query, requested, decode) }
         if query["mode"] == "hybrid" && score > 0 {
             score = to_int(min(score, 25)) * 20
         }

@@ -23,6 +23,31 @@ mut corrupt_rejected := false
 try { query_records(corrupt, {"mode": "full-text", "query": "alpha"}, 10, 0, deadline) }
 except err { corrupt_rejected = true }
 assert(corrupt_rejected)
+# Different source bodies can share the same authenticated vocabulary. A later
+# cache hit still has to agree with its own entry and its own source record.
+let mirror := merge(record, {"id": "fixture-z", "body": "Beta alpha alpha."})
+let pair := {"records": {"fixture": record, "fixture-z": mirror}}
+let indexed_pair := index_insert(index_insert(pair, record), mirror)
+let lexical := {"mode": "full-text", "query": "beta alpha"}
+assert(query_records(indexed_pair, lexical, 10, 0, deadline) ==
+    query_records(pair, lexical, 10, 0, deadline))
+mut pair_state := indexed_pair["search_index"]
+mut pair_entries := pair_state["entries"]
+let mirror_entry := pair_entries["fixture-z"]
+assert(pair_entries["fixture"]["terms"] == mirror_entry["terms"])
+pair_entries["fixture-z"] = merge(mirror_entry, {"data_sha256": "invalid"})
+pair_state["entries"] = pair_entries
+mut cached_corruption_rejected := false
+try { query_records(merge(indexed_pair, {"search_index": pair_state}), lexical, 10, 0, deadline) }
+except err { cached_corruption_rejected = true }
+assert(cached_corruption_rejected)
+let stale_pair := merge(indexed_pair, {"records": {"fixture": record,
+    "fixture-z": merge(mirror, {"body": "Changed data"})}})
+mut cached_stale_source_rejected := false
+try { query_records(stale_pair, lexical, 10, 0, deadline) }
+except err { cached_stale_source_rejected = true }
+assert(cached_stale_source_rejected)
+
 mut expired_rejected := false
 try { query_records(legacy, {"query": "alpha"}, 10, 0, performance_now() - 1) }
 except err { expired_rejected = true }

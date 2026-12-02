@@ -1,0 +1,44 @@
+from src.search import rebuild_index, query_records, verify_index
+
+mut pages := {}
+mut timings := {}
+mut indexed_counts := {}
+for shape in ["repeated", "varied"] {
+    mut records := {}
+    for i in range(768) {
+        let id := "fixture-" + to_string(1000 + i)
+        mut title := "Field observation"
+        if i % 23 == 0 { title = "Calibration station" }
+        let base := repeat("The synthetic calibration station logged its observation. ", 5)
+        mut body := base
+        if shape == "varied" { body = base + " record" + to_string(i) }
+        records[id] = {"id": id, "title": title, "body": body, "kind": "note",
+            "status": "asserted", "classification": i % 3, "details": {}, "created_ms": 1000 + i}
+    }
+    let scan := {"records": records}
+    let indexed := rebuild_index(scan, performance_now() + 20000)
+    indexed_counts[shape] = verify_index(indexed, performance_now() + 20000)["indexed"]
+    for mode in ["exact", "phrase", "full-text", "boolean"] {
+        let request := {"mode": mode, "query": "calibration station", "all": ["calibration", "station"]}
+        for offset in [0, 14, 760, 768, 100000] {
+            let result := query_records(indexed, request, 8, offset, performance_now() + 5000)
+            assert(result["total"] == 768)
+            pages[shape + "-" + mode + "-" + to_string(offset)] = result
+        }
+    }
+    for sample in ["scan", "indexed"] {
+        mut scope := scan
+        if sample == "indexed" { scope = indexed }
+        let request := {"mode": "full-text", "query": "calibration station"}
+        mut samples := []
+        for iteration in range(9) {
+            let started := performance_now()
+            let result := query_records(scope, request, 8, 0, started + 5000)
+            let elapsed := performance_now() - started
+            assert(result["total"] == 768 && len(result["hits"]) == 8)
+            samples = push(samples, elapsed)
+        }
+        timings[shape + "-" + sample] = samples
+    }
+}
+print(to_json({"pages": pages, "samples_ms": timings, "indexed_counts": indexed_counts}))
