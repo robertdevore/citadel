@@ -208,6 +208,18 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         shutil.copy2(staged_app / "Contents/Info.plist", info)
     else:
         raise AssertionError("package verification accepted a same-content symlink")
+    if "file_modes" in package_manifest:
+        executable = contents / "Resources/bin/kujo"
+        mode = stat.S_IMODE(executable.stat().st_mode)
+        executable.chmod(mode ^ stat.S_IXUSR)
+        try:
+            verify_bundle(contents.parent, manifest_digest)
+        except ValueError as error:
+            assert "differs from its permissions" in str(error)
+        else:
+            raise AssertionError("package verification accepted altered executable permissions")
+        finally:
+            executable.chmod(mode)
     assert verify_bundle(contents.parent, manifest_digest) == manifest_files
     runtime_path = Path(runtime).resolve(strict=True)
     denied_roots = ("/usr/local", "/opt/homebrew", str(candidate_source), str(prior_source))

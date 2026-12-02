@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 
 SYSTEM_PREFIXES = ("/System/Library/", "/usr/lib/")
@@ -72,6 +73,11 @@ def verify_bundle(bundle, manifest_sha256):
     expected = metadata.get("sha256") if isinstance(metadata, dict) else None
     if not isinstance(expected, dict) or not expected:
         raise ValueError("The package manifest has no file inventory.")
+    modes = metadata.get("file_modes")
+    if "file_modes" in metadata and (not isinstance(modes, dict) or modes.keys() != expected.keys()
+                                    or any(type(mode) is not int or not 0 <= mode <= 0o7777
+                                           for mode in modes.values())):
+        raise ValueError("The package manifest file modes do not match its inventory.")
 
     def on_error(error):
         raise error
@@ -90,6 +96,8 @@ def verify_bundle(bundle, manifest_sha256):
             relative = path.relative_to(contents).as_posix()
             if relative not in expected or not path.is_file():
                 raise ValueError(f"Unexpected file in package: {relative}")
+            if modes is not None and stat.S_IMODE(path.stat().st_mode) != modes[relative]:
+                raise ValueError(f"Package file differs from its permissions: {relative}")
             if digest(path) != expected[relative]:
                 raise ValueError(f"Package file differs from its checksum: {relative}")
             found.add(relative)

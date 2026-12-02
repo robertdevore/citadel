@@ -10,6 +10,7 @@ import platform
 import plistlib
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -164,6 +165,7 @@ def package(destination, runtime, with_ocr, notices=None, *, runtime_sha256=None
             "NSPrincipalClass": "NSApplication",
         }
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
+        files = [path for path in sorted(contents.rglob("*")) if path.is_file()]
         manifest = {
             "version": version.group(1), "architecture": architecture, "runtime": "kujo 1.10.0",
             "libraries": sorted(libraries),
@@ -171,8 +173,9 @@ def package(destination, runtime, with_ocr, notices=None, *, runtime_sha256=None
             "source_dependency_sha256": notice_hashes,
             "third_party_notices": third_party_notices,
             "workstation_inventory_sha256": workstation_inventory,
-            "sha256": {path.relative_to(contents).as_posix(): digest(path)
-                       for path in sorted(contents.rglob("*")) if path.is_file()},
+            "sha256": {path.relative_to(contents).as_posix(): digest(path) for path in files},
+            "file_modes": {path.relative_to(contents).as_posix(): stat.S_IMODE(path.stat().st_mode)
+                           for path in files},
         }
         if with_ocr:
             manifest["ocr_model_sha256"] = notice_hashes["eng.traineddata"]
