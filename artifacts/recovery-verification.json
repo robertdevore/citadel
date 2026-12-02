@@ -51,7 +51,7 @@
   },
   "open": [
     "incremental snapshot chains",
-    "compartment and selective restoration",
+    "selective restoration from full-vault backups",
     "automated retention and remote backup transport"
   ],
   "strict_manifest_compatibility": {
@@ -81,5 +81,31 @@
     },
     "manifest_sha256": "9792e7984f3a4813e28a6cbe518bcd804a25353fa3a87af1b464b2134de61827",
     "verified_artifacts": 8
+  },
+  "independent_compartment_backup": {
+    "date": "2026-12-01",
+    "implementation_commit": "0940c8659836abd0193b2a80021e69083fdc4f3f",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_compartment_backup_rekeys_and_restores_only_the_selected_scope",
+    "filtered_release_eval": {
+      "run_id": "eval-aaff2014-66d0-4fa6-9f9d-df2cc90e1fe5",
+      "suite_version": "1.33.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "09daf2cdbe22c772756b5565375431e618d0a7896aaaf8cf451b5b3ad9adc235",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 40
+    },
+    "manifest_sha256": "13f08cbf6953a5d3b9e290c506b84ec281501e0135fdff7a967c4150d71c65c8",
+    "verified_artifacts": 8,
+    "ordinary_backup_and_rotation_regressions_passed": 2,
+    "coverage": [
+      "selected original reencrypted",
+      "classification retained",
+      "new vault and Courier identity",
+      "other scope and source automation excluded",
+      "independent versioned verification and restore",
+      "locked scope and over-budget creation rejected"
+    ]
   }
 }
