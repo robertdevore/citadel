@@ -87,6 +87,8 @@ Build the worker with the same staged libsodium prefix as the regular host. The 
 
 ## Intel macOS desktop development bundle
 
+The desktop packager copies workstation source paths from the checked-in inventory. Keep it in sync with new runtime modules or browser assets. The bundle's manifest records the inventory digest alongside the packaged file digests. [Workstation inventory](../scripts/workstation-files.txt)
+
 Build the native adapter and the local application bundle with the pinned Kujo runtime installed. Use a fresh output path when rebuilding. The package script publishes the complete bundle without overwriting a prior build.
 
 ```sh
@@ -105,6 +107,8 @@ The Intel development bundle from `dd7830c` includes the citation review prompt.
 The full bundle smoke also exercised the packaged CLI, document and media intake, redaction, semantic retrieval, and PDF report export. After abrupt parent exit, the listener stopped and the packaged CLI verified the synthetic vault. [Full bundle smoke receipt](../artifacts/desktop-package-verification.json)
 
 A later Intel bundle also verified the full approved Analyst excerpt on PDF page two and an authenticated encrypted backup seeded by the packaged demo. The archive was extracted again and all 90 file digests matched its manifest. The smoke run verified all eight notice components and simulated sleep, session deactivation, and screen lock. [Current Intel bundle receipt](../artifacts/desktop-package-verification.json)
+
+The source inventory check verified 67 packaged workstation files from both a checkout and an extracted Git archive. The checkout check excluded an unlisted file and symlink and rejected a listed file replaced by a symlink. The resulting unsigned Intel bundle passed the desktop smoke with all 78 file digests verified. [Source inventory receipt](../artifacts/desktop-package-verification.json)
 
 Both desktop settings default to enabled. Open **Citadel → Session Protection** to toggle **Lock on Sleep** or **Lock on Screen Lock or Session Switch**. The check marks show the active settings. Changes apply immediately and persist across launches. For a scripted installation, use the corresponding command and restart the app. Use `YES` to enable it again.
 

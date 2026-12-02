@@ -166,6 +166,28 @@ func source_parent(records, entry) {
     return source
 }
 
+func signed_exchange_source(entry) {
+    let origin := get_default(entry, "information_origin", "")
+    if !contains(["courier-import", "relay-import"], origin) { return "" }
+    mut transport := "courier"
+    if origin == "relay-import" { transport = "relay" }
+    let provenance := get_default(entry["details"], transport, {})
+    if !is_dict(provenance) || get_default(provenance, "redacted", true) != false { return "" }
+    let signer := get_default(provenance, "sender_signing_key", "")
+    let digest := get_default(provenance, "source_sha256", "")
+    if !is_string(signer) || !regex_match(signer, "^[0-9a-f]{64}$") ||
+        !is_string(digest) || !regex_match(digest, "^[0-9a-f]{64}$") { return "" }
+    return digest
+}
+
+func link_source_digests(parents, copy, source) {
+    mut updated := parents
+    let descendant := source_root(parents, copy)
+    let ancestor := source_root(parents, source)
+    if descendant != ancestor { updated[descendant] = ancestor }
+    return updated
+}
+
 func source_lineage_counts(compartment, support, disagreement) {
     let records := compartment["records"]
     mut parents := {}
@@ -177,11 +199,12 @@ func source_lineage_counts(compartment, support, disagreement) {
             for depth in range(0, 32) {
                 if has_key(visited, child["id"]) == 1 { break }
                 visited[child["id"]] = true
+                let digest := child["object"]["sha256"]
+                let exchange_source := signed_exchange_source(child)
+                if exchange_source != "" { parents = link_source_digests(parents, digest, exchange_source) }
                 let source := source_parent(records, child)
                 if source == null { break }
-                let descendant := source_root(parents, child["object"]["sha256"])
-                let ancestor := source_root(parents, source["object"]["sha256"])
-                if descendant != ancestor { parents[descendant] = ancestor }
+                parents = link_source_digests(parents, digest, source["object"]["sha256"])
                 child = source
             }
         }

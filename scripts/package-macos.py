@@ -85,6 +85,24 @@ def bundle_notices(manifest_path, source_hashes, resources):
     return records
 
 
+def copy_workstation_sources(destination):
+    inventory = (REPO / "scripts/workstation-files.txt").read_bytes()
+    names = inventory.decode("utf-8").splitlines()
+    if not names or names != sorted(set(names)):
+        raise ValueError("Workstation inventory must contain sorted, unique file paths.")
+    for name in names:
+        relative = Path(name)
+        if not relative.parts or relative.is_absolute() or ".." in relative.parts or relative.as_posix() != name:
+            raise ValueError(f"Invalid workstation inventory path: {name!r}")
+        source = REPO / relative
+        if source.resolve(strict=True) != source or not source.is_file():
+            raise ValueError(f"Workstation input must be a regular file without symlink components: {name}")
+        target = destination / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    return hashlib.sha256(inventory).hexdigest()
+
+
 def package(destination, runtime, with_ocr, notices=None):
     host = REPO / ".build/citadel-host"
     if not host.is_file():
@@ -119,13 +137,7 @@ def package(destination, runtime, with_ocr, notices=None):
         workstation = resources / "workstation"
         for path in (macos, frameworks, bin_dir, workstation / ".build"):
             path.mkdir(parents=True)
-        for name in ("src", "ui"):
-            shutil.copytree(REPO / name, workstation / name)
-        shutil.copy2(REPO / "citadel", workstation / "citadel")
-        (workstation / "scripts").mkdir()
-        shutil.copy2(REPO / "scripts" / "relay-mailbox-client.py", workstation / "scripts" / "relay-mailbox-client.py")
-        (workstation / "deploy").mkdir()
-        shutil.copy2(REPO / "deploy" / "relay.Caddyfile", workstation / "deploy" / "relay.Caddyfile")
+        workstation_inventory = copy_workstation_sources(workstation)
         bundled_native = [Path(shutil.copy2(binary, workstation / ".build" / binary.name)) for binary in native]
         command("/bin/cp", "-c", "-p", runtime, bin_dir / "kujo")
         libraries, ocr_reused = bundle_dependencies(zip(native, bundled_native), frameworks)
@@ -151,6 +163,7 @@ def package(destination, runtime, with_ocr, notices=None):
             "native_versions": native_versions,
             "source_dependency_sha256": notice_hashes,
             "third_party_notices": third_party_notices,
+            "workstation_inventory_sha256": workstation_inventory,
             "sha256": {path.relative_to(contents).as_posix(): digest(path)
                        for path in sorted(contents.rglob("*")) if path.is_file()},
         }

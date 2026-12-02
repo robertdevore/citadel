@@ -120,6 +120,10 @@ The workstation inspector uses the information model for provenance and revision
 
 Claim assessment counts original records and their locally reviewed redaction copies in the same group. Existing SHA-256 groups remain available. Reports and corroboration charts use the lineage counts. The targeted Intel release Eval verified transitive local redactions, a source group present on both sides of a claim, and compartment denial. [Corroboration verification](../artifacts/release-eval-policy-verification.json)
 
+A corroboration check grouped the binary original and a separate unredacted Courier text copy using the pinned sender's reported original digest. The passphrase-only and redacted imports had different stored digests and remained distinct. The assessment still treats independence as unverified. [Courier corroboration receipt](../artifacts/release-eval-policy-verification.json)
+
+The Relay fixture grouped an authenticated text projection with a separately imported binary original on a second local vault. Their stored SHA-256 digests differed. The source grouping used the enrolled sender's reported original digest and left independence unverified. [Relay corroboration receipt](../artifacts/release-eval-policy-verification.json)
+
 ## Workstation command center
 
 The command center presents recent records, compartment activity, storage usage, classification, due workflows, and current approvals from authenticated data. The API fixture verifies a real due workflow and pending approval and checks that another compartment’s content stays outside the projection. The workstation tests cover 21 module destinations, keyboard navigation and focus, persisted display preferences, narrow-screen navigation, and protected context removal on lock. Chrome renders were inspected at 1440 and 390 pixels.
@@ -358,6 +362,8 @@ After Chromium could launch again, all three remaining cases passed a focused re
 Candidate `e5c4330` passed all 57 deterministic intelligence cases in one Intel macOS release-policy run with Chromium enabled and Relay on loopback. All eight Eval artifacts verified. The earlier run stopped in three Chromium startup checks. On macOS, use separate private directories on writable scratch storage for `TMPDIR`, `MAC_CHROMIUM_TMPDIR`, and the Eval output. Chromium uses `MAC_CHROMIUM_TMPDIR` for its own temporary socket directory. [Intel 1.50.0 receipt](../artifacts/release-eval-policy-verification.json), [Chromium temporary directory implementation](https://chromium.googlesource.com/chromium/src/+/refs/tags/146.0.7680.180/base/files/file_util_apple.mm)
 
 The Intel offline installation gate builds an archived candidate and an archived prior commit under process network denial. It installs the candidate bundle under a fresh synthetic home and restores a prior encrypted vault using the bundled runtime. The fixture also denies the installed process access to the source trees and Homebrew roots, rejects a changed bundle file, and verifies refusal to replace the restored vault. This is a same-host headless rehearsal. [Offline installation verification](../artifacts/offline-install-verification.json)
+
+Candidate `27660b5` passed all 58 intelligence cases under the 1.51.0 release policy on Intel macOS with Chromium enabled. All eight Eval artifact digests verified. The run included scoped local redaction corroboration and loopback Relay. [Intel 1.51.0 receipt](../artifacts/release-eval-policy-verification.json)
 
 Build Citadel and install Python Playwright and Chrome before running the release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
