@@ -342,5 +342,35 @@
       "sha256": "3aa01c1d5d54c117c44283f0b639dc23064c481905ffc6e14088d677b4091d0b",
       "verified_count": 8
     }
+  },
+  "staged_restore_catalog": {
+    "date": "2026-12-01",
+    "implementation_commit": "40c3705498b2a2f54470934764842c83a82a7fe2",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "filesystem": "HFS+ RAM disk",
+    "fixture": "python3 scripts/verify-crash-boundaries.py --operation restore-catalog-check",
+    "publication_cases_passed": 13,
+    "observed_fault": {
+      "operation": "restore-catalog-check",
+      "syscall": "renameat",
+      "damaged_catalog_rejected": true,
+      "failed_restore_remained_unpublished": true,
+      "original_verified_after_resume": true
+    },
+    "focused_cli_cases_passed": 2,
+    "managed_recovery_api": "passed",
+    "read_only_hfs_recovery_token_restore": "passed",
+    "chromium": "inconclusive after profile initialization ENOSPC and focus timeouts",
+    "filtered_release_eval": {
+      "run_id": "eval-7c8fd4fa-cdeb-45d0-b3dc-00a627ae675c",
+      "suite_version": "1.32.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "bce0232ff2de0f87885b3d49696484d750f246999d788149b8f1904077146731",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 39
+    },
+    "manifest_sha256": "87ab516809a587cf50a4dc8f2098ebc692d2279395f1ebae7cc4359d682bc6a8",
+    "verified_artifacts": 8
   }
 }
