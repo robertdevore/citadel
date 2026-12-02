@@ -17,7 +17,32 @@
   "restored_root_requires_reauthorization_including_same_path": "passed",
   "open": [
     "unattended scheduling and credential custody",
-    "scheduled backups, document intake, classification and retention",
+    "scheduled backups, backup retirement, document intake and classification",
     "authorized external collection and isolated external workflow execution"
-  ]
+  ],
+  "scheduled_record_retention": {
+    "date": "2026-12-02",
+    "implementation_commit": "91b3d49fcd0c2ad6d28f949e557c565244a6b8ee",
+    "fixture": "python3 tests/retention_automation.py",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "filtered_release_eval": {
+      "run_id": "eval-9a69cf70-7249-4ec4-b95a-5280c0eba38f",
+      "suite_version": "1.43.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "40fd045f3daac545e9f0b0fb5c8ceb40fdd6f1ce38a236349ba3be4e5c82dbe7",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 49
+    },
+    "manifest_sha256": "46b48648025cba064e5285d5efd9ee1ca54cbcc358b1ef2342bfed2a93da3de9",
+    "verified_artifacts": 8,
+    "reviewed_deletion_and_compaction_regression": "passed",
+    "coverage": [
+      "due execution stages one expired original and maintains the catalog and authenticated receipt",
+      "transitive references and a separate compartment preserve their originals",
+      "128 referenced expired records cannot block a separate eligible record",
+      "own schedule stays authorized after an atomic retirement while other approvals renew",
+      "disabled retention and changed compartment policy require explicit reauthorization"
+    ]
+  }
 }
