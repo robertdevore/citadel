@@ -22,6 +22,7 @@ INTERRUPTED = "Synthetic interrupted original qw5"
 BOUNDARY_MARKER = "citadel crash boundary reached "
 OPERATIONS = ("import", "rotation", "vault-rotation", "backup", "restore", "export", "lockdown")
 RESTORE_CATALOG_CHECK = "restore-catalog-check"
+VAULT_RETIREMENT_CHECK = "vault-retirement-check"
 
 
 def fixture_process(home, library, target, edge, resume_after_stop=False):
@@ -51,7 +52,7 @@ def crash_at(home, library, target, edge, operation, **fields):
             syscalls = {
                 "import-text": {"rename", "renameat"},
                 "compartment-rotate-key": {"rename", "renameat"},
-                "vault-rotate-key": {"rename", "renameat"},
+                "vault-rotate-key": {"rename", "renameat"} if target == "vault.json" else {"unlinkat"},
                 "lockdown": {"rename", "renameat"},
                 "backup-create": {"renameatx_np"},
                 "backup-restore": {"renameatx_np"},
@@ -140,7 +141,7 @@ def require_rejected(home, operation, **fields):
         raise AssertionError(f"{operation} unexpectedly succeeded")
 
 
-def vault_rotation_case(root, library, edge):
+def vault_rotation_case(root, library, edge, *, during_retirement=False):
     home, access, original = fixture(root)
     vault = access["vault"]
     _, first = invoke(home, "inspect", **access, id=original)
@@ -163,17 +164,26 @@ def vault_rotation_case(root, library, edge):
     replacement = "synthetic root rotation replacement passphrase"
     rotate = {"vault": vault, "confirmed": True, "confirmed_retire_recovery": True,
               "new_passphrase": replacement}
-    syscall = crash_at(home, library, "vault.json", edge, "vault-rotate-key", **rotate)
+    old_objects = {
+        access["compartment"]: first["object"].get("storage_id", first["id"]),
+        companion["compartment"]: second_original["object"].get("storage_id", second_original["id"]),
+    }
+    # The retirement plan visits the compartments in sorted identifier order.
+    target = old_objects[min(old_objects)] if during_retirement else "vault.json"
+    syscall = crash_at(home, library, target, edge, "vault-rotate-key", **rotate)
     published = edge == "after"
     assert (catalog.read_bytes() != previous_catalog) == published
     _, visible = invoke(home, "vault-info", vault=vault, passphrase=replacement if published else PASSWORD)
     assert visible["key_generation"] == (2 if published else 1)
     require_rejected(home, "vault-info", vault=vault, passphrase=PASSWORD if published else replacement)
     current = {"vault": vault, "passphrase": replacement}
-    expected_retired = {record["object"].get("storage_id", record["id"]) for record in (first, second_original)}
+    expected_retired = set(old_objects.values())
     if published:
         initial = verify_vault(home, current, 2)
-        assert set(initial["retired_ciphertext_present"]) == expected_retired
+        remaining = expected_retired - {target} if during_retirement else expected_retired
+        assert set(initial["retired_ciphertext_present"]) == remaining
+        assert all((catalog.parent / "objects" / name).exists() == (name in remaining)
+                   for name in expected_retired)
         require_rejected(home, "recovery-reset", **recovery, new_passphrase=PASSWORD)
         _, finished = invoke(home, "vault-retire-ciphertext", **current, confirmed=True)
     else:
@@ -208,6 +218,7 @@ def vault_rotation_case(root, library, edge):
     _, restored_backup = invoke(home, "backup-verify", vault=vault, source=str(backup), **trust)
     assert restored_backup["objects_verified"] == 2 and restored_backup["anchor"]["verified"]
     return {"syscall": syscall, "new_generation_visible": published,
+            "old_objects_already_unlinked": int(during_retirement),
             "old_recovery_token_verified_on_copy_before_publication": not published,
             "old_passphrase_and_recovery_token_rejected_after_rotation": True,
             "old_backup_and_checkpoint_verified": True,
@@ -416,7 +427,7 @@ def main():
     if platform.system() != "Darwin":
         raise SystemExit("The process-crash matrix requires the macOS publication adapter.")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--operation", choices=OPERATIONS + (RESTORE_CATALOG_CHECK,), action="append",
+    parser.add_argument("--operation", choices=OPERATIONS + (RESTORE_CATALOG_CHECK, VAULT_RETIREMENT_CHECK), action="append",
                         help="Verify only the named operation.")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="citadel-crash-") as workspace:
@@ -444,6 +455,11 @@ def main():
                 else:
                     result = snapshot_case(root, library, edge, operation)
                 checks.append({"operation": operation, "edge": edge, **result})
+        if not args.operation or VAULT_RETIREMENT_CHECK in args.operation:
+            root = work / VAULT_RETIREMENT_CHECK
+            root.mkdir(mode=0o700)
+            checks.append({"operation": VAULT_RETIREMENT_CHECK, "edge": "after",
+                           **vault_rotation_case(root, library, "after", during_retirement=True)})
         if not args.operation or RESTORE_CATALOG_CHECK in args.operation:
             root = work / RESTORE_CATALOG_CHECK
             root.mkdir(mode=0o700)

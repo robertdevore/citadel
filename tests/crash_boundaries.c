@@ -1,4 +1,6 @@
 /* Test-only interposer. Stop the disposable fixture at a named publication syscall. */
+#include <fcntl.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -68,6 +70,17 @@ static int intercepted_renamex(const char *source, const char *target, unsigned 
     return result;
 }
 
+static int intercepted_unlinkat(int directory, const char *name, int flags) {
+    const char *target = getenv("CITADEL_TEST_CRASH_TARGET");
+    char path[PATH_MAX];
+    bool matched = flags == 0 && target != NULL && strlen(target) == 24 &&
+        strcmp(name, target) == 0 && fcntl(directory, F_GETPATH, path) == 0 &&
+        strcmp(basename_of(path), "objects") == 0;
+    int result = unlinkat(directory, name, flags);
+    stop_at(matched && result == 0, "after", "unlinkat");
+    return result;
+}
+
 #define INTERPOSE(replacement, original) \
     __attribute__((used)) static const struct { const void *replacement_address; const void *original_address; } \
     interpose_##original __attribute__((section("__DATA,__interpose"))) = { \
@@ -78,3 +91,4 @@ INTERPOSE(intercepted_rename, rename);
 INTERPOSE(intercepted_renameat, renameat);
 INTERPOSE(intercepted_renameatx, renameatx_np);
 INTERPOSE(intercepted_renamex, renamex_np);
+INTERPOSE(intercepted_unlinkat, unlinkat);
