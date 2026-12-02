@@ -1,0 +1,94 @@
+from src.service import execute
+from src.storage import root_path, save, unlock
+from src.storage_maintenance import stage_retention
+
+const PASSWORD := "synthetic retention verification password"
+
+func call(access, operation, fields) {
+    return execute(merge(merge(access, fields), {"operation": operation}))
+}
+
+func rejected(action) {
+    try { action() } except err { return true }
+    return false
+}
+
+func blocked_batch() {
+    let expired := {"kind": "note", "created_ms": 1, "refs": [], "details": {}}
+    let tip := "ZZZZZZZZZZZZZZZZZZZZZ100"
+    mut records := {}
+    records[tip] = expired
+    for group in [0, 1, 2, 3] {
+        mut refs := []
+        mut index := 0
+        while index < 32 {
+            let id := "AAAAAAAAAAAAAAAAAAAAA" + to_string(100 + group * 32 + index)
+            refs = push(refs, id)
+            records[id] = expired
+            index += 1
+        }
+        let holder := "BBBBBBBBBBBBBBBBBBBBB" + to_string(100 + group)
+        records[holder] = merge(expired, {"created_ms": current_timestamp(), "refs": refs})
+    }
+    let scope := {"records": records, "retention_age_ms": 86400000, "policy_version": 1}
+    let result := stage_retention(scope, func() {})
+    assert(result["ids"] == [tip] && len(result["blocked_ids"]) == 128)
+}
+
+blocked_batch()
+
+let root := root_path()
+let credentials := {"passphrase": PASSWORD}
+let vault := call(credentials, "vault-create", {"name": "Retention fixture"})["vault"]
+let access := merge(credentials, {"vault": vault})
+let first := call(access, "compartment-create", {"name": "Scheduled records", "classification": 1})["id"]
+let second := call(access, "compartment-create", {"name": "Separate records", "classification": 3})["id"]
+let scope := merge(access, {"compartment": first})
+let sibling := merge(access, {"compartment": second})
+let document := call(scope, "import-text", {"title": "Protected original", "source": "Synthetic retained evidence"})["id"]
+let claim := call(scope, "record-add", {"kind": "claim", "title": "Linked claim", "details": {"support": [document]}})["id"]
+let expired := call(scope, "import-text", {"title": "Expired original", "source": "Synthetic retired evidence"})["id"]
+let other := call(sibling, "import-text", {"title": "Other original", "source": "Synthetic separate evidence"})["id"]
+let retained := call(scope, "record-add", {"kind": "note", "title": "Retained note", "refs": [claim]})["id"]
+let settings := {"workflow": "record-retention", "name": "Retire expired evidence", "enabled": true,
+    "confirmed": true, "interval_ms": 60000, "budget_ms": 10000}
+assert(rejected(func() { call(scope, "automation-create", settings) }))
+call(scope, "storage-retention", {"age_ms": 86400000, "confirmed": true})
+assert(rejected(func() { call(scope, "automation-create", merge(settings, {"input": {"ids": [document]}})) }))
+assert(rejected(func() { call(scope, "automation-create", merge(settings, {"permissions": ["records.read"]})) }))
+let job := call(scope, "automation-create", settings)
+assert(job["permissions"] == ["records.read", "records.retire", "index.write"])
+let competing := call(scope, "automation-create", merge(settings, {"workflow": "index-verify"}))["id"]
+
+# Set synthetic record ages and the due time without depending on elapsed wall time.
+let path := root + "/" + vault
+let session := unlock(path, vault, PASSWORD)
+mut compartments := session["catalog"]["compartments"]
+let scheduled := compartments[first]
+mut records := scheduled["records"]
+for id in [document, claim, expired] { records[id] = merge(records[id], {"created_ms": 1}) }
+mut jobs := scheduled["automations"]
+jobs[job["id"]] = merge(jobs[job["id"]], {"next_ms": 1})
+compartments[first] = merge(scheduled, {"records": records, "automations": jobs})
+save(session, merge(session["catalog"], {"compartments": compartments}), session["wrap"], true)
+
+let run := call(scope, "automation-tick", {"confirmed": true})
+assert(run["id"] == job["id"] && run["status"] == "completed" && run["committed"])
+let result := run["receipt"]["result"]
+assert(result["deleted"] == [expired])
+assert(result["blocked_ids"] == sort([document, claim]))
+assert(result["pending_ciphertext"] == 1 && result["original_bytes_removed"] > 0)
+assert(rejected(func() { call(scope, "inspect", {"id": expired}) }))
+assert(file_exists(path + "/objects/" + expired))
+assert(call(scope, "inspect", {"id": retained})["refs"] == [claim])
+assert(call(sibling, "evidence-verify", {"id": other})["verified"])
+assert(call(access, "storage-validate", {})["objects_verified"] == 2)
+for saved in call(scope, "automation-list", {})["automations"] {
+    if saved["id"] == job["id"] { assert(saved["enabled"] && saved["last_result"] == run["receipt"]) }
+    if saved["id"] == competing { assert(saved["state"] == "authorization-required") }
+}
+assert(call(scope, "automation-tick", {"confirmed": true})["status"] == "idle")
+call(scope, "storage-retention", {"age_ms": 0, "confirmed": true})
+assert(rejected(func() { call(scope, "automation-run", {"id": job["id"], "confirmed": true}) }))
+assert(rejected(func() { call(scope, "automation-set-enabled", {"id": job["id"], "enabled": true, "confirmed": true}) }))
+print("Scheduled record retention preserved referenced evidence and rechecked authority")

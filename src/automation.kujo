@@ -5,6 +5,8 @@ from reports import make_report, report_input
 from protection import require_vault_open, with_protection_lock
 from search import rebuild_index_checked, verify_index_checked, index_insert
 from storage import active_compartment, check_object, label, need_id, opaque_id, save
+from storage_maintenance import stage_retention
+from storage_schema import retention_age
 
 const WORKFLOWS := {
     "index-verify": ["index.read"],
@@ -13,7 +15,8 @@ const WORKFLOWS := {
     "compartment-verify": ["records.read", "originals.verify"],
     "duplicate-detection": ["records.read"],
     "mission-brief": ["records.read", "dossiers.create"],
-    "intelligence-report": ["records.read", "dossiers.create", "ledger.verify", "originals.verify"]
+    "intelligence-report": ["records.read", "dossiers.create", "ledger.verify", "originals.verify"],
+    "record-retention": ["records.read", "records.retire", "index.write"]
 }
 const OPERATIONS := ["automation-create", "automation-list", "automation-set-enabled",
     "automation-run", "automation-tick"]
@@ -106,6 +109,7 @@ func public_job(session, compartment, job) {
 
 func input_for(compartment, workflow, input) {
     if !is_dict(input) { throw("invalid automation input") }
+    if workflow == "record-retention" && retention_age(compartment) == 0 { throw("configure record retention before scheduling") }
     if workflow == "intelligence-report" {
         for key in keys(input) {
             if !contains(["type", "title", "days"], key) { throw("unexpected report automation input") }
@@ -238,6 +242,12 @@ func calculate(session, compartment, job, deadline, check) {
     if workflow == "compartment-verify" {
         return {"scope": compartment, "result": verify_compartment(session, compartment, check)}
     }
+    if workflow == "record-retention" {
+        let deletion := stage_retention(compartment, check)
+        return {"scope": deletion["compartment"], "result": {"deleted": deletion["ids"],
+            "blocked_ids": deletion["blocked_ids"], "original_bytes_removed": deletion["original_bytes_removed"],
+            "pending_ciphertext": deletion["pending_ciphertext"]}}
+    }
     mut draft := null
     if workflow == "mission-brief" { draft = mission_brief_record(compartment, input["id"], input["title"]) }
     else if workflow == "intelligence-report" { draft = make_report(session, compartment, input, check) }
@@ -280,8 +290,11 @@ func run_job(session, compartment, job, epoch) {
         let receipt := {"id": opaque_id(), "started_ms": start, "finished_ms": now,
             "status": final_status, "result": final["result"]}
         let history := push(job["history"], receipt)
-        let next := merge(job, {"history": slice(history, max(0, len(history) - 12), len(history)), "modified_ms": now,
+        mut next := merge(job, {"history": slice(history, max(0, len(history) - 12), len(history)), "modified_ms": now,
             "last_result": receipt, "next_ms": now + job["trigger"]["interval_ms"]})
+        if job["workflow"] == "record-retention" && final_status == "completed" {
+            next = merge(next, {"policy_version": final["scope"]["policy_version"]})
+        }
         persist(session, final["scope"], next, "automation." + final_status)
         return {"id": job["id"], "status": final_status, "committed": true,
             "receipt": receipt, "next_ms": next["next_ms"]}
