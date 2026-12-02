@@ -1,6 +1,6 @@
 from automation import ensure_root_binding, root_binding
 from host import rpc
-from policy import scope_network_allowed
+from policy import scope_network_allowed, scope_automation_allowed
 from protection import load_protection, protection_path, require_vault_open, with_protection_lock
 from storage import label, need_id, opaque_id
 
@@ -161,6 +161,7 @@ export func research_plan(session, scope, request, command, state, now) {
     }
     admit(session, scope, state)
     if command == "research-tick" {
+        if !scope_automation_allowed(scope) { throw("scheduled research denied by compartment policy") }
         let next := next_source(session, scope, state, now)
         if next["source"] == null { return {"result": {"status": "idle", "next_ms": next["next_ms"]}} }
         return next

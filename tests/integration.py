@@ -1017,6 +1017,51 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(collision["receipt"]["exit_code"], 1)
         self.assertIsNone(collision["output"])
 
+    def test_compartment_can_suspend_and_reauthorize_scheduled_work(self):
+        source = self.location.resolve() / "scheduled-intake"
+        source.mkdir(mode=0o700)
+        (source / "report.txt").write_text("Synthetic scheduled material.")
+        fields = {"source": str(source), "interval_ms": 1000, "duration_ms": 120000, "max_scans": 1}
+        review = self.call("import-watch-plan", **fields)
+        job = self.automation("index-verify", start_ms=int(time.time() * 1000))
+        manual = self.document()
+        self.call("compartment-policy", automation_enabled=False, success=False)
+        self.call("compartment-policy", automation_enabled="false", confirmed=True, success=False)
+        changed = self.call("compartment-policy", automation_enabled=False, confirmed=True)
+        self.assertFalse(changed["automation_enabled"])
+        self.assertFalse(self.model("policy")["attributes"]["automation_enabled"])
+        blocked = self.call("automation-list")["automations"][0]
+        self.assertEqual((blocked["state"], blocked["enabled"], blocked["next_ms"]),
+                         ("disabled-by-policy", False, None))
+        self.assertEqual(self.call("automation-tick", confirmed=True), {"status": "idle", "next_ms": None})
+        self.automation("index-verify", success=False)
+        self.call("automation-run", id=job["id"], confirmed=True, success=False)
+        self.call("automation-set-enabled", id=job["id"], enabled=True, confirmed=True, success=False)
+        self.call("report-schedule", name="Daily briefing", interval_ms=60000, input={"type": "daily"},
+                  enabled=True, confirmed=True, success=False)
+        self.call("import-watch-plan", **fields, success=False)
+        self.call("import-watch", **review, confirmed=True, success=False)
+        another = self.automation("index-verify", compartment=self.other)
+        self.assertEqual(self.call("automation-run", id=another["id"], compartment=self.other,
+                                   confirmed=True)["status"], "completed")
+        self.assertTrue(self.call("evidence-verify", id=manual["id"])["verified"])
+        self.assertEqual(self.call("records")["total"], 1)
+
+        self.call("compartment-policy", automation_enabled=True, confirmed=True)
+        self.assertEqual(self.call("automation-list")["automations"][0]["state"], "authorization-required")
+        self.call("import-watch", **review, confirmed=True, success=False)
+        self.call("automation-run", id=job["id"], confirmed=True, success=False)
+        self.call("automation-set-enabled", id=job["id"], enabled=True, confirmed=True)
+        self.assertEqual(self.call("automation-run", id=job["id"], confirmed=True)["status"], "completed")
+
+        public = self.call("compartment-create", name="Manual public research", classification=0)["id"]
+        self.call("compartment-policy", compartment=public, automation_enabled=False, confirmed=True)
+        self.call("research-tick", compartment=public, confirmed=True, success=False)
+        manual_review = self.call("research-review", compartment=public, url="https://example.com/reference",
+                                  category="documentation", reliability="primary", terms_note="Local reference allowed",
+                                  terms_reviewed=True, title="Synthetic research source", interval_ms=900000)
+        self.assertIn("sha256", manual_review)
+
     def test_automation_scope_concurrent_schedule_and_cancellation(self):
         original = self.document()
         self.document(title="Duplicate")
@@ -1270,6 +1315,7 @@ class CitadelTests(unittest.TestCase):
         self.document(compartment=self.other, title="Excluded original", source="Synthetic excluded evidence.")
         self.call("automation-create", workflow="index-verify", name="Source-only schedule",
                   interval_ms=60000, confirmed=True)
+        self.call("compartment-policy", automation_enabled=False, confirmed=True)
         original_identity = self.call("courier-identity")
         destination = self.location / "compartment-backup"
         destination.mkdir(mode=0o700)
@@ -1309,6 +1355,7 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(recovered["classification"], chosen["classification"])
         self.assertTrue(self.call("evidence-verify", **selected, id=chosen["id"])["verified"])
         self.assertEqual(self.call("automation-list", **selected)["automations"], [])
+        self.assertFalse(self.call("model-read", type="policy", **selected)["attributes"]["automation_enabled"])
         self.assertNotEqual(self.call("courier-identity", **selected), original_identity)
         self.call("records", **{**selected, "compartment": self.other}, success=False)
         self.assertEqual([event["action"] for event in self.call("activity", **selected)["entries"]], ["compartment.backup"])
@@ -1473,6 +1520,7 @@ class CitadelTests(unittest.TestCase):
         self.call("storage-quota", limits=limits, confirmed=True)
         self.call("automation-create", workflow="index-verify", name="Source-only schedule",
                   interval_ms=60000, confirmed=True)
+        self.call("compartment-policy", automation_enabled=False, confirmed=True)
         token = self.call("recovery-enable", confirmed=True)["recovery_token"]
         identity = self.call("courier-identity")
         self.call("vault-archive")
@@ -1544,6 +1592,7 @@ class CitadelTests(unittest.TestCase):
             self.call("vault-unarchive", **access)
             self.assertEqual(self.call("model-read", type="policy", **access)["attributes"]["export_restrictions"],
                              ["network", "plaintext", "relay"])
+            self.assertFalse(self.call("model-read", type="policy", **access)["attributes"]["automation_enabled"])
             self.assertEqual(self.call("storage-delete-plan", **access, mode="retention")["ids"], [])
             self.assertEqual(self.call("automation-list", **access)["automations"], [])
         self.assertEqual(self.call("backup-verify", source=str(source))["objects_verified"], 1)

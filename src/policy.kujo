@@ -26,6 +26,11 @@ export func scope_network_allowed(scope) {
     return !contains(export_restrictions(get_default(scope, "export_restrictions", [])), "network")
 }
 
+export func scope_automation_allowed(scope) {
+    let enabled := get_default(scope, "automation_enabled", true)
+    return is_bool(enabled) && enabled
+}
+
 export func level(value) {
     if !is_int(value) || value < 0 || value > 4 { throw("invalid classification") }
     return value

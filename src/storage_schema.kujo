@@ -245,6 +245,7 @@ export func verify_catalog_schema(catalog, vault) {
             throw("invalid compartment schema")
         }
         level(scope["floor"])
+        if !is_bool(get_default(scope, "automation_enabled", true)) { throw("invalid compartment automation policy") }
         export_restrictions(get_default(scope, "export_restrictions", []))
         optional_timestamp(scope, "created_ms")
         optional_timestamp(scope, "modified_ms")

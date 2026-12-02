@@ -17,7 +17,8 @@ from board import board_index, board_read, board_update, board_original
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal_bounded, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
 from storage_maintenance import apply_deletion, deletion_review
-from policy import authorized, destination_allowed, effective, level, export_restrictions, scope_export_allowed, scope_network_allowed
+from policy import authorized, destination_allowed, effective, level, export_restrictions,
+    scope_export_allowed, scope_network_allowed, scope_automation_allowed
 from documents import process_document, verify_derivation, exchange_document, document_format
 from examination import document_examination, document_annotation, document_preview
 from redaction import document_redaction, document_pdf_redaction, document_declassification, redaction_history, verify_redaction
@@ -276,6 +277,7 @@ func import_batch(session, compartment, request, command, watch) {
 const INTAKE_WATCH_REVIEW_MS := 300000
 
 func intake_watch_policy(session, compartment, request, expires) {
+    if !scope_automation_allowed(compartment) { throw("scheduled intake denied by compartment policy") }
     let interval := request["interval_ms"]
     let duration := request["duration_ms"]
     let scans := request["max_scans"]
@@ -1091,15 +1093,17 @@ func scoped(session, request, command) {
         let current := active_compartment(session, id)
         let floor := level(get_default(request, "classification", current["floor"]))
         let model := get_default(request, "model_enabled", get_default(current, "model_enabled", false))
-        if floor < current["floor"] || !is_bool(model) || (model && floor != 0) {
+        let requested_automation := has_key(request, "automation_enabled") == 1
+        let automation := get_default(request, "automation_enabled", scope_automation_allowed(current))
+        if floor < current["floor"] || !is_bool(model) || (model && floor != 0) || !is_bool(automation) {
             throw("compartment policy change denied")
         }
         let restrict := has_key(request, "export_restrictions") == 1
-        mut rules := get_default(current, "export_restrictions", [])
-        if restrict {
-            if get_default(request, "confirmed", false) != true { throw("export policy change requires confirmation") }
-            rules = export_restrictions(request["export_restrictions"])
+        if (restrict || requested_automation) && get_default(request, "confirmed", false) != true {
+            throw("policy change requires confirmation")
         }
+        mut rules := get_default(current, "export_restrictions", [])
+        if restrict { rules = export_restrictions(request["export_restrictions"]) }
         mut records := {}
         for record in values(current["records"]) {
             records[record["id"]] = merge(record, {"classification": effective(record["classification"], floor, [])})
@@ -1107,12 +1111,13 @@ func scoped(session, request, command) {
         mut changed := merge(current, {"floor": floor, "policy_version": current["policy_version"] + 1,
             "modified_ms": current_timestamp(), "model_enabled": model, "records": records})
         if restrict { changed["export_restrictions"] = rules }
+        if requested_automation { changed["automation_enabled"] = automation }
         with_protection_lock(session["root"], func() {
             require_vault_open(session["root"], session["vault"], session["epoch"])
             commit(session, with_compartment(session, changed), command, id, id)
         })
         return {"id": id, "classification": floor, "model_enabled": model, "policy_version": changed["policy_version"],
-            "export_restrictions": rules}
+            "export_restrictions": rules, "automation_enabled": automation}
     }
     if command == "compartment-lock" || command == "compartment-unlock" {
         if has_key(compartments, id) == 0 { throw("compartment unavailable") }

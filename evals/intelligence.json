@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.49.0",
+  "version": "1.50.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -30,6 +30,7 @@
     "python3 tests/integration.py CitadelTests.test_backup_replication_resumes_and_preserves_recovery_kit",
     "python3 tests/integration.py CitadelTests.test_recovery_diagnostics_report_bounded_failure_phases_without_writes",
     "python3 tests/retention_automation.py",
+    "python3 tests/integration.py CitadelTests.test_compartment_can_suspend_and_reauthorize_scheduled_work",
     "python3 tests/integration.py CitadelTests.test_backup_retention_watch_respects_confirmed_inventory_and_floor",
     "python3 tests/backup_watch.py",
     "python3 tests/integration.py CitadelTests.test_foreground_intake_reviews_source_and_skips_retained_digests",
@@ -232,6 +233,14 @@
         "command": "python3 tests/retention_automation.py"
       },
       "timeout_seconds": 240
+    },
+    {
+      "name": "Compartment policy suspends scheduled work until reauthorization",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_compartment_can_suspend_and_reauthorize_scheduled_work"
+      },
+      "timeout_seconds": 180
     },
     {
       "name": "Foreground backup retirement preserves the confirmed inventory floor",
@@ -576,6 +585,7 @@
         "python3 tests/integration.py CitadelTests.test_backup_replication_resumes_and_preserves_recovery_kit",
         "python3 tests/integration.py CitadelTests.test_recovery_diagnostics_report_bounded_failure_phases_without_writes",
         "python3 tests/retention_automation.py",
+        "python3 tests/integration.py CitadelTests.test_compartment_can_suspend_and_reauthorize_scheduled_work",
         "python3 tests/integration.py CitadelTests.test_backup_retention_watch_respects_confirmed_inventory_and_floor",
         "python3 tests/backup_watch.py",
         "python3 tests/integration.py CitadelTests.test_foreground_intake_reviews_source_and_skips_retained_digests",
@@ -651,6 +661,7 @@
         "python3 tests/integration.py CitadelTests.test_backup_replication_resumes_and_preserves_recovery_kit",
         "python3 tests/integration.py CitadelTests.test_recovery_diagnostics_report_bounded_failure_phases_without_writes",
         "python3 tests/retention_automation.py",
+        "python3 tests/integration.py CitadelTests.test_compartment_can_suspend_and_reauthorize_scheduled_work",
         "python3 tests/integration.py CitadelTests.test_backup_retention_watch_respects_confirmed_inventory_and_floor",
         "python3 tests/backup_watch.py",
         "python3 tests/integration.py CitadelTests.test_foreground_intake_reviews_source_and_skips_retained_digests",

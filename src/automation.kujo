@@ -3,6 +3,7 @@ from intelligence import record_for, mission_brief_record
 from ledger import append_event
 from reports import make_report, report_input
 from protection import require_vault_open, with_protection_lock
+from policy import scope_automation_allowed
 from search import rebuild_index_checked, verify_index_checked, index_insert
 from semantic import semantic_refresh_checked, semantic_verify
 from storage import active_compartment, check_object, label, need_id, opaque_id, save
@@ -90,6 +91,7 @@ func admission(session, compartment, job) {
     if job["root_binding"] != root_binding(session) { return "authorization-required" }
     if job["cancel_generation"] != cancellation(session, job["id"]) { return "canceled" }
     if !job["enabled"] { return "disabled" }
+    if !scope_automation_allowed(compartment) { return "disabled-by-policy" }
     if job["policy_version"] != compartment["policy_version"] ||
         job["workflow_version"] != 1 || job["permissions"] != WORKFLOWS[job["workflow"]] ||
         job["scope"] != compartment["id"] || job["network"] != "none" ||
@@ -345,6 +347,7 @@ export func operate_automation(session, compartment, request, command) {
     return with_protection_lock(session["root"], func() {
         require_vault_open(session["root"], session["vault"], epoch)
         if command == "automation-create" {
+            if !scope_automation_allowed(compartment) { throw("automation denied by compartment policy") }
             if len(keys(jobs(compartment))) >= 16 { throw("compartment automation limit reached") }
             let job := create_job(session, compartment, request, now)
             persist(session, compartment, job, "automation.create")
@@ -355,6 +358,7 @@ export func operate_automation(session, compartment, request, command) {
         if !is_bool(enabled) { throw("invalid automation enabled status") }
         mut next := merge(job, {"enabled": enabled, "modified_ms": now})
         if enabled {
+            if !scope_automation_allowed(compartment) { throw("automation denied by compartment policy") }
             if job["workflow_version"] != 1 || job["permissions"] != WORKFLOWS[job["workflow"]] {
                 throw("review and create a new automation for the changed workflow")
             }

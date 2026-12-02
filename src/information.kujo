@@ -1,7 +1,7 @@
 from intelligence import record_for
 from ledger import verify_ledger
 from storage_schema import retention_age, stored_origin
-from policy import level
+from policy import level, scope_automation_allowed
 
 const SCHEMA := "citadel-information/v1"
 const RECORDS := ["document", "entity", "claim", "relationship", "event", "finding",
@@ -177,6 +177,7 @@ export func information_vault(session) {
 func scope_view(scope, kind) {
     let common := {"name": scope["name"], "floor": scope["floor"],
         "policy_version": scope["policy_version"], "model_enabled": get_default(scope, "model_enabled", false),
+        "automation_enabled": scope_automation_allowed(scope),
         "export_restrictions": get_default(scope, "export_restrictions", [])}
     mut revision := null
     if kind == "policy" {

@@ -56,7 +56,7 @@ Use `report-export-propose` with the approved report ID, a format of `markdown`,
 |---|---|
 | `vault-create`, `vault-list`, `vault-info`, `vault-rename`, `vault-archive`, `vault-unarchive` | `name` on create or rename. List returns opaque IDs. |
 | `vault-lockdown`, `vault-unlock`, `protection-status` | Lockdown requires `confirmed: true` and the selected vault credential in the API. Unlock requires the vault credential. Status needs only the listener bearer in the API. |
-| `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases, `model_enabled` for Public scopes, and confirmed `export_restrictions`. |
+| `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases, `model_enabled` for Public scopes, and confirmed `export_restrictions` and `automation_enabled` settings. |
 | `workstation-overview`, `dashboard-save` | Request `include_dashboard: true` to load layouts and panel data. Mutations take `expected_revision` and `action` of `activate`, `save`, or `delete`. Save accepts `name`, ordered `panels` with `id` and `width`, and optional saved-layout `id`. Activate and delete take `id`. |
 | `reports`, `report-create`, `report-review`, `report-schedule` | Listing returns template and report IDs. Manual creation takes `type` plus optional `days`, `title`, `to_ms`, `classification`, `previous`, and `draft`. Review requires `id`, `state`, `expected_revision`, and `confirmed: true`. Schedule takes automation timing and a template `input` with `type`, optional `days` and `title`. |
 | `report-export-propose`, `report-export-approve` | Use the CLI. Propose with report `id`, `format`, and `destination`. Approve with returned authorization `id`, exact `sha256`, `format`, and `destination`. |
@@ -125,6 +125,10 @@ Use `policy inspect` to see the active restrictions and `policy simulate` to eva
 The network restriction applies to new operations after the policy change commits. Local search, on-device embeddings, and offline exchange remain available under their current controls. Use vault lockdown or installation-wide offline mode to interrupt supervised network work already in progress.
 
 ## Local automations
+
+To suspend scheduled work in a compartment, send `automation_enabled: false` and `confirmed: true` to `citadel --json policy change --stdin` with the vault credentials and compartment ID. Workflow listing shows previously enabled schedules as disabled by policy. The setting also blocks scheduled document intake and research ticks. Manual document work, manual research consent, and vault-wide backup schedules follow their own controls.
+
+After restoring `automation_enabled: true`, explicitly re-enable each saved workflow and renew any foreground intake review. Compartment settings are preserved in configuration backups. For an active saved workflow, use `automation-cancel` to revoke its pending publication while it still holds the vault lock.
 
 Use `./citadel automation-workflows` to review the built-in workflows and their exact permissions. Use `./citadel request` with a protected stdin producer to create an automation. Alongside vault credentials and the compartment ID, supply `workflow`, `name`, `interval_ms` from one minute to 31 days, and `confirmed: true`. Optional fields are `description`, `enabled` (defaults to false), `start_ms` (defaults to now plus the interval), and `budget_ms` (100–10,000 ms, default 5,000). For `evidence-verify`, supply `input: {"id":"DOCUMENT_ID"}`. For `mission-brief`, supply `input: {"id":"MISSION_ID","title":"Dossier title"}`. The other workflows take empty input.
 
