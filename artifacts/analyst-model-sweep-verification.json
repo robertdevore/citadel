@@ -1967,5 +1967,226 @@
         ]
       }
     }
+  },
+  "ordinary_approval_4b_qualification": {
+    "date": "2026-12-02",
+    "source_commit": "00b2f62ea137398f4eb9d58bbebc2f6ad72db51d",
+    "qualification_patch_sha256": "c73a200af2462d54caa3e3bc7d3e7da54c6b58b572851f3a9e517a08dfbff792",
+    "profile": "Isolated qwen3.5:4b candidate with the exact-attribute instructions and explicit think=false.",
+    "scope": "One ordinary application review and approval pass per question on synthetic Public fixtures. The normal installed model allowlist is unchanged.",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "host": {
+      "architecture": "x86_64",
+      "macos": "26.6.2",
+      "ollama": "0.40.19"
+    },
+    "provider_manifest": {
+      "manifest_index_sha256": "492e37dc69072c5a189a0cf21d32d844c983d599e4553a1e4d2ebd3f6b1299e2",
+      "runner": "llamacpp",
+      "runtime_manifest_sha256": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04"
+    },
+    "provider_calls": 51,
+    "full_gate_passed": false,
+    "summary": {
+      "datasets": 9,
+      "datasets_passed": 5,
+      "questions": 56,
+      "verified_contexts": 56,
+      "exact_model_results": 49,
+      "provider_errors": 0,
+      "invalid_citations": 0,
+      "model_abstentions_expected": 17,
+      "model_abstentions_verified": 13
+    },
+    "summary_receipt_sha256": "fa7c56867c4f69570a3550757a4a6174104fd6dfe47db5b28a6972a6f5c12dc4",
+    "datasets": {
+      "north-pier": {
+        "fixture_sha256": "8ba39f10cbb52cda3f8296d55865167281fd368eae20eba62842ecd481286525",
+        "receipt_sha256": "5b1d487d2efaf31333da636046c077c3d0f15f95ca9988da0852c341d1ee627d",
+        "passed": true,
+        "questions": 3,
+        "exact": 3,
+        "expected_abstention": 1,
+        "verified_abstention": 1,
+        "retrieval_only": 0,
+        "failures": []
+      },
+      "holdout": {
+        "fixture_sha256": "c98ce4b4047e2af58ea931aee4c99c1154b56f95b18bbcb4bca2133c75b71f39",
+        "receipt_sha256": "cbcff6b200197dd0f922e7e46bbc37868d1aefc8200d8c155aeb2aeeb9c1e9c3",
+        "passed": true,
+        "questions": 6,
+        "exact": 6,
+        "expected_abstention": 3,
+        "verified_abstention": 3,
+        "retrieval_only": 1,
+        "failures": []
+      },
+      "excerpt-window": {
+        "fixture_sha256": "3c565c756534d20d3dc4da841605f6645a0c2dba73c6c94416793f9c1b20f999",
+        "receipt_sha256": "949ce0fcf96b83fa0a16beed65cd6a05c89d9adbad67c8613f7c6fb067f1a31e",
+        "passed": true,
+        "questions": 5,
+        "exact": 5,
+        "expected_abstention": 2,
+        "verified_abstention": 2,
+        "retrieval_only": 1,
+        "failures": []
+      },
+      "evidence-selection": {
+        "fixture_sha256": "e69805a979c04c864024b09d883ea298a168e213e544691c4d40230d8e64bc9d",
+        "receipt_sha256": "952f7f93ff29b99fdbca3d99e8f4e808a482a3f61c9c98790d6f67919826210e",
+        "passed": false,
+        "questions": 8,
+        "exact": 6,
+        "expected_abstention": 4,
+        "verified_abstention": 3,
+        "retrieval_only": 1,
+        "failures": [
+          {
+            "id": "opposed-opening-times",
+            "selection": {
+              "false_negative": 1,
+              "false_positive": 0,
+              "precision": 1.0,
+              "recall": 0.5,
+              "true_positive": 1
+            },
+            "expected_abstention": false,
+            "observed_abstention": false
+          },
+          {
+            "id": "missing-signatory",
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "expected_abstention": true,
+            "observed_abstention": false
+          }
+        ]
+      },
+      "event-holdout": {
+        "fixture_sha256": "2fc37ea99692e8b608ccbc8a49446992af5dfc3693501b23b633cb52897eb040",
+        "receipt_sha256": "ee1dc1e24b9086172e8ac2c4381072175c7d26b60532e28654b186bd00aca69e",
+        "passed": false,
+        "questions": 9,
+        "exact": 8,
+        "expected_abstention": 4,
+        "verified_abstention": 3,
+        "retrieval_only": 1,
+        "failures": [
+          {
+            "id": "observed-vs-forecast",
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 2,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "expected_abstention": true,
+            "observed_abstention": false
+          }
+        ]
+      },
+      "direction-holdout": {
+        "fixture_sha256": "72cbc0c4745bae5d2b9d9fb53ab9295c60fb7dc34928f7a9a0d9b02fffb3683a",
+        "receipt_sha256": "50811dd9835ca9c07d05ebd39209db82ec82442c5a51930a1d876b3ada9178b7",
+        "passed": true,
+        "questions": 3,
+        "exact": 3,
+        "expected_abstention": 1,
+        "verified_abstention": 1,
+        "retrieval_only": 1,
+        "failures": []
+      },
+      "attribution-holdout": {
+        "fixture_sha256": "8caf955c27b802fb7780413da48a88f84cffa112e5d69acff83cced086edbd2c",
+        "receipt_sha256": "f32d2cc6bb8250cf7f95dddbd9044853801f88ae231faa21bb67a64413a22396",
+        "passed": false,
+        "questions": 9,
+        "exact": 6,
+        "expected_abstention": 3,
+        "verified_abstention": 1,
+        "retrieval_only": 0,
+        "failures": [
+          {
+            "id": "different-date-and-attribute",
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 2,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "expected_abstention": true,
+            "observed_abstention": false
+          },
+          {
+            "id": "witness-is-relevant",
+            "selection": {
+              "false_negative": 1,
+              "false_positive": 0,
+              "precision": null,
+              "recall": 0.0,
+              "true_positive": 0
+            },
+            "expected_abstention": false,
+            "observed_abstention": true
+          },
+          {
+            "id": "no-observed-departure",
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 2,
+              "precision": 0.0,
+              "recall": null,
+              "true_positive": 0
+            },
+            "expected_abstention": true,
+            "observed_abstention": false
+          }
+        ]
+      },
+      "date-identity-holdout": {
+        "fixture_sha256": "e5140559a251d57334a53b6561798f4b996c6c65c86a3099980dd9bf39f2302c",
+        "receipt_sha256": "1836daa00503d2ca2c94e1159a368217bdaba1b6ca03284b7ed70e1c04d5d232",
+        "passed": false,
+        "questions": 6,
+        "exact": 5,
+        "expected_abstention": 2,
+        "verified_abstention": 2,
+        "retrieval_only": 0,
+        "failures": [
+          {
+            "id": "unambiguous-inspection-date",
+            "selection": {
+              "false_negative": 0,
+              "false_positive": 1,
+              "precision": 0.5,
+              "recall": 1.0,
+              "true_positive": 1
+            },
+            "expected_abstention": false,
+            "observed_abstention": false
+          }
+        ]
+      },
+      "decision-holdout": {
+        "fixture_sha256": "a8fdb6294cb714d232c979a2d20de9478f76821e0223027e6f575d64239554a9",
+        "receipt_sha256": "68d16ce69cb047ce88cb9eb52bae3997491502ae00b5ea3dd61bc07ac7570d29",
+        "passed": true,
+        "questions": 7,
+        "exact": 7,
+        "expected_abstention": 2,
+        "verified_abstention": 2,
+        "retrieval_only": 0,
+        "failures": []
+      }
+    }
   }
 }
