@@ -194,6 +194,9 @@ class WorkstationTests(unittest.TestCase):
 
     def open_workstation(self, page):
         page.goto(self.url, wait_until="domcontentloaded")
+        self.connect_workstation(page)
+
+    def connect_workstation(self, page):
         page.locator("#access-code").fill(self.token)
         page.locator("#connect button").click()
         page.locator("#vault-access").wait_for(state="visible", timeout=BROWSER_ASSERTION_MS)
@@ -2485,7 +2488,7 @@ class WorkstationTests(unittest.TestCase):
             for label, size in (("desktop", {"width": 1280, "height": 820}),
                                 ("mobile", {"width": 320, "height": 660})):
                 page = browser.new_page(viewport=size, reduced_motion="reduce")
-                self.open_workstation(page)
+                page.goto(self.url, wait_until="domcontentloaded")
                 page.evaluate(source)
 
                 def scan(state):
@@ -2504,6 +2507,8 @@ class WorkstationTests(unittest.TestCase):
                     }""")
                     results.append({"viewport": label, "state": state, **result})
 
+                scan("listener-connect")
+                self.connect_workstation(page)
                 unlock = page.get_by_role("button", name="Unlock vault")
                 expect(unlock).to_be_enabled()
                 scan("locked")
