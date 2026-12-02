@@ -306,6 +306,8 @@ Full-text search now checks required terms while scoring them. On both 768-recor
 
 In the sequential three-minute listener recheck of the single-pass full-text change, successful-attempt p95 fell from 908 to 885 ms. End-to-end full-text p95 rose from 3.03 to 3.10 seconds. Throughput remained below four operations per second, and both runs missed the 2.5-second exact search, full-text search and graph targets. Both verified 779 originals and 63 ledger entries. The short comparison leaves sustained throughput and tail latency open. [Listener comparison receipt](../artifacts/listener-load-verification.json)
 
+A three-minute comparison changed the single waiter budget from 400 to 650 ms on the same 768-document workload. Gate wait refusals fell from 40 to zero while wait-slot refusals rose from 222 to 259. Throughput was 3.77 and 3.79 operations per second, respectively. Import p95 fell from 4.08 to 1.87 seconds across ten imports per run. Both runs missed the provisional throughput and exact search, full-text search and graph p95 targets. Both authenticated 779 originals and 63 ledger entries. The release retains the 400 ms budget. [Single waiter comparison](../artifacts/listener-load-verification.json)
+
 Graph ordering probes preserved complete lineage responses and page cursors across sparse and dense fixtures. Callback sorting and decorated string keys were slower on the 768-record fixture. Flattening sorted groups had mixed results at 3,072 records, where sparse graph median rose from 86.3 to 92.1 ms and dense median fell from 67.4 to 61.5 ms. The release keeps the existing graph ordering. [Graph comparison receipt](../artifacts/graph-stream-listener-performance.json)
 
 ## Diagnostics and support
