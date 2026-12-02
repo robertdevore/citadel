@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The CLI can start a managed background listener, return its verified loopback link, and stop it from another terminal. [CLI verification](artifacts/cli-verification.json)
 - Mission plans have scoped task updates, workflow links, and immutable lifecycle history. [Mission verification](artifacts/mission-lifecycle-verification.json)
 - Courier supports workstation review of passphrase and pinned-recipient packages, with provenance and duplicate import checks. [Courier workstation verification](artifacts/courier-workstation-verification.json)
 - The Recovery panel reviews managed backup creation, resume, and rehearsal. It verifies restored evidence in a separate copy and moves keyboard focus to each review and receipt. [Recovery verification](artifacts/workstation-recovery-verification.json), [keyboard verification](artifacts/workstation-accessibility-verification.json)
