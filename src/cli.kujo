@@ -27,6 +27,8 @@ func catalog() {
         command("import file", "import-file", concat(scope, ["source:path"]), "Import a local document.", {}, ["file-title"]),
         command("import files", "import-files", [], "Import a protected list of local file paths.", {}, ["stdin"]),
         command("import directory", "import-directory", concat(scope, ["source:path"]), "Import a bounded local directory tree.", {}, []),
+        command("import watch-plan", "import-watch-plan", [], "Review a bounded foreground intake schedule.", {}, ["stdin", "json"]),
+        command("import watch", "import-watch", [], "Run a reviewed foreground intake schedule.", {}, ["stdin", "json", "confirm"]),
         command("import archive", "import-archive", concat(scope, ["source:path"]), "Preserve a ZIP archive and import its bounded members.", {}, []),
         command("import scan", "import-file", concat(scope, ["source:path"]), "Import a PDF, PNG or JPEG with optional local OCR.",
             {"ocr": true}, ["file-title"]),

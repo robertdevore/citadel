@@ -452,9 +452,9 @@ static int rpc(char *line, FILE *reply) {
     const char *op = fields[0];
     if (count == 1 && strcmp(op, "request") == 0) return request(reply);
     if (count == 2 && strcmp(op, "report-pdf") == 0) return render_report_pdf(fields[1], reply);
-    if (count == 2 && strcmp(op, "import-tree") == 0) {
+    if (count == 2 && (strcmp(op, "import-tree") == 0 || strcmp(op, "import-tree-watch") == 0)) {
         char *source = decode_absolute_path(fields[1]);
-        int ok = source != NULL && list_import_tree(source, reply);
+        int ok = source != NULL && list_import_tree(source, strcmp(op, "import-tree-watch") == 0, reply);
         free(source);
         return ok;
     }

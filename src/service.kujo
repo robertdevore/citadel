@@ -1,6 +1,7 @@
-from host import directory
+from host import directory, rpc
 from automation import automation_operation, automation_workflows, cancel_automation, operate_automation
-from protection import load_protection, protection_status, protection_transition, require_vault_open, vault_is_locked, with_protection_lock
+from protection import load_protection, protection_status, protection_transition, require_vault_open, vault_is_locked,
+    with_protection_lock, await_vault_tick
 from terminal import terminal_operation, terminal_commands, prepare_terminal, consume_terminal, simulate_terminal_policy,
     terminal_receipt, verify_terminal_receipt
 from registry import capabilities
@@ -20,7 +21,7 @@ from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation, exchange_document, document_format
 from examination import document_examination, document_annotation, document_preview
 from redaction import document_redaction, document_pdf_redaction, redaction_history, verify_redaction
-from intake import archive_inputs, archive_source, batch_inputs
+from intake import archive_inputs, archive_source, batch_inputs, watched_inputs
 from reports import make_report, report_listing, report_review, change_report_review, report_export, is_report,
     require_report_approval
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
@@ -177,7 +178,17 @@ func import_document(session, compartment, request, acquisition, provenance) {
     return merge(add_record(session, compartment, record), {"object": record["object"], "details": record["details"]})
 }
 
-func import_batch(session, compartment, request, command) {
+func intake_watch_authority(session, watch) {
+    require_vault_open(session["root"], session["vault"], session["epoch"])
+    if watch != null {
+        if performance_now() >= watch["deadline"] { throw("intake schedule elapsed") }
+        if rpc("snapshot-source-identity " + encode_base64(watch["source"])) != watch["identity"] {
+            throw("intake source directory changed")
+        }
+    }
+}
+
+func import_batch(session, compartment, request, command, watch) {
     let is_archive := contains(["import-archive", "import-selected-archive"], command)
     let batch := opaque_id()
     let classification := effective(get_default(request, "classification", 1), compartment["floor"], [])
@@ -207,6 +218,8 @@ func import_batch(session, compartment, request, command) {
             next[id] = archive
             updated = merge(updated, {"records": next})
             catalog = with_compartment(session, updated)
+        } else if watch != null {
+            plan = watch["inputs"]
         } else {
             plan = batch_inputs(request, command)
         }
@@ -214,16 +227,21 @@ func import_batch(session, compartment, request, command) {
         check_growth(catalog, len(entries), 0)
         mut remaining := plan["maximum_bytes"]
         for item in entries {
-            require_vault_open(session["root"], session["vault"], session["epoch"])
+            intake_watch_authority(session, watch)
             let id := opaque_id()
             tracked = push(tracked, id)
             let fields := merge(item, {"classification": classification, "tags": tags})
             mut intake := {"batch_id": batch, "relative_path": item["relative_path"]}
             if is_archive {
                 intake = merge(intake, {"archive_id": archive["id"], "archive_sha256": archive["object"]["sha256"]})
+            } else if watch != null {
+                intake = merge(intake, {"watch_source": watch["source_id"]})
             }
             let working := merge(session, {"catalog": catalog})
             mut record := prepare_document_object(working, updated, fields, plan["acquisition"], {"intake": intake}, null, id, remaining)
+            if watch != null && record["object"]["sha256"] != item["expected_sha256"] {
+                throw("intake file changed during import")
+            }
             if is_archive { record["refs"] = [archive["id"]] }
             remaining -= record["object"]["bytes"]
             bytes += record["object"]["bytes"]
@@ -235,19 +253,129 @@ func import_batch(session, compartment, request, command) {
         }
         catalog = stage_records(session, compartment, records)
         if byte_length(to_json(catalog)) > 2400000 { throw("batch exceeds the catalog capacity") }
-        require_vault_open(session["root"], session["vault"], session["epoch"])
+        intake_watch_authority(session, watch)
     } except err {
         retire_ciphertext(session, tracked)
         throw(err)
     }
     with_protection_lock(session["root"], func() {
-        require_vault_open(session["root"], session["vault"], session["epoch"])
+        try {
+            intake_watch_authority(session, watch)
+        } except err {
+            retire_ciphertext(session, tracked)
+            throw(err)
+        }
         commit(session, catalog, "document.import-batch", compartment["id"], batch)
     })
     mut result := {"batch_id": batch, "original_bytes": bytes,
         "records": map(records, func(record) { return merge(summary(record), {"object": record["object"], "details": record["details"]}) })}
     if is_archive { result["archive_id"] = archive["id"] }
     return result
+}
+
+const INTAKE_WATCH_REVIEW_MS := 300000
+
+func intake_watch_policy(session, compartment, request, expires) {
+    let interval := request["interval_ms"]
+    let duration := request["duration_ms"]
+    let scans := request["max_scans"]
+    if !is_int(interval) || interval < 1000 || interval > 3600000 ||
+        !is_int(duration) || duration < 1000 || duration > 3600000 ||
+        !is_int(scans) || scans < 1 || scans > 8 { throw("invalid foreground intake schedule") }
+    let candidate := request["source"]
+    directory(candidate, false)
+    let source := decode_base64_utf8(rpc("snapshot-canonical-parent " + encode_base64(candidate)))
+    rpc("snapshot-separate " + encode_base64(source) + " " + encode_base64(session["root"]))
+    let identity := rpc("snapshot-source-identity " + encode_base64(source))
+    if !starts_with(identity, "writable:") { throw("intake schedule requires a writable source") }
+    let policy := {"source": source, "classification": effective(get_default(request, "classification", 1), compartment["floor"], []),
+        "interval_ms": interval, "duration_ms": duration, "max_scans": scans, "expires_ms": expires}
+    let binding := to_json(["citadel-intake-watch/v1", session["root"], session["vault"], session["epoch"],
+        compartment["id"], compartment["policy_version"], policy, identity])
+    return {"policy": policy, "binding": binding, "source": source, "identity": identity,
+        "source_id": sha256(to_json([source, identity]))}
+}
+
+func intake_watch_review(session, compartment, request) {
+    let plan := intake_watch_policy(session, compartment, request, current_timestamp() + INTAKE_WATCH_REVIEW_MS)
+    return merge(plan["policy"], {"approval": hmac_sha256(key_for(session["key"], "intake-watch"), plan["binding"])})
+}
+
+func scan_intake_watch(root, vault, path, request, epoch, deadline, first) {
+    let handle := file_lock(path + "/.lock", 10000)
+    try {
+        require_vault_open(root, vault, epoch)
+        let session := merge(unlock(path, vault, request["passphrase"]), {"root": root, "epoch": epoch})
+        if session["catalog"]["archived"] || has_key(session["catalog"], "backup_manifest_id") == 1 {
+            throw("intake schedule requires a live vault")
+        }
+        if first && request["expires_ms"] <= current_timestamp() { throw("intake schedule review expired") }
+        let compartment := active_compartment(session, need_id(request["compartment"]))
+        let plan := intake_watch_policy(session, compartment, request, request["expires_ms"])
+        if !is_string(request["approval"]) ||
+            !hmac_sha256_verify(key_for(session["key"], "intake-watch"), plan["binding"], request["approval"]) {
+            throw("intake schedule differs from review")
+        }
+        let watch := merge(plan, {"deadline": deadline})
+        let check := func() { intake_watch_authority(session, watch) }
+        check()
+        let inputs := watched_inputs(compartment, watch["source"], watch["source_id"], check)
+        check()
+        let count := len(inputs["files"])
+        mut receipt := {"imported": count, "skipped": inputs["skipped"]}
+        if count > 0 {
+            let batch := import_batch(session, compartment, {"classification": plan["policy"]["classification"]},
+                "import-directory", merge(watch, {"inputs": inputs}))
+            receipt = merge(receipt, {"batch_id": batch["batch_id"]})
+        }
+        file_unlock(handle)
+        return receipt
+    } except err {
+        file_unlock(handle)
+        throw(err)
+    }
+}
+
+func scan_intake_schedule(root, vault, path, request, epoch) {
+    let deadline := performance_now() + request["duration_ms"]
+    mut scans := []
+    while performance_now() < deadline {
+        let first := len(scans) == 0
+        try {
+            scans = push(scans, scan_intake_watch(root, vault, path, request, epoch, deadline, first))
+            if len(scans) >= request["max_scans"] { return {"status": "scan-limit", "scans": scans} }
+            await_vault_tick(root, vault, epoch, min(deadline, performance_now() + request["interval_ms"]))
+        } except err {
+            if performance_now() >= deadline { return {"status": "elapsed", "scans": scans} }
+            if first { throw(err) }
+            return {"status": "stopped", "scans": scans}
+        }
+    }
+    return {"status": "elapsed", "scans": scans}
+}
+
+func watch_intake(root, request, epoch) {
+    let now := current_timestamp()
+    let expires := request["expires_ms"]
+    let duration := request["duration_ms"]
+    if request["confirmed"] != true || !is_int(expires) || expires <= now || expires > now + INTAKE_WATCH_REVIEW_MS ||
+        !is_int(duration) || duration < 1000 || duration > 3600000 {
+        throw("intake watch requires a current confirmed schedule")
+    }
+    let vault := need_id(request["vault"])
+    let id := need_id(request["compartment"])
+    let path := root + "/" + vault
+    directory(path, false)
+    directory(path + "/objects", false)
+    let lock := file_lock(path + "/.intake-watch-" + id + ".lock", 0)
+    try {
+        let result := scan_intake_schedule(root, vault, path, request, epoch)
+        file_unlock(lock)
+        return result
+    } except err {
+        file_unlock(lock)
+        throw(err)
+    }
 }
 
 func review_redaction(session, compartment, request, artifact) {
@@ -972,6 +1100,7 @@ func scoped(session, request, command) {
         return {"id": id, "locked": value}
     }
     let compartment := active_compartment(session, id)
+    if command == "import-watch-plan" { return intake_watch_review(session, compartment, request) }
     if diagnostics_operation(command) { return operate_diagnostics(session, compartment, request, command) }
     if command == "firewall-pending" { return firewall_pending(session, compartment) }
     if research_operation(command) { return operate_research(session, compartment, request, command) }
@@ -1103,7 +1232,7 @@ func scoped(session, request, command) {
     if command == "claim-assess" { return assess_claim(compartment, request["id"]) }
     if command == "import-file" { return import_document(session, compartment, request, "local-file", {}) }
     if contains(["import-files", "import-directory", "import-selected-files", "import-archive", "import-selected-archive"], command) {
-        return import_batch(session, compartment, request, command)
+        return import_batch(session, compartment, request, command, null)
     }
     if command == "import-text" { return import_document(session, compartment, request, "pasted-text", {}) }
     if command == "import-selected-file" {
@@ -1550,7 +1679,8 @@ export func execute_as(request, surface, channel) {
     }
     if command == "analyst-review" && surface != "workstation" { throw("review requires the workstation") }
     if (research_operation(command) || command == "diagnostics-watchdog") && surface != "cli" { throw("operation requires the local CLI") }
-    if contains(["import-files", "import-directory", "import-archive"], command) && surface != "cli" { throw("local paths require the CLI") }
+    if contains(["import-files", "import-directory", "import-archive", "import-watch-plan", "import-watch"], command) &&
+        surface != "cli" { throw("local paths require the CLI") }
     if command == "model-schema" { return information_contract() }
     if command == "automation-workflows" { return automation_workflows() }
     if command == "analyst-profile" { return analyst_profile() }
@@ -1601,6 +1731,7 @@ export func execute_as(request, surface, channel) {
     let epoch := state["session_epoch"]
     if command != "vault-unlock" && vault_is_locked(state, vault) { throw("vault is in lockdown") }
     if get_default(request, "required_session_epoch", epoch) != epoch { throw("vault authorization ended") }
+    if command == "import-watch" { return watch_intake(root, request, epoch) }
     if command == "backup-watch" { return backup_watch(root, request, epoch) }
     if command == "backup-retention-watch" { return backup_retention_watch(root, request, epoch) }
     if retention { return backup_retention(root, request, epoch, command == "backup-retire") }

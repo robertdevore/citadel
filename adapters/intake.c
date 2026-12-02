@@ -102,13 +102,17 @@ static int compare_path(const void *left, const void *right) {
     return strcmp(left, right);
 }
 
-int list_import_tree(const char *path, FILE *reply) {
+int list_import_tree(const char *path, int allow_empty, FILE *reply) {
     int fd = open_absolute(path, O_DIRECTORY);
     if (fd < 0) return 0;
     struct stat root;
     if (fstat(fd, &root) != 0) { close(fd); return 0; }
     struct tree tree = {.device = root.st_dev};
-    if (!walk(fd, "", 0, &tree) || tree.count == 0) return 0;
+    if (!walk(fd, "", 0, &tree)) return 0;
+    if (tree.count == 0) {
+        if (allow_empty) fputs("OK empty\n", reply);
+        return allow_empty && !ferror(reply);
+    }
     qsort(tree.files, tree.count, sizeof(tree.files[0]), compare_path);
     fputs("OK ", reply);
     for (size_t i = 0; i < tree.count; ++i) {

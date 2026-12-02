@@ -88,11 +88,7 @@ export func batch_inputs(request, command) {
     mut bytes := LOCAL_BYTES
     mut acquisition := "batch-file"
     if command == "import-directory" {
-        let root := absolute_path(request["source"])
-        for item in split(rpc("import-tree " + encode_base64(root)), ";") {
-            let logical := relative_name(decode_base64_utf8(item))
-            files = push(files, item_path(root + "/" + logical, logical))
-        }
+        files = directory_inputs(request["source"], false)
     } else {
         let entries := request["files"]
         if !is_array(entries) || len(entries) == 0 || len(entries) > FILES_LIMIT { throw("invalid batch size") }
@@ -120,4 +116,46 @@ export func batch_inputs(request, command) {
         }
     }
     return {"files": files, "maximum_bytes": bytes, "acquisition": acquisition}
+}
+
+func directory_inputs(source, watch) {
+    let root := absolute_path(source)
+    mut operation := "import-tree"
+    if watch { operation = "import-tree-watch" }
+    let result := rpc(operation + " " + encode_base64(root))
+    if watch && result == "empty" { return [] }
+    mut files := []
+    for item in split(result, ";") {
+        let logical := relative_name(decode_base64_utf8(item))
+        files = push(files, item_path(root + "/" + logical, logical))
+    }
+    return files
+}
+
+export func watched_inputs(compartment, root, source_id, check) {
+    mut seen := {}
+    for record in values(compartment["records"]) {
+        check()
+        if record["kind"] == "document" {
+            let intake := get_default(record["details"], "intake", {})
+            if get_default(intake, "watch_source", "") == source_id {
+                let identity := to_json([intake["relative_path"], record["object"]["sha256"]])
+                seen[identity] = true
+            }
+        }
+    }
+    mut remaining := LOCAL_BYTES
+    mut files := []
+    mut skipped := 0
+    for item in directory_inputs(root, true) {
+        check()
+        mut bound := remaining
+        if bound == 0 { bound = 1 }
+        let receipt := sha256_file_beneath(root, item["relative_path"], bound)
+        remaining -= receipt["bytes"]
+        if remaining < 0 { throw("scheduled intake exceeds its scan byte limit") }
+        if has_key(seen, to_json([item["relative_path"], receipt["sha256"]])) == 1 { skipped += 1 }
+        else { files = push(files, merge(item, {"expected_sha256": receipt["sha256"]})) }
+    }
+    return {"files": files, "maximum_bytes": LOCAL_BYTES, "acquisition": "batch-file", "skipped": skipped}
 }

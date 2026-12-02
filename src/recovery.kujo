@@ -4,7 +4,7 @@ from documents import verify_derivation
 from storage import active_compartment, check_object, key_for, need_id, new_vault_session, opaque_id,
     object_filename, rewrap, save, transfer_object, unlock, unlock_recovery
 from storage_schema import current_limits, retention_age, verify_catalog_schema
-from protection import require_vault_open, with_protection_lock
+from protection import require_vault_open, with_protection_lock, await_vault_tick
 from recovery_kit import open_recovery_kit, seal_recovery_kit
 
 const MAX_FILE := 4294967296
@@ -928,14 +928,6 @@ func retention_watch_tick(root, request, epoch, deadline) {
     })
 }
 
-func await_recovery_tick(root, vault, epoch, next) {
-    while performance_now() < next {
-        require_vault_open(root, vault, epoch)
-        let remaining := next - performance_now()
-        if remaining > 0 { sleep(min(1000, remaining)) }
-    }
-}
-
 export func backup_retention_watch(root, request, epoch) {
     let interval := request["interval_ms"]
     let duration := request["duration_ms"]
@@ -958,7 +950,7 @@ export func backup_retention_watch(root, request, epoch) {
             if len(current["snapshots"]) <= current["keep_latest"] {
                 return {"status": "minimum-reached", "retirements": receipts}
             }
-            await_recovery_tick(root, request["vault"], epoch, min(deadline, performance_now() + interval))
+            await_vault_tick(root, request["vault"], epoch, min(deadline, performance_now() + interval))
         } except err {
             if performance_now() >= deadline { return {"status": "elapsed", "retirements": receipts} }
             if !inspected { throw(err) }
@@ -1039,7 +1031,7 @@ func watch_backups(root, vault, path, request, epoch) {
             }
             receipts = push(receipts, result["receipt"])
             if len(receipts) >= request["max_runs"] { return {"status": "run-limit", "backups": receipts} }
-            await_recovery_tick(root, vault, epoch, min(deadline, performance_now() + request["interval_ms"]))
+            await_vault_tick(root, vault, epoch, min(deadline, performance_now() + request["interval_ms"]))
         } except err {
             if performance_now() >= deadline { return {"status": "elapsed", "backups": receipts} }
             if first { throw(err) }

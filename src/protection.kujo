@@ -48,6 +48,14 @@ export func require_vault_open(root, vault, epoch) {
     }
 }
 
+export func await_vault_tick(root, vault, epoch, next) {
+    while performance_now() < next {
+        require_vault_open(root, vault, epoch)
+        let remaining := next - performance_now()
+        if remaining > 0 { sleep(min(1000, remaining)) }
+    }
+}
+
 export func protection_status(root) {
     let state := load_protection(root)
     return {"offline": state["offline"], "all_vaults_default_locked": state["all"]}

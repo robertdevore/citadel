@@ -2307,6 +2307,61 @@ class CitadelTests(unittest.TestCase):
         preview = self.call("document-redaction-preview", id=record["id"], literals=["aa", "abcd", "bcde"])
         self.assertEqual(preview["text"], "keep [REDACTED] over [REDACTED] retain")
 
+    def test_foreground_intake_reviews_source_and_skips_retained_digests(self):
+        source = self.location.resolve() / "drop"
+        source.mkdir(mode=0o700)
+        access = {"vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD}
+        schedule = {"source": str(source), "classification": 0, "max_scans": 2,
+                    "interval_ms": 1000, "duration_ms": 600000}
+
+        def intake(command, fields, *, confirmed=False, ok=True):
+            args = [REPO / "citadel", "--json", "import", command, "--stdin"]
+            if confirmed:
+                fields = {**fields, "confirmed": True}
+            result = subprocess.run(args, input=json.dumps({**access, **fields}) + "\n",
+                                    capture_output=True, text=True, timeout=140,
+                                    env={**os.environ, "CITADEL_HOME": str(self.home)})
+            self.assertEqual(result.returncode == 0, ok, (result.stdout, result.stderr))
+            self.assertNotIn(PASSWORD, result.stdout + result.stderr)
+            self.assertEqual(result.stderr, "")
+            envelope = json.loads(result.stdout)
+            self.assertEqual(envelope["ok"], ok, envelope)
+            return envelope.get("result")
+
+        empty = intake("watch-plan", {**schedule, "max_scans": 1})
+        self.assertEqual(intake("watch", empty, confirmed=True),
+                         {"status": "scan-limit", "scans": [{"imported": 0, "skipped": 0}]})
+        path = source / "document.txt"
+        path.write_text("Synthetic scheduled intake original.")
+        review = intake("watch-plan", schedule)
+        self.assertEqual(review["classification"], 1)
+        intake("watch", review, ok=False)
+        intake("watch", {**review, "max_scans": 3}, confirmed=True, ok=False)
+        self.assertEqual(self.call("records")["total"], 0)
+
+        result = intake("watch", review, confirmed=True)
+        self.assertEqual(result["status"], "scan-limit")
+        first, second = result["scans"]
+        self.assertEqual((first["imported"], first["skipped"]), (1, 0))
+        self.assertEqual(second, {"imported": 0, "skipped": 1})
+        (document,) = self.call("records")["records"]
+        self.assertEqual(document["classification"], 1)
+        provenance = self.call("inspect", id=document["id"], include_model=True)["model"]["provenance"]["intake"]
+        self.assertEqual(provenance["batch_id"], first["batch_id"])
+        self.assertEqual(provenance["relative_path"], "document.txt")
+        self.assertRegex(provenance["watch_source"], r"^[a-f0-9]{64}$")
+        self.assertEqual(self.call("records", compartment=self.other)["total"], 0)
+
+        path.write_text("Revised synthetic scheduled intake original.")
+        updated = intake("watch", intake("watch-plan", {**schedule, "max_scans": 1}), confirmed=True)
+        self.assertEqual(updated["scans"][0]["imported"], 1)
+        source.rename(source.with_name("old-drop"))
+        source.mkdir(mode=0o700)
+        intake("watch", review, confirmed=True, ok=False)
+        self.assertEqual(self.call("records")["total"], 2)
+        events = self.call("activity-feed")["events"]
+        self.assertEqual(sum(event["action"] == "document.import-batch" for event in events), 2)
+
     def test_local_batch_import_checks_paths_and_commits_once(self):
         source = self.location.resolve() / "batch-inputs"
         nested = source / "nested"
