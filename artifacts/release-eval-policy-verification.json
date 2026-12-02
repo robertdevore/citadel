@@ -1,5 +1,35 @@
 {
   "schema": "citadel-release-eval-policy-verification/v1",
+  "compartment_export_restrictions": {
+    "date": "2026-12-02",
+    "implementation_commit": "dd1e50bc79013f1dfa791279279bef72e8586185",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "filtered_release_eval": {
+      "run_id": "eval-21019328-c0dc-4c69-8afc-49547cb8af09",
+      "suite_version": "1.48.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "daa623e94df7bb65002c7becf2dffe9ab7f405c337d1f2fe83a9056fd67e69e7",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 54
+    },
+    "manifest_sha256": "b3271182acafb7ebda14f2a50589a73eac9d0fd83e598d7abc6dc21b72de7584",
+    "verified_artifacts": 8,
+    "regressions": {
+      "pure_vm_passed": 6,
+      "courier_scope_and_redaction": "passed",
+      "configuration_backup_and_restore": "passed"
+    },
+    "coverage": [
+      "named policy command requires valid confirmed restrictions",
+      "plaintext rule denies reviewed text, reports, and original files",
+      "Courier rule denies passphrase and recipient export plans and bundle completion",
+      "both simulation surfaces honor the active rule",
+      "policy revisions invalidate earlier approvals without reactivating them on removal",
+      "a second compartment can export and local inspection remains available",
+      "configuration backup and restore retain export restrictions"
+    ]
+  },
   "current_intel_intelligence_1_47_release": {
     "date": "2026-12-02",
     "application_candidate": "8048be080e4d1212959272f13e1c05aa0f988285",
