@@ -801,5 +801,68 @@
       "duration_seconds": 17.25,
       "log_sha256": "8bd1cff24d654829f867c08c37ebe45daa532451ee6de7be4f08b995017519a5"
     }
+  },
+  "workstation_fixture_failure_reporting": {
+    "date": "2026-12-01",
+    "candidate": "426177ab376f3775d10d69a5c02f3f07e69db0db",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime": "kujo 1.10.0",
+    "host_architecture": "x86_64",
+    "macos": "26.6.2",
+    "policy_stage": "release",
+    "strict_command_policy_enforced": true,
+    "path_allowlist_enforced": true,
+    "suite_version": "1.29.0",
+    "definition_sha256": "4d5a9ecfd8c8960a363a9f64c1acc47fc204d1ba239e5dd0d2790a88f72607ad",
+    "fixture_contract": {
+      "passing_marker_retained": true,
+      "cleanup_failure_visible": true,
+      "cleanup_failure_marker_withheld": true,
+      "skip_reason_visible_without_marker": true
+    },
+    "focused_runs": {
+      "browser": {
+        "name": "Chromium opens the scripted demo evidence source",
+        "run_id": "eval-6d80195a-ce0c-49a8-9126-3dd9f4739471",
+        "duration_ms": 29102,
+        "outcome": "passed",
+        "gate": "pass",
+        "unselected_cases": 38,
+        "verified_artifacts": 8,
+        "manifest_sha256": "f16f1e0ba56ca83b7e642160a03fe597697405ca314724af9bef654a90426e69"
+      },
+      "analyst": {
+        "name": "Workstation Analyst context reaches the local provider only after exact terminal approval",
+        "run_id": "eval-43e99ca7-6810-4a37-bfd0-197319c872db",
+        "duration_ms": 35228,
+        "outcome": "passed",
+        "gate": "pass",
+        "unselected_cases": 38,
+        "verified_artifacts": 8,
+        "manifest_sha256": "3ab69d52438a0ca83d95cbdf93bfaa1b6837ffcef610ab72b5182f30c699eeac"
+      },
+      "backup": {
+        "name": "Synthetic demo seeds and verifies an encrypted backup",
+        "run_id": "eval-bcdd7c68-744d-4bca-877e-70b3692dcb1b",
+        "duration_ms": 13108,
+        "outcome": "passed",
+        "gate": "pass",
+        "unselected_cases": 38,
+        "verified_artifacts": 8,
+        "manifest_sha256": "0275a1147c0db479a4693e167a14901c08a731f4be81656ad658496e1c800dda"
+      },
+      "skipped": {
+        "name": "Chromium opens the scripted demo evidence source",
+        "run_id": "eval-3ccd8770-c00a-4c48-83b7-655b041a9fe0",
+        "duration_ms": 720,
+        "outcome": "failed",
+        "gate": "fail",
+        "unselected_cases": 38,
+        "verified_artifacts": 8,
+        "manifest_sha256": "7ee45808d4db4082204c971b1785314bb7809e48f5122ca6ec8a5fb2cc0087b2"
+      }
+    },
+    "scope": "Python unittest outcomes and Eval stdout retention. A killed outer process may not have a completed unittest report.",
+    "raw_archive_sha256": "b9c19a9a0d233cf946e5968b159bbb7f013223fc0bc828a8383789c03979ecfe"
   }
 }
