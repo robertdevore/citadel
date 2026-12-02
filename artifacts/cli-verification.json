@@ -17,5 +17,13 @@
   "structured_exit_status_and_legacy_json_compatibility": "passed",
   "foreground_listener_json_readiness": "passed",
   "supplemental_cli_checks": ["named backup compatibility", "named Analyst approval against a local provider fixture"],
-  "open": ["managed background startup", "cross-terminal service stop"]
+  "managed_foreground_listener": {
+    "date": "2026-12-01",
+    "implementation_commit": "8d839acdddb70e034010e783065780dad2f06232",
+    "native_host_sha256": "7a2b15f8172e12c04f436b2c7648b06a746b1bc593800dcdc21a3908cf510191",
+    "command": "cd tests && python3 -m unittest integration.CitadelTests.test_named_cli_secure_prompt_and_foreground_start integration.CitadelTests.test_managed_listener_stops_from_another_process",
+    "checks_passed": 2,
+    "coverage": ["foreground compatibility", "stale endpoint recovery", "owner-only socket", "duplicate registration rejection", "data directory isolation", "shutdown and port closure", "repeated stop", "unsafe endpoint rejection"]
+  },
+  "open": ["managed background startup"]
 }
