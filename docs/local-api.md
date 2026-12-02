@@ -49,7 +49,7 @@ The workstation uses the same `courier-bundle-propose`, `courier-bundle-export`,
 The workstation Recovery group uses the current vault credentials and private locations configured at listener startup. It accepts opaque storage slots. The service resolves the paths and invokes the existing backup and recovery verifier. [Operator configuration](operations.md#backup-and-recovery)
 
 - `workstation-backup-list` returns backup and rehearsal slots with their completion states.
-- `workstation-backup-health` takes a completed `slot`, an optional `backup_passphrase`, and optional `max_age_ms` for age-aware integrity verification.
+- `workstation-backup-health` takes a completed `slot`, an optional `backup_passphrase`, and optional `max_age_ms` for age-aware integrity verification. For versioned backups, the response includes `age_ms` calculated from the authenticated manifest and the requested `max_age_ms`. A zero limit checks integrity without marking the snapshot stale.
 - `workstation-backup-review` accepts `action` equal to `create`, `resume`, or `rehearse`. Resume and rehearsal take a `source_slot`. The review returns the source and destination, the slot, the approval, and its expiry.
 - `workstation-backup-run` takes the reviewed `action`, `slot`, `source_slot`, `approval`, `expires_ms`, and `confirmed: true`. Rehearsal can take a separate `backup_passphrase`. Review binds the listener, vault revision, and selected source and destination.
 

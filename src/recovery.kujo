@@ -267,6 +267,8 @@ export func backup(session, request) {
 
 func verify_snapshot(session, request) {
     authority_check(session)
+    let maximum_age := get_default(request, "max_age_ms", 0)
+    if !is_int(maximum_age) || maximum_age < 0 || maximum_age > 315360000000 { throw("invalid backup health age") }
     let catalog := session["catalog"]
     let path := session["path"]
     let id := get_default(catalog, "backup_manifest_id", "")
@@ -288,12 +290,12 @@ func verify_snapshot(session, request) {
         !is_int(manifest["created_ms"]) || manifest["created_ms"] < 1 {
         throw("snapshot manifest does not match authenticated contents")
     }
-    let maximum_age := get_default(request, "max_age_ms", 0)
-    if !is_int(maximum_age) || maximum_age < 0 || maximum_age > 315360000000 { throw("invalid backup health age") }
+    let age := max(0, current_timestamp() - manifest["created_ms"])
     mut health := "verified"
-    if maximum_age > 0 && current_timestamp() - manifest["created_ms"] > maximum_age { health = "stale" }
+    if maximum_age > 0 && age > maximum_age { health = "stale" }
     return merge(result, {"backup_format": BACKUP_FORMAT, "backup_id": id, "health": health,
-        "created_ms": manifest["created_ms"], "ciphertext_bytes": contents["ciphertext_bytes"]})
+        "created_ms": manifest["created_ms"], "age_ms": age, "max_age_ms": maximum_age,
+        "ciphertext_bytes": contents["ciphertext_bytes"]})
 }
 
 export func recover(root, request, command, epoch) {

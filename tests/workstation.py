@@ -228,6 +228,12 @@ class WorkstationTests(unittest.TestCase):
         call("workstation-backup-health", 400, slot=current["slot"], backup_passphrase="incorrect snapshot phrase")
         verified = call("workstation-backup-health", slot=current["slot"])
         self.assertEqual((verified["health"], verified["objects_verified"]), ("verified", 1))
+        self.assertEqual(verified["max_age_ms"], 0)
+        self.assertGreaterEqual(verified["age_ms"], 0)
+        stale = call("workstation-backup-health", slot=current["slot"], max_age_ms=1)
+        self.assertEqual((stale["health"], stale["objects_verified"], stale["max_age_ms"]), ("stale", 1, 1))
+        self.assertGreater(stale["age_ms"], stale["max_age_ms"])
+        call("workstation-backup-health", 400, slot=current["slot"], max_age_ms=315360000001)
 
         live = Path(self.tmp.name) / vault / "vault.json"
         live_bytes = live.read_bytes()
@@ -329,8 +335,17 @@ class WorkstationTests(unittest.TestCase):
             focused_heading("Encrypted backup completed")
             slot = call("workstation-backup-list")["slots"][0]["id"]
             activate(page.get_by_text(slot + " · Complete", exact=True), backwards=True)
-            activate(page.get_by_role("button", name="Verify backup", exact=True))
+            age_limit = page.get_by_role("spinbutton", name="Maximum backup age in days (optional)")
+            age_limit.fill("0")
+            self.assertFalse(age_limit.evaluate("input => input.validity.valid"))
+            age_limit.fill("30")
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                                      response.request.post_data_json.get("operation") == "workstation-backup-health") as check:
+                activate(page.get_by_role("button", name="Verify backup", exact=True))
+            self.assertEqual(check.value.request.post_data_json["max_age_ms"], 2592000000)
             focused_heading("Backup verification")
+            expect(page.get_by_text("30 days", exact=True)).to_be_visible()
+            expect(page.get_by_text("Less than one day", exact=True)).to_be_visible()
             activate(page.get_by_role("button", name="Review rehearsal", exact=True), backwards=True)
             focused_heading("Reviewed recovery rehearsal")
             self.assertEqual(list(rehearsal.iterdir()), [])

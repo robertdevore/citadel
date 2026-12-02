@@ -1,5 +1,8 @@
 "use strict";
 
+const backupDayMs = 24 * 60 * 60 * 1000;
+const backupDays = days => `${days} ${days === 1 ? "day" : "days"}`;
+
 async function showRecovery(target, marker) {
   const pane = section("Managed encrypted backups");
   const slots = element("div");
@@ -60,21 +63,41 @@ async function showRecovery(target, marker) {
       const line = element("details");
       line.append(element("summary", slot.id + " · " + caption(slot.state)));
       if (slot.state === "complete") {
-        const password = backupPassphrase(line);
-        line.append(action("Verify backup", () => runRecovery(async () => {
-          review.replaceChildren();
-          outcome.replaceChildren();
-          const result = await api("workstation-backup-health", {slot: slot.id, ...credentials(password)});
-          if (marker !== generation) return;
-          const heading = element("h3", "Backup verification");
-          outcome.append(heading,
-            facts([
+        const controls = element("div", undefined, "annotation-form");
+        const password = backupPassphrase(controls);
+        const ageLabel = element("label", "Maximum backup age in days (optional)");
+        const ageLimit = element("input");
+        ageLimit.type = "number";
+        ageLimit.min = "1";
+        ageLimit.max = "3650";
+        ageLimit.step = "1";
+        ageLabel.append(ageLimit);
+        controls.append(ageLabel, action("Verify backup", () => {
+          if (!ageLimit.reportValidity()) return;
+          const max_age_ms = ageLimit.value ? ageLimit.valueAsNumber * backupDayMs : 0;
+          return runRecovery(async () => {
+            review.replaceChildren();
+            outcome.replaceChildren();
+            const result = await api("workstation-backup-health", {slot: slot.id, max_age_ms, ...credentials(password)});
+            if (marker !== generation) return;
+            const heading = element("h3", "Backup verification");
+            const receipt = [
               ["Slot", slot.id], ["Health", caption(result.health)], ["Backup format", result.backup_format],
               ["Verified originals", String(result.objects_verified)],
               ["Created", result.created_ms ? new Date(result.created_ms).toLocaleString() : "Unavailable"],
-            ]));
-          return heading;
-        })));
+            ];
+            if (Number.isSafeInteger(result.age_ms)) {
+              const days = Math.floor(result.age_ms / backupDayMs);
+              receipt.push(["Backup age", days === 0 ? "Less than one day" : backupDays(days)]);
+            }
+            if (result.max_age_ms > 0) {
+              receipt.push(["Maximum backup age", backupDays(result.max_age_ms / backupDayMs)]);
+            }
+            outcome.append(heading, facts(receipt));
+            return heading;
+          });
+        }));
+        line.append(controls);
         if (listing.rehearsal_home) line.append(reviewAction("Review rehearsal", "rehearse", slot.id));
       }
       if (slot.state === "staged") line.append(reviewAction("Review resume", "resume", slot.id));
