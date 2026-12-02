@@ -1,3 +1,4 @@
+from host import rpc
 from service import execute_as
 from storage import root_path, valid_id
 from api_contract import api_body_limit, api_needs_vault, api_allowed, api_capabilities, api_take_token
@@ -165,7 +166,7 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
     return api_response(json_response(200, {"ok": true, "result": result}))
 }
 
-export func serve(port, json) {
+export func serve(port, json, managed) {
     if !is_int(port) || port < 1024 || port > 65535 { throw("invalid local API port") }
     let root := root_path()
     let gate := root + "/.api-request.lock"
@@ -241,6 +242,7 @@ export func serve(port, json) {
     server = server.route("POST", "/api/v1/events", func(request) {
         return browser_operation(request, authority, token_digest, key, gate, policy, take, true)
     })
+    if managed { rpc("managed-listen " + encode_base64(root)) }
     let url := "http://" + authority + "/#" + token
     if json { print(to_json({"ok": true, "result": {"url": url}})) }
     else { print(url) }

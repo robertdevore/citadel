@@ -470,6 +470,58 @@ class CitadelTests(unittest.TestCase):
                 server.terminate()
                 server.communicate(timeout=5)
 
+    def test_managed_listener_stops_from_another_process(self):
+        executable = str(REPO / "citadel")
+        with tempfile.TemporaryDirectory(prefix="citadel-svc-", dir="/tmp") as temporary:
+            root = Path(temporary)
+            env = {**os.environ, "CITADEL_HOME": str(root)}
+
+            def run(*args, home=env, expected=0):
+                result = subprocess.run([executable, "--json", *args], env=home, capture_output=True, timeout=12)
+                self.assertEqual(result.returncode, expected)
+                return json.loads(result.stdout)
+
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
+            endpoint = root / ".listener.sock"
+            self.assertEqual(run("stop")["result"], {"stopped": False})
+            with socket.socket(socket.AF_UNIX) as stale:
+                stale.bind(str(endpoint))
+            endpoint.chmod(0o700)
+            self.assertEqual(run("stop")["result"], {"stopped": False})
+            with subprocess.Popen([executable, "--json", "start", "--managed", str(port)], env=env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as server:
+                try:
+                    self.assertTrue(select.select([server.stdout], [], [], 10)[0])
+                    readiness = json.loads(server.stdout.readline())
+                    self.assertTrue(readiness["ok"])
+                    self.assertTrue(readiness["result"]["url"].startswith(f"http://127.0.0.1:{port}/#"))
+                    self.assertTrue(stat.S_ISSOCK(endpoint.lstat().st_mode))
+                    self.assertEqual(stat.S_IMODE(endpoint.lstat().st_mode) & 0o077, 0)
+                    self.assertEqual(run("start", "--managed", str(port), expected=1)["code"], "operation_failed")
+                    self.assertEqual(run("stop", "unexpected", expected=2)["code"], "usage")
+                    with tempfile.TemporaryDirectory(prefix="citadel-svc-", dir="/tmp") as other:
+                        self.assertEqual(run("stop", home={**env, "CITADEL_HOME": other})["result"], {"stopped": False})
+                    with socket.create_connection(("127.0.0.1", port), timeout=2):
+                        self.assertIsNone(server.poll())
+                    self.assertEqual(run("stop")["result"], {"stopped": True})
+                    self.assertEqual(server.wait(timeout=5), 0)
+                    self.assertFalse(endpoint.exists())
+                    with self.assertRaises(ConnectionRefusedError):
+                        socket.create_connection(("127.0.0.1", port), timeout=2)
+                finally:
+                    if server.poll() is None:
+                        server.terminate()
+                    server.communicate(timeout=5)
+            self.assertEqual(run("stop")["result"], {"stopped": False})
+            sentinel = root / "sentinel"
+            sentinel.write_text("fixture", encoding="utf-8")
+            endpoint.symlink_to(sentinel)
+            self.assertEqual(run("stop", expected=1)["code"], "operation_failed")
+            self.assertEqual(run("start", "--managed", str(port), expected=1)["code"], "operation_failed")
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "fixture")
+
     def test_information_model_views_lineage_scope_and_provenance(self):
         contract = self.call("model-schema", passphrase="not needed")
         expected = {"vault", "compartment", "document", "artifact", "source", "evidence", "entity", "claim",

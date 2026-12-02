@@ -8,6 +8,7 @@ Use `citadel --help` for available groups and `citadel help GROUP` for command a
 - `citadel version` prints the application and required runtime versions. `citadel doctor` retains its JSON capability report. `citadel --human doctor` prints a short build summary.
 - `citadel status` reports the Information Firewall and default vault protection state.
 - `citadel start [PORT]` runs the loopback listener in the foreground. It prints a workstation link containing that listener's bearer. Use Ctrl+C in the launching terminal to stop it. Prefix the command with `--json` for a readiness envelope containing `result.url`.
+- `citadel start --managed [PORT]` also lets you run `citadel stop` from a second terminal with the same `CITADEL_HOME`. Each data directory supports one managed listener and must fit the macOS Unix socket path limit. `citadel --json stop` reports whether it stopped a listener in `result.stopped`.
 
 ## Commands and output
 

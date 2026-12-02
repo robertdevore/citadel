@@ -25,6 +25,7 @@ func legacy_help() {
         "citadel automation-tick VAULT COMPARTMENT", "citadel automation-watch VAULT COMPARTMENT SECONDS",
         "citadel automation-cancel VAULT COMPARTMENT ID",
         "citadel research-watch VAULT COMPARTMENT SECONDS", "citadel demo [--backup-to DIRECTORY]", "citadel serve [PORT]",
+        "citadel start [--managed] [PORT]", "citadel stop",
         "citadel relay-mailbox-configure --stdin", "citadel relay-mailbox-serve PORT",
         "citadel terminal-commands VAULT COMPARTMENT", "citadel request < terminal-operation-json",
         "citadel courier-identity VAULT", "citadel request < courier-bundle-operation-json",
@@ -42,7 +43,7 @@ func help(group) {
     if group == "" {
         print("Usage: citadel [--human|--json] GROUP COMMAND [ARGUMENTS]")
         print("Read command details with citadel help GROUP. Use --stdin for one protected JSON request.")
-        print("Lifecycle: init, start [PORT], status, doctor, version")
+        print("Lifecycle: init, start [--managed] [PORT], stop, status, doctor, version")
         print("Demonstration: demo [--backup-to DIRECTORY]")
         print("Compatibility: legacy flat commands and citadel request retain JSON output.")
     }
@@ -240,17 +241,30 @@ if command == "status" && len(argv) == 1 {
 }
 if command == "serve" || command == "start" {
     let json := named_json || (command == "serve" && legacy_json)
-    if len(argv) > 2 || (len(argv) == 2 && !regex_match(argv[1], "^[0-9]{1,5}$")) {
+    let managed := command == "start" && len(argv) > 1 && argv[1] == "--managed"
+    mut port_at := 1
+    if managed { port_at = 2 }
+    if len(argv) > port_at + 1 || (len(argv) == port_at + 1 && !regex_match(argv[port_at], "^[0-9]{1,5}$")) {
         failure(2, "usage", "Supply one optional loopback port.", json)
     }
     mut port := 8787
-    if len(argv) == 2 { port = parse_int(argv[1]) }
+    if len(argv) == port_at + 1 { port = parse_int(argv[port_at]) }
     if port < 1024 || port > 65535 { failure(2, "usage", "Choose a port from 1024 to 65535.", json) }
     try {
-        serve(port, named_json)
+        serve(port, named_json, managed)
     } except err {
         failure(1, "operation_failed", "Local API could not start or stopped unexpectedly", json)
     }
+    exit(0)
+}
+if command == "stop" {
+    if len(argv) != 1 { failure(2, "usage", "Stop takes no arguments.", named_json) }
+    try {
+        let stopped := rpc("managed-stop " + encode_base64(root_path())) == "yes"
+        mut message := "No managed listener is running for this data directory."
+        if stopped { message = "Managed listener stopped." }
+        success({"stopped": stopped}, named_json, message)
+    } except err { failure(1, "operation_failed", "Citadel could not confirm the managed listener stopped.", named_json) }
     exit(0)
 }
 if command == "relay-mailbox-configure" {

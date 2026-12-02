@@ -178,7 +178,7 @@ Remote access and persistent event subscriptions remain open.
 
 The CLI exposes named groups with generated help, protected stdin, native passphrase prompts, explicit confirmations, and machine-readable exit reasons. Human output omits protected result data. Explicit JSON output, legacy JSON commands, and the earlier approval paths remain available. Foreground startup supports a JSON readiness envelope. [CLI verification](../artifacts/cli-verification.json)
 
-Managed background startup and cross-terminal service stop remain open.
+`citadel start --managed` supports cross-terminal shutdown through a private Unix socket for the selected data directory. Managed background startup remains open.
 
 ## Overwatch exchange
 

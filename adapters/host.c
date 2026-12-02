@@ -2,6 +2,7 @@
 #include "embedding.h"
 #include "intake.h"
 #include "job.h"
+#include "listener.h"
 #include "office.h"
 #include "pdf.h"
 #include "research.h"
@@ -373,6 +374,16 @@ static int rpc(char *line, FILE *reply) {
         return 1;
     }
     if (count == 2 && strcmp(op, "destination-absent") == 0) return absent_destination(fields[1], reply);
+    if (count == 2 && (strcmp(op, "managed-listen") == 0 || strcmp(op, "managed-stop") == 0)) {
+        char *root = decode_absolute_path(fields[1]);
+        if (root == NULL) return 0;
+        int start = strcmp(op, "managed-listen") == 0;
+        int result = start ? managed_listen(root) : managed_stop(root);
+        free(root);
+        if (result < 0 || (start && result == 0)) return 0;
+        fputs(result ? "OK yes\n" : "OK no\n", reply);
+        return 1;
+    }
     if (count == 3 && strcmp(op, "snapshot-separate") == 0) return separate_snapshot_paths(fields[1], fields[2], reply);
     if (count == 4 && strcmp(op, "snapshot-publish") == 0) return publish_snapshot(fields[1], fields[2], fields[3], reply);
     if (count == 3 && strcmp(op, "snapshot-remove-temp") == 0) return remove_snapshot_temporary(fields[1], fields[2], reply);
@@ -539,11 +550,14 @@ int main(int argc, char **argv) {
         return 1;
     }
     relay(requests, replies);
+    managed_listener_join();
     fclose(replies);
     fclose(requests);
     int status;
     while (waitpid(child, &status, 0) < 0) {
-        if (errno != EINTR) return 1;
+        if (errno != EINTR) { managed_listener_finish(); return 1; }
     }
+    int requested_stop = managed_listener_finish();
+    if (requested_stop && WIFSIGNALED(status) && WTERMSIG(status) == SIGTERM) return 0;
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 }
