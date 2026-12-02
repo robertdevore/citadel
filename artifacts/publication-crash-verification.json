@@ -257,5 +257,90 @@
     "Process termination only. Disk power loss and kernel recovery were outside this test.",
     "Plaintext staging can remain if export stops before exclusive publication.",
     "A consumed export authorization may lack a completion event."
-  ]
+  ],
+  "lockdown_recheck": {
+    "date": "2026-12-01",
+    "fixture_commit": "ff9b466d3e592ef0fc68282af7f22531e9ea38a9",
+    "release_gate_commit": "724e81e51f394fd94c5ef5345d9fdfb1eb53f1b2",
+    "native_host_sha256": "15b8bd2d101b155ce3e24349077f72baaede7735b7f8236a06064fa30ded1b63",
+    "command": "python3 scripts/verify-crash-boundaries.py --operation lockdown",
+    "filesystems": [
+      {
+        "filesystem": "APFS system data volume",
+        "observations": {
+          "platform": "macOS-26.6.2-x86_64-i386-64bit",
+          "termination": "SIGKILL process group",
+          "cases_passed": 2,
+          "cases": [
+            {
+              "operation": "lockdown",
+              "edge": "before",
+              "syscall": "renameat",
+              "lockdown_published": false,
+              "firewall_stays_offline": true,
+              "prior_listener_status_immediately_after_crash": 200,
+              "approval_rejected_after_unlock": true,
+              "original_verified_after_unlock": true
+            },
+            {
+              "operation": "lockdown",
+              "edge": "after",
+              "syscall": "renameat",
+              "lockdown_published": true,
+              "firewall_stays_offline": true,
+              "prior_listener_status_immediately_after_crash": 403,
+              "approval_rejected_after_unlock": true,
+              "original_verified_after_unlock": true
+            }
+          ]
+        }
+      },
+      {
+        "filesystem": "HFS+ RAM disk",
+        "observations": {
+          "platform": "macOS-26.6.2-x86_64-i386-64bit",
+          "termination": "SIGKILL process group",
+          "cases_passed": 2,
+          "cases": [
+            {
+              "operation": "lockdown",
+              "edge": "before",
+              "syscall": "renameat",
+              "lockdown_published": false,
+              "firewall_stays_offline": true,
+              "prior_listener_status_immediately_after_crash": 200,
+              "approval_rejected_after_unlock": true,
+              "original_verified_after_unlock": true
+            },
+            {
+              "operation": "lockdown",
+              "edge": "after",
+              "syscall": "renameat",
+              "lockdown_published": true,
+              "firewall_stays_offline": true,
+              "prior_listener_status_immediately_after_crash": 403,
+              "approval_rejected_after_unlock": true,
+              "original_verified_after_unlock": true
+            }
+          ]
+        }
+      }
+    ],
+    "full_hfs_matrix_cases_passed": 12,
+    "filtered_release_eval": {
+      "run_id": "eval-2f9edef2-fe39-46bf-aed7-b0d0a47e3858",
+      "suite_version": "1.31.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "5853ba6347a5c5913728b3446f63729cd734b8f76526723895bd3a144ebb9b53",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 39,
+      "duration_ms": 78666
+    },
+    "manifest": {
+      "algorithm": "sha256",
+      "sha256": "3aa01c1d5d54c117c44283f0b639dc23064c481905ffc6e14088d677b4091d0b",
+      "verified_count": 8
+    }
+  }
 }
