@@ -333,6 +333,8 @@ The Intel 1.47.0 intelligence suite has passing evidence for all 54 case IDs acr
 
 The pinned Courier, conversation, and keyboard fixtures now wait for their protected API responses before checking the rendered state. All three passed their focused release check. A subsequent complete run passed 51 cases and recorded three other Chromium failures. Further rechecks could not complete after Eval ran out of space writing its output. Chromium then reported a startup storage error even with fixtures and Eval artifacts on the scratch volume. [Readiness and storage evidence](../artifacts/release-eval-policy-verification.json)
 
+After Chromium could launch again, all three remaining cases passed a focused release run from the same runtime and test code. The case IDs match the earlier failures. All 54 therefore have passing evidence across the complete run and the focused recheck. [Focused recovery evidence](../artifacts/release-eval-policy-verification.json)
+
 The Intel offline installation gate builds an archived candidate and an archived prior commit under process network denial. It installs the candidate bundle under a fresh synthetic home and restores a prior encrypted vault using the bundled runtime. The fixture also denies the installed process access to the source trees and Homebrew roots, rejects a changed bundle file, and verifies refusal to replace the restored vault. This is a same-host headless rehearsal. [Offline installation verification](../artifacts/offline-install-verification.json)
 
 Build Citadel and install Python Playwright and Chrome before running the release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.

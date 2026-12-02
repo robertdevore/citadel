@@ -87,6 +87,16 @@
           "document examination"
         ]
       },
+      "focused_recovery_run": {
+        "candidate": "fc14d26310c9477ffc694a64cb8d4121d1671b41",
+        "run_id": "eval-373dd897-23cd-4cc7-aee3-57931f8627a0",
+        "passed": 3,
+        "failed": 0,
+        "skipped": 51,
+        "manifest_sha256": "7951eb5e4c17fc771814f2715750e10aa05bba91375bad2966ea09b1f18865f2",
+        "verified_artifacts": 8,
+        "coverage": "The passing case IDs exactly match all three failures from the prior complete run."
+      },
       "host_storage_blocker": {
         "observation": "Eval could not publish its output on the system volume. With Eval output and TMPDIR redirected to private scratch storage, Chromium still aborted at startup with crashpad ENOSPC and a ProcessSingleton socket-directory creation error.",
         "affected_release_evidence": "A passing uninterrupted run at the current candidate remains open."
