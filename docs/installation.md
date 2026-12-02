@@ -76,6 +76,18 @@ Stop the listener and remove the source installation after preserving backups. C
 
 Integrated candidate `66eac39` reproduced its Git archive, rejected a changed bundle file, and restored an encrypted backup from `e58c326` through the bundled CLI under process network denial. The same Intel host verified the original, index search and activity ledger. The unsigned desktop smoke verified all 78 package files and simulated the three lock events. Physical offline installation, signing and notarization remain open. [Offline receipt](../artifacts/offline-install-verification.json), [desktop receipt](../artifacts/desktop-package-verification.json)
 
+### Rehearse a v1 vault upgrade
+
+Use the legacy baseline below to build a v1 vault and an unmanifested encrypted backup. The fixture restores it into a separate private home with the packaged CLI, then rotates the restored vault's root key and passphrase to migrate it to v2.
+
+```sh
+python3 tests/offline_install.py --candidate HEAD --previous 2cf9a419e48dbe24546081540a5512ff3f3a58fe \
+  --legacy-v1 --native-prefix /absolute/path/to/native-prefix \
+  --previous-native-prefix /absolute/path/to/native-prefix
+```
+
+The Intel rehearsal verified the original digest, full-text search, the previous ledger checkpoint, and the Courier identity after rotation. The rotated copy rejected its old passphrase. The earlier vault and backup remained usable. The fixture denies process networking and access to supplied build inputs when using the installed CLI. [Offline upgrade receipt](../artifacts/offline-install-verification.json)
+
 ## Optional local OCR
 
 Build the regular host first. With Tesseract 5.5 or later, Leptonica, and a trusted English `eng.traineddata` file already installed, build the optional worker. The builder reads the local model and embeds it in the worker. It never fetches a model from a catalog or a URL.

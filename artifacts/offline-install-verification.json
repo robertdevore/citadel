@@ -85,5 +85,95 @@
     },
     "stdout_sha256": "c3da975b00d980dcf260a5b902c4460dccdbcc3e2da0314b3785bfc8ef6146d6",
     "raw_receipts_archive_sha256": "fefca1806daab2aefbe683cb3822ad83d7f6af8fe0b243a465ee8622639f405e"
+  },
+  "intel_packaged_upgrade_paths": {
+    "date": "2026-12-02",
+    "test_fixture_sha256": "e57913eea3a85d72980de323f431399ccd10d8d90e2bdab02cc7739f1d7ded56",
+    "legacy_v1_restore_and_rotate": {
+      "stdout_sha256": "3863c2075eb6a141eed84aab067b6f9e01ea9ea3907cce7497c9ed19f8ccecf5",
+      "raw_receipts_archive_sha256": "58eadb0eef487350ad9e4519d0ef5fba56725b80f36b7506fe6b63c4eaba0760",
+      "result": {
+        "schema": "citadel-offline-installer-verification/v1",
+        "candidate_commit": "ed7b3e12a8b0d8742645a05251e081557da892b9",
+        "previous_commit": "2cf9a419e48dbe24546081540a5512ff3f3a58fe",
+        "system": "x86_64",
+        "macos_version": "26.6.2",
+        "macos_build": "25G83",
+        "runtime": "kujo 1.10.0",
+        "archive_sha256": "14db0b3e8e08c510e69e33b4b080bf09d60bdf9a3b052dab039f231d4917cf33",
+        "archive_identical_on_repeat": true,
+        "source_archives_matched_git_tree": true,
+        "source_builds_without_process_network": true,
+        "offline_package_manifest_sha256": "c064796235c42a74e0435e3cabbf30d0d83e661b706ad9c6f41d63d2acb442c9",
+        "offline_package_files_verified": 78,
+        "tampered_bundle_file_rejected": true,
+        "offline_network_probe": "A reachable IPv4 loopback socket was denied to both sandboxed environments.",
+        "packaged_path": "Clean Install User/Applications/Citadel.app",
+        "packaged_cli_uses_bundled_runtime": true,
+        "packaged_developer_dependency_roots_denied": [
+          "/usr/local",
+          "/opt/homebrew"
+        ],
+        "packaged_supplied_native_prefix_denied": true,
+        "packaged_notice_source_denied": false,
+        "packaged_notice_components_verified": 0,
+        "restored_originals_verified": 1,
+        "existing_restore_destination_rejected": true,
+        "restored_ledger_search_and_offline_verified": true,
+        "prior_vault_preserved": true,
+        "legacy_v1_migration": {
+          "backup_format": "legacy-unmanifested",
+          "restored_vault_format": 1,
+          "rotated_vault_format": 2,
+          "previous_checkpoint_and_courier_identity_preserved": true,
+          "old_credential_rejected_for_rotated_copy": true,
+          "offline_source_and_full_text_search_verified_after_rotation": true,
+          "prior_catalog_unchanged": true
+        },
+        "limits": [
+          "Same Intel macOS host with preinstalled staging dependencies.",
+          "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."
+        ]
+      }
+    },
+    "ordinary_restore": {
+      "stdout_sha256": "09f68b64726eabcf301ea300f0700543d0d14aeac0de092d540c7f732078186a",
+      "raw_receipts_archive_sha256": "7de63928650e3fb1894befba0b33c6306da46642cb7a43be8944e7a64d74d626",
+      "result": {
+        "schema": "citadel-offline-installer-verification/v1",
+        "candidate_commit": "ed7b3e12a8b0d8742645a05251e081557da892b9",
+        "previous_commit": "e58c326588a4943f5711d57196810545db0d8523",
+        "system": "x86_64",
+        "macos_version": "26.6.2",
+        "macos_build": "25G83",
+        "runtime": "kujo 1.10.0",
+        "archive_sha256": "14db0b3e8e08c510e69e33b4b080bf09d60bdf9a3b052dab039f231d4917cf33",
+        "archive_identical_on_repeat": true,
+        "source_archives_matched_git_tree": true,
+        "source_builds_without_process_network": true,
+        "offline_package_manifest_sha256": "59bfb38cfd63367b0805a8e3a505d068069b150fed00a409734d1c51671ccdd1",
+        "offline_package_files_verified": 78,
+        "tampered_bundle_file_rejected": true,
+        "offline_network_probe": "A reachable IPv4 loopback socket was denied to both sandboxed environments.",
+        "packaged_path": "Clean Install User/Applications/Citadel.app",
+        "packaged_cli_uses_bundled_runtime": true,
+        "packaged_developer_dependency_roots_denied": [
+          "/usr/local",
+          "/opt/homebrew"
+        ],
+        "packaged_supplied_native_prefix_denied": true,
+        "packaged_notice_source_denied": false,
+        "packaged_notice_components_verified": 0,
+        "restored_originals_verified": 1,
+        "existing_restore_destination_rejected": true,
+        "restored_ledger_search_and_offline_verified": true,
+        "prior_vault_preserved": true,
+        "limits": [
+          "Same Intel macOS host with preinstalled staging dependencies.",
+          "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."
+        ]
+      }
+    },
+    "scope": "Unsigned Intel macOS headless development package, synthetic vaults, with process networking and access to packaged build inputs denied. Settings such as physical network isolation and signature verification require separate evidence."
   }
 }

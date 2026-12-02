@@ -75,7 +75,7 @@ def assert_network_denied(root, env, profile=NO_NETWORK):
         assert int(denied.stdout) in {errno.EACCES, errno.EPERM}, denied.stdout
 
 
-def operations(launcher, cwd, env, profile=NO_NETWORK):
+def operations(launcher, cwd, env, profile=NO_NETWORK, *, initialize=True):
     def request(operation, *, success=True, **fields):
         payload = json.dumps({"operation": operation, "passphrase": PASSPHRASE, **fields}) + "\n"
         try:
@@ -91,10 +91,12 @@ def operations(launcher, cwd, env, profile=NO_NETWORK):
             return None
         return response["result"]
 
-    for args in (["doctor"], ["init"], ["offline", "on"]):
-        command([launcher, *args], cwd, env, profile=profile)
-    assert request("protection-status")["offline"]
-    assert stat.S_IMODE((Path(env["HOME"]) / ".citadel").stat().st_mode) == 0o700
+    command([launcher, "doctor"], cwd, env, profile=profile)
+    if initialize:
+        command([launcher, "init"], cwd, env, profile=profile)
+        command([launcher, "offline", "on"], cwd, env, profile=profile)
+        assert request("protection-status")["offline"]
+        assert stat.S_IMODE((Path(env["HOME"]) / ".citadel").stat().st_mode) == 0o700
     return request
 
 
@@ -107,7 +109,8 @@ def verify_bundle(contents):
     return hashlib.sha256(manifest.read_bytes()).hexdigest(), len(found)
 
 
-def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=None, notices=None):
+def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=None, notices=None,
+             *, legacy_v1=False):
     runtime = shutil.which("kujo")
     pkg_config = shutil.which("pkg-config")
     if not runtime or not pkg_config:
@@ -128,10 +131,18 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         command([source / "scripts/build"], source, env)
     candidate_request = operations(candidate_source / "citadel", candidate_source, candidate_env)
     assert candidate_request("vault-list")["vaults"] == []
-    prior = operations(prior_source / "citadel", prior_source, prior_env)
+    prior = operations(prior_source / "citadel", prior_source, prior_env, initialize=not legacy_v1)
     vault = prior("vault-create", name="Synthetic upgrade vault")["vault"]
     scope = prior("compartment-create", vault=vault, name="Synthetic research", classification=1)["id"]
     document = prior("import-text", vault=vault, compartment=scope, title="Preserved fixture", source=MARKER)
+    prior_envelope = Path(prior_env["HOME"]) / ".citadel" / vault / "vault.json"
+    if legacy_v1:
+        assert stat.S_IMODE(prior_envelope.parent.parent.stat().st_mode) == 0o700
+        prior_bytes = prior_envelope.read_bytes()
+        assert json.loads(prior_bytes)["version"] == 1, "expected a legacy v1 vault"
+        checkpoint = prior("ledger-checkpoint", vault=vault)
+        trust = {"checkpoint": checkpoint, "trusted_public_key": checkpoint["public_key"]}
+        identity = prior("courier-identity", vault=vault)
     backup = root / "encrypted-backup"
     backup.mkdir(mode=0o700)
     prior("backup-create", vault=vault, destination=str(backup))
@@ -194,7 +205,13 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     assert bundled_version.strip() == "kujo 1.10.0"
     installed = operations(contents / "Resources/workstation/citadel", installed_home, installed_env, install_profile)
     assert installed("vault-list")["vaults"] == []
-    installed("backup-restore", vault=vault, source=str(backup))
+    if legacy_v1:
+        checked = installed("backup-verify", vault=vault, source=str(backup), **trust)
+        assert checked["backup_format"] == "legacy-unmanifested"
+        assert checked["vault_format"] == 1 and checked["anchor"]["verified"]
+        installed("backup-restore", vault=vault, source=str(backup), **trust)
+    else:
+        installed("backup-restore", vault=vault, source=str(backup))
     installed("backup-restore", vault=vault, source=str(backup), success=False)
     restored = installed("inspect", vault=vault, compartment=scope, id=document["id"])
     assert restored["body"] == MARKER and restored["object"]["sha256"] == document["object"]["sha256"]
@@ -203,6 +220,32 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     assert installed("storage-validate", vault=vault)["objects_verified"] == 1
     assert installed("activity-verify", vault=vault)["verified"]
     assert installed("protection-status")["offline"]
+    legacy = {}
+    if legacy_v1:
+        envelope = installed_home / ".citadel" / vault / "vault.json"
+        assert json.loads(envelope.read_bytes())["version"] == 1
+        assert installed("courier-identity", vault=vault) == identity
+        replacement = "Synthetic replacement credential after upgrade"
+        rotation = installed("vault-rotate-key", vault=vault, confirmed=True, new_passphrase=replacement)
+        assert rotation["key_generation"] == 2 and not rotation["retirement_pending"]
+        assert json.loads(envelope.read_bytes())["version"] == 2
+        installed("vault-info", vault=vault, success=False)
+        new_auth = {"vault": vault, "passphrase": replacement}
+        check = installed("verify", **new_auth, **trust)
+        assert check["objects_verified"] == 1 and check["anchor"]["verified"]
+        assert installed("courier-identity", **new_auth) == identity
+        migrated = installed("inspect", **new_auth, compartment=scope, id=document["id"])
+        assert migrated["body"] == MARKER and migrated["object"]["sha256"] == document["object"]["sha256"]
+        hits = installed("search", **new_auth, compartment=scope, mode="full-text", query="text amberharbor")["hits"]
+        assert [hit["id"] for hit in hits] == [document["id"]]
+        assert installed("backup-verify", vault=vault, source=str(backup), **trust)["anchor"]["verified"]
+        assert prior_envelope.read_bytes() == prior_bytes
+        legacy = {"legacy_v1_migration": {"backup_format": checked["backup_format"],
+                                         "restored_vault_format": 1, "rotated_vault_format": 2,
+                                         "previous_checkpoint_and_courier_identity_preserved": True,
+                                         "old_credential_rejected_for_rotated_copy": True,
+                                         "offline_source_and_full_text_search_verified_after_rotation": True,
+                                         "prior_catalog_unchanged": True}}
     assert prior("inspect", vault=vault, compartment=scope, id=document["id"])["body"] == MARKER
     return {
         "schema": "citadel-offline-installer-verification/v1",
@@ -230,6 +273,7 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         "existing_restore_destination_rejected": True,
         "restored_ledger_search_and_offline_verified": True,
         "prior_vault_preserved": True,
+        **legacy,
         "limits": ["Same Intel macOS host with preinstalled staging dependencies.",
                    "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."]
     }
@@ -246,6 +290,8 @@ def main():
     parser.add_argument("--previous-native-prefix", type=Path,
                         default=os.environ.get("CITADEL_OFFLINE_PREVIOUS_NATIVE_PREFIX") or None,
                         help="Use a separate prefix for the previous build.")
+    parser.add_argument("--legacy-v1", action="store_true",
+                        help="Restore a v1 unmanifested backup and verify migration during packaged root rotation.")
     parser.add_argument("--notices", type=Path, default=os.environ.get("CITADEL_OFFLINE_NOTICES") or None,
                         help="Embed this notice manifest in the candidate package.")
     args = parser.parse_args()
@@ -265,7 +311,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="citadel-install-") as root:
             notices = args.notices.resolve(strict=True) if args.notices else None
             print(json.dumps(rehearse(candidate, previous, Path(root).resolve(), native_prefix, prior_native_prefix,
-                                      notices),
+                                      notices, legacy_v1=args.legacy_v1),
                              indent=2))
     except subprocess.CalledProcessError as error:
         raise SystemExit(f"Offline fixture command failed ({error.returncode}): {error.stderr}") from None
