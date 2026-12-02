@@ -15,10 +15,17 @@ import subprocess
 import tempfile
 from threading import Event
 import time
+from typing import NamedTuple
 
 from benchmark import bounded_integer, millisecond_series
 
 REPO = Path(__file__).resolve().parents[1]
+
+
+class RequestTiming(NamedTuple):
+    total: float
+    successful_attempt: float
+    prior_attempts_and_backoff: float
 
 
 def resident_mib(pid):
@@ -125,11 +132,17 @@ def concurrent_benchmark(root, request, credentials, original, pid, seconds, cli
     verified = json.loads(report.stdout)["result"]
     if verified["objects_verified"] != expected or verified["unreferenced_ciphertext"]:
         raise RuntimeError("final evidence and ledger verification did not match the workload")
+    def timing_series(field):
+        return {name: millisecond_series([getattr(timing, field) for timing in timings])
+                for name, timings in sorted(totals.items()) if timings}
+
     return {
         "target_seconds": seconds, "elapsed_seconds": round(elapsed, 3),
         "workload": {"readers": clients, "corpus_documents": documents, "separate_scope_documents": 1,
                      "write_interval_seconds": write_interval, "corpus_setup_seconds": round(catalogue_seconds, 3)},
-        "latency": {name: millisecond_series(times) for name, times in sorted(totals.items()) if times},
+        "latency": timing_series("total"),
+        "successful_attempt_latency": timing_series("successful_attempt"),
+        "prior_attempts_and_backoff_latency": timing_series("prior_attempts_and_backoff"),
         "retry_policy": "Retry-After plus up to 99 ms of jitter, with a 10 second retry window",
         "retry_counts": dict(sorted(retry_counts.items())),
         "successful_operations_per_second": round(sum(len(items) for items in totals.values()) / elapsed, 3),
@@ -169,13 +182,16 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
             headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
             started = time.monotonic()
             while True:
+                attempt_started = time.monotonic()
                 with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=15 if retry is not None else 5)) as connection:
                     connection.request("POST", "/api/v1/operations", data, headers)
                     response = connection.getresponse()
                     retry_after = response.getheader("Retry-After")
                     reply = json.loads(response.read())
                 if response.status == 200 and reply["ok"]:
-                    return time.monotonic() - started, reply["result"]
+                    finished = time.monotonic()
+                    return RequestTiming(finished - started, finished - attempt_started,
+                                         attempt_started - started), reply["result"]
                 code = reply.get("code")
                 if retry is None or response.status != 429 or code not in ("busy", "rate_limited"):
                     raise RuntimeError(f"listener operation {operation} failed with HTTP {response.status} ({code})")
@@ -205,15 +221,15 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
             elapsed, result = request("search", query="calibration")
             if original not in [item["id"] for item in result["hits"]]:
                 raise RuntimeError("listener search lost the expected source")
-            search.append(elapsed)
+            search.append(elapsed.total)
             elapsed, result = request("visualization", dataset="lineage", limit=24)
             if not result["edges"] or result["edges"][0]["to"] != original:
                 raise RuntimeError("listener graph lost the expected source")
-            graph.append(elapsed)
+            graph.append(elapsed.total)
             elapsed, result = request("protection-status")
             if result["offline"]:
                 raise RuntimeError("listener protection state changed")
-            health.append(elapsed)
+            health.append(elapsed.total)
             if len(search) % 10 == 0:
                 _, result = request("evidence-verify", id=original)
                 if not result["verified"]:
