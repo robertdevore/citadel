@@ -662,5 +662,144 @@
       ]
     },
     "raw_receipts_archive_sha256": "83e68750a7ff8154846bb1ff5c45d96b8b17b22f13828369dc468c8fa04c6539"
+  },
+  "current_scripted_demo_full_release": {
+    "date": "2026-12-01",
+    "candidate": "43bb71cc269d037f6f130284593ab3a35fb08d8f",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime": "kujo 1.10.0",
+    "host_architecture": "x86_64",
+    "macos": "26.6.2",
+    "native_host_sha256": "a0d2161dab3b9eebbb8bb308b92836a8d9f3c30ea6fefcbad3b8a870d1983ad6",
+    "fixture_storage": "Temporary HFS Plus RAM volume",
+    "policy": {
+      "stage": "release",
+      "strict_command_policy_enforced": true,
+      "path_allowlist_enforced": true,
+      "sha256": "e47a0205f8c657c7cc4eba6dc8b4cfe2781e84b022743ff8d44b4468a6c76e30"
+    },
+    "execution": {
+      "run_id": "eval-67a4ed19-e942-43ae-859d-5e2cb7c01b73",
+      "suite_version": "1.28.0",
+      "definition_sha256": "e98a16691bf9340d916a742fcb868b88f8a3b0115c1d28fc2c98c3a56ad1bf86",
+      "duration_ms": 1596469,
+      "total": 38,
+      "passed": 30,
+      "failed": 7,
+      "skipped": 0,
+      "execution_errors": 1,
+      "gate": "inconclusive",
+      "verified_artifacts": 8,
+      "manifest_sha256": "28128dd12bc37bccfa656f03fbd5dbde05b437e6872664da0ecf865c1f01cae6",
+      "verified_completion_markers": {
+        "scripted_demo": "Chromium opened the scripted demo evidence from its saved conversation",
+        "citation_review": "Chromium verified the source-review prompt and opened the cited original",
+        "slow_provider": "Reviewed local model request finished after the default HTTP deadline",
+        "relay_tls": "TLS 1.3 gateway verified certificate identity, sealed delivery, and route revocation"
+      }
+    },
+    "relay_tls": {
+      "gateway": "v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=",
+      "asset_sha256": "22af256a2cc45606f6bfa8786cd89130529331319665926f4e972234a658fb30",
+      "scope": "Loopback test gateway"
+    },
+    "browser_rechecks": [
+      {
+        "case": "Chromium edits the current mission and opens immutable task history",
+        "initial_outcome": "failed",
+        "initial_message": "Output does not contain expected text",
+        "run_id": "eval-8f627763-6d5d-4328-8691-511e1e0d8811",
+        "duration_ms": 20724,
+        "passed": 1,
+        "unselected_cases": 37,
+        "verified_artifacts": 8,
+        "manifest_sha256": "b3d92091300a88b89c2e2bf99003fbd5246fc0a0f91e312d32e7f66d7d2e43fa"
+      },
+      {
+        "case": "Chromium reviews, downloads and imports a scoped Courier passphrase bundle",
+        "initial_outcome": "failed",
+        "initial_message": "Output does not contain expected text",
+        "run_id": "eval-c4ba95fa-bcc4-45a2-928c-db6b08ef89ba",
+        "duration_ms": 17977,
+        "passed": 1,
+        "unselected_cases": 37,
+        "verified_artifacts": 8,
+        "manifest_sha256": "423f5e13e7134d8c8ed981e3c4baf23b92aec056c823377a18f3395e1a7f66dd"
+      },
+      {
+        "case": "Chromium verifies a pinned Courier sender and recipient original",
+        "initial_outcome": "failed",
+        "initial_message": "Output does not contain expected text",
+        "run_id": "eval-ab6b2dc0-6c3e-45ce-8257-8c6d922a2ff0",
+        "duration_ms": 18172,
+        "passed": 1,
+        "unselected_cases": 37,
+        "verified_artifacts": 8,
+        "manifest_sha256": "4a183ee9c0a65cd5eae99c21d57148bde1ad21e3d090d9425f24427e067f165e"
+      },
+      {
+        "case": "Chromium creates, verifies, and rehearses an encrypted backup in Recovery",
+        "initial_outcome": "failed",
+        "initial_message": "Output does not contain expected text",
+        "run_id": "eval-efd3ba3b-c8bb-4bbd-abd3-41d065162d91",
+        "duration_ms": 17049,
+        "passed": 1,
+        "unselected_cases": 37,
+        "verified_artifacts": 8,
+        "manifest_sha256": "82ab14d7b8d238cd23d8b68264aae004cf805d449bad2df4131eaf1e6c833244"
+      },
+      {
+        "case": "Workstation Analyst context reaches the local provider only after exact terminal approval",
+        "initial_outcome": "timed_out",
+        "initial_message": "Command execution failed: Command timed out after 100000ms and was terminated",
+        "run_id": "eval-a278d898-10d1-43e9-bd28-c9a357344722",
+        "duration_ms": 23333,
+        "passed": 1,
+        "unselected_cases": 37,
+        "verified_artifacts": 8,
+        "manifest_sha256": "e25df2202cd5f3d24b3946ed934e2e092f0e090a56cd149567cee5e77398643a"
+      },
+      {
+        "case": "Workstation displays and discards exact Public Analyst context",
+        "initial_outcome": "failed",
+        "initial_message": "Output does not contain expected text",
+        "run_id": "eval-78b976b3-bcc2-47ba-9042-a379a2ef4fa8",
+        "duration_ms": 16753,
+        "passed": 1,
+        "unselected_cases": 37,
+        "verified_artifacts": 8,
+        "manifest_sha256": "16bf21096a69d49a32518ead0e903275f33bc0f15248a2c34e1c04d0cf8d92db"
+      },
+      {
+        "case": "Chromium manages a saved conversation from its subject document",
+        "initial_outcome": "failed",
+        "initial_message": "Output does not contain expected text",
+        "run_id": "eval-45c57d6f-ac6b-4f28-a208-9660f1379ae0",
+        "duration_ms": 20483,
+        "passed": 1,
+        "unselected_cases": 37,
+        "verified_artifacts": 8,
+        "manifest_sha256": "124937a33fc41e22422c4e74e928285e0c231c6d00fef030ca05c518b8b98c46"
+      },
+      {
+        "case": "Chromium opens the scripted demo evidence source",
+        "initial_outcome": "failed",
+        "initial_message": "Output does not contain expected text",
+        "run_id": "eval-b21f78db-9b03-4b52-a942-4ac361f5e587",
+        "duration_ms": 18576,
+        "passed": 1,
+        "unselected_cases": 37,
+        "verified_artifacts": 8,
+        "manifest_sha256": "ce66efdf367272455403d5dda8b4db73cb931b8bccd5e1835d3e89f7cdf69bee"
+      }
+    ],
+    "distinct_cases_passing_across_initial_and_rechecks": 38,
+    "raw_receipts_archive_sha256": "179fd66a5eb6d7327634aeb0e2c4bec7b9fbc3054b79939ec51dc156ee06106d",
+    "raw_rechecks_archive_sha256": "120684264563832cb0dfe61db214940ad914d689cc53adcf989d86e4a236bf89",
+    "all_passing_marker_commands_exited_zero": true,
+    "scripted_demo_direct_recheck": {
+      "duration_seconds": 17.25,
+      "log_sha256": "8bd1cff24d654829f867c08c37ebe45daa532451ee6de7be4f08b995017519a5"
+    }
   }
 }
