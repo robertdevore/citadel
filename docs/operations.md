@@ -56,7 +56,7 @@ Use `report-export-propose` with the approved report ID, a format of `markdown`,
 |---|---|
 | `vault-create`, `vault-list`, `vault-info`, `vault-rename`, `vault-archive`, `vault-unarchive` | `name` on create or rename. List returns opaque IDs. |
 | `vault-lockdown`, `vault-unlock`, `protection-status` | Lockdown requires `confirmed: true` and the selected vault credential in the API. Unlock requires the vault credential. Status needs only the listener bearer in the API. |
-| `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases and `model_enabled` for Public scopes. |
+| `compartment-create`, `compartments`, `compartment-lock`, `compartment-unlock`, `compartment-policy` | `name` and minimum numeric `classification` on creation. Policy accepts classification increases, `model_enabled` for Public scopes, and confirmed `export_restrictions`. |
 | `workstation-overview`, `dashboard-save` | Request `include_dashboard: true` to load layouts and panel data. Mutations take `expected_revision` and `action` of `activate`, `save`, or `delete`. Save accepts `name`, ordered `panels` with `id` and `width`, and optional saved-layout `id`. Activate and delete take `id`. |
 | `reports`, `report-create`, `report-review`, `report-schedule` | Listing returns template and report IDs. Manual creation takes `type` plus optional `days`, `title`, `to_ms`, `classification`, `previous`, and `draft`. Review requires `id`, `state`, `expected_revision`, and `confirmed: true`. Schedule takes automation timing and a template `input` with `type`, optional `days` and `title`. |
 | `report-export-propose`, `report-export-approve` | Use the CLI. Propose with report `id`, `format`, and `destination`. Approve with returned authorization `id`, exact `sha256`, `format`, and `destination`. |
@@ -115,6 +115,12 @@ Create a Mission from **New record** in the workstation and open it from **Missi
 Add tasks with optional operator labels in **Assignee**. Set the mission to **Ready**, then **Active** to start or complete tasks. Pause, wait for authorization, or cancel as needed. Resolve pending and in-progress tasks before entering **Under review**. Complete the mission after review and archive it when appropriate. The **Execution history** opens prior versions for inspection. If a change is rejected after another writer updates the mission, reopen its current version.
 
 The workflow links show the latest recorded result of each linked job. Running or scheduling a linked job uses its existing authorization flow. Use the [controlled terminal](#controlled-terminal) or `citadel mission run` for a deterministic briefing from the selected mission revision and its linked evidence. [CLI commands](cli.md), [local API](local-api.md#missions)
+
+## Compartment export restrictions
+
+Use `citadel --json policy change --stdin` with vault credentials, the compartment ID, `confirmed: true`, and `export_restrictions`. Include `"plaintext"` to deny reviewed text, report, and original-file exports. Include `"courier"` to deny creating passphrase and recipient-encrypted Courier exports. Both restrictions can apply together. Send `[]` to remove the additional restrictions. Existing classification and destination checks apply throughout.
+
+Use `policy inspect` to see the active restrictions and `policy simulate` to evaluate a proposed transfer. Policy edits invalidate earlier approvals, including when you remove a restriction. The restrictions cover Citadel's export operations. Local reads, inbound Courier, Relay synchronization, and encrypted backups follow their own controls. Backups and restores preserve the export settings. Use a build that supports these restrictions when opening or restoring the vault.
 
 ## Local automations
 

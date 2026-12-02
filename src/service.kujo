@@ -17,7 +17,7 @@ from board import board_index, board_read, board_update, board_original
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal_bounded, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
 from storage_maintenance import apply_deletion, deletion_review
-from policy import authorized, destination_allowed, effective, level
+from policy import authorized, destination_allowed, effective, level, export_restrictions, scope_export_allowed
 from documents import process_document, verify_derivation, exchange_document, document_format
 from examination import document_examination, document_annotation, document_preview
 from redaction import document_redaction, document_pdf_redaction, document_declassification, redaction_history, verify_redaction
@@ -535,6 +535,7 @@ func courier_bundle_operation(session, compartment, request, command) {
     let epoch := session["epoch"]
     let now := current_timestamp()
     if command == "courier-bundle-candidates" {
+        if !scope_export_allowed(compartment, "courier") { return {"records": [], "total": 0} }
         return bundle_candidates(compartment, get_default(request, "id", ""),
             bounded_integer(request, "offset", 0, 0, 100000), bounded_integer(request, "limit", 30, 1, 100))
     }
@@ -618,7 +619,9 @@ func courier_bundle_operation(session, compartment, request, command) {
     let destination := request["destination"]
     mut policy_operation := "courier"
     if destination != "local-stdout" { policy_operation = "courier-recipient" }
-    if !destination_allowed(0, destination, policy_operation) { throw("Courier destination denied") }
+    if !scope_export_allowed(compartment, policy_operation) || !destination_allowed(0, destination, policy_operation) {
+        throw("Courier destination denied")
+    }
     if command == "courier-bundle-propose" {
         if len(keys(active)) >= 16 { throw("Courier review capacity reached") }
         let id := opaque_id()
@@ -673,7 +676,9 @@ func export_representation(compartment, record, operation, format) {
 func propose_export(session, compartment, request, operation) {
     let record := record_for(compartment, request["id"])
     let destination := request["destination"]
-    if !destination_allowed(record["classification"], destination, operation) { throw("export denied by policy") }
+    if !scope_export_allowed(compartment, operation) || !destination_allowed(record["classification"], destination, operation) {
+        throw("export denied by policy")
+    }
     if get_default(record, "information_origin", "") == "operator-redaction" {
         verify_redaction(session, compartment, record["id"])
     }
@@ -700,6 +705,7 @@ func propose_export(session, compartment, request, operation) {
 }
 
 func consume_export(session, compartment, request, operation) {
+    if !scope_export_allowed(compartment, operation) { throw("export denied by compartment policy") }
     let id := need_id(request["id"])
     if has_key(compartment["approvals"], id) == 0 { throw("authorization unavailable") }
     let ticket := compartment["approvals"][id]
@@ -746,6 +752,7 @@ func consume_export(session, compartment, request, operation) {
 }
 
 func original_operation(session, compartment, request, command) {
+    if !scope_export_allowed(compartment, "export-original") { throw("export denied by compartment policy") }
     mut approvals := compartment["approvals"]
     if command == "export-original-propose" {
         let ticket := merge(original_ticket(compartment, request), {"session_epoch": current_session_epoch(session)})
@@ -1085,14 +1092,25 @@ func scoped(session, request, command) {
         if floor < current["floor"] || !is_bool(model) || (model && floor != 0) {
             throw("compartment policy change denied")
         }
+        let restrict := has_key(request, "export_restrictions") == 1
+        mut rules := get_default(current, "export_restrictions", [])
+        if restrict {
+            if get_default(request, "confirmed", false) != true { throw("export policy change requires confirmation") }
+            rules = export_restrictions(request["export_restrictions"])
+        }
         mut records := {}
         for record in values(current["records"]) {
             records[record["id"]] = merge(record, {"classification": effective(record["classification"], floor, [])})
         }
-        let changed := merge(current, {"floor": floor, "policy_version": current["policy_version"] + 1,
+        mut changed := merge(current, {"floor": floor, "policy_version": current["policy_version"] + 1,
             "modified_ms": current_timestamp(), "model_enabled": model, "records": records})
-        commit(session, with_compartment(session, changed), command, id, id)
-        return {"id": id, "classification": floor, "model_enabled": model, "policy_version": changed["policy_version"]}
+        if restrict { changed["export_restrictions"] = rules }
+        with_protection_lock(session["root"], func() {
+            require_vault_open(session["root"], session["vault"], session["epoch"])
+            commit(session, with_compartment(session, changed), command, id, id)
+        })
+        return {"id": id, "classification": floor, "model_enabled": model, "policy_version": changed["policy_version"],
+            "export_restrictions": rules}
     }
     if command == "compartment-lock" || command == "compartment-unlock" {
         if has_key(compartments, id) == 0 { throw("compartment unavailable") }
@@ -1114,8 +1132,9 @@ func scoped(session, request, command) {
             throw("unsupported transfer simulation")
         }
         let classification := effective(request["classification"], compartment["floor"], [])
-        return {"classification": classification, "permitted_by_destination_policy":
-            destination_allowed(classification, request["destination"], kind), "authorization_required": true}
+        let permitted := scope_export_allowed(compartment, kind) && destination_allowed(classification, request["destination"], kind)
+        return {"classification": classification, "permitted_by_destination_policy": permitted,
+            "authorization_required": true}
     }
     if command == "activity-feed" { return activity_feed(session, compartment, request) }
     if command == "reports" { return report_listing(compartment) }

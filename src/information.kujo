@@ -176,7 +176,8 @@ export func information_vault(session) {
 
 func scope_view(scope, kind) {
     let common := {"name": scope["name"], "floor": scope["floor"],
-        "policy_version": scope["policy_version"], "model_enabled": get_default(scope, "model_enabled", false)}
+        "policy_version": scope["policy_version"], "model_enabled": get_default(scope, "model_enabled", false),
+        "export_restrictions": get_default(scope, "export_restrictions", [])}
     mut revision := null
     if kind == "policy" {
         revision = {"stable_id": scope["id"], "version_id": null,

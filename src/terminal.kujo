@@ -2,7 +2,7 @@ from host import rpc
 from storage import identity_key, label, need_id, opaque_id, valid_id
 from intelligence import record_for
 from missions import mission_evidence
-from policy import destination_allowed, effective, level
+from policy import destination_allowed, effective, level, scope_export_allowed
 
 const EXPIRY_MS := 120000
 const REQUESTS := ["terminal-commands", "terminal-plan", "terminal-run"]
@@ -209,8 +209,10 @@ export func simulate_terminal_policy(compartment, args) {
     mut references := []
     if ref != "" { references = [record_for(compartment, ref)] }
     let classification := effective(args["classification"], compartment["floor"], references)
+    let permitted := scope_export_allowed(compartment, "export-text") &&
+        destination_allowed(classification, "local-stdout", "export-text")
     return {"effective_classification": classification, "compartment_floor": compartment["floor"],
-        "local_text_export_allowed": destination_allowed(classification, "local-stdout", "export-text"),
+        "local_text_export_allowed": permitted,
         "network": "none"}
 }
 

@@ -16,6 +16,8 @@ Current maturity is a development milestone on Intel macOS. Production release g
 
 Run `./scripts/verify` for the deterministic checks. The browser test requires Python Playwright and the installed macOS Chrome binary, and runs with `CITADEL_BROWSER_TEST=1 python3 tests/workstation.py`. The live-model test uses an installed local-only service and runs with `CITADEL_OLLAMA_TEST=1 python3 tests/integration.py CitadelTests.test_model_live_extracts_verified_references_only`. The Spec and Eval suite define the deterministic development gates. [Spec](../specs/development-gate.spec.yml), [Eval suite](../evals/intelligence.json)
 
+Confirmed compartment policies can independently deny plaintext export and Courier creation. The verification fixture checks proposals, earlier approvals, simulation, and an independent compartment. Configuration backup and restore preserve the rules in the receiving vault. [Policy verification](../artifacts/release-eval-policy-verification.json)
+
 ## Storage-key rotation
 
 Focused CLI checks cover compartment and vault rotation, multi-frame, empty and text originals, stable evidence identifiers, rejection of replayed old object ciphertext, backup compatibility, preserved ledger and Courier trust, credential retirement, aborted staging, and retry after an actual macOS immutable-file unlink failure. Run `./scripts/verify-legacy-format` from a Git checkout to create v1 vaults with the prior release commit, test both v2 upgrade paths, confirm the v1 program refuses v2, and verify historical checkpoints and peer identity. This evidence does not establish secure erasure of filesystem snapshots or backups.

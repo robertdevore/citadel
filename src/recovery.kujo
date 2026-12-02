@@ -441,7 +441,8 @@ func projected_scope(current, now) {
     return {"id": current["id"], "name": current["name"], "floor": current["floor"],
         "locked": current["locked"], "policy_version": 1, "model_enabled": false, "approvals": {}, "records": {},
         "key": reveal(secure_random_token(32)), "created_ms": get_default(current, "created_ms", now),
-        "modified_ms": now, "retention_age_ms": retention_age(current)}
+        "modified_ms": now, "retention_age_ms": retention_age(current),
+        "export_restrictions": get_default(current, "export_restrictions", [])}
 }
 
 func publish_projection(source, target, request, destination, kind) {

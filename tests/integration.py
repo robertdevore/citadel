@@ -756,6 +756,66 @@ class CitadelTests(unittest.TestCase):
         return {name: review[name] for name in ("sha256", "target_compartment", "target_policy_version",
                                                  "reviewed_ms", "review_token")}
 
+    def test_compartment_export_restrictions_enforce_independent_channels(self):
+        original = self.document(source="Synthetic local export content")
+        peer = self.call("compartment-create", name="Independent internal scope", classification=1)["id"]
+        other_record = self.document(compartment=peer)
+        destination = "local-stdout"
+        selection = [{"id": original["id"]}]
+        report = self.call("report-create", type="daily", title="Synthetic export report")["id"]
+        for revision, state in enumerate(("in-review", "approved")):
+            self.call("report-review", id=report, state=state, expected_revision=revision, confirmed=True)
+        text = self.call("export-propose", id=original["id"], destination=destination)
+        report_ticket = self.call("report-export-propose", id=report, format="json", destination=destination)
+        bundle = self.call("courier-bundle-propose", selection=selection, destination=destination)
+        output = self.location / "original.txt"
+        file_ticket = self.call("export-original-propose", id=original["id"], destination=str(output))
+
+        for rules, confirmed in ((["plaintext"], False), (["unknown"], True), (["courier", "courier"], True)):
+            self.call("compartment-policy", export_restrictions=rules, confirmed=confirmed, success=False)
+        fields = {"vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD,
+                  "export_restrictions": ["plaintext"], "confirmed": True}
+        changed = subprocess.run(
+            [REPO / "citadel", "--json", "policy", "change", "--stdin"],
+            input=json.dumps(fields) + "\n", capture_output=True, text=True, timeout=30,
+            env={**os.environ, "CITADEL_HOME": str(self.home)},
+        )
+        self.assertEqual(changed.returncode, 0, changed.stdout)
+        self.assertEqual(json.loads(changed.stdout)["result"]["export_restrictions"], ["plaintext"])
+        self.assertEqual(self.model("policy")["attributes"]["export_restrictions"], ["plaintext"])
+        self.assertFalse(self.call("policy-simulate", intent="export-text", classification=1,
+                                   destination=destination)["permitted_by_destination_policy"])
+        simulated = self.terminal_run(*self.terminal("policy-simulate", {"classification": 1, "reference": original["id"]}))
+        self.assertFalse(simulated["output"]["local_text_export_allowed"])
+        self.call("export-propose", id=original["id"], destination=destination, success=False)
+        self.call("report-export-propose", id=report, format="json", destination=destination, success=False)
+        self.call("export-original-propose", id=original["id"], destination=str(output), success=False)
+        for operation, ticket, target, extra in (
+            ("export-approve", text, destination, {}),
+            ("report-export-approve", report_ticket, destination, {"format": "json"}),
+            ("export-original-approve", file_ticket, str(output), {}),
+        ):
+            self.call(operation, id=ticket["id"], sha256=ticket["sha256"], destination=target, **extra, success=False)
+        self.assertFalse(output.exists())
+        fresh_bundle = self.call("courier-bundle-propose", selection=selection, destination=destination)
+        self.call("courier-bundle-export", id=bundle["id"], sha256=bundle["sha256"], selection=selection,
+                  destination=destination, package_passphrase=COURIER_PASSWORD, confirmed=True, success=False)
+        self.assertIn("preview", self.call("export-propose", compartment=peer, id=other_record["id"], destination=destination))
+        self.assertEqual(self.call("inspect", id=original["id"])["body"], "Synthetic local export content")
+
+        self.call("compartment-policy", export_restrictions=["plaintext", "courier"], confirmed=True)
+        self.assertEqual(self.call("courier-bundle-candidates")["total"], 0)
+        self.call("courier-propose", id=original["id"], destination=destination, success=False)
+        pinned = self.call("courier-identity")["destination"]
+        self.call("courier-recipient-propose", id=original["id"], destination=pinned, success=False)
+        self.call("courier-bundle-propose", selection=selection, destination=destination, success=False)
+        self.call("courier-bundle-export", id=fresh_bundle["id"], sha256=fresh_bundle["sha256"], selection=selection,
+                  destination=destination, package_passphrase=COURIER_PASSWORD, confirmed=True, success=False)
+        self.call("compartment-policy", export_restrictions=[], confirmed=True)
+        self.call("export-approve", id=text["id"], sha256=text["sha256"], destination=destination, success=False)
+        self.assertIn("preview", self.call("export-propose", id=original["id"], destination=destination))
+        self.assertTrue(self.call("storage-validate")["ledger"]["entries"] > 0)
+
     def test_courier_bundle_redaction_structure_and_import_policy(self):
         original = self.document()
         claim = self.call("record-add", kind="claim", title="Measurement", body="A reviewed claim",
@@ -1404,6 +1464,7 @@ class CitadelTests(unittest.TestCase):
 
     def test_configuration_backup_and_restore_preserve_policy_without_data_or_grants(self):
         original = self.document(title="Excluded vault contents")
+        self.call("compartment-policy", export_restrictions=["plaintext"], confirmed=True)
         public = self.call("compartment-create", name="Public review", classification=0)["id"]
         self.call("compartment-policy", compartment=public, model_enabled=True)
         self.call("compartment-lock", compartment=self.other)
@@ -1481,6 +1542,8 @@ class CitadelTests(unittest.TestCase):
             self.call("recovery-reset", **access, recovery_token=token, new_passphrase=PASSWORD,
                       confirmed=True, success=False)
             self.call("vault-unarchive", **access)
+            self.assertEqual(self.call("model-read", type="policy", **access)["attributes"]["export_restrictions"],
+                             ["plaintext"])
             self.assertEqual(self.call("storage-delete-plan", **access, mode="retention")["ids"], [])
             self.assertEqual(self.call("automation-list", **access)["automations"], [])
         self.assertEqual(self.call("backup-verify", source=str(source))["objects_verified"], 1)
