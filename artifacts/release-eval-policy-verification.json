@@ -1353,5 +1353,32 @@
     "manifest_sha256": "763b6417b134bbf105aa3ee8f202baf09ee95739d285edf932fd77065e060462",
     "raw_receipts_archive_sha256": "af5093ffd3cd8ac63a307b3cba729a473c2a1c0a40cd04efb1aa747b42c42645",
     "scope": "One complete Intel development run with Chromium, synthetic vaults and loopback Relay. The release run and subsequent artifact-manifest verification are recorded separately. Independent review, other target hardware, and live model quality remain open."
+  },
+  "full_text_candidate_intel_release_1_53": {
+    "date": "2026-12-02",
+    "candidate": "dda3a38c450a3ce5a9e799bb22cd6da4203ddb9b",
+    "eval_source": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "browser": "Google Chrome 158.0.8127.38",
+    "suite_version": "1.53.0",
+    "policy_stage": "release",
+    "run_id": "eval-de27a2bd-cb80-4aff-aa55-725d53636997",
+    "total": 58,
+    "passed": 57,
+    "failed": 0,
+    "skipped": 0,
+    "timed_out": 1,
+    "timeout_case": "Chromium searches a locally built semantic index without browser egress",
+    "timeout_budget_ms": 90000,
+    "timeout_elapsed_ms": 90183,
+    "timeout_observation": "The fixture started. Eval ended it before any behavioral assertion outcome was recorded.",
+    "gate": "inconclusive",
+    "exit_status": 2,
+    "duration_ms": 1502602,
+    "definition_sha256": "58a8b40f4031ee537e990f427fc48ee07d494181680080ac4a24f41c13f40623",
+    "manifest_items_verified": 8,
+    "manifest_sha256": "47b1ce4e8f191d82c2198286741b20eaf336cfe0953f73dd4547ffc18e57b18b",
+    "raw_receipts_archive_sha256": "7c12943e6e2e2a9c5fdfb99f1b69e85192792b3c5ed2c2c741e774fa11da91e8"
   }
 }
