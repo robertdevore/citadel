@@ -1,6 +1,6 @@
 {
   "name": "citadel-reporting",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Verify scoped report review, export authorization, and foreground scheduling with synthetic records.",
   "acceptance": {"minimum_execution_percent": 100},
   "policy_profile": "release-gate",

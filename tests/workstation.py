@@ -1701,6 +1701,20 @@ class WorkstationTests(unittest.TestCase):
                 self.assertIn("=SUM(1,2)", document["body"])
                 self.assertIn("Café Ω 測量", document["body"])
                 self.assertNotIn("Hidden outside source", document["body"])
+                self.assertEqual(document["object"]["sha256"], exported["sha256"])
+                search = {"query": "Café Ω 測量", "document_type": "pdf"}
+                matches = call("search", compartment=scope, **search)["hits"]
+                self.assertEqual([hit["id"] for hit in matches], [imported_pdf["id"]])
+                source = matches[0]["source"]
+                self.assertEqual(source["original_sha256"], exported["sha256"])
+                segment = next(part for part in document["details"]["processing"]["segments"]
+                               if part["part"] == source["part"])
+                self.assertEqual(source["part_sha256"], segment["sha256"])
+                start = segment["start"] + source["part_start"]
+                end = segment["start"] + source["part_end"]
+                original_excerpt = document["body"][start:end]
+                self.assertIn(search["query"], original_excerpt)
+                self.assertEqual(call("search", compartment=other, **search)["hits"], [])
         ticket = cli("report-export-propose", scope, id=report, format="json", destination="local-stdout")
         pdf_ticket = cli("report-export-propose", scope, id=report, format="pdf", destination="local-stdout")
         bundle_ticket = cli("courier-bundle-propose", scope, selection=selection, destination="local-stdout")
