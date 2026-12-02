@@ -286,5 +286,29 @@
       "byte-for-byte catalog, manifest, and ciphertext copy preserves backup identity",
       "original portable recovery kit restored the replica into a new live root"
     ]
+  },
+  "recovery_diagnostics": {
+    "date": "2026-12-02",
+    "implementation_commit": "5dfaed4de0e81e0c3b77f1e6754d0d6c146e85d7",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_recovery_diagnostics_report_bounded_failure_phases_without_writes",
+    "filtered_release_eval": {
+      "run_id": "eval-c4aec69e-57b9-4bd0-a6c3-2560e42c51f3",
+      "suite_version": "1.41.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "5bb2b344c1cfa2ebddaa353ef7002c9d1c0273ee1a1bfabb0ea3fd91546839db",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 48
+    },
+    "manifest_sha256": "28610c9d895d3e53d5394ec79d1c000c70a1a819576af733c031f8216486b4f6",
+    "verified_artifacts": 8,
+    "replication_restore_and_retirement_regressions_passed": 3,
+    "coverage": [
+      "stable codes for source, credentials, kit, allowed byte limits, manifest, originals and checkpoint",
+      "staged and finalized restore conflicts detected separately before transfer",
+      "verified stale snapshot can preflight an empty destination without creating a slot",
+      "bounded messages exclude paths and credentials"
+    ]
   }
 }
