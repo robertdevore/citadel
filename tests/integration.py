@@ -1939,6 +1939,66 @@ class CitadelTests(unittest.TestCase):
                   confirmed=True, success=False)
         self.assertEqual(self.call("backup-verify", **access)["objects_verified"], 1)
 
+    def test_recovery_diagnostics_report_bounded_failure_phases_without_writes(self):
+        evidence = self.document()
+        checkpoint = self.call("ledger-checkpoint")
+        source = self.location / "archive"
+        target = self.location / "candidate"
+        source.mkdir(mode=0o700)
+        target.mkdir(mode=0o700)
+        self.call("backup-create", destination=str(source))
+        fields = {"source": str(source), "destination": str(target), "max_age_ms": 1,
+                  "checkpoint": checkpoint, "trusted_public_key": checkpoint["public_key"]}
+        command = [REPO / "citadel", "--json", "backup", "diagnose", "--stdin"]
+        process = subprocess.run(command, input=json.dumps({**fields, "vault": self.vault, "passphrase": PASSWORD}) + "\n",
+                                 text=True, capture_output=True, timeout=120,
+                                 env={**os.environ, "CITADEL_HOME": str(self.home)})
+        self.assertEqual(process.returncode, 0, process.stderr)
+        receipt = json.loads(process.stdout)["result"]
+        self.assertTrue(receipt["verified"])
+        self.assertTrue(receipt["destination_checked"])
+        self.assertTrue(receipt["checkpoint_verified"])
+        self.assertEqual((receipt["health"], receipt["objects_verified"]), ("stale", 1))
+        self.assertEqual(list(target.iterdir()), [])
+
+        def failure(code, **changes):
+            result = self.call("backup-diagnose", **{**fields, **changes})
+            self.assertFalse(result["verified"])
+            self.assertEqual(result["code"], code)
+            self.assertEqual(set(result), {"verified", "code", "message"})
+            self.assertNotIn(str(source), result["message"])
+            self.assertNotIn(PASSWORD, result["message"])
+
+        failure("catalog_unverified", passphrase="synthetic wrong archived password")
+        failure("source_unavailable", source=str(self.location / "missing"))
+        failure("request_invalid", max_age_ms=-1)
+        failure("byte_limit", max_bytes=1)
+        failure("kit_unavailable", recovery_kit={}, kit_passphrase=PASSWORD)
+        failure("checkpoint_unverified", trusted_public_key="0" * 64)
+        failure("destination_unavailable", destination=str(source))
+        occupied = target / self.vault
+        occupied.mkdir(mode=0o700)
+        failure("destination_slot_unavailable")
+        self.assertEqual(list(occupied.iterdir()), [])
+        occupied.rmdir()
+        staging = target / f".citadel-restore-{self.vault}"
+        staging.mkdir(mode=0o700)
+        failure("destination_staged")
+        self.assertEqual(list(staging.iterdir()), [])
+        staging.rmdir()
+        slot = source / self.vault
+        for relative, code in (("backup-manifest.json", "manifest_unverified"),
+                               (f"objects/{evidence['id']}", "contents_unverified")):
+            path = slot / relative
+            original = path.read_bytes()
+            try:
+                path.write_bytes(original[:-1])
+                failure(code)
+            finally:
+                path.write_bytes(original)
+        self.assertEqual(list(target.iterdir()), [])
+        self.assertEqual(self.call("backup-verify", source=str(source))["objects_verified"], 1)
+
     def test_backup_replication_resumes_and_preserves_recovery_kit(self):
         evidence = self.document()
         token = self.call("recovery-enable", confirmed=True)["recovery_token"]

@@ -497,13 +497,15 @@ export func backup_projection(source, request, subject) {
     return project_compartment(source, request, destination, "backup", subject)
 }
 
-func verify_snapshot(session, request) {
-    authority_check(session)
+func snapshot_options(request) {
     let maximum_age := get_default(request, "max_age_ms", 0)
     if !is_int(maximum_age) || maximum_age < 0 || maximum_age > MAX_AGE_MS { throw("invalid backup health age") }
     let require_manifest := get_default(request, "require_manifest", false)
     if !is_bool(require_manifest) { throw("invalid backup manifest requirement") }
-    let maximum := bounded_bytes(request)
+    return {"max_age_ms": maximum_age, "require_manifest": require_manifest, "max_bytes": bounded_bytes(request)}
+}
+
+func snapshot_manifest(session, require_manifest) {
     let catalog := session["catalog"]
     let path := session["path"]
     let id := get_default(catalog, "backup_manifest_id", "")
@@ -511,68 +513,111 @@ func verify_snapshot(session, request) {
         let entries := list_dir_page(path, "", 1000, ".json")
         if entries["truncated"] || contains(entries["entries"], MANIFEST) { throw("invalid snapshot format marker") }
         if require_manifest { throw("versioned backup manifest required") }
-        let contents := inventory(session, maximum, session)
-        return merge(verify_contents(session), {"backup_format": "legacy-unmanifested", "health": "unversioned",
-            "vault_format": catalog["version"], "ciphertext_bytes": contents["ciphertext_bytes"]})
+        return null
     }
     need_id(id)
     let manifest_raw := read_file_beneath(path, MANIFEST, 4000000)
     let manifest := parse_json(aes_decrypt(manifest_raw, manifest_key(session, "manifest")))
-    let contents := inventory(session, maximum, session)
-    let result := verify_contents(session)
     let catalog_receipt := sha256_file_beneath(path, "vault.json", 4000000)
     if !is_dict(manifest) || manifest["format"] != BACKUP_FORMAT || manifest["id"] != id ||
         manifest["vault"] != session["vault"] || manifest["vault_format"] != catalog["version"] ||
-        manifest["catalog"] != catalog_receipt || manifest["ledger"] != result["ledger"] ||
+        manifest["catalog"] != catalog_receipt || !is_int(manifest["created_ms"]) || manifest["created_ms"] < 1 ||
+        !is_int(manifest["ciphertext_bytes"]) || manifest["ciphertext_bytes"] < 0 {
+        throw("snapshot manifest does not match authenticated catalog")
+    }
+    return {"manifest": manifest, "sha256": sha256(manifest_raw)}
+}
+
+func verify_snapshot_contents(session, options, header) {
+    let catalog := session["catalog"]
+    let contents := inventory(session, options["max_bytes"], session)
+    let result := verify_contents(session)
+    if header == null {
+        return merge(result, {"backup_format": "legacy-unmanifested", "health": "unversioned",
+            "vault_format": catalog["version"], "ciphertext_bytes": contents["ciphertext_bytes"]})
+    }
+    let manifest := header["manifest"]
+    if manifest["ledger"] != result["ledger"] ||
         manifest["objects"] != contents["inventory"] || manifest["ciphertext_bytes"] != contents["ciphertext_bytes"] ||
-        len(result["unreferenced_ciphertext"]) != 0 || len(result["retired_ciphertext_present"]) != 0 ||
-        !is_int(manifest["created_ms"]) || manifest["created_ms"] < 1 {
+        len(result["unreferenced_ciphertext"]) != 0 || len(result["retired_ciphertext_present"]) != 0 {
         throw("snapshot manifest does not match authenticated contents")
     }
     let age := max(0, current_timestamp() - manifest["created_ms"])
+    let maximum_age := options["max_age_ms"]
     mut health := "verified"
     if maximum_age > 0 && age > maximum_age { health = "stale" }
-    return merge(result, {"backup_format": BACKUP_FORMAT, "backup_id": id, "health": health,
+    return merge(result, {"backup_format": BACKUP_FORMAT, "backup_id": manifest["id"], "health": health,
         "vault_format": catalog["version"], "created_ms": manifest["created_ms"], "age_ms": age, "max_age_ms": maximum_age,
-        "ciphertext_bytes": contents["ciphertext_bytes"], "manifest_sha256": sha256(manifest_raw)})
+        "ciphertext_bytes": contents["ciphertext_bytes"], "manifest_sha256": header["sha256"]})
+}
+
+func verify_snapshot(session, request) {
+    authority_check(session)
+    let options := snapshot_options(request)
+    let header := snapshot_manifest(session, options["require_manifest"])
+    return verify_snapshot_contents(session, options, header)
+}
+
+func recovery_diagnostic(code) {
+    let messages := {"request_invalid": "Check the vault ID and verification options.",
+        "kit_unavailable": "Check the kit format, passphrase, and vault ID.",
+        "source_unavailable": "Check the mounted backup and owner-only parent, vault, and objects directories.",
+        "source_busy": "Wait for the active operation on this backup or check access to its lock file.",
+        "catalog_unverified": "Check the archived credentials and the encrypted vault catalog.",
+        "manifest_unverified": "Check the versioned manifest, backup format, and any strict manifest requirement.",
+        "byte_limit": "The authenticated manifest declares more ciphertext than the requested byte limit.",
+        "contents_unverified": "Check the original ciphertext, activity ledger, and verification limits.",
+        "kit_mismatch": "Use the kit issued for this exact backup version.",
+        "checkpoint_unverified": "Check the trusted public key, checkpoint, and backup ledger ancestry.",
+        "source_changed": "Check the mounted source and vault protection state before retrying.",
+        "destination_unavailable": "Choose an existing private, writable restore parent outside the backup slot.",
+        "destination_staged": "Check the existing restore staging or choose a different restore parent.",
+        "destination_slot_unavailable": "Choose a restore parent whose vault slot is absent and accessible."}
+    return {"verified": false, "code": code, "message": messages[code]}
 }
 
 export func recover(root, input, command, epoch) {
-    mut request := input
-    let vault := need_id(request["vault"])
-    let evidence := command == "backup-restore-evidence"
-    let configuration := command == "backup-restore-configuration"
-    let selective := evidence || configuration || command == "backup-restore-compartment"
-    let kit_create := command == "backup-recovery-kit"
-    let replicate := command == "backup-replicate"
-    let token_input := get_default(request, "recovery_token", "")
-    mut kit := null
-    if has_key(request, "recovery_kit") == 1 {
-        if kit_create || token_input != "" { throw("select exactly one recovery credential") }
-        kit = open_recovery_kit(request["recovery_kit"], vault, request["kit_passphrase"])
-        request = merge(request, {"recovery_token": kit["recovery_token"], "require_manifest": true})
-    }
-    if kit_create {
-        if request["confirmed"] != true || token_input == "" { throw("recovery kit requires a token and confirmation") }
-        request = merge(request, {"require_manifest": true})
-    }
-    if replicate {
-        if request["confirmed"] != true { throw("backup replication requires destination confirmation") }
-        request = merge(request, {"require_manifest": true})
-    }
-    if selective && request["confirmed"] != true { throw("selective restore requires explicit confirmation") }
-    let source := request["source"]
-    directory(source, false)
-    let path := source + "/" + vault
-    directory(path, false)
-    directory(path + "/objects", false)
-    let identity := snapshot_source_identity(path)
+    let diagnose := command == "backup-diagnose"
+    mut phase := "request_invalid"
     mut lock := null
-    mut read_only := ""
-    if starts_with(identity, "writable:") { lock = file_lock(path + "/.lock", 10000) }
-    else { read_only = identity }
     try {
+        mut request := input
+        let vault := need_id(request["vault"])
+        let evidence := command == "backup-restore-evidence"
+        let configuration := command == "backup-restore-configuration"
+        let selective := evidence || configuration || command == "backup-restore-compartment"
+        let kit_create := command == "backup-recovery-kit"
+        let replicate := command == "backup-replicate"
+        let token_input := get_default(request, "recovery_token", "")
+        mut kit := null
+        if has_key(request, "recovery_kit") == 1 {
+            phase = "kit_unavailable"
+            if kit_create || token_input != "" { throw("select exactly one recovery credential") }
+            kit = open_recovery_kit(request["recovery_kit"], vault, request["kit_passphrase"])
+            request = merge(request, {"recovery_token": kit["recovery_token"], "require_manifest": true})
+        }
+        if kit_create {
+            if request["confirmed"] != true || token_input == "" { throw("recovery kit requires a token and confirmation") }
+            request = merge(request, {"require_manifest": true})
+        }
+        if replicate {
+            if request["confirmed"] != true { throw("backup replication requires destination confirmation") }
+            request = merge(request, {"require_manifest": true})
+        }
+        if selective && request["confirmed"] != true { throw("selective restore requires explicit confirmation") }
+        phase = "source_unavailable"
+        let source := request["source"]
+        directory(source, false)
+        let path := source + "/" + vault
+        directory(path, false)
+        directory(path + "/objects", false)
+        let identity := snapshot_source_identity(path)
+        mut read_only := ""
+        phase = "source_busy"
+        if starts_with(identity, "writable:") { lock = file_lock(path + "/.lock", 10000) }
+        else { read_only = identity }
         let token := get_default(request, "recovery_token", "")
+        phase = "catalog_unverified"
         let session := merge(open_snapshot_source(path, vault, request), {"root": root, "epoch": epoch,
             "read_only_source": read_only})
         mut verification := request
@@ -580,14 +625,46 @@ export func recover(root, input, command, epoch) {
             verification = merge(request, {"require_manifest": true,
                 "max_bytes": get_default(request, "max_source_bytes", DEFAULT_LIMIT)})
         }
-        mut result := verify_snapshot(session, verification)
+        phase = "request_invalid"
+        let options := snapshot_options(verification)
+        phase = "source_changed"
+        authority_check(session)
+        phase = "manifest_unverified"
+        let header := snapshot_manifest(session, options["require_manifest"])
+        if diagnose && header != null && header["manifest"]["ciphertext_bytes"] > options["max_bytes"] {
+            phase = "byte_limit"
+            throw("backup storage limit reached")
+        }
+        phase = "contents_unverified"
+        mut result := verify_snapshot_contents(session, options, header)
+        phase = "kit_mismatch"
         if kit != null && (kit["backup_id"] != result["backup_id"] || kit["manifest_sha256"] != result["manifest_sha256"]) {
             throw("recovery kit belongs to a different backup")
         }
         if has_key(request, "checkpoint") == 1 {
+            phase = "checkpoint_unverified"
             result = merge(result, {"anchor": verify_anchor(session, request["checkpoint"], request["trusted_public_key"])})
         }
+        phase = "source_changed"
         authority_check(session)
+        if diagnose {
+            let check_destination := has_key(request, "destination") == 1
+            if check_destination {
+                phase = "destination_unavailable"
+                let destination := request["destination"]
+                directory(destination, false)
+                rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(path))
+                if !starts_with(snapshot_source_identity(destination), "writable:") { throw("restore parent is read-only") }
+                phase = "destination_slot_unavailable"
+                rpc("destination-absent " + encode_base64(destination + "/" + vault))
+                phase = "destination_staged"
+                rpc("destination-absent " + encode_base64(destination + "/.citadel-restore-" + vault))
+            }
+            result = {"verified": true, "code": "verified", "health": result["health"],
+                "backup_format": result["backup_format"], "vault_format": result["vault_format"],
+                "ciphertext_bytes": result["ciphertext_bytes"], "objects_verified": result["objects_verified"],
+                "checkpoint_verified": has_key(result, "anchor") == 1, "destination_checked": check_destination}
+        }
         if kit_create {
             result = {"vault": vault, "backup_id": result["backup_id"],
                 "recovery_kit": seal_recovery_kit(vault, result, token, request["kit_passphrase"])}
@@ -631,6 +708,7 @@ export func recover(root, input, command, epoch) {
         return result
     } except err {
         if lock != null { file_unlock(lock) }
+        if diagnose { return recovery_diagnostic(phase) }
         throw(err)
     }
 }

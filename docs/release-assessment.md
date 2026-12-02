@@ -92,6 +92,8 @@ Configuration backup preserves vault and compartment settings in an independentl
 
 Verified backup replication copies an authenticated versioned snapshot to a confirmed private destination without changing its backup ID or encrypted manifest. The fixture resumed a staged copy and restored it with the original recovery kit. A separate test copied a read-only HFS+ backup to a different mounted filesystem without changing the source image. [Replica verification](../artifacts/recovery-verification.json)
 
+Recovery diagnosis reports the first failed verification phase and optionally checks a full-restore slot. The fixture distinguished an unavailable source, credential rejection, an authenticated byte-limit failure, manifest and original damage, checkpoint rejection, and both staged and finalized destination conflicts. The check left the destination untouched and returned bounded messages without paths or credentials. [Recovery diagnostic verification](../artifacts/recovery-verification.json)
+
 The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. A separate Intel macOS fixture mounted an HFS+ disk image read-only, verified checkpoint ancestry, rehearsed recovery, and restored with a recovery token. It confirmed that both copies could authenticate the original, the source image and live vault stayed unchanged, and the source needed no lock file. Read-only coverage is limited to the tested HFS+ image. Incremental snapshot chains, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
 
 ## Catalog validation and maintenance

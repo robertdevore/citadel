@@ -140,6 +140,8 @@ func catalog() {
             "Back up vault settings and empty compartment structure.", {}, ["stdin", "json", "confirm"]),
         command("backup verify", "backup-verify", concat(vault, ["source:path"]), "Verify a backup without restoring it.", {}, ["legacy-json"]),
         command("backup health", "backup-health", concat(vault, ["source:path"]), "Check backup health.", {}, ["legacy-json"]),
+        command("backup diagnose", "backup-diagnose", [],
+            "Diagnose a backup and an optional restore destination.", {}, ["stdin", "json"]),
         command("backup restore", "backup-restore", concat(vault, ["source:path"]), "Restore a verified backup into the selected data root.", {}, ["legacy-json"]),
         command("backup restore-compartment", "backup-restore-compartment", [],
             "Restore one compartment from a versioned backup into a new vault.", {}, ["stdin", "json", "confirm"]),
