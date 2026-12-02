@@ -35,6 +35,20 @@
     ],
     "writable_source_regression_cases_passed": 2
   },
+  "independent_incremental_snapshots": {
+    "date": "2026-12-01",
+    "implementation_commit": "d46c79ce6d8c4c0dbac788a4899f19afebdaf652",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "native_host_sha256": "b648f4f469292b5e3fe26383b644425e0f9231b24376c294f882471e9901acb3",
+    "apfs_fixture": "python3 scripts/verify-incremental-backup.py --expect-clones 1",
+    "hfs_fixture": "python3 scripts/verify-incremental-backup.py --expect-clones 0",
+    "apfs_cloned_objects": 1,
+    "hfs_cloned_objects": 0,
+    "independently_restored_originals_per_filesystem": 2,
+    "base_credential_enforced": true,
+    "damaged_clone_rejected_and_resumed_on_apfs": true,
+    "ordinary_backup_regression_cases_passed": 2
+  },
   "open": [
     "incremental snapshot chains",
     "compartment and selective restoration",
