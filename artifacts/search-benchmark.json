@@ -33,5 +33,50 @@
   "platform": "Intel macOS 26.6.2",
   "runtime": "Kujo 1.10.0 VM",
   "samples_per_case": 5,
-  "includes_vault_unlock": false
+  "includes_vault_unlock": false,
+  "bounded_rank_window": {
+    "date": "2026-12-02",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "baseline": "8e176567671ce80e5c1402cfa729ffb6e36228df",
+    "candidate": "042a49de9a7a96eb97f4f26cb0fe657f4cfa9eb4",
+    "probe": "scripts/search-page-benchmark.kujo",
+    "probe_sha256": "bfacfa254b8bf8011d80b56114f067d15b9501c87d48a588f0f3df15bcb8c4e0",
+    "workload": "768 synthetic records; three alternating runs of nine first-page samples for each mode and index condition; limit eight. Fifteen complete response comparisons cover exact, phrase and ranked search at five offsets.",
+    "identical_page_responses": 15,
+    "page_digest_sha256": "8007063ed129f7f57d8d7074f1ec0f09bb70e20824aa7aa586ea2bbe8fa41299",
+    "median_ms": {
+      "baseline": {
+        "exact-indexed": 60.167,
+        "exact-scan": 59.397,
+        "full-text-indexed": 193.805,
+        "full-text-scan": 268.62
+      },
+      "candidate": {
+        "exact-indexed": 50.249,
+        "exact-scan": 50.528,
+        "full-text-indexed": 182.959,
+        "full-text-scan": 269.167
+      }
+    },
+    "raw_sample_sha256": {
+      "baseline": [
+        "fa25ef1f5a9b86cdf15bb8d798d901df30f7bc9c15f3831a41aab9a0921f8e08",
+        "d82f58b7d902b1b0d76e0a43a8c0c91b0f9533d8345df9438a9eef04a6ab3825",
+        "4482260d5bba97eb836afcf1ede8fbd3f99c12c177e6d1c7f5cc99617d2bc3f3"
+      ],
+      "candidate": [
+        "13cd5929b28cbc40124edaa3b9be6fd3f6d2a40c163cba50009e397fba1fb13b",
+        "df4b4fad75593547a0ca405edf7292057411ea40fe85cf2ab7ed37cbb1bf2902",
+        "9d4ff0004c8726650412a7f83ead0ed21a9401a5a258128912e33a301af5399c"
+      ]
+    },
+    "raw_receipts_archive_sha256": "697a51fcd2beddc5423008882688e92bf71675c751d81e971407f423569e59a0",
+    "checks": [
+      "six VM fixtures",
+      "ranked Boolean scope and source spans",
+      "private semantic and hybrid search"
+    ],
+    "scope": "In-memory VM search with synthetic records. The full release evaluation ran on the same host during this probe. Listener latency, throughput and production capacity require separate measurements."
+  }
 }

@@ -1,0 +1,40 @@
+from src.search import rebuild_index, query_records
+
+mut records := {}
+for i in range(768) {
+    let id := "fixture-" + to_string(1000 + i)
+    mut title := "Field observation"
+    if i % 23 == 0 { title = "Calibration station" }
+    let body := repeat("The synthetic calibration station logged its observation. ", 5)
+    records[id] = {"id": id, "title": title, "body": body, "kind": "note",
+        "status": "asserted", "classification": i % 3, "details": {}, "created_ms": 1000 + i}
+}
+let scan := {"records": records}
+let indexed := rebuild_index(scan, performance_now() + 20000)
+mut pages := []
+for mode in ["exact", "phrase", "full-text"] {
+    for offset in [0, 14, 760, 768, 100000] {
+        let request := {"mode": mode, "query": "calibration station"}
+        let result := query_records(indexed, request, 8, offset, performance_now() + 5000)
+        assert(result["total"] == 768)
+        pages = push(pages, {"mode": mode, "offset": offset, "response": result})
+    }
+}
+mut timings := {}
+for mode in ["exact", "full-text"] {
+    for sample in ["scan", "indexed"] {
+        mut scope := scan
+        if sample == "indexed" { scope = indexed }
+        let request := {"mode": mode, "query": "calibration station"}
+        mut samples := []
+        for iteration in range(9) {
+            let started := performance_now()
+            let result := query_records(scope, request, 8, 0, started + 5000)
+            let elapsed := performance_now() - started
+            assert(result["total"] == 768 && len(result["hits"]) == 8)
+            samples = push(samples, elapsed)
+        }
+        timings[mode + "-" + sample] = samples
+    }
+}
+print(to_json({"pages": pages, "samples_ms": timings}))
