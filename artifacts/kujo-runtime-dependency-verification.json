@@ -141,5 +141,27 @@
     "eval_artifacts_verified": 8,
     "offline_package_files_verified": 78,
     "receipt_bundle_sha256": "c1eafe2b960af186e843b47f687b884b63e82687e11040b82a4a7e28f331ed21"
+  },
+  "patched_intel_deterministic_intelligence_qualification": {
+    "date": "2026-12-02",
+    "candidate": "00b2f62ea137398f4eb9d58bbebc2f6ad72db51d",
+    "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "run_id": "eval-c43f783a-e528-4974-9ab0-d204e805404c",
+    "suite_id": "citadel-intelligence-deterministic",
+    "suite_version": "1.58.0",
+    "definition_sha256": "fdea0aa639b8101cda4d71a721f5eeaa98baf307612b5073018e08f112430304",
+    "active_policy_stage": "release",
+    "duration_ms": 1532200,
+    "total": 59,
+    "passed": 59,
+    "failed": 0,
+    "skipped": 0,
+    "gate_verdict": "pass",
+    "result_sha256": "dc2db6193beabcdebd53101b4ef635e23c64ff491f643c423350b235fafa50e8",
+    "artifact_manifest_sha256": "30b31c993bd670358629c5c8f346a9d5a67c7b5acb2d587374b02e6552c87206",
+    "manifest_verification_sha256": "aca855a9a84a3f8da66988d1b59a1bc1b41c89e061d1578dfe004a17c29fa6f3",
+    "verified_artifacts": 8,
+    "scope": "Synthetic deterministic release suite on the recorded Intel candidate. The approval criteria for live models and other platforms are separate."
   }
 }
