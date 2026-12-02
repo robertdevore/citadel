@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The local listener allows one bounded admission wait while preserving immediate protection status and emergency lockdown. Workstation searches honor the advertised retry delay and cancel on session lock. [Local API contract](docs/local-api.md), [performance evidence](artifacts/listener-load-verification.json)
 - The CLI can start a managed background listener, return its verified loopback link, and stop it from another terminal. [CLI verification](artifacts/cli-verification.json)
 - Mission plans have scoped task updates, workflow links, and immutable lifecycle history. [Mission verification](artifacts/mission-lifecycle-verification.json)
 - Courier supports workstation review of passphrase and pinned-recipient packages, with provenance and duplicate import checks. [Courier workstation verification](artifacts/courier-workstation-verification.json)

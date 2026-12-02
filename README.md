@@ -44,6 +44,7 @@ CITADEL_HOME="$demo_directory" ./citadel serve
 - [Synthetic demo walkthrough](docs/demo.md)
 - [Installation and packaging](docs/installation.md)
 - [Verification, performance and release assessment](docs/release-assessment.md)
+- [Requested deliverables and verification evidence](docs/deliverable-evidence.md)
 - [Compatibility](docs/compatibility.md), [Kujo implementation report](docs/implementation-report.md), and [security assurance](docs/security-assurance.md)
 - [Security reporting and recovery guidance](SECURITY.md)
 
