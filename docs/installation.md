@@ -66,7 +66,7 @@ The fixture compares repeated archives, verifies their tracked file lists, build
 
 The `df57f59` Intel candidate passed the release-stage rehearsal with staged dependencies and eight bundled notice components. The installed CLI restored and verified the prior vault's original, index search, and activity ledger under process network denial. [Current rehearsal receipt](../artifacts/release-eval-policy-verification.json)
 
-The rehearsal uses the Intel development machine and exercises the headless path. The release-stage rerun verified the candidate's eight notice components and restored the prior vault while denying access to the supplied native prefix and the notice staging directory. A physically disconnected clean host, Apple Silicon, signing, and notarization remain open. The macOS sandbox profile is a fixture control for process access. [Release-stage rerun](../artifacts/release-eval-policy-verification.json)
+The Intel rehearsal also launches the reinstalled desktop app with a localhost exception to the fixture's network restrictions. A process under that profile was denied a UDP connection to a reserved test address without sending data. The installed WebView authenticated to its isolated listener, then closed it and discarded its session. The restored vault files remained byte-identical. A physically disconnected clean host, Apple Silicon, signing, and notarization remain open. [Offline installation evidence](../artifacts/offline-install-verification.json)
 
 ## Upgrade and removal
 

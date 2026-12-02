@@ -1,6 +1,6 @@
 {
   "name": "citadel-intel-offline-install",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Build an Intel candidate with network-denied processes and restore a prior-version backup from the installed bundle.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -24,11 +24,11 @@
   },
   "tests": [
     {
-      "name": "Network-denied Intel build and prior-vault restore in a fresh packaged installation",
+      "name": "Network-denied Intel build and restore with a localhost-only installed desktop check",
       "check": "output_contains",
       "params": {
         "command": "python3 tests/offline_install.py --candidate HEAD --previous 7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
-        "expected": "\"restored_ledger_search_and_offline_verified\": true"
+        "expected": "\"desktop_listener_closed\": true"
       },
       "timeout_seconds": 150
     }

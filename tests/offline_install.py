@@ -23,6 +23,9 @@ sys.path.insert(0, str(REPO / "scripts"))
 from native_macos import digest, verify_bundle
 
 NO_NETWORK = "(version 1)(allow default)(deny network*)"
+LOCALHOST_NETWORK = ('(allow network-bind (local ip "localhost:*"))'
+                     '(allow network-inbound (local ip "localhost:*"))'
+                     '(allow network-outbound (remote ip "localhost:*"))')
 PASSPHRASE = "Synthetic offline installation rehearsal"
 MARKER = "Offline candidate source text amberharbor."
 
@@ -78,6 +81,25 @@ def assert_network_denied(root, env, profile=NO_NETWORK):
             pass
         denied = command([Path(sys.executable).resolve(), "-c", script, address[1]], root, env, profile=profile)
         assert int(denied.stdout) in {errno.EACCES, errno.EPERM}, denied.stdout
+
+
+def verify_packaged_desktop(contents, home, env, install_profile):
+    desktop_profile = install_profile + LOCALHOST_NETWORK
+    # UDP connect checks the destination policy without sending a datagram.
+    probe = ("import socket; "
+             "s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); "
+             "print(s.connect_ex(('192.0.2.1',9)))")
+    denied = command([Path(sys.executable).resolve(), "-c", probe], home, env, profile=desktop_profile)
+    assert int(denied.stdout) in {errno.EACCES, errno.EPERM}, denied.stdout
+    desktop = command([contents / "MacOS/Citadel", "--verify"], home, env, profile=desktop_profile)
+    result = json.loads(desktop.stdout)
+    assert result["webview_loaded"] and result["listener_group_isolated"]
+    assert result["protected_state_discarded"] and result["listener_stopped"]
+    with socket.socket() as client:
+        client.settimeout(2)
+        assert client.connect_ex(("127.0.0.1", result["port"])) == errno.ECONNREFUSED
+    return {"desktop_webview_authenticated": True, "sandbox_remote_udp_connect_denied": True,
+            "desktop_listener_closed": True, "desktop_state_discarded": True}
 
 
 def operations(launcher, cwd, env, profile=NO_NETWORK, *, initialize=True):
@@ -328,6 +350,8 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     assert recovered["body"] == MARKER and recovered["object"]["sha256"] == document["object"]["sha256"]
     assert reinstalled("activity-verify", **active_auth)["verified"]
     assert reinstalled("protection-status")["offline"]
+    desktop = verify_packaged_desktop(contents, installed_home, installed_env, install_profile)
+    assert vault_inventory() == before_removal
     return {
         "schema": "citadel-offline-installer-verification/v1",
         "candidate_commit": candidate,
@@ -357,10 +381,12 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         "desktop_removal_rehearsal": {"vault_files_preserved": len(before_removal),
                                       "reinstalled_bundle_verified": True,
                                       "original_ledger_and_offline_verified": True},
+        "desktop_install_loopback": desktop,
         **legacy,
         **runtime_pin,
         "limits": ["Same Intel macOS host with preinstalled staging dependencies.",
-                   "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."]
+                   "Headless processes ran with network access denied. The desktop process used the localhost sandbox exception.",
+                   "Physical isolation, signing and notarization remain unverified."]
     }
 
 
