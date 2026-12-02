@@ -462,7 +462,7 @@ static int rpc(char *line, FILE *reply) {
         fputs(document_ocr_available(program_path) ? "OK yes\n" : "OK no\n", reply);
         return 1;
     }
-    if (count == 2 && strcmp(op, "embed-texts") == 0) return embed_texts(program_path, fields[1], reply);
+    if (count == 3 && strcmp(op, "embed-texts") == 0) return embed_texts(program_path, fields[1], fields[2], reply);
     if (count == 1 && strcmp(op, "resource-usage") == 0) return resource_usage(reply);
     if (count == 2 && strcmp(op, "prompt") == 0) return prompt(reply, strcmp(fields[1], "confirm") == 0);
     if (count == 3 && strcmp(op, "derive") == 0) return derive_key(fields[1], fields[2], reply);

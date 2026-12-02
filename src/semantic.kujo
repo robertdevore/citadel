@@ -59,8 +59,10 @@ func vector_ok(vector) {
 }
 
 func native_vectors(texts, deadline) {
-    deadline_check(deadline)
-    let vectors := parse_json(utf8_decode(decode_base64(rpc("embed-texts " + encode_base64(to_json(texts))))))
+    let encoded := encode_base64(to_json(texts))
+    let timeout := to_int(min(3500, deadline - performance_now()))
+    if timeout < 1 { throw("semantic search deadline exceeded") }
+    let vectors := parse_json(utf8_decode(decode_base64(rpc("embed-texts " + encoded + " " + to_json(timeout)))))
     if !is_array(vectors) || len(vectors) != len(texts) { throw("invalid embedding reply") }
     for vector in vectors {
         if !vector_ok(vector) { throw("invalid embedding vector") }
@@ -86,13 +88,17 @@ export func semantic_status(compartment) {
 }
 
 export func semantic_refresh(compartment, limit, deadline) {
+    return semantic_refresh_checked(compartment, limit, deadline, func() { deadline_check(deadline) })
+}
+
+export func semantic_refresh_checked(compartment, limit, deadline, check) {
     let records := compartment["records"]
     mut index := state(compartment)
     mut entries := index["entries"]
     mut pending := []
     mut texts := []
     for id in sort(keys(records)) {
-        deadline_check(deadline)
+        check()
         let record := records[id]
         let digest := binding(record)
         mut entry := {"source_sha256": digest, "chunks": [], "complete": false}
@@ -111,10 +117,11 @@ export func semantic_refresh(compartment, limit, deadline) {
         if len(pending) >= limit { break }
     }
     if len(pending) == 0 { return compartment }
+    check()
     let vectors := native_vectors(texts, deadline)
     mut ordinal := 0
     for item in pending {
-        deadline_check(deadline)
+        check()
         let id := item["id"]
         let vector := encode_base64(gzip_compress(utf8_encode(to_json(vectors[ordinal]))))
         let chunk := merge(item["span"], {"vector": vector})

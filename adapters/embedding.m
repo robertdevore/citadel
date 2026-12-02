@@ -8,6 +8,8 @@
 
 #include <math.h>
 #include <sodium.h>
+#include <stdlib.h>
+#include <string.h>
 
 enum {
     REVISION = 1,
@@ -67,7 +69,11 @@ int embedding_worker_main(void) {
     }
 }
 
-int embed_texts(const char *program, const char *encoded, FILE *reply) {
+int embed_texts(const char *program, const char *encoded, const char *budget, FILE *reply) {
+    size_t digits = strspn(budget, "0123456789");
+    if (digits == 0 || digits > 4 || budget[digits] != '\0') return 0;
+    int timeout = atoi(budget);
+    if (timeout < 1 || timeout > 3500) return 0;
     size_t length = 0, used = 0;
     char *input = decode_field(encoded, INPUT_LIMIT, &length);
     unsigned char *output = malloc(REPLY_LIMIT);
@@ -75,7 +81,7 @@ int embed_texts(const char *program, const char *encoded, FILE *reply) {
     if (input && output) {
         char *const argv[] = {(char *)program, "--embedding-worker", NULL};
         char *const environment[] = {NULL};
-        const struct job_spec job = {program, argv, environment, 3500, 256U * 1024U * 1024U, NULL, NULL};
+        const struct job_spec job = {program, argv, environment, timeout, 256U * 1024U * 1024U, NULL, NULL};
         if (run_job(&job, (const unsigned char *)input, length, output, REPLY_LIMIT, &used) == JOB_OK) {
             ok = fputs("OK ", reply) != EOF && print_encoded(reply, output, used) && fputc('\n', reply) != EOF;
         }

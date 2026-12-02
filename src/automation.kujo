@@ -4,6 +4,7 @@ from ledger import append_event
 from reports import make_report, report_input
 from protection import require_vault_open, with_protection_lock
 from search import rebuild_index_checked, verify_index_checked, index_insert
+from semantic import semantic_refresh_checked, semantic_verify
 from storage import active_compartment, check_object, label, need_id, opaque_id, save
 from storage_maintenance import stage_retention
 from storage_schema import retention_age
@@ -11,6 +12,7 @@ from storage_schema import retention_age
 const WORKFLOWS := {
     "index-verify": ["index.read"],
     "index-rebuild": ["index.read", "index.write"],
+    "semantic-index-refresh": ["records.read", "semantic-index.write", "local-embeddings.run"],
     "evidence-verify": ["records.read", "originals.verify"],
     "compartment-verify": ["records.read", "originals.verify"],
     "duplicate-detection": ["records.read"],
@@ -110,6 +112,12 @@ func public_job(session, compartment, job) {
 func input_for(compartment, workflow, input) {
     if !is_dict(input) { throw("invalid automation input") }
     if workflow == "record-retention" && retention_age(compartment) == 0 { throw("configure record retention before scheduling") }
+    if workflow == "semantic-index-refresh" {
+        for key in keys(input) {
+            if key != "limit" { throw("unexpected semantic index automation input") }
+        }
+        return {"limit": integer(get_default(input, "limit", 8), 1, 16)}
+    }
     if workflow == "intelligence-report" {
         for key in keys(input) {
             if !contains(["type", "title", "days"], key) { throw("unexpected report automation input") }
@@ -228,6 +236,10 @@ func calculate(session, compartment, job, deadline, check) {
     }
     if workflow == "index-verify" {
         return {"scope": compartment, "result": verify_index_checked(compartment, deadline, check)}
+    }
+    if workflow == "semantic-index-refresh" {
+        let updated := semantic_refresh_checked(compartment, input["limit"], deadline, check)
+        return {"scope": updated, "result": semantic_verify(updated, deadline)}
     }
     if workflow == "evidence-verify" {
         let record := record_for(compartment, input["id"])

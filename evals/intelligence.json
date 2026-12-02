@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.46.0",
+  "version": "1.47.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -62,6 +62,7 @@
     "python3 tests/integration.py CitadelTests.test_pdf_text_is_page_scoped_and_original_is_verified",
     "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews",
     "python3 tests/integration.py CitadelTests.test_private_semantic_and_hybrid_search",
+    "python3 tests/integration.py CitadelTests.test_scheduled_semantic_refresh_is_local_scoped_and_explicit",
     "python3 tests/workstation.py WorkstationTests.test_browser_private_semantic_search"
   ],
   "artifact_checksums": true,
@@ -493,6 +494,14 @@
       "timeout_seconds": 100
     },
     {
+      "name": "Scheduled semantic indexing requires local scoped opt-in",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_scheduled_semantic_refresh_is_local_scoped_and_explicit"
+      },
+      "timeout_seconds": 180
+    },
+    {
       "name": "Encrypted semantic and hybrid retrieval, offline isolation and PDF provenance",
       "check": "command_succeeds",
       "params": {
@@ -579,6 +588,7 @@
         "python3 tests/integration.py CitadelTests.test_pdf_text_is_page_scoped_and_original_is_verified",
         "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews",
         "python3 tests/integration.py CitadelTests.test_private_semantic_and_hybrid_search",
+        "python3 tests/integration.py CitadelTests.test_scheduled_semantic_refresh_is_local_scoped_and_explicit",
         "python3 tests/workstation.py WorkstationTests.test_browser_private_semantic_search"
       ],
       "command_pattern_match_mode": "token",
@@ -651,6 +661,7 @@
         "python3 tests/integration.py CitadelTests.test_pdf_text_is_page_scoped_and_original_is_verified",
         "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews",
         "python3 tests/integration.py CitadelTests.test_private_semantic_and_hybrid_search",
+        "python3 tests/integration.py CitadelTests.test_scheduled_semantic_refresh_is_local_scoped_and_explicit",
         "python3 tests/workstation.py WorkstationTests.test_browser_private_semantic_search"
       ],
       "command_pattern_match_mode": "token",

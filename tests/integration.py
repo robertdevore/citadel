@@ -3791,6 +3791,37 @@ class CitadelTests(unittest.TestCase):
         self.call("import-text", source="fictional content", title="OCR does not apply", ocr=True, success=False)
         print("Scoped optional OCR and original evidence verified")
 
+    def test_scheduled_semantic_refresh_is_local_scoped_and_explicit(self):
+        self.document(title="Emergency medicine", source="Doctors perform surgery and nurses monitor recovery.")
+        self.document(title="Assembly inventory", source="The warehouse stores fasteners and replacement parts.")
+        self.document(title="Private medical notes", source="Surgeons monitor the patient.", compartment=self.other)
+        self.assertEqual(self.call("semantic-status")["excerpts"], 0)
+        self.automation("semantic-index-refresh", confirmed=False, success=False)
+        self.automation("semantic-index-refresh", input={"limit": 17}, success=False)
+        self.automation("semantic-index-refresh", input={"provider": "remote"}, success=False)
+        self.automation("semantic-index-refresh", network="remote", success=False)
+        self.call("offline-set", offline=True, confirmed=True)
+        job = self.automation("semantic-index-refresh", input={"limit": 1}, start_ms=int(time.time() * 1000))
+        self.assertEqual(job["permissions"], ["records.read", "semantic-index.write", "local-embeddings.run"])
+        self.assertEqual((job["network"], job["destination"]), ("none", "same-compartment"))
+        first = self.call("automation-tick", confirmed=True)
+        self.assertEqual(first["status"], "completed")
+        self.assertTrue(first["receipt"]["result"]["verified"])
+        self.assertEqual(first["receipt"]["result"]["excerpts"], 1)
+        self.assertEqual(self.call("semantic-status", compartment=self.other)["excerpts"], 0)
+        self.assertEqual(self.call("automation-tick", confirmed=True)["status"], "idle")
+
+        second = self.call("automation-run", id=job["id"], confirmed=True)
+        self.assertEqual(second["status"], "completed")
+        self.assertEqual(second["receipt"]["result"]["excerpts"], 2)
+        stored = self.call("automation-list")["automations"][0]
+        self.assertEqual(stored["last_result"], second["receipt"])
+        self.assertEqual(len(stored["history"]), 2)
+        self.assertEqual(self.call("semantic-verify")["excerpts"], 2)
+        self.call("automation-cancel", id=job["id"], confirmed=True)
+        self.call("automation-run", id=job["id"], confirmed=True, success=False)
+        self.assertEqual(self.call("semantic-status")["excerpts"], 2)
+
     def test_private_semantic_and_hybrid_search(self):
         query = "Surgeons operate on injured patients."
         source = self.location / "shift.pdf"
