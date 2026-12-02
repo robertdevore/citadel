@@ -141,3 +141,9 @@ python3 tests/analyst_selection_trial.py \
 ```
 
 Add `--compare-candidate-order` to score ranked and reversed candidates from the same previews.
+
+## Orchid date and identity holdout
+
+Six questions distinguish an inspection date from its filing date, exercise a numeric date whose month and day order is unspecified, and identify two workers with the same name by badge and action. A classified register and a separate-compartment field card contain otherwise relevant facts. Run `python3 tests/intelligence_quality.py --dataset date-identity-holdout` to verify exact Public candidate sets, excerpts, original digests, and approved requests. Eval 1.30.0 includes this deterministic case. [Orchid fixture](../evals/fixtures/analyst-date-identity-holdout.json)
+
+The approved 3B model matched 3 of 6 source sets through ordinary approval on Intel macOS. It cited filing receipts for both inspection-date questions and returned a roster for an unavailable department. All returned citations matched their approved excerpts. In separate matched-preview trials, 3B scored 4 of 6 in ranked order and 3 of 6 in reverse. The experimental 4B profile scored 5 of 6 ranked and 6 of 6 reversed. Its ranked selection included both the explicit calendar date and the ambiguous numeric date. These are author-annotated synthetic English cases with one request per ordering. The 4B diagnostic used the local service directly. The live-model qualification gate remains open. [Date and identity verification](../artifacts/analyst-date-identity-verification.json)

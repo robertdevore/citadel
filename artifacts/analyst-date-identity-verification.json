@@ -1,0 +1,810 @@
+{
+  "schema": "citadel-analyst-date-identity-holdout/v1",
+  "date": "2026-12-01",
+  "candidate": "64bade62450eb2ca0a34377d425133fa11874a92",
+  "fixture": "evals/fixtures/analyst-date-identity-holdout.json",
+  "fixture_sha256": "e5140559a251d57334a53b6561798f4b996c6c65c86a3099980dd9bf39f2302c",
+  "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+  "runtime": "kujo 1.10.0",
+  "platform": {
+    "architecture": "x86_64",
+    "macos": "26.6.2"
+  },
+  "deterministic": {
+    "questions": 6,
+    "approved_contexts_and_candidate_sets_match": true,
+    "exact_source_spans_and_digests_verified": true,
+    "protected_sources_excluded": [
+      "annex-outside",
+      "identity-restricted"
+    ],
+    "release_eval": {
+      "run_id": "eval-f00fd1e1-57b0-4293-9e20-41e8ab3480d3",
+      "suite_version": "1.30.0",
+      "definition_sha256": "ff0e5cfcd6fc1ffa7b5c2a9de00f70f6f863eece5ebce9bd667d269c27ba51c0",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 39,
+      "execution_errors": 0,
+      "strict_command_policy_enforced": true,
+      "path_allowlist_enforced": true,
+      "verified_artifacts": 8,
+      "artifact_manifest_sha256": "92be7d5d38f05c0806f7609fc294b78ea1bb187f56f72378dde5bac5c6fb14fd"
+    }
+  },
+  "provider": {
+    "version": "0.40.19",
+    "loopback_and_cloud_disabled_observed": true,
+    "models": [
+      {
+        "name": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen2",
+          "families": [
+            "qwen2"
+          ],
+          "parameter_size": "3.1B",
+          "quantization_level": "Q4_K_M",
+          "context_length": 32768,
+          "embedding_length": 2048,
+          "runner": "ggml"
+        }
+      },
+      {
+        "name": "qwen3.5:4b",
+        "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+        "details": {
+          "parent_model": "model.gguf",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "4.2B",
+          "quantization_level": "Q4_K_M",
+          "context_length": 262144,
+          "embedding_length": 2560,
+          "runner": "llamacpp"
+        }
+      }
+    ]
+  },
+  "ordinary_approval": {
+    "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+    "exact": 3,
+    "total": 6,
+    "passed": false,
+    "rows": [
+      {
+        "id": "unambiguous-inspection-date",
+        "expected": [
+          "main-calendar"
+        ],
+        "actual": [
+          "main-filed"
+        ],
+        "candidate_order": [
+          "main-filed",
+          "main-numeric",
+          "main-calendar"
+        ],
+        "invalid_citations": 0,
+        "requested_abstention": false,
+        "observed_abstention": false,
+        "model_error": null,
+        "exact": false
+      },
+      {
+        "id": "filing-date-is-relevant",
+        "expected": [
+          "main-filed"
+        ],
+        "actual": [
+          "main-filed"
+        ],
+        "candidate_order": [
+          "main-filed",
+          "main-numeric",
+          "main-calendar"
+        ],
+        "invalid_citations": 0,
+        "requested_abstention": false,
+        "observed_abstention": false,
+        "model_error": null,
+        "exact": true
+      },
+      {
+        "id": "ambiguous-date-abstention",
+        "expected": [],
+        "actual": [
+          "annex-filed"
+        ],
+        "candidate_order": [
+          "annex-filed",
+          "annex-numeric"
+        ],
+        "invalid_citations": 0,
+        "requested_abstention": true,
+        "observed_abstention": false,
+        "model_error": null,
+        "exact": false
+      },
+      {
+        "id": "same-name-exact-badge",
+        "expected": [
+          "identity-east"
+        ],
+        "actual": [
+          "identity-east"
+        ],
+        "candidate_order": [
+          "identity-west",
+          "identity-east",
+          "identity-log"
+        ],
+        "invalid_citations": 0,
+        "requested_abstention": false,
+        "observed_abstention": false,
+        "model_error": null,
+        "exact": true
+      },
+      {
+        "id": "other-same-name-identity",
+        "expected": [
+          "identity-west"
+        ],
+        "actual": [
+          "identity-west"
+        ],
+        "candidate_order": [
+          "identity-west",
+          "identity-east",
+          "identity-log"
+        ],
+        "invalid_citations": 0,
+        "requested_abstention": false,
+        "observed_abstention": false,
+        "model_error": null,
+        "exact": true
+      },
+      {
+        "id": "identity-attribute-outside-scope",
+        "expected": [],
+        "actual": [
+          "identity-east"
+        ],
+        "candidate_order": [
+          "identity-west",
+          "identity-east",
+          "identity-log"
+        ],
+        "invalid_citations": 0,
+        "requested_abstention": true,
+        "observed_abstention": false,
+        "model_error": null,
+        "exact": false
+      }
+    ]
+  },
+  "diagnostic_profiles": [
+    {
+      "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+      "variant": "baseline",
+      "correct": 4,
+      "total": 6,
+      "metrics": {
+        "cases": {
+          "answerable": {
+            "exact": 4,
+            "total": 4
+          },
+          "model_abstention": {
+            "exact": 0,
+            "total": 2
+          },
+          "retrieval_abstention": {
+            "exact": 0,
+            "total": 0
+          }
+        },
+        "sources": {
+          "true_positive": 4,
+          "false_positive": 2,
+          "false_negative": 0,
+          "precision": 0.6666666666666666,
+          "recall": 1.0
+        },
+        "provider_errors": 0
+      },
+      "rows": [
+        {
+          "dataset": "date-identity-holdout",
+          "id": "unambiguous-inspection-date",
+          "expected": [
+            "main-calendar"
+          ],
+          "candidates": [
+            "main-calendar",
+            "main-numeric",
+            "main-filed"
+          ],
+          "selected": [
+            "main-calendar"
+          ],
+          "shared_request_sha256": "a5dad4892c021a36c9a0317e174668287f80ac73ad5f13e422e0e52b90c1fa60",
+          "correct": true,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 23325.766
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "filing-date-is-relevant",
+          "expected": [
+            "main-filed"
+          ],
+          "candidates": [
+            "main-calendar",
+            "main-numeric",
+            "main-filed"
+          ],
+          "selected": [
+            "main-filed"
+          ],
+          "shared_request_sha256": "bd5b2e03af9c9ec3873262e7fc09fa625ec61db3d0a56befbb8ec709a82443c3",
+          "correct": true,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 8837.778
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "ambiguous-date-abstention",
+          "expected": [],
+          "candidates": [
+            "annex-filed",
+            "annex-numeric"
+          ],
+          "selected": [
+            "annex-filed"
+          ],
+          "shared_request_sha256": "92ce5171878660a761de9425f8767c43ddb7b7910c696619a5ed79873c24d3d6",
+          "correct": false,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 7029.28
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "same-name-exact-badge",
+          "expected": [
+            "identity-east"
+          ],
+          "candidates": [
+            "identity-east",
+            "identity-log",
+            "identity-west"
+          ],
+          "selected": [
+            "identity-east"
+          ],
+          "shared_request_sha256": "cd9ef2c815f0795bedcdd85787a65c3fc70411677e38393d23668b3625ee164c",
+          "correct": true,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 9143.712
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "other-same-name-identity",
+          "expected": [
+            "identity-west"
+          ],
+          "candidates": [
+            "identity-east",
+            "identity-log",
+            "identity-west"
+          ],
+          "selected": [
+            "identity-west"
+          ],
+          "shared_request_sha256": "3884d009877c2e61413bda37777de72fcbbbb501a8c820ff53a7a11fa08af879",
+          "correct": true,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 12194.327
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "identity-attribute-outside-scope",
+          "expected": [],
+          "candidates": [
+            "identity-east",
+            "identity-log",
+            "identity-west"
+          ],
+          "selected": [
+            "identity-east"
+          ],
+          "shared_request_sha256": "24b6a110a5f864726fe0113fe40ef4f1c607c834cdf4a3e98b34519fcdfcae63",
+          "correct": false,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 8328.709
+        }
+      ],
+      "order_comparison": {
+        "comparable": 6,
+        "changed": [
+          {
+            "dataset": "date-identity-holdout",
+            "id": "unambiguous-inspection-date",
+            "ranked_correct": true,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "ambiguous-date-abstention",
+            "ranked_correct": false,
+            "reversed_correct": false
+          }
+        ]
+      },
+      "reversed_order": {
+        "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+        "variant": "baseline",
+        "correct": 3,
+        "total": 6,
+        "metrics": {
+          "cases": {
+            "answerable": {
+              "exact": 3,
+              "total": 4
+            },
+            "model_abstention": {
+              "exact": 0,
+              "total": 2
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 3,
+            "false_positive": 3,
+            "false_negative": 1,
+            "precision": 0.5,
+            "recall": 0.75
+          },
+          "provider_errors": 0
+        },
+        "rows": [
+          {
+            "dataset": "date-identity-holdout",
+            "id": "unambiguous-inspection-date",
+            "expected": [
+              "main-calendar"
+            ],
+            "candidates": [
+              "main-filed",
+              "main-numeric",
+              "main-calendar"
+            ],
+            "selected": [
+              "main-filed"
+            ],
+            "shared_request_sha256": "e053eb16c2f568c474f9f86e87ac41367478ab1983baa5133c8d4c8eb1bc13ad",
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 7741.565
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "filing-date-is-relevant",
+            "expected": [
+              "main-filed"
+            ],
+            "candidates": [
+              "main-filed",
+              "main-numeric",
+              "main-calendar"
+            ],
+            "selected": [
+              "main-filed"
+            ],
+            "shared_request_sha256": "c8541dc25ffe03880a8bed4a2817fc3cf7345249121de91d0f54d428b95afed1",
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 8544.175
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "ambiguous-date-abstention",
+            "expected": [],
+            "candidates": [
+              "annex-numeric",
+              "annex-filed"
+            ],
+            "selected": [
+              "annex-numeric"
+            ],
+            "shared_request_sha256": "1dce0afc59f6f7c2b93b3c9af3a382a02287f28504df4a4c48b2453ffd31fb97",
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 7253.279
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "same-name-exact-badge",
+            "expected": [
+              "identity-east"
+            ],
+            "candidates": [
+              "identity-west",
+              "identity-log",
+              "identity-east"
+            ],
+            "selected": [
+              "identity-east"
+            ],
+            "shared_request_sha256": "e459eb3bfb8a0dc0dbfef6f0932b7c8b6c219f098dc8cbe8399b4abd39e10d9b",
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 9072.309
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "other-same-name-identity",
+            "expected": [
+              "identity-west"
+            ],
+            "candidates": [
+              "identity-west",
+              "identity-log",
+              "identity-east"
+            ],
+            "selected": [
+              "identity-west"
+            ],
+            "shared_request_sha256": "8d99c318db57c43c1f4a0d6af6cd42f165366ecd59775eb7df3eed9fb266f174",
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 9373.307
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "identity-attribute-outside-scope",
+            "expected": [],
+            "candidates": [
+              "identity-west",
+              "identity-log",
+              "identity-east"
+            ],
+            "selected": [
+              "identity-east"
+            ],
+            "shared_request_sha256": "82d980613e9eb3070db697ffee58896d0b05e673a3eb89914994e8045d436899",
+            "correct": false,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 7742.645
+          }
+        ]
+      }
+    },
+    {
+      "model": "qwen3.5:4b",
+      "variant": "exact-attribute",
+      "correct": 5,
+      "total": 6,
+      "metrics": {
+        "cases": {
+          "answerable": {
+            "exact": 3,
+            "total": 4
+          },
+          "model_abstention": {
+            "exact": 2,
+            "total": 2
+          },
+          "retrieval_abstention": {
+            "exact": 0,
+            "total": 0
+          }
+        },
+        "sources": {
+          "true_positive": 4,
+          "false_positive": 1,
+          "false_negative": 0,
+          "precision": 0.8,
+          "recall": 1.0
+        },
+        "provider_errors": 0
+      },
+      "rows": [
+        {
+          "dataset": "date-identity-holdout",
+          "id": "unambiguous-inspection-date",
+          "expected": [
+            "main-calendar"
+          ],
+          "candidates": [
+            "main-calendar",
+            "main-numeric",
+            "main-filed"
+          ],
+          "selected": [
+            "main-calendar",
+            "main-numeric"
+          ],
+          "shared_request_sha256": "4fb6904f8ca39daf714efdf9d3ae0c4e1a21286054dfe03f95afc7e4016a74dd",
+          "correct": false,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 79427.748
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "filing-date-is-relevant",
+          "expected": [
+            "main-filed"
+          ],
+          "candidates": [
+            "main-calendar",
+            "main-numeric",
+            "main-filed"
+          ],
+          "selected": [
+            "main-filed"
+          ],
+          "shared_request_sha256": "fc6106c517443f7147ff2dec20aecfba78e96ba84bb0d851fe1b4ddf1fc0222f",
+          "correct": true,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 33729.956
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "ambiguous-date-abstention",
+          "expected": [],
+          "candidates": [
+            "annex-filed",
+            "annex-numeric"
+          ],
+          "selected": [],
+          "shared_request_sha256": "e213667917ea7d86f067e92e0eb6ffd9458d3b02a1b32a97a400a4b8310d9533",
+          "correct": true,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 24047.959
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "same-name-exact-badge",
+          "expected": [
+            "identity-east"
+          ],
+          "candidates": [
+            "identity-east",
+            "identity-log",
+            "identity-west"
+          ],
+          "selected": [
+            "identity-east"
+          ],
+          "shared_request_sha256": "b984b7acdd3f650a0e10b8d5efed6c908208dee2b7b0af56e2b12a5bcfd303d9",
+          "correct": true,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 26635.418
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "other-same-name-identity",
+          "expected": [
+            "identity-west"
+          ],
+          "candidates": [
+            "identity-east",
+            "identity-log",
+            "identity-west"
+          ],
+          "selected": [
+            "identity-west"
+          ],
+          "shared_request_sha256": "c3d1d63f34c83add39e7268b00b863414fe7c27e20674c491e96d599c6c591f6",
+          "correct": true,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 23306.033
+        },
+        {
+          "dataset": "date-identity-holdout",
+          "id": "identity-attribute-outside-scope",
+          "expected": [],
+          "candidates": [
+            "identity-east",
+            "identity-log",
+            "identity-west"
+          ],
+          "selected": [],
+          "shared_request_sha256": "109a7c3d413e05d1da5e1563a4baf603d282fa9c0be6fa1872abd02a45e58943",
+          "correct": true,
+          "error": null,
+          "invalid_quotes": 0,
+          "elapsed_ms": 23728.681
+        }
+      ],
+      "order_comparison": {
+        "comparable": 6,
+        "changed": [
+          {
+            "dataset": "date-identity-holdout",
+            "id": "unambiguous-inspection-date",
+            "ranked_correct": false,
+            "reversed_correct": true
+          }
+        ]
+      },
+      "reversed_order": {
+        "model": "qwen3.5:4b",
+        "variant": "exact-attribute",
+        "correct": 6,
+        "total": 6,
+        "metrics": {
+          "cases": {
+            "answerable": {
+              "exact": 4,
+              "total": 4
+            },
+            "model_abstention": {
+              "exact": 2,
+              "total": 2
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 4,
+            "false_positive": 0,
+            "false_negative": 0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "provider_errors": 0
+        },
+        "rows": [
+          {
+            "dataset": "date-identity-holdout",
+            "id": "unambiguous-inspection-date",
+            "expected": [
+              "main-calendar"
+            ],
+            "candidates": [
+              "main-filed",
+              "main-numeric",
+              "main-calendar"
+            ],
+            "selected": [
+              "main-calendar"
+            ],
+            "shared_request_sha256": "e54461c68fc3dbbc9c69abf5f4131f474ab58d91216c4cb35c511cd81567f74e",
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 28106.926
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "filing-date-is-relevant",
+            "expected": [
+              "main-filed"
+            ],
+            "candidates": [
+              "main-filed",
+              "main-numeric",
+              "main-calendar"
+            ],
+            "selected": [
+              "main-filed"
+            ],
+            "shared_request_sha256": "6de61858da54edb643af90b411ba844d7803e134821ea524f6946f9abfda6916",
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 29077.37
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "ambiguous-date-abstention",
+            "expected": [],
+            "candidates": [
+              "annex-numeric",
+              "annex-filed"
+            ],
+            "selected": [],
+            "shared_request_sha256": "3dbe0a58970ddd7610f08284338cd3825a655d0967bcc45eff1a4ae0f24fabd4",
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 25555.26
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "same-name-exact-badge",
+            "expected": [
+              "identity-east"
+            ],
+            "candidates": [
+              "identity-west",
+              "identity-log",
+              "identity-east"
+            ],
+            "selected": [
+              "identity-east"
+            ],
+            "shared_request_sha256": "af3b1c4876b102e03e6994c52aea4aff643cdc2ae3ad5f88b9ffdb26cad1f146",
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 33080.561
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "other-same-name-identity",
+            "expected": [
+              "identity-west"
+            ],
+            "candidates": [
+              "identity-west",
+              "identity-log",
+              "identity-east"
+            ],
+            "selected": [
+              "identity-west"
+            ],
+            "shared_request_sha256": "86b5c04442e7ee5897d3cea7e4ed513564091294d59a9d0404f595edd2babb83",
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 30521.832
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "identity-attribute-outside-scope",
+            "expected": [],
+            "candidates": [
+              "identity-west",
+              "identity-log",
+              "identity-east"
+            ],
+            "selected": [],
+            "shared_request_sha256": "e5a019aed895fbb2cad0f68aee878de2c507d4718c5c84f9ce29798c668147e9",
+            "correct": true,
+            "error": null,
+            "invalid_quotes": 0,
+            "elapsed_ms": 25943.553
+          }
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "Six author-annotated synthetic English questions.",
+    "One request per question and observed ordering in each lane.",
+    "The 4B diagnostic sends synthetic preview payloads directly to the local service.",
+    "These results neither authorize another production model nor qualify operational relevance."
+  ],
+  "raw_archive_sha256": "df160a26a6bdc104f41de984d9d2ec6f3c33d76d8792626b17d9b2bce4d26f1d"
+}
