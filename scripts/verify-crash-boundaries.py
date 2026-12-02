@@ -20,7 +20,7 @@ from benchmark import PASSWORD, REPO, invoke
 ORIGINAL = "Synthetic crash-check original xh7"
 INTERRUPTED = "Synthetic interrupted original qw5"
 BOUNDARY_MARKER = "citadel crash boundary reached "
-OPERATIONS = ("import", "rotation", "vault-rotation", "backup", "restore", "export", "lockdown")
+OPERATIONS = ("import", "rotation", "vault-rotation", "backup", "replica", "restore", "export", "lockdown")
 RESTORE_CATALOG_CHECK = "restore-catalog-check"
 VAULT_RETIREMENT_CHECK = "vault-retirement-check"
 
@@ -56,6 +56,7 @@ def crash_at(home, library, target, edge, operation, **fields):
                 "lockdown": {"rename", "renameat"},
                 "backup-create": {"renameatx_np"},
                 "backup-restore": {"renameatx_np"},
+                "backup-replicate": {"renameatx_np"},
                 "export-original-approve": {"renamex_np"},
             }
             observed = marker.removeprefix(BOUNDARY_MARKER).split()
@@ -266,6 +267,50 @@ def snapshot_case(root, library, edge, kind):
             "verified_backup_originals": 1, "existing_destination_rejected": after}
 
 
+def replica_case(root, library, edge):
+    home, access, original = fixture(root)
+    vault = access["vault"]
+    source, target = root / "backup", root / "replica"
+    for directory in (source, target):
+        directory.mkdir(mode=0o700)
+    _, token = invoke(home, "recovery-enable", vault=vault, confirmed=True)
+    _, backup = invoke(home, "backup-create", vault=vault, destination=str(source))
+    kit_passphrase = "synthetic replica crash recovery kit"
+    _, kit = invoke(home, "backup-recovery-kit", vault=vault, source=str(source),
+                    recovery_token=token["recovery_token"], kit_passphrase=kit_passphrase, confirmed=True)
+    credentials = {"vault": vault, "recovery_kit": kit["recovery_kit"], "kit_passphrase": kit_passphrase}
+    request = {**credentials, "source": str(source), "destination": str(target), "confirmed": True}
+    tracked = ["vault.json", "backup-manifest.json", "objects/" + original]
+    source_bytes = {name: (source / vault / name).read_bytes() for name in tracked}
+    live_catalog = (home / vault / "vault.json").read_bytes()
+
+    syscall = crash_at(home, library, vault, edge, "backup-replicate", **request)
+    published = edge == "after"
+    stage, slot = target / (".citadel-backup-" + vault), target / vault
+    assert slot.is_dir() == published and stage.is_dir() != published
+    if not published:
+        assert (stage / ".snapshot-plan.json").is_file()
+        require_rejected(home, "backup-replicate", **request)
+        _, resumed = invoke(home, "backup-replicate", **request, resume=True)
+        assert resumed["snapshot_id"] == backup["snapshot_id"]
+    require_rejected(home, "backup-replicate", **request, resume=True)
+    assert slot.is_dir() and not stage.exists()
+    for name, content in source_bytes.items():
+        assert (slot / name).read_bytes() == (source / vault / name).read_bytes() == content
+    assert (home / vault / "vault.json").read_bytes() == live_catalog
+    restored = root / "restore-from-replica"
+    restored.mkdir(mode=0o700)
+    replacement = "synthetic replica restored passphrase"
+    invoke(restored, "backup-restore", **credentials, source=str(target),
+           new_passphrase=replacement, confirmed=True)
+    _, evidence = invoke(restored, "inspect", **access, passphrase=replacement, id=original)
+    assert evidence["body"] == ORIGINAL
+    verify_vault(restored, {"vault": vault, "passphrase": replacement}, 1)
+    return {"syscall": syscall, "published_before_termination": published, "resumed": not published,
+            "exact_snapshot_and_source_preserved": True, "existing_destination_rejected": True,
+            "restored_original_with_source_recovery_kit": True}
+
+
 def export_case(root, library, edge):
     home, access, original = fixture(root)
     export = root / "export"
@@ -448,6 +493,8 @@ def main():
                     result = rotation_case(root, library, edge)
                 elif operation == "vault-rotation":
                     result = vault_rotation_case(root, library, edge)
+                elif operation == "replica":
+                    result = replica_case(root, library, edge)
                 elif operation == "export":
                     result = export_case(root, library, edge)
                 elif operation == "lockdown":
