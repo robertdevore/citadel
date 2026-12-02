@@ -1,6 +1,7 @@
 """Relocate and verify Citadel native dependencies on macOS."""
 import ctypes
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -50,6 +51,52 @@ def digest(path):
         for block in iter(lambda: stream.read(1 << 20), b""):
             result.update(block)
     return result.hexdigest()
+
+
+def verify_bundle(bundle, manifest_sha256):
+    if not re.fullmatch(r"[0-9a-f]{64}", manifest_sha256):
+        raise ValueError("Provide a trusted 64-digit SHA-256 for the package manifest.")
+    if bundle.suffix != ".app" or bundle.is_symlink() or not bundle.is_dir():
+        raise ValueError("Provide a regular .app bundle directory.")
+    contents = bundle / "Contents"
+    if set(bundle.iterdir()) != {contents}:
+        raise ValueError("The package must contain only its Contents directory.")
+    resources = contents / "Resources"
+    manifest = resources / "manifest.json"
+    if any(path.is_symlink() for path in (contents, resources, manifest)) or not manifest.is_file():
+        raise ValueError("The package manifest must be a regular file under Contents/Resources.")
+    manifest_bytes = manifest.read_bytes()
+    if hashlib.sha256(manifest_bytes).hexdigest() != manifest_sha256:
+        raise ValueError("The package manifest does not match the trusted SHA-256.")
+    metadata = json.loads(manifest_bytes)
+    expected = metadata.get("sha256") if isinstance(metadata, dict) else None
+    if not isinstance(expected, dict) or not expected:
+        raise ValueError("The package manifest has no file inventory.")
+
+    def on_error(error):
+        raise error
+
+    found = set()
+    for root, directories, files in os.walk(contents, onerror=on_error):
+        directory = Path(root)
+        for name in directories + files:
+            path = directory / name
+            if path.is_symlink():
+                raise ValueError(f"Unexpected symlink in package: {path.relative_to(contents)}")
+        for name in files:
+            path = directory / name
+            if path == manifest:
+                continue
+            relative = path.relative_to(contents).as_posix()
+            if relative not in expected or not path.is_file():
+                raise ValueError(f"Unexpected file in package: {relative}")
+            if digest(path) != expected[relative]:
+                raise ValueError(f"Package file differs from its checksum: {relative}")
+            found.add(relative)
+    if found != expected.keys():
+        missing = sorted(expected.keys() - found)
+        raise ValueError(f"Package is missing an inventoried file: {missing[0]}")
+    return len(found)
 
 
 def bundle_dependencies(binaries, frameworks):

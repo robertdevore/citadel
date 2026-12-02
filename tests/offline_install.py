@@ -19,6 +19,9 @@ import tarfile
 import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "scripts"))
+from native_macos import verify_bundle
+
 NO_NETWORK = "(version 1)(allow default)(deny network*)"
 PASSPHRASE = "Synthetic offline installation rehearsal"
 MARKER = "Offline candidate source text amberharbor."
@@ -102,15 +105,6 @@ def operations(launcher, cwd, env, profile=NO_NETWORK, *, initialize=True):
     return request
 
 
-def verify_bundle(contents):
-    manifest = contents / "Resources/manifest.json"
-    expected = json.loads(manifest.read_text())["sha256"]
-    found = {path.relative_to(contents).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-             for path in contents.rglob("*") if path.is_file() and path != manifest}
-    assert found == expected, "installed package differs from its checksum manifest"
-    return hashlib.sha256(manifest.read_bytes()).hexdigest(), len(found)
-
-
 def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=None, notices=None,
              *, legacy_v1=False, runtime_sha256=None):
     runtime = shutil.which("kujo")
@@ -178,7 +172,9 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     installed_env = environment(installed_home, install_path, root)
     contents.parent.parent.mkdir(mode=0o700)
     shutil.copytree(staged_app, contents.parent)
-    manifest_digest, manifest_files = verify_bundle(contents)
+    staged_manifest = staged_app / "Contents/Resources/manifest.json"
+    manifest_digest = hashlib.sha256(staged_manifest.read_bytes()).hexdigest()
+    manifest_files = verify_bundle(contents.parent, manifest_digest)
     package_manifest = json.loads((contents / "Resources/manifest.json").read_text())
     runtime_pin = {}
     if runtime_sha256 is not None:
@@ -196,12 +192,23 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     info = contents / "Info.plist"
     info.write_bytes(info.read_bytes() + b"\n")
     try:
-        verify_bundle(contents)
-    except AssertionError:
+        verify_bundle(contents.parent, manifest_digest)
+    except ValueError as error:
+        assert "differs from its checksum" in str(error)
         shutil.copy2(staged_app / "Contents/Info.plist", info)
     else:
         raise AssertionError("package verification accepted a changed file")
-    assert verify_bundle(contents) == (manifest_digest, manifest_files)
+    info.unlink()
+    info.symlink_to(staged_app / "Contents/Info.plist")
+    try:
+        verify_bundle(contents.parent, manifest_digest)
+    except ValueError as error:
+        assert "Unexpected symlink" in str(error)
+        info.unlink()
+        shutil.copy2(staged_app / "Contents/Info.plist", info)
+    else:
+        raise AssertionError("package verification accepted a same-content symlink")
+    assert verify_bundle(contents.parent, manifest_digest) == manifest_files
     runtime_path = Path(runtime).resolve(strict=True)
     denied_roots = ("/usr/local", "/opt/homebrew", str(candidate_source), str(prior_source))
     supplied_prefixes = tuple(dict.fromkeys(

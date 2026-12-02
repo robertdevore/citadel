@@ -118,6 +118,13 @@ The Intel fixture rejected an unmatched runtime before invoking it, verified the
 
 The bundle contains Kujo 1.10.0, Citadel's native adapter and relocated non-system libraries, the workstation, and a file checksum manifest. The AppKit wrapper uses a nonpersistent WebKit data store and opens a per-launch loopback listener. Before loading the workstation, it verifies the listener's one-time startup proof through a credential-free request. WebKit checks the exact origin and proof on navigation. Closing the window or choosing Quit stops the supervised listener and discards the browser session. The native host also watches the desktop process so its listener closes after an abrupt parent exit. Display preferences in that session are temporary. The wrapper uses the same private vault location as the CLI. [Desktop verification receipt](../artifacts/desktop-package-verification.json), [Apple WebKit data stores](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent())
 
+On the staging host, record the SHA-256 of `Citadel.app/Contents/Resources/manifest.json`. Supply that digest through a trusted channel, along with this verifier from a trusted source checkout. Verify the copied development bundle before launching it. The verifier checks the trusted manifest and the actual file inventory without executing anything in the bundle.
+
+```sh
+python3 scripts/verify-macos-package.py /absolute/path/to/Citadel.app \
+  --manifest-sha256 "$trusted_manifest_sha256"
+```
+
 The desktop app also closes when it receives a macOS sleep, session deactivation, or screen-lock notification. It releases the WebKit session and stops its listener. Open Citadel again and enter the vault passphrase to resume. These settings apply to the desktop app's own listener. Foreground CLI listeners use their configured inactivity and visibility policies. [Apple sleep notification](https://developer.apple.com/documentation/appkit/nsworkspace/willsleepnotification), [Apple session notification](https://developer.apple.com/documentation/appkit/nsworkspace/sessiondidresignactivenotification)
 
 The Intel development bundle from `dd7830c` includes the citation review prompt. Verification matched all 90 packaged file digests and eight notice components, and exercised WebKit startup, normal close, and simulated sleep, session deactivation, and screen lock. The listener closed and the protected view was discarded in each case. [Desktop verification receipt](../artifacts/desktop-package-verification.json)
