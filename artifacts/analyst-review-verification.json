@@ -128,5 +128,65 @@
       }
     },
     "raw_archive_sha256": "a5ff39e96e43445346e81085fadfc8d49dc617980ed8fa094fd08fe117567dda"
+  },
+  "report_draft_citation_span": {
+    "date": "2026-12-01",
+    "candidate": "dc0f47ee531f6867ebb71cfd1adf961b9cbde0ef",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime": "kujo 1.10.0",
+    "host_architecture": "x86_64",
+    "macos": "26.6.2",
+    "verified": [
+      "Initial search-term-only highlight reproduced",
+      "Approved citation uses exact excerpt span and original digest",
+      "Draft and saved conversation share the approved citation receipt",
+      "Chromium opens page two and highlights the full approved passage",
+      "Reviewed CLI delivers the exact approved payload"
+    ],
+    "direct_log_sha256": "91024f1a81cfd9b9114160f9812a2a273b1420bd32a32e103962634700cf50a3",
+    "initial_direct_log_sha256": "1460a96d0057e8b40daa83d52c5f8952b16c006a396a3d0be800afacf3189db2",
+    "deterministic_datasets": {
+      "excerpt-window": {
+        "questions": 5,
+        "sha256": "9d1e9d3b1242d43aa3fea799ba2f312ed98ba0a072e52020f17f33e7b05b5114"
+      },
+      "direction-holdout": {
+        "questions": 3,
+        "sha256": "8c609c9fb0bd98655601c1724dc177d45de9bbfd40d08a74cdca4bf4a9ff211c"
+      },
+      "evidence-selection": {
+        "questions": 8,
+        "sha256": "87e63a02b7a06fa30ab145fcf519e9762d8f27280e93e54771c638b648e14722"
+      },
+      "date-identity-holdout": {
+        "questions": 6,
+        "sha256": "e003feafe7d4cbe9538270262cbd0fa349f1448ed93bdb87eaf4ebd40ff8d95e"
+      }
+    },
+    "release_eval": {
+      "suite_version": "1.30.0",
+      "definition_sha256": "ff0e5cfcd6fc1ffa7b5c2a9de00f70f6f863eece5ebce9bd667d269c27ba51c0",
+      "strict_command_policy_enforced": true,
+      "path_allowlist_enforced": true,
+      "cases": {
+        "draft": {
+          "name": "Workstation Analyst context reaches the local provider only after exact terminal approval",
+          "run_id": "eval-515effd3-a923-43f2-9145-3c418f74173f",
+          "duration_ms": 39388,
+          "unselected_cases": 39,
+          "verified_artifacts": 8,
+          "manifest_sha256": "8c4a6434726d4356a95903bb00b6b64fee9d4cd8318f884cbc41c7351204b8f4"
+        },
+        "excerpt": {
+          "name": "Analyst proposals include relevant exact excerpts later in scoped originals",
+          "run_id": "eval-c4fdb36b-63a8-447b-b0fb-4959dafc5bd6",
+          "duration_ms": 13950,
+          "unselected_cases": 39,
+          "verified_artifacts": 8,
+          "manifest_sha256": "99e714333fc63d9297e41e055bb6a091e74dfea4acf1ce7e22f247535041f0a6"
+        }
+      }
+    },
+    "raw_archive_sha256": "3fd301776d03054bd689f7001b6766545a489bd0a52efcf199ca21280ef7bee2"
   }
 }
