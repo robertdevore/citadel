@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.30.0",
+  "version": "1.31.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -260,13 +260,13 @@
       "timeout_seconds": 120
     },
     {
-      "name": "Process death at catalog, snapshot and original-export publication boundaries",
+      "name": "Process death at catalog, snapshot, original-export and lockdown publication boundaries",
       "check": "output_contains",
       "params": {
         "command": "python3 scripts/verify-crash-boundaries.py",
-        "expected": "\"cases_passed\": 10"
+        "expected": "\"cases_passed\": 12"
       },
-      "timeout_seconds": 120
+      "timeout_seconds": 240
     },
     {
       "name": "Keyboard task flow and browser accessibility tree",
