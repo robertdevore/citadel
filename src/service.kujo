@@ -26,7 +26,7 @@ from reports import make_report, report_listing, report_review, change_report_re
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from activity_feed import activity_feed
-from recovery import verify_contents, backup, backup_compartment, recover, backup_retention
+from recovery import verify_contents, backup, backup_projection, recover, backup_retention
 from workstation_backup import workstation_backup_operation, workstation_backup_list, workstation_backup_review,
     workstation_backup_health, workstation_backup_authorize
 from analyst import plan, invoke_guarded, analyst_profile, citation_receipt
@@ -1458,14 +1458,14 @@ func authenticated(session, request, command, channel) {
     if command == "courier-identity" { return courier_identity(session) }
     if command == "activity-verify" { return merge(verify_ledger(session), {"verified": true}) }
     if command == "backup-create" { return backup_with_status(session, request) }
-    if contains(["backup-compartment", "backup-evidence"], command) {
-        mut subject := "compartment"
-        if command == "backup-evidence" { subject = "evidence" }
-        let receipt := backup_compartment(session, request, subject)
+    if contains(["backup-compartment", "backup-evidence", "backup-configuration"], command) {
+        let subject := substring(command, len("backup-"), len(command))
+        let receipt := backup_projection(session, request, subject)
         try {
             with_protection_lock(session["root"], func() {
                 require_vault_open(session["root"], session["vault"], session["epoch"])
-                commit(session, session["catalog"], "backup." + subject, receipt["compartment"], receipt["vault"])
+                commit(session, session["catalog"], "backup." + subject,
+                    get_default(receipt, "compartment", ""), receipt["vault"])
             })
             return merge(receipt, {"status_recorded": true})
         } except err {
@@ -1570,8 +1570,8 @@ export func execute_as(request, surface, channel) {
     }
     let root := root_path()
     let retention := contains(["backup-retention-plan", "backup-retire"], command)
-    let projected_restore := contains(["backup-restore-compartment", "backup-restore-evidence"], command)
-    if (retention || projected_restore || contains(["backup-compartment", "backup-evidence", "backup-recovery-kit"], command) ||
+    let projected_restore := contains(["backup-restore-compartment", "backup-restore-evidence", "backup-restore-configuration"], command)
+    if (retention || projected_restore || contains(["backup-compartment", "backup-evidence", "backup-configuration", "backup-recovery-kit"], command) ||
         has_key(request, "recovery_kit") == 1) && surface != "cli" {
         throw("operation requires the local CLI")
     }

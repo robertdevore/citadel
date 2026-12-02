@@ -3,7 +3,7 @@ from ledger import append_event, verify_anchor, verify_ledger
 from documents import verify_derivation
 from storage import active_compartment, check_object, key_for, need_id, new_vault_session, opaque_id,
     object_filename, rewrap, save, transfer_object, unlock, unlock_recovery
-from storage_schema import verify_catalog_schema
+from storage_schema import current_limits, retention_age, verify_catalog_schema
 from protection import require_vault_open, with_protection_lock
 from recovery_kit import open_recovery_kit, seal_recovery_kit
 
@@ -359,60 +359,46 @@ func evidence_selection(compartment, ids) {
     return records
 }
 
-func project_compartment(source, request, destination, kind, subject) {
-    let current := active_compartment(source, request["compartment"])
-    let scope := current["id"]
-    mut records := current["records"]
-    if subject == "evidence" { records = evidence_selection(current, request["ids"]) }
+func projection_session(source, request, destination, kind) {
     directory(destination, false)
     rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(source["path"]))
     let vault := opaque_id()
-    let final := destination + "/" + vault
     let path := destination + "/.citadel-" + kind + "-" + vault
-    let passphrase := request["new_passphrase"]
-    let initial := new_vault_session(vault, path, request["name"], passphrase)
-    let now := initial["catalog"]["created_ms"]
-    let maximum := bounded_bytes(request)
-    mut selected := {}
-    selected[scope] = {"id": scope, "records": records}
-    let original := merge(source, {"catalog": {"compartments": selected}})
-    inventory(original, maximum, source)
-    rpc("destination-absent " + encode_base64(final))
+    rpc("destination-absent " + encode_base64(destination + "/" + vault))
+    return new_vault_session(vault, path, request["name"], request["new_passphrase"])
+}
+
+func stage_projection(path) {
     new_directory(path)
     new_directory(path + "/objects")
-    let projection := {"id": scope, "name": current["name"], "floor": current["floor"],
-        "locked": false, "policy_version": 1, "model_enabled": false, "approvals": {},
+}
+
+func projected_scope(current, now) {
+    return {"id": current["id"], "name": current["name"], "floor": current["floor"],
+        "locked": current["locked"], "policy_version": 1, "model_enabled": false, "approvals": {}, "records": {},
         "key": reveal(secure_random_token(32)), "created_ms": get_default(current, "created_ms", now),
-        "modified_ms": now, "retention_age_ms": get_default(current, "retention_age_ms", 0)}
-    for id in sort(keys(records)) {
-        authority_check(source)
-        let record := records[id]
-        if record["kind"] == "document" {
-            let object := transfer_object(source, current, initial, projection, record["object"])
-            records[id] = merge(record, {"object": object})
-        }
-    }
-    sync_directory_beneath(path + "/objects", ".")
-    let projected := merge(projection, {"records": records})
-    selected[scope] = projected
-    let fresh := merge(initial["catalog"], {"compartments": selected})
-    let catalog := append_event(initial, fresh, subject + "." + kind, scope, scope)
+        "modified_ms": now, "retention_age_ms": retention_age(current)}
+}
+
+func publish_projection(source, target, request, destination, kind) {
+    let vault := target["vault"]
+    let path := target["path"]
+    let catalog := target["catalog"]
     verify_catalog_schema(catalog, vault)
-    let target := merge(initial, {"catalog": catalog})
-    let contents := inventory(target, maximum, source)
+    sync_directory_beneath(path + "/objects", ".")
+    let contents := inventory(target, bounded_bytes(request), source)
     mut expected := catalog
-    mut result := {"vault": vault, "compartment": scope, "path": final,
+    mut result := {"vault": vault, "path": destination + "/" + vault,
         "ciphertext_bytes": contents["ciphertext_bytes"], "objects": len(keys(contents["objects"]))}
-    if subject == "evidence" { result = merge(result, {"records": len(keys(records))}) }
     if kind == "backup" {
-        let plan := {"id": opaque_id(), "created_ms": now}
+        let plan := {"id": opaque_id(), "created_ms": catalog["created_ms"]}
         expected = write_versioned_backup(target, plan, contents, verify_ledger(target))
         result = merge(result, {"snapshot_id": plan["id"]})
     }
     else { save(target, catalog, target["wrap"], false) }
-    let opened := unlock(path, vault, passphrase)
+    let opened := unlock(path, vault, request["new_passphrase"])
     if opened["catalog"] != expected || opened["wrap"] != target["wrap"] || opened["key"] != target["key"] {
-        throw("projected compartment catalog differs")
+        throw("projected catalog differs")
     }
     with_protection_lock(source["root"], func() {
         authority_check(source)
@@ -421,11 +407,59 @@ func project_compartment(source, request, destination, kind, subject) {
     return result
 }
 
-export func backup_compartment(source, request, subject) {
+func project_compartment(source, request, destination, kind, subject) {
+    let current := active_compartment(source, request["compartment"])
+    let scope := current["id"]
+    mut records := current["records"]
+    if subject == "evidence" { records = evidence_selection(current, request["ids"]) }
+    let initial := projection_session(source, request, destination, kind)
+    mut selected := {}
+    selected[scope] = {"id": scope, "records": records}
+    let original := merge(source, {"catalog": {"compartments": selected}})
+    inventory(original, bounded_bytes(request), source)
+    stage_projection(initial["path"])
+    let projection := projected_scope(current, initial["catalog"]["created_ms"])
+    for id in sort(keys(records)) {
+        authority_check(source)
+        let record := records[id]
+        if record["kind"] == "document" {
+            let object := transfer_object(source, current, initial, projection, record["object"])
+            records[id] = merge(record, {"object": object})
+        }
+    }
+    selected[scope] = merge(projection, {"records": records})
+    let fresh := merge(initial["catalog"], {"compartments": selected})
+    let catalog := append_event(initial, fresh, subject + "." + kind, scope, scope)
+    let receipt := publish_projection(source, merge(initial, {"catalog": catalog}), request, destination, kind)
+    mut result := merge(receipt, {"compartment": scope})
+    if subject == "evidence" { result = merge(result, {"records": len(keys(records))}) }
+    return result
+}
+
+func project_configuration(source, request, destination, kind) {
+    let initial := projection_session(source, request, destination, kind)
+    let base := source["catalog"]
+    let now := initial["catalog"]["created_ms"]
+    mut scopes := {}
+    bounded_bytes(request)
+    for scope in values(base["compartments"]) {
+        authority_check(source)
+        scopes[scope["id"]] = projected_scope(scope, now)
+    }
+    let fresh := merge(initial["catalog"], {"compartments": scopes, "archived": base["archived"],
+        "storage_limits": current_limits(base)})
+    let catalog := append_event(initial, fresh, "configuration." + kind, "", initial["vault"])
+    stage_projection(initial["path"])
+    let result := publish_projection(source, merge(initial, {"catalog": catalog}), request, destination, kind)
+    return merge(result, {"compartments": len(keys(scopes)), "records": 0})
+}
+
+export func backup_projection(source, request, subject) {
     if request["confirmed"] != true { throw("scoped backup requires explicit confirmation") }
     let destination := request["destination"]
     directory(destination, false)
     rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(source["root"]))
+    if subject == "configuration" { return project_configuration(source, request, destination, "backup") }
     return project_compartment(source, request, destination, "backup", subject)
 }
 
@@ -473,7 +507,8 @@ export func recover(root, input, command, epoch) {
     mut request := input
     let vault := need_id(request["vault"])
     let evidence := command == "backup-restore-evidence"
-    let selective := evidence || command == "backup-restore-compartment"
+    let configuration := command == "backup-restore-configuration"
+    let selective := evidence || configuration || command == "backup-restore-compartment"
     let kit_create := command == "backup-recovery-kit"
     let token_input := get_default(request, "recovery_token", "")
     mut kit := null
@@ -519,12 +554,14 @@ export func recover(root, input, command, epoch) {
                 "recovery_kit": seal_recovery_kit(vault, result, token, request["kit_passphrase"])}
         }
         if selective {
-            mut subject := "compartment"
-            if evidence { subject = "evidence" }
-            let projected := project_compartment(session, request, root, "restore", subject)
             let anchor := get_default(result, "anchor", null)
-            result = projected
-            if anchor != null { result = merge(projected, {"source_anchor": anchor}) }
+            if configuration { result = project_configuration(session, request, root, "restore") }
+            else {
+                mut subject := "compartment"
+                if evidence { subject = "evidence" }
+                result = project_compartment(session, request, root, "restore", subject)
+            }
+            if anchor != null { result = merge(result, {"source_anchor": anchor}) }
         }
         if command == "backup-restore" || command == "backup-rehearse" {
             mut destination := root

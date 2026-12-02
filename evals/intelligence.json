@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.38.0",
+  "version": "1.39.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -26,6 +26,7 @@
     "python3 tests/integration.py CitadelTests.test_backup_retirement_rechecks_review_and_preserves_recoverability",
     "python3 tests/integration.py CitadelTests.test_portable_recovery_kit_is_encrypted_and_bound_to_one_backup",
     "python3 tests/integration.py CitadelTests.test_evidence_backup_and_selective_restore_preserve_exact_provenance",
+    "python3 tests/integration.py CitadelTests.test_configuration_backup_and_restore_preserve_policy_without_data_or_grants",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -188,6 +189,14 @@
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/integration.py CitadelTests.test_evidence_backup_and_selective_restore_preserve_exact_provenance"
+      },
+      "timeout_seconds": 120
+    },
+    {
+      "name": "Configuration backup and restore preserve settings and omit data",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_configuration_backup_and_restore_preserve_policy_without_data_or_grants"
       },
       "timeout_seconds": 120
     },
@@ -481,6 +490,7 @@
         "python3 tests/integration.py CitadelTests.test_backup_retirement_rechecks_review_and_preserves_recoverability",
         "python3 tests/integration.py CitadelTests.test_portable_recovery_kit_is_encrypted_and_bound_to_one_backup",
         "python3 tests/integration.py CitadelTests.test_evidence_backup_and_selective_restore_preserve_exact_provenance",
+        "python3 tests/integration.py CitadelTests.test_configuration_backup_and_restore_preserve_policy_without_data_or_grants",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -546,6 +556,7 @@
         "python3 tests/integration.py CitadelTests.test_backup_retirement_rechecks_review_and_preserves_recoverability",
         "python3 tests/integration.py CitadelTests.test_portable_recovery_kit_is_encrypted_and_bound_to_one_backup",
         "python3 tests/integration.py CitadelTests.test_evidence_backup_and_selective_restore_preserve_exact_provenance",
+        "python3 tests/integration.py CitadelTests.test_configuration_backup_and_restore_preserve_policy_without_data_or_grants",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",

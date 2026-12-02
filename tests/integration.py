@@ -1402,6 +1402,89 @@ class CitadelTests(unittest.TestCase):
             self.assertEqual([entry["action"] for entry in self.call("activity", **access)["entries"]], [event])
         self.assertEqual(self.call("backup-verify", source=str(full))["objects_verified"], 3)
 
+    def test_configuration_backup_and_restore_preserve_policy_without_data_or_grants(self):
+        original = self.document(title="Excluded vault contents")
+        public = self.call("compartment-create", name="Public review", classification=0)["id"]
+        self.call("compartment-policy", compartment=public, model_enabled=True)
+        self.call("compartment-lock", compartment=self.other)
+        self.call("storage-retention", age_ms=60000, confirmed=True)
+        limits = {"records": 24, "original_bytes": 10000}
+        self.call("storage-quota", limits=limits, confirmed=True)
+        self.call("automation-create", workflow="index-verify", name="Source-only schedule",
+                  interval_ms=60000, confirmed=True)
+        token = self.call("recovery-enable", confirmed=True)["recovery_token"]
+        identity = self.call("courier-identity")
+        self.call("vault-archive")
+        source = self.location / "full-backup"
+        archive = self.location / "configuration"
+        source.mkdir(mode=0o700)
+        archive.mkdir(mode=0o700)
+        self.call("backup-create", destination=str(source))
+
+        def named(action, fields, home):
+            command = [REPO / "citadel", "--json", "backup", action, "--stdin"]
+            process = subprocess.run(command, input=json.dumps(fields) + "\n", text=True, capture_output=True,
+                                     timeout=120, env={**os.environ, "CITADEL_HOME": str(home)})
+            self.assertEqual(process.returncode, 0, process.stdout)
+            return json.loads(process.stdout)["result"]
+
+        fields = {"vault": self.vault, "passphrase": PASSWORD, "name": "Recovered configuration",
+                  "new_passphrase": NEW_PASSWORD, "confirmed": True}
+        create = {**fields, "destination": str(archive)}
+        self.call("backup-configuration", **{**create, "confirmed": False}, success=False)
+        self.call("backup-configuration", **{**create, "max_bytes": 0}, success=False)
+        self.assertEqual(list(archive.iterdir()), [])
+        archived = named("configuration", create, self.home)
+        self.assertTrue(archived["status_recorded"])
+        self.assertNotEqual(archived["vault"], self.vault)
+        self.assertEqual(tuple(archived[key] for key in ("compartments", "records", "objects", "ciphertext_bytes")),
+                         (3, 0, 0, 0))
+        self.assertEqual(list((archive / archived["vault"] / "objects").iterdir()), [])
+        copied = self.location / "restored-configuration-backup"
+        self.call("backup-restore", vault=archived["vault"], source=str(archive), passphrase=NEW_PASSWORD,
+                  require_manifest=True, home=copied)
+
+        projected = self.location / "configuration-from-full"
+        restore = {**fields, "source": str(source), "max_bytes": 1}
+        self.call("backup-restore-configuration", **{**restore, "confirmed": False}, home=projected, success=False)
+        self.call("backup-restore-configuration", **restore, max_source_bytes=1, home=projected, success=False)
+        outside = source / self.vault / "objects" / original["id"]
+        ciphertext = outside.read_bytes()
+        try:
+            outside.write_bytes(ciphertext[:-1])
+            self.call("backup-restore-configuration", **restore, home=projected, success=False)
+            self.assertEqual(list(projected.iterdir()), [])
+        finally:
+            outside.write_bytes(ciphertext)
+        recovered = named("restore-configuration", restore, projected)
+        self.assertNotEqual(recovered["vault"], self.vault)
+        self.assertEqual(recovered["objects"], 0)
+
+        for home, vault, event in ((copied, archived["vault"], "configuration.backup"),
+                                   (projected, recovered["vault"], "configuration.restore")):
+            access = {"vault": vault, "home": home, "passphrase": NEW_PASSWORD}
+            info = self.call("vault-info", **access)
+            self.assertTrue(info["archived"])
+            self.assertEqual(info["name"], fields["name"])
+            scopes = {scope["id"]: scope for scope in self.call("compartments", **access)["compartments"]}
+            self.assertEqual(set(scopes), {self.scope, self.other, public})
+            self.assertEqual(scopes[self.scope]["name"], "Lab")
+            self.assertEqual(scopes[self.other]["classification"], 3)
+            self.assertTrue(scopes[self.other]["locked"])
+            self.assertFalse(scopes[public]["model_enabled"])
+            persisted = self.call("storage-status", **access)
+            self.assertEqual(persisted["limits"], limits)
+            self.assertEqual(persisted["usage"]["records"], 0)
+            self.assertEqual(self.call("storage-validate", **access)["objects_verified"], 0)
+            self.assertNotEqual(self.call("courier-identity", **access), identity)
+            self.assertEqual([entry["action"] for entry in self.call("activity", **access)["entries"]], [event])
+            self.call("recovery-reset", **access, recovery_token=token, new_passphrase=PASSWORD,
+                      confirmed=True, success=False)
+            self.call("vault-unarchive", **access)
+            self.assertEqual(self.call("storage-delete-plan", **access, mode="retention")["ids"], [])
+            self.assertEqual(self.call("automation-list", **access)["automations"], [])
+        self.assertEqual(self.call("backup-verify", source=str(source))["objects_verified"], 1)
+
     def test_backup_retention_plans_only_verified_versions(self):
         original = self.document()
         first = self.location / "first"

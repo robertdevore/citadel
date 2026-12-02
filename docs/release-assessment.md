@@ -88,6 +88,8 @@ Portable recovery kits encrypt an existing recovery token with an independent pa
 
 Evidence backup and record-level restore accept an explicit selection from an unlocked compartment. The fixture preserved the selected original, note references, and revision history under independent keys. It rejected missing references and corruption in an unselected original of the full backup. [Selective evidence verification](../artifacts/recovery-verification.json)
 
+Configuration backup preserves vault and compartment settings in an independently encrypted archive with empty compartments. The fixture restored the archive and also recovered settings directly from a verified full backup. It checked storage limits, archived status, locked compartments and retention, fresh identity, and exclusion of source records, recovery credentials, schedules, and model authorization. [Configuration backup verification](../artifacts/recovery-verification.json)
+
 The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. A separate Intel macOS fixture mounted an HFS+ disk image read-only, verified checkpoint ancestry, rehearsed recovery, and restored with a recovery token. It confirmed that both copies could authenticate the original, the source image and live vault stayed unchanged, and the source needed no lock file. Read-only coverage is limited to the tested HFS+ image. Incremental snapshot chains, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
 
 ## Catalog validation and maintenance
