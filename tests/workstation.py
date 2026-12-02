@@ -27,13 +27,14 @@ from integration import (
 
 REPO = Path(__file__).resolve().parents[1]
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+BROWSER_ASSERTION_MS = 15000
 
 
 def operation_response(page, operation):
     return page.expect_response(lambda response: response.url.endswith("/api/v1/operations")
                                 and response.request.method == "POST"
                                 and response.request.post_data_json.get("operation") == operation,
-                                timeout=15000)
+                                timeout=BROWSER_ASSERTION_MS)
 
 
 def raster_fixture(width=48, height=28):
@@ -148,6 +149,14 @@ def check_gif_playback(page, inspector, next_document):
 
 
 class WorkstationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if any(os.environ.get(flag) == "1" for flag in ("CITADEL_BROWSER_TEST", "CITADEL_WEBKIT_TEST")):
+            from playwright.sync_api import expect
+
+            # One browser action can make several authenticated calls before rendering.
+            expect.set_options(timeout=BROWSER_ASSERTION_MS)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="citadel-web-")
         self.addCleanup(self.tmp.cleanup)
