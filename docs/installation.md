@@ -104,6 +104,8 @@ The Intel development bundle from `dd7830c` includes the citation review prompt.
 
 The full bundle smoke also exercised the packaged CLI, document and media intake, redaction, semantic retrieval, and PDF report export. After abrupt parent exit, the listener stopped and the packaged CLI verified the synthetic vault. [Full bundle smoke receipt](../artifacts/desktop-package-verification.json)
 
+A later Intel bundle also verified the full approved Analyst excerpt on PDF page two and an authenticated encrypted backup seeded by the packaged demo. The archive was extracted again and all 90 file digests matched its manifest. The smoke run verified all eight notice components and simulated sleep, session deactivation, and screen lock. [Current Intel bundle receipt](../artifacts/desktop-package-verification.json)
+
 Both desktop settings default to enabled. Open **Citadel → Session Protection** to toggle **Lock on Sleep** or **Lock on Screen Lock or Session Switch**. The check marks show the active settings. Changes apply immediately and persist across launches. For a scripted installation, use the corresponding command and restart the app. Use `YES` to enable it again.
 
 ```sh
