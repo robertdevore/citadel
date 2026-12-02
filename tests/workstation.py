@@ -1109,7 +1109,11 @@ class WorkstationTests(unittest.TestCase):
         checked = subprocess.run([REPO / "citadel", "request"], capture_output=True, text=True,
                                  input=json.dumps({"operation": "backup-verify", "source": backup_home.name,
                                                    **access}) + "\n", timeout=30, check=True, env=env)
-        self.assertEqual(json.loads(checked.stdout)["result"], backup)
+        verified = json.loads(checked.stdout)["result"]
+        self.assertGreaterEqual(verified.pop("age_ms"), 0)
+        stable_backup = backup.copy()
+        self.assertGreaterEqual(stable_backup.pop("age_ms"), 0)
+        self.assertEqual(verified, stable_backup)
         bearer = {"Authorization": "Bearer " + self.token}
         status, _, body = self.post({"operation": "workstation-backup-list", **access}, **bearer)
         self.assertEqual(status, 200, body)
