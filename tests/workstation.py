@@ -80,6 +80,66 @@ def gif_fixture(width=12, height=8):
             + frame(2, 1, 3, 3, 2, 1, 6) + b";")
 
 
+def start_gif_and_activate(page, button, target):
+    page.evaluate("""([button, target]) => {
+        button.click();
+        if (!activeGifPlayback) throw new Error('GIF playback did not start');
+        target.click();
+    }""", [button, target.element_handle()])
+
+
+def check_gif_playback(page, inspector, next_document):
+    from playwright.sync_api import expect
+
+    status = inspector.get_by_role("status")
+    play = inspector.get_by_role("button", name="Play GIF once")
+    button = play.element_handle()
+    status.evaluate("""status => {
+        window.gifFrameSequence = [];
+        const observer = new MutationObserver(() => {
+            window.gifFrameSequence.push(status.textContent);
+            if (status.textContent === 'Frame 3 of 3') observer.disconnect();
+        });
+        observer.observe(status, {childList: true});
+    }""")
+    play.press("Enter")
+    expect(status).to_have_text("Frame 3 of 3", timeout=15000)
+    expect(play).to_be_visible()
+    assert page.evaluate("window.gifFrameSequence") == ["Frame 1 of 3", "Frame 2 of 3", "Frame 3 of 3"]
+    canvas = inspector.get_by_role("img", name="GIF frame 3", exact=True)
+    assert canvas.evaluate("""node => [[0, 0], [7, 3], [3, 2]].map(([x, y]) =>
+        Array.from(node.getContext('2d').getImageData(x, y, 1, 1).data))""") == [
+        [255, 0, 0, 255], [255, 0, 0, 255], [0, 255, 0, 255],
+    ]
+
+    status.evaluate("""(status, button) => {
+        const stopAtFirstFrame = new MutationObserver(() => {
+            if (status.textContent !== 'Frame 1 of 3') return;
+            stopAtFirstFrame.disconnect();
+            button.click();
+        });
+        stopAtFirstFrame.observe(status, {childList: true});
+    }""", button)
+    play.press("Enter")
+    expect(status).to_have_text("Frame 1 of 3", timeout=15000)
+    expect(play).to_be_visible()
+    page.evaluate("""async () => {
+        let timer;
+        try {
+            await Promise.race([waitForGifPreview(), new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error('Previous GIF request did not settle')), 15000);
+            })]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }""")
+    target_title = next_document.inner_text()
+    start_gif_and_activate(page, button, next_document)
+    expect(inspector.get_by_role("heading", name=target_title, exact=True)).to_be_visible(timeout=15000)
+    expect(inspector.get_by_role("button", name="Stop GIF playback")).to_have_count(0)
+    assert page.evaluate("activeGifPlayback === undefined")
+
+
 class WorkstationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="citadel-web-")
@@ -2962,7 +3022,7 @@ class WorkstationTests(unittest.TestCase):
         call("import-text", compartment=scope, title="Plain successor", source="Revised literal",
              previous_revision=previous)
         raster = call("import-selected-file", compartment=scope, title="Raster", filename="raster.jpeg",
-                      source=base64.b64encode(convert_raster(self.tmp.name, "jpeg")).decode("ascii"))["id"]
+                      source=base64.b64encode((REPO / "fixtures/raster-preview.jpg").read_bytes()).decode("ascii"))["id"]
         pdf = synthetic_pdf(["", ""], action_url="https://example.invalid/pdf-open-action",
                             drawings=(b"1 0 0 rg 0 0 200 160 re f", b"0 0 1 rg 0 0 200 160 re f"))
         call("import-selected-file", compartment=scope, title="PDF pages", filename="pages.pdf",
@@ -2986,10 +3046,19 @@ class WorkstationTests(unittest.TestCase):
             page.on("request", lambda request: requests.append(request.url))
             page.goto(self.url)
             expect(page.locator("#access")).not_to_have_attribute("inert", "")
+            page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
-            page.get_by_role("button", name="Unlock vault").click()
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                                      response.request.post_data_json.get("operation") == "vault-unlock") as unlocking:
+                page.get_by_role("button", name="Unlock vault").click()
+            self.assertTrue(unlocking.value.ok, unlocking.value.status)
+            expect(page.locator("#workstation")).to_be_visible(timeout=30000)
+            expect(page.locator("#workstation")).not_to_have_attribute("inert", "", timeout=15000)
+            page.locator('nav button[data-view="documents"]').press("Enter")
+            expect(page.locator("#view-title")).to_have_text("Documents")
+            expect(page.locator("#workstation")).not_to_have_attribute("inert", "", timeout=15000)
             page.locator("#compartment").select_option(scope)
-            page.locator('nav button[data-view="documents"]').click()
+            expect(page.locator("#context-compartment")).to_have_text("Read documents", timeout=15000)
             page.get_by_role("button", name="Reference", exact=True).click()
             inspector = page.locator(".record-view")
             inspector.get_by_role("button", name="Metadata", exact=True).click()
@@ -3085,26 +3154,7 @@ class WorkstationTests(unittest.TestCase):
             expect(gif_status).to_have_text("Frame 2 of 3")
             self.assertEqual(frame_pixels(2), [red, blue, red])
 
-            play = inspector.get_by_role("button", name="Play GIF once")
-            stop = inspector.get_by_role("button", name="Stop GIF playback")
-            play.press("Enter")
-            expect(stop).to_be_visible()
-            expect(gif_status).to_have_text("Frame 1 of 3")
-            expect(gif_status).to_have_text("Frame 2 of 3")
-            expect(play).to_be_visible()
-            expect(gif_status).to_have_text("Frame 3 of 3")
-            self.assertEqual(frame_pixels(3), [red, red, green])
-            play.press("Enter")
-            expect(gif_status).to_have_text("Frame 1 of 3")
-            stop.press("Enter")
-            expect(play).to_be_visible()
-            expect(gif_status).to_have_text("Frame 1 of 3")
-            play.press("Enter")
-            expect(stop).to_be_visible()
-
-            page.get_by_role("button", name="PDF pages", exact=True).click()
-            expect(stop).to_have_count(0)
-            self.assertTrue(page.evaluate("activeGifPlayback === undefined"))
+            check_gif_playback(page, inspector, page.get_by_role("button", name="PDF pages", exact=True))
             expect(inspector.get_by_role("img", name="PDF page 1")).to_have_count(0)
             inspector.get_by_role("button", name="Show PDF preview").click()
             expect(inspector.get_by_role("status")).to_have_text("Page 1 of 2")
@@ -3185,9 +3235,8 @@ class WorkstationTests(unittest.TestCase):
             page.locator('nav button[data-view="documents"]').click()
             page.get_by_role("button", name="GIF frames", exact=True).click()
             inspector.get_by_role("button", name="Show GIF preview").press("Enter")
-            play.press("Enter")
-            expect(stop).to_be_visible()
-            page.get_by_role("button", name="Lock", exact=True).click()
+            play = inspector.get_by_role("button", name="Play GIF once")
+            start_gif_and_activate(page, play.element_handle(), page.get_by_role("button", name="Lock", exact=True))
             expect(page.locator("#results")).to_be_empty()
             self.assertTrue(page.evaluate("activeGifPlayback === undefined"))
             browser.close()
