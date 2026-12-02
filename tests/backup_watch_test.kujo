@@ -1,0 +1,48 @@
+from src.host import new_directory
+from src.service import execute
+
+func call(access, operation, fields) {
+    return execute(merge(merge(access, fields), {"operation": operation}))
+}
+
+func rejected(action) {
+    try { action() } except err { return true }
+    return false
+}
+
+let private_root := env("CITADEL_HOME") + "/.."
+let password := {"passphrase": "synthetic scheduled backup credential"}
+let vault := call(password, "vault-create", {"name": "Scheduled fixture"})["vault"]
+let access := merge(password, {"vault": vault})
+let scope := call(access, "compartment-create", {"name": "Synthetic originals", "classification": 1})["id"]
+call(access, "import-text", {"compartment": scope, "title": "Synthetic original",
+    "source": "Original recovered from a scheduled full backup."})
+let target := private_root + "/backups"
+new_directory(target)
+let schedule := {"destination": target, "interval_ms": 1000, "duration_ms": 600000, "max_runs": 2,
+    "max_bytes": 1048576}
+let review := call(access, "backup-watch-plan", schedule)
+assert(len(list_dir_page(target, "", 10, "")["entries"]) == 0)
+assert(rejected(func() { call(access, "backup-watch", merge(review, {"confirmed": false})) }))
+assert(rejected(func() { call(access, "backup-watch", merge(review, {"confirmed": true, "max_runs": 3})) }))
+assert(rejected(func() { call(access, "backup-watch", merge(review, {"confirmed": true, "expires_ms": 1})) }))
+let other := private_root + "/other"
+new_directory(other)
+assert(rejected(func() { call(access, "backup-watch", merge(review, {"confirmed": true, "destination": other})) }))
+assert(len(list_dir_page(other, "", 10, "")["entries"]) == 0)
+assert(len(list_dir_page(target, "", 10, "")["entries"]) == 0)
+
+let fresh := call(access, "backup-watch-plan", schedule)
+let result := call(access, "backup-watch", merge(fresh, {"confirmed": true}))
+assert(result["status"] == "run-limit" && len(result["backups"]) == 2)
+let first := result["backups"][0]
+let second := result["backups"][1]
+assert(first["snapshot_id"] != second["snapshot_id"] && first["source"] != second["source"])
+let children := sort(list_dir_page(target, "", 10, "")["entries"])
+assert(children == sort([first["slot"], second["slot"]]))
+for backup in result["backups"] {
+    assert(backup["status_recorded"])
+    let verified := call(access, "backup-verify", {"source": backup["source"], "require_manifest": true})
+    assert(verified["backup_id"] == backup["snapshot_id"] && verified["objects_verified"] == 1)
+}
+print("Scheduled backups independently verified in separate reviewed slots")

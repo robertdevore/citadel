@@ -15,9 +15,10 @@ const STAGE_PLAN := ".snapshot-plan.json"
 const BACKUP_FORMAT := "citadel-backup/v1"
 const MAX_AGE_MS := 315360000000
 const RETENTION_MAX_SNAPSHOTS := 16
+const BACKUP_WATCH_REVIEW_MS := 300000
 
-func check_retention_deadline(deadline) {
-    if deadline != null && performance_now() >= deadline { throw("backup retention deadline exceeded") }
+func check_recovery_deadline(deadline) {
+    if deadline != null && performance_now() >= deadline { throw("backup operation deadline exceeded") }
 }
 
 export func verify_contents(session) {
@@ -28,7 +29,7 @@ export func verify_contents(session) {
     for compartment in values(session["catalog"]["compartments"]) {
         for id in get_default(compartment, "retired_objects", []) { retired_ids[need_id(id)] = true }
         for record in values(compartment["records"]) {
-            check_retention_deadline(get_default(session, "retention_deadline", null))
+            check_recovery_deadline(get_default(session, "recovery_deadline", null))
             if record["kind"] == "document" {
                 verify_derivation(record)
                 let object := record["object"]
@@ -86,8 +87,12 @@ func write_sealed(session, path, filename, purpose, data, overwrite) {
 }
 
 func authority_check(session) {
-    check_retention_deadline(get_default(session, "retention_deadline", null))
+    check_recovery_deadline(get_default(session, "recovery_deadline", null))
     require_vault_open(session["root"], session["vault"], session["epoch"])
+    let destination := get_default(session, "watch_destination", null)
+    if destination != null && snapshot_source_identity(destination["path"]) != destination["identity"] {
+        throw("reviewed backup destination changed")
+    }
     let source := get_default(session, "read_only_source", "")
     if source != "" && snapshot_source_identity(session["path"]) != source {
         throw("read-only snapshot source changed")
@@ -380,6 +385,25 @@ func snapshot(session, target_root, kind, request, wrap) {
 
 export func backup(session, request) {
     return snapshot(session, request["destination"], "backup", request, session["wrap"])
+}
+
+export func backup_with_status(session, request) {
+    let receipt := backup(session, request)
+    let root := session["root"]
+    let vault := session["vault"]
+    let history := {"snapshot_id": receipt["snapshot_id"], "ciphertext_bytes": receipt["ciphertext_bytes"],
+        "completed_ms": current_timestamp()}
+    try {
+        with_protection_lock(root, func() {
+            require_vault_open(root, vault, session["epoch"])
+            let catalog := merge(session["catalog"], {"last_completed_backup": history})
+            let updated := append_event(session, catalog, "backup.complete", "", history["snapshot_id"])
+            save(session, updated, session["wrap"], true)
+        })
+        return merge(receipt, {"status_recorded": true})
+    } except err {
+        return merge(receipt, {"status_recorded": false})
+    }
 }
 
 func evidence_selection(compartment, ids) {
@@ -759,7 +783,7 @@ func evaluate_retention(root, request, epoch, locations, order, deadline) {
     mut times := []
     mut fingerprints := []
     for parent in order {
-        check_retention_deadline(deadline)
+        check_recovery_deadline(deadline)
         let location := locations[parent]
         let item := location["credentials"]
         let path := location["path"]
@@ -770,7 +794,7 @@ func evaluate_retention(root, request, epoch, locations, order, deadline) {
             "passphrase": get_default(item, "passphrase", get_default(request, "passphrase", "")),
             "recovery_token": get_default(item, "recovery_token", ""), "max_bytes": remaining}
         let session := merge(open_snapshot_source(path, vault, fields),
-            {"root": root, "epoch": epoch, "read_only_source": identity, "retention_deadline": deadline})
+            {"root": root, "epoch": epoch, "read_only_source": identity, "recovery_deadline": deadline})
         let backup := verify_snapshot(session, fields)
         let id := backup["backup_id"]
         let created := backup["created_ms"]
@@ -817,12 +841,12 @@ func apply_retention(root, request, epoch, locations, plan, deadline) {
             return with_protection_lock(root, func() {
                 require_vault_open(root, vault, epoch)
                 for source in values(locations) {
-                    check_retention_deadline(deadline)
+                    check_recovery_deadline(deadline)
                     if snapshot_source_identity(source["path"]) != source["identity"] {
                         throw("backup location changed during retention")
                     }
                 }
-                check_retention_deadline(deadline)
+                check_recovery_deadline(deadline)
                 rpc("snapshot-retire " + encode_base64(parent) + " " + vault + " " + id + " " + location["identity"])
                 return {"vault": vault, "backup_id": id, "retired": true,
                     "recovery_source": parent + "/.citadel-retired-" + id}
@@ -846,7 +870,7 @@ func with_retention_inventory(root, request, epoch, deadline, action) {
     mut locks := []
     try {
         for parent in sort(keys(locations)) {
-            check_retention_deadline(deadline)
+            check_recovery_deadline(deadline)
             let location := locations[parent]
             if starts_with(location["identity"], "writable:") {
                 locks = push(locks, file_lock(location["path"] + "/.lock", 10000))
@@ -904,7 +928,7 @@ func retention_watch_tick(root, request, epoch, deadline) {
     })
 }
 
-func await_retention_tick(root, vault, epoch, next) {
+func await_recovery_tick(root, vault, epoch, next) {
     while performance_now() < next {
         require_vault_open(root, vault, epoch)
         let remaining := next - performance_now()
@@ -934,7 +958,7 @@ export func backup_retention_watch(root, request, epoch) {
             if len(current["snapshots"]) <= current["keep_latest"] {
                 return {"status": "minimum-reached", "retirements": receipts}
             }
-            await_retention_tick(root, request["vault"], epoch, min(deadline, performance_now() + interval))
+            await_recovery_tick(root, request["vault"], epoch, min(deadline, performance_now() + interval))
         } except err {
             if performance_now() >= deadline { return {"status": "elapsed", "retirements": receipts} }
             if !inspected { throw(err) }
@@ -942,4 +966,108 @@ export func backup_retention_watch(root, request, epoch) {
         }
     }
     return {"status": "elapsed", "retirements": receipts}
+}
+
+func backup_watch_policy(session, request, expires) {
+    let interval := request["interval_ms"]
+    let duration := request["duration_ms"]
+    let runs := request["max_runs"]
+    if !is_int(interval) || interval < 1000 || interval > 3600000 ||
+        !is_int(duration) || duration < 1000 || duration > 3600000 ||
+        !is_int(runs) || runs < 1 || runs > 8 { throw("invalid foreground backup schedule") }
+    let target := request["destination"]
+    directory(target, false)
+    let path := decode_base64_utf8(rpc("snapshot-canonical-parent " + encode_base64(target)))
+    rpc("snapshot-separate " + encode_base64(path) + " " + encode_base64(session["root"]))
+    let identity := snapshot_source_identity(path)
+    if !starts_with(identity, "writable:") { throw("backup schedule requires a writable destination") }
+    let policy := {"destination": path, "interval_ms": interval, "duration_ms": duration, "max_runs": runs,
+        "max_bytes": bounded_bytes(request), "expires_ms": expires}
+    let binding := to_json(["citadel-backup-watch/v1", session["root"], session["vault"], session["epoch"], policy, identity])
+    return {"policy": policy, "binding": binding, "destination": {"path": path, "identity": identity}}
+}
+
+export func backup_watch_review(session, request) {
+    let plan := backup_watch_policy(session, request, current_timestamp() + BACKUP_WATCH_REVIEW_MS)
+    return merge(plan["policy"], {"approval": hmac_sha256(key_for(session["key"], "backup-watch"), plan["binding"])})
+}
+
+func watch_backup_once(root, vault, path, request, epoch, deadline, first) {
+    let lock := file_lock(path + "/.lock", 10000)
+    try {
+        let unlocked := unlock(path, vault, request["passphrase"])
+        if has_key(unlocked["catalog"], "backup_manifest_id") == 1 { throw("backup watch requires a live vault") }
+        let session := merge(unlocked, {"root": root, "epoch": epoch, "recovery_deadline": deadline})
+        authority_check(session)
+        if first && request["expires_ms"] <= current_timestamp() { throw("backup watch review expired") }
+        let plan := backup_watch_policy(session, request, request["expires_ms"])
+        let policy := plan["policy"]
+        if !is_string(request["approval"]) ||
+            !hmac_sha256_verify(key_for(session["key"], "backup-watch"), plan["binding"], request["approval"]) {
+            throw("backup schedule differs from review")
+        }
+        let guarded := merge(session, {"watch_destination": plan["destination"]})
+        let slot := opaque_id()
+        let target := policy["destination"] + "/" + slot
+        with_protection_lock(root, func() {
+            authority_check(guarded)
+            return new_directory(target)
+        })
+        mut result := {"incomplete_destination": target}
+        try {
+            let receipt := backup_with_status(guarded, {"destination": target, "max_bytes": policy["max_bytes"],
+                "passphrase": request["passphrase"]})
+            result = {"receipt": merge(receipt, {"source": target, "slot": slot})}
+        } except err {}
+        file_unlock(lock)
+        return result
+    } except err {
+        file_unlock(lock)
+        throw(err)
+    }
+}
+
+func watch_backups(root, vault, path, request, epoch) {
+    let deadline := performance_now() + request["duration_ms"]
+    mut receipts := []
+    while performance_now() < deadline {
+        let first := len(receipts) == 0
+        try {
+            let result := watch_backup_once(root, vault, path, request, epoch, deadline, first)
+            if has_key(result, "incomplete_destination") == 1 {
+                return merge(result, {"status": "stopped", "backups": receipts})
+            }
+            receipts = push(receipts, result["receipt"])
+            if len(receipts) >= request["max_runs"] { return {"status": "run-limit", "backups": receipts} }
+            await_recovery_tick(root, vault, epoch, min(deadline, performance_now() + request["interval_ms"]))
+        } except err {
+            if performance_now() >= deadline { return {"status": "elapsed", "backups": receipts} }
+            if first { throw(err) }
+            return {"status": "stopped", "backups": receipts}
+        }
+    }
+    return {"status": "elapsed", "backups": receipts}
+}
+
+export func backup_watch(root, request, epoch) {
+    let now := current_timestamp()
+    let expires := request["expires_ms"]
+    let duration := request["duration_ms"]
+    if request["confirmed"] != true || !is_int(expires) || expires <= now || expires > now + BACKUP_WATCH_REVIEW_MS ||
+        !is_int(duration) || duration < 1000 || duration > 3600000 {
+        throw("backup watch requires a current confirmed schedule")
+    }
+    let vault := need_id(request["vault"])
+    let path := root + "/" + vault
+    directory(path, false)
+    directory(path + "/objects", false)
+    let lock := file_lock(path + "/.backup-watch.lock", 0)
+    try {
+        let result := watch_backups(root, vault, path, request, epoch)
+        file_unlock(lock)
+        return result
+    } except err {
+        file_unlock(lock)
+        throw(err)
+    }
 }
