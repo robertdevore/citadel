@@ -468,5 +468,64 @@
     },
     "raw_receipts_archive_sha256": "6798d7c6ab7463540488101133758d4c355ce692b9ee42d8c5b6b8090e5e1bf8",
     "scope": "Process-group termination at the catalog rename boundary using disposable vaults. APFS full matrix and HFS+ focused cases. Power loss and other filesystems remain unverified."
+  },
+  "vault_partial_retirement_recheck": {
+    "date": "2026-12-02",
+    "candidate": "e7411753bdd8dd4b8312a0c55a21d0d44f942663",
+    "eval_source": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime": "Kujo 1.10.0",
+    "command": "python3 scripts/verify-crash-boundaries.py --operation vault-retirement-check",
+    "focused_filesystems": {
+      "apfs": {
+        "stdout_sha256": "6ca6236d1d0925019f75d0517cced57d4a86fe5a6461c80f514ff171000f1bbd",
+        "case": {
+          "operation": "vault-retirement-check",
+          "edge": "after",
+          "syscall": "unlinkat",
+          "new_generation_visible": true,
+          "old_objects_already_unlinked": 1,
+          "old_recovery_token_verified_on_copy_before_publication": false,
+          "old_passphrase_and_recovery_token_rejected_after_rotation": true,
+          "old_backup_and_checkpoint_verified": true,
+          "courier_identity_preserved": true,
+          "locked_compartment_preserved": true,
+          "originals_after_recovery": 2,
+          "orphan_ciphertext": 0,
+          "key_generation_after_recovery": 2,
+          "retirement_idempotent": true
+        }
+      },
+      "hfs": {
+        "stdout_sha256": "6ca6236d1d0925019f75d0517cced57d4a86fe5a6461c80f514ff171000f1bbd",
+        "case": {
+          "operation": "vault-retirement-check",
+          "edge": "after",
+          "syscall": "unlinkat",
+          "new_generation_visible": true,
+          "old_objects_already_unlinked": 1,
+          "old_recovery_token_verified_on_copy_before_publication": false,
+          "old_passphrase_and_recovery_token_rejected_after_rotation": true,
+          "old_backup_and_checkpoint_verified": true,
+          "courier_identity_preserved": true,
+          "locked_compartment_preserved": true,
+          "originals_after_recovery": 2,
+          "orphan_ciphertext": 0,
+          "key_generation_after_recovery": 2,
+          "retirement_idempotent": true
+        }
+      }
+    },
+    "release_eval": {
+      "suite_version": "1.56.0",
+      "run_id": "eval-381bcbb5-0bf9-471d-9f5e-728394b29f23",
+      "passed": 1,
+      "skipped_by_selection": 58,
+      "observed_apfs_crash_matrix_cases": 16,
+      "duration_ms": 189745,
+      "manifest_items_verified": 8,
+      "manifest_sha256": "149fd7d14a6f22fbc4a7c2b0ab23fa6e79bec63759551e11c751551e880a829a"
+    },
+    "raw_receipts_archive_sha256": "6e45c2ef51a4854f97935d3da03c48423a24f2cb8179aee4be2f1da1a3f387e7",
+    "scope": "Synthetic macOS process termination after one successful unlink during retirement, before subsequent retirement operations. Filesystem power loss remains unverified."
   }
 }
