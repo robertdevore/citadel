@@ -115,5 +115,30 @@
     },
     "manifest_sha256": "4b6eca06f4f6ba0f57f2f387effbed6c31ca7145f76f7666f5db511ddd3ffdba",
     "verified_artifacts": 8
+  },
+  "reviewed_ciphertext_budget": {
+    "date": "2026-12-01",
+    "implementation_commit": "4e561bf37c7076a3bb6e0dc7e459a4eebf9ebba3",
+    "platform": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0, Chrome 158.0.8127.38",
+    "direct_workstation_cases_passed": 2,
+    "coverage": [
+      "absent limit defaults to 8 GiB",
+      "zero and above-maximum limits rejected",
+      "changed limits rejected at confirmation for create and rehearsal",
+      "resume reads the authenticated original limit and rejects overrides",
+      "over-budget transfer leaves slot unpublished",
+      "Chromium echoes the exact reviewed byte limit"
+    ],
+    "filtered_release_eval": {
+      "run_id": "eval-4434daf1-eaba-4330-a3e3-57fdff450475",
+      "suite_version": "1.31.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "5853ba6347a5c5913728b3446f63729cd734b8f76526723895bd3a144ebb9b53",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 38
+    },
+    "manifest_sha256": "3f4e94ee65c73849967c591f54773cc5983bd4d8c95f604ce0c063f311f46d10",
+    "verified_artifacts": 8
   }
 }

@@ -68,6 +68,8 @@ The workstation Recovery panel uses private storage locations configured at list
 
 The Recovery panel accepts an optional maximum age in whole days and shows the age from the authenticated backup manifest. The API fixture verified that a backup beyond the chosen limit is marked stale while its original still verifies. The Chromium fixture confirmed the submitted limit and verification receipt. [Backup age verification](../artifacts/workstation-recovery-verification.json)
 
+Managed backup and rehearsal reviews bind the selected original-ciphertext limit. The API fixture rejected changed limits after review and confirmed that over-budget transfers left their slots unpublished. Resume recovered the limit from the authenticated staging plan and rejected a replacement limit. Chromium submitted the reviewed byte limit. [Backup limit verification](../artifacts/workstation-recovery-verification.json)
+
 The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. A separate Intel macOS fixture mounted an HFS+ disk image read-only, verified checkpoint ancestry, rehearsed recovery, and restored with a recovery token. It confirmed that both copies could authenticate the original, the source image and live vault stayed unchanged, and the source needed no lock file. Read-only coverage is limited to the tested HFS+ image. Incremental snapshot chains, compartment-only restore, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
 
 ## Catalog validation and maintenance
