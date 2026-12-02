@@ -298,6 +298,8 @@ A separate three-minute comparison tested a wider, bounded admission queue on th
 
 Use `python3 scripts/benchmark-listener.py --seconds 180 --clients 4 --documents 768 --write-interval 15 --server-timing` to separate successful server admission wait and protected operation execution time in the synthetic benchmark. The harness starts its own listener and enables the two integer millisecond fields for authenticated, admitted JSON operations. Protection status and refused requests lack these fields. The ordinary listener defaults to the existing response shape.
 
+The 128-record smoke verified 131 originals and 15 ledger entries. Successful exact-search requests measured 226 ms p95 waiting for admission and 262 ms p95 executing the operation. Prior attempts and backoff reached 1.09 seconds p95. Each percentile describes a separate distribution. Treat the result as a check of the timing fields on this synthetic run. [Timing smoke receipt](../artifacts/listener-load-verification.json)
+
 ## Diagnostics and support
 
 The workstation and CLI expose authenticated resource, workflow, policy, storage, and backup status. Explicit checks record scoped index and evidence health and authenticate the vault ledger. The optional CLI provider probe reports the approved models present on local Ollama without including vault data in its request. The support response keeps only fixed labels and check states. Tests cover tamper detection, scope isolation, interactive limits, authorization, and offline invalidation. [Diagnostics and recovery procedures](diagnostics.md), [verification receipt](../artifacts/graph-diagnostics-verification.json)

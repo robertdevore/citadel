@@ -1649,5 +1649,261 @@
         "writes_verified": 10
       }
     }
+  },
+  "server_timing_smoke": {
+    "date": "2026-12-02",
+    "candidate": "31499de643e203c6068884eeca2a5289b2d0fe43",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "command": "python3 scripts/benchmark-listener.py --seconds 25 --clients 4 --documents 128 --write-interval 10 --server-timing",
+    "checks": [
+      "default timings omitted",
+      "opt-in timing only after authorized successful gated operation",
+      "unauthenticated, bypass and busy responses omit timing",
+      "admission and rate limit regressions",
+      "default benchmark results and evidence integrity"
+    ],
+    "operations_verified": 139,
+    "timing_fields": [
+      "admission_lock_latency",
+      "operation_execution_latency"
+    ],
+    "raw_sha256": "185107282eb8867f73269bf5f89fa928cc366eb39c45b672ec4eca09070f5c96",
+    "default_raw_sha256": "c1df283f5bd42be111145f6b2395ad9bd4cc1ec6f6423766c5159b2cd010207e",
+    "raw_receipts_archive_sha256": "3dcda10f6b9164eb26e442ec086b34a11b9a17c3e1bec5a68a4cc5568535611d",
+    "result": {
+      "target_seconds": 25,
+      "elapsed_seconds": 26.284,
+      "workload": {
+        "readers": 4,
+        "corpus_documents": 128,
+        "separate_scope_documents": 1,
+        "write_interval_seconds": 10,
+        "corpus_setup_seconds": 3.452
+      },
+      "latency": {
+        "evidence_verify": {
+          "iterations": 3,
+          "p50_ms": 466.144,
+          "p95_ms": 467.066,
+          "max_ms": 467.066
+        },
+        "graph": {
+          "iterations": 44,
+          "p50_ms": 474.933,
+          "p95_ms": 1545.512,
+          "max_ms": 2508.07
+        },
+        "import_text": {
+          "iterations": 2,
+          "p50_ms": 473.771,
+          "p95_ms": 493.516,
+          "max_ms": 493.516
+        },
+        "protection_status": {
+          "iterations": 44,
+          "p50_ms": 3.656,
+          "p95_ms": 5.545,
+          "max_ms": 7.099
+        },
+        "read_after_write": {
+          "iterations": 2,
+          "p50_ms": 1839.078,
+          "p95_ms": 3430.833,
+          "max_ms": 3430.833
+        },
+        "search_exact": {
+          "iterations": 23,
+          "p50_ms": 296.952,
+          "p95_ms": 1516.521,
+          "max_ms": 2499.674
+        },
+        "search_full_text": {
+          "iterations": 21,
+          "p50_ms": 382.415,
+          "p95_ms": 1507.391,
+          "max_ms": 1551.265
+        }
+      },
+      "successful_attempt_latency": {
+        "evidence_verify": {
+          "iterations": 3,
+          "p50_ms": 466.143,
+          "p95_ms": 467.066,
+          "max_ms": 467.066
+        },
+        "graph": {
+          "iterations": 44,
+          "p50_ms": 255.883,
+          "p95_ms": 493.702,
+          "max_ms": 531.226
+        },
+        "import_text": {
+          "iterations": 2,
+          "p50_ms": 473.77,
+          "p95_ms": 493.516,
+          "max_ms": 493.516
+        },
+        "protection_status": {
+          "iterations": 44,
+          "p50_ms": 3.656,
+          "p95_ms": 5.544,
+          "max_ms": 7.099
+        },
+        "read_after_write": {
+          "iterations": 2,
+          "p50_ms": 237.606,
+          "p95_ms": 247.323,
+          "max_ms": 247.323
+        },
+        "search_exact": {
+          "iterations": 23,
+          "p50_ms": 285.527,
+          "p95_ms": 476.389,
+          "max_ms": 504.475
+        },
+        "search_full_text": {
+          "iterations": 21,
+          "p50_ms": 375.71,
+          "p95_ms": 493.478,
+          "max_ms": 587.535
+        }
+      },
+      "prior_attempts_and_backoff_latency": {
+        "evidence_verify": {
+          "iterations": 3,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0,
+          "max_ms": 0.0
+        },
+        "graph": {
+          "iterations": 44,
+          "p50_ms": 0.0,
+          "p95_ms": 1110.788,
+          "max_ms": 2162.141
+        },
+        "import_text": {
+          "iterations": 2,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0,
+          "max_ms": 0.0
+        },
+        "protection_status": {
+          "iterations": 44,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0,
+          "max_ms": 0.0
+        },
+        "read_after_write": {
+          "iterations": 2,
+          "p50_ms": 1601.473,
+          "p95_ms": 3202.945,
+          "max_ms": 3202.945
+        },
+        "search_exact": {
+          "iterations": 23,
+          "p50_ms": 0.0,
+          "p95_ms": 1087.989,
+          "max_ms": 2156.09
+        },
+        "search_full_text": {
+          "iterations": 21,
+          "p50_ms": 0.0,
+          "p95_ms": 1067.751,
+          "max_ms": 1079.931
+        }
+      },
+      "retry_policy": "Retry-After plus up to 99 ms of jitter, with a 10 second retry window",
+      "retry_counts": {
+        "busy": 31
+      },
+      "successful_operations_per_second": 5.288,
+      "listener_tree_rss_mib": {
+        "first": 42.836,
+        "peak": 108.531,
+        "end": 52.543,
+        "samples": 4
+      },
+      "final_objects_verified": 131,
+      "final_ledger_entries_verified": 15,
+      "writes_verified": 2,
+      "admission_lock_latency": {
+        "evidence_verify": {
+          "iterations": 3,
+          "p50_ms": 240.0,
+          "p95_ms": 241.0,
+          "max_ms": 241.0
+        },
+        "graph": {
+          "iterations": 44,
+          "p50_ms": 6.5,
+          "p95_ms": 255.0,
+          "max_ms": 269.0
+        },
+        "import_text": {
+          "iterations": 2,
+          "p50_ms": 228.5,
+          "p95_ms": 255.0,
+          "max_ms": 255.0
+        },
+        "read_after_write": {
+          "iterations": 2,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0,
+          "max_ms": 0.0
+        },
+        "search_exact": {
+          "iterations": 23,
+          "p50_ms": 48.0,
+          "p95_ms": 226.0,
+          "max_ms": 255.0
+        },
+        "search_full_text": {
+          "iterations": 21,
+          "p50_ms": 103.0,
+          "p95_ms": 217.0,
+          "max_ms": 262.0
+        }
+      },
+      "operation_execution_latency": {
+        "evidence_verify": {
+          "iterations": 3,
+          "p50_ms": 222.0,
+          "p95_ms": 223.0,
+          "max_ms": 223.0
+        },
+        "graph": {
+          "iterations": 44,
+          "p50_ms": 236.0,
+          "p95_ms": 257.0,
+          "max_ms": 271.0
+        },
+        "import_text": {
+          "iterations": 2,
+          "p50_ms": 239.0,
+          "p95_ms": 245.0,
+          "max_ms": 245.0
+        },
+        "read_after_write": {
+          "iterations": 2,
+          "p50_ms": 233.0,
+          "p95_ms": 243.0,
+          "max_ms": 243.0
+        },
+        "search_exact": {
+          "iterations": 23,
+          "p50_ms": 237.0,
+          "p95_ms": 262.0,
+          "max_ms": 263.0
+        },
+        "search_full_text": {
+          "iterations": 21,
+          "p50_ms": 267.0,
+          "p95_ms": 290.0,
+          "max_ms": 319.0
+        }
+      }
+    },
+    "scope": "Diagnostic smoke with synthetic evidence and another release evaluation active on the host. Independent percentiles; these measurements do not qualify production latency or throughput."
   }
 }
