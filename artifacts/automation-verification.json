@@ -17,7 +17,6 @@
   "restored_root_requires_reauthorization_including_same_path": "passed",
   "open": [
     "unattended scheduling and credential custody",
-    "scheduled document intake and classification",
     "authorized external collection and isolated external workflow execution"
   ],
   "scheduled_record_retention": {
@@ -43,6 +42,33 @@
       "128 referenced expired records cannot block a separate eligible record",
       "own schedule stays authorized after an atomic retirement while other approvals renew",
       "disabled retention and changed compartment policy require explicit reauthorization"
+    ]
+  },
+  "foreground_document_intake": {
+    "date": "2026-12-02",
+    "implementation_commit": "985aaf401d7a7e0a9403fe9ef470f5e251f4a2c0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_foreground_intake_reviews_source_and_skips_retained_digests",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "filtered_release_eval": {
+      "run_id": "eval-d1435573-477c-41a6-adc3-6263085e5e5d",
+      "suite_version": "1.46.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "07db4ac7ffe6f6e9aebe428def46e5be7b6341b9afd58338d02cd2114b70b6a4",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 52
+    },
+    "manifest_sha256": "aa1a49bbe4d353ea04496f72e49e3db830764f3b2f5cdb69a899978df3c852da",
+    "verified_artifacts": 8,
+    "ordinary_batch_import_regression": "passed",
+    "scheduled_backup_regression": "passed",
+    "coverage": [
+      "protected CLI refuses unconfirmed review, changed scan count, and replacement source directory",
+      "empty scan publishes no batch",
+      "new and changed files preserve separate originals at the compartment classification floor",
+      "unchanged original is skipped with no extra ledger entry",
+      "batch provenance binds the source identity and relative path",
+      "a separate compartment cannot list imported documents"
     ]
   },
   "foreground_backup_creation": {
