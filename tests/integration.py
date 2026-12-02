@@ -1255,6 +1255,81 @@ class CitadelTests(unittest.TestCase):
         self.assertTrue(any(event["action"] == "backup.compartment" for event in self.call("activity")["entries"]))
         self.assertEqual(self.call("verify")["objects_verified"], 2)
 
+    def test_selective_compartment_restore_authenticates_full_backup(self):
+        body = "Synthetic evidence selected from a full backup."
+        chosen = self.document(title="Selected original", source=body)
+        sibling = self.document(compartment=self.other, title="Excluded original")
+        self.call("compartment-lock", compartment=self.other)
+        self.call("automation-create", workflow="index-verify", name="Source-only schedule",
+                  interval_ms=60000, confirmed=True)
+        identity = self.call("courier-identity")
+        token = self.call("recovery-enable", confirmed=True)["recovery_token"]
+        checkpoint = self.call("ledger-checkpoint")
+        source = self.location / "full-backup"
+        source.mkdir(mode=0o700)
+        self.call("backup-create", destination=str(source))
+        slot = source / self.vault
+        source_entries = set(source.iterdir())
+        catalog = (slot / "vault.json").read_bytes()
+        manifest = (slot / "backup-manifest.json").read_bytes()
+        excluded = slot / "objects" / sibling["id"]
+        ciphertext = excluded.read_bytes()
+        destination = self.location / "selective-restored"
+        legacy = self.location / "legacy-copy"
+        legacy.mkdir(mode=0o700)
+        shutil.copytree(self.home / self.vault, legacy / self.vault)
+        fields = {"source": str(source), "name": "Selected recovery", "new_passphrase": NEW_PASSWORD,
+                  "confirmed": True, "compartment": self.scope}
+        for changes in ({"confirmed": False}, {"compartment": self.other}, {"compartment": "A" * 24},
+                        {"passphrase": "synthetic wrong credential"}, {"source": str(legacy)},
+                        {"max_source_bytes": 1}, {"max_bytes": 1}):
+            with self.subTest(changes=changes):
+                self.call("backup-restore-compartment", home=destination, success=False, **{**fields, **changes})
+                self.assertEqual(list(destination.iterdir()), [])
+        self.call("backup-restore-compartment", home=source, success=False, **fields)
+        self.assertEqual(set(source.iterdir()), source_entries)
+        try:
+            excluded.write_bytes(ciphertext[:-1])
+            self.call("backup-restore-compartment", home=destination, success=False, **fields)
+            self.assertEqual(list(destination.iterdir()), [])
+        finally:
+            excluded.write_bytes(ciphertext)
+
+        request = {**fields, "vault": self.vault, "recovery_token": token, "checkpoint": checkpoint,
+                   "trusted_public_key": checkpoint["public_key"], "include_model": True}
+        command = [REPO / "citadel", "--json", "backup", "restore-compartment", "--stdin"]
+        process = subprocess.run(command, input=json.dumps(request) + "\n", text=True, capture_output=True,
+                                 timeout=120, env={**os.environ, "CITADEL_HOME": str(destination)})
+        self.assertEqual(process.returncode, 0, (process.stdout, process.stderr))
+        result = json.loads(process.stdout)["result"]
+        vault = result["vault"]
+        self.assertNotEqual(vault, self.vault)
+        self.assertEqual(result["compartment"], self.scope)
+        self.assertEqual(result["objects"], 1)
+        self.assertTrue(result["source_anchor"]["verified"])
+        self.assertNotIn("ledger", result)
+        restored = destination / vault
+        self.assertEqual(set(destination.iterdir()), {restored, destination / ".protection.lock"})
+        self.assertFalse((restored / "backup-manifest.json").exists())
+        originals = list((restored / "objects").iterdir())
+        self.assertEqual(len(originals), 1)
+        self.assertNotEqual(originals[0].read_bytes(), (slot / "objects" / chosen["id"]).read_bytes())
+        access = {"vault": vault, "home": destination, "passphrase": NEW_PASSWORD}
+        self.assertEqual(self.call("vault-info", **access)["compartments"], 1)
+        self.assertEqual(self.call("inspect", **access, id=chosen["id"])["body"], body)
+        self.assertTrue(self.call("evidence-verify", **access, id=chosen["id"])["verified"])
+        self.call("records", **access, compartment=self.other, success=False)
+        self.call("verify", **{**access, "passphrase": PASSWORD}, success=False)
+        self.call("recovery-reset", **access, recovery_token=token, new_passphrase=PASSWORD,
+                  confirmed=True, success=False)
+        self.assertEqual(self.call("automation-list", **access)["automations"], [])
+        self.assertNotEqual(self.call("courier-identity", **access), identity)
+        self.assertEqual([event["action"] for event in self.call("activity", **access)["entries"]],
+                         ["compartment.restore"])
+        self.assertEqual((slot / "vault.json").read_bytes(), catalog)
+        self.assertEqual((slot / "backup-manifest.json").read_bytes(), manifest)
+        self.assertEqual(self.call("backup-verify", source=str(source))["objects_verified"], 2)
+
     def test_vault_and_backup_files_exclude_plaintext_canaries(self):
         title = "Synthetic Orion citadel title canary"
         body = "orioncapture evidence body plaintext canary"

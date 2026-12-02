@@ -38,6 +38,7 @@ def main():
         live = workspace / "live"
         rehearsed = private(workspace, "rehearsed")
         restored = private(workspace, "restored")
+        selected = private(workspace, "selected")
         image_root = private(workspace, "image-source")
         backups = private(image_root, "backups")
         mount = private(workspace, "mount")
@@ -81,12 +82,18 @@ def main():
             _, rehearsal_original = invoke(rehearsed, "evidence-verify", **access, id=original["id"])
             _, restored_original = invoke(restored, "evidence-verify", **access, id=original["id"], passphrase=replacement)
             assert rehearsal_original["verified"] and restored_original["verified"]
+            _, partial = invoke(selected, "backup-restore-compartment", **source, compartment=scope["id"],
+                                name="Selective media recovery", new_passphrase=replacement, confirmed=True)
+            assert partial["vault"] != vault and partial["objects"] == 1
+            _, selected_original = invoke(selected, "evidence-verify", vault=partial["vault"],
+                                          compartment=scope["id"], id=original["id"], passphrase=replacement)
+            assert selected_original["verified"]
             rejected(restored, "backup-restore", **source)
             assert not lock.exists() and live_catalog.read_bytes() == before
         finally:
             image_command("detach", str(mount))
         assert hashlib.sha256(image.read_bytes()).digest() == digest
-        print("Read-only backup media verified, rehearsed, and restored with a recovery token without source writes")
+        print("Read-only backup verified, rehearsed, restored, and selectively recovered without source writes")
 
 
 if __name__ == "__main__":

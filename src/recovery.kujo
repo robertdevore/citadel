@@ -339,16 +339,14 @@ export func backup(session, request) {
     return snapshot(session, request["destination"], "backup", request, session["wrap"])
 }
 
-export func backup_compartment(source, request) {
-    if request["confirmed"] != true { throw("compartment backup requires explicit confirmation") }
+func project_compartment(source, request, destination, kind) {
     let current := active_compartment(source, request["compartment"])
     let scope := current["id"]
-    let destination := request["destination"]
     directory(destination, false)
-    rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(source["root"]))
+    rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(source["path"]))
     let vault := opaque_id()
     let final := destination + "/" + vault
-    let path := destination + "/.citadel-backup-" + vault
+    let path := destination + "/.citadel-" + kind + "-" + vault
     let passphrase := request["new_passphrase"]
     let initial := new_vault_session(vault, path, request["name"], passphrase)
     let now := initial["catalog"]["created_ms"]
@@ -377,20 +375,36 @@ export func backup_compartment(source, request) {
     let projected := merge(projection, {"records": records})
     selected[scope] = projected
     let fresh := merge(initial["catalog"], {"compartments": selected})
-    let catalog := append_event(initial, fresh, "compartment.backup", scope, scope)
+    let catalog := append_event(initial, fresh, "compartment." + kind, scope, scope)
     verify_catalog_schema(catalog, vault)
     let target := merge(initial, {"catalog": catalog})
     let contents := inventory(target, maximum, source)
-    let plan := {"id": opaque_id(), "created_ms": now}
-    let expected := write_versioned_backup(target, plan, contents, verify_ledger(target))
+    mut expected := catalog
+    mut result := {"vault": vault, "compartment": scope, "path": final,
+        "ciphertext_bytes": contents["ciphertext_bytes"], "objects": len(keys(contents["objects"]))}
+    if kind == "backup" {
+        let plan := {"id": opaque_id(), "created_ms": now}
+        expected = write_versioned_backup(target, plan, contents, verify_ledger(target))
+        result = merge(result, {"snapshot_id": plan["id"]})
+    }
+    else { save(target, catalog, target["wrap"], false) }
     let opened := unlock(path, vault, passphrase)
-    if opened["catalog"] != expected || opened["wrap"] != target["wrap"] { throw("compartment backup catalog differs") }
+    if opened["catalog"] != expected || opened["wrap"] != target["wrap"] || opened["key"] != target["key"] {
+        throw("projected compartment catalog differs")
+    }
     with_protection_lock(source["root"], func() {
         authority_check(source)
-        return rpc("snapshot-publish " + encode_base64(destination) + " backup " + vault)
+        return rpc("snapshot-publish " + encode_base64(destination) + " " + kind + " " + vault)
     })
-    return {"vault": vault, "compartment": scope, "snapshot_id": plan["id"], "path": final,
-        "ciphertext_bytes": contents["ciphertext_bytes"], "objects": len(keys(contents["objects"]))}
+    return result
+}
+
+export func backup_compartment(source, request) {
+    if request["confirmed"] != true { throw("compartment backup requires explicit confirmation") }
+    let destination := request["destination"]
+    directory(destination, false)
+    rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(source["root"]))
+    return project_compartment(source, request, destination, "backup")
 }
 
 func verify_snapshot(session, request) {
@@ -434,6 +448,8 @@ func verify_snapshot(session, request) {
 
 export func recover(root, request, command, epoch) {
     let vault := need_id(request["vault"])
+    let selective := command == "backup-restore-compartment"
+    if selective && request["confirmed"] != true { throw("selective restore requires explicit confirmation") }
     let source := request["source"]
     directory(source, false)
     let path := source + "/" + vault
@@ -448,11 +464,22 @@ export func recover(root, request, command, epoch) {
         let token := get_default(request, "recovery_token", "")
         let session := merge(open_snapshot_source(path, vault, request), {"root": root, "epoch": epoch,
             "read_only_source": read_only})
-        mut result := verify_snapshot(session, request)
+        mut verification := request
+        if selective {
+            verification = merge(request, {"require_manifest": true,
+                "max_bytes": get_default(request, "max_source_bytes", DEFAULT_LIMIT)})
+        }
+        mut result := verify_snapshot(session, verification)
         if has_key(request, "checkpoint") == 1 {
             result = merge(result, {"anchor": verify_anchor(session, request["checkpoint"], request["trusted_public_key"])})
         }
         authority_check(session)
+        if selective {
+            let projected := project_compartment(session, request, root, "restore")
+            let anchor := get_default(result, "anchor", null)
+            result = projected
+            if anchor != null { result = merge(projected, {"source_anchor": anchor}) }
+        }
         if command == "backup-restore" || command == "backup-rehearse" {
             mut destination := root
             if command == "backup-rehearse" {
