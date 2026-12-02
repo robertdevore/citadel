@@ -262,5 +262,82 @@
       "artifacts_verified": 8
     }
   },
-  "limits": "One measured Intel development host and one synthetic corpus. Production-sized corpora and representative imports, independent workload isolation, longer-duration use, and other platforms require separate evidence."
+  "limits": "One measured Intel development host and one synthetic corpus. Production-sized corpora and representative imports, independent workload isolation, longer-duration use, and other platforms require separate evidence.",
+  "retry_after_scale_recheck": {
+    "date": "2026-12-02",
+    "listener_source_commit": "30e2ffaf5a58a1128b6d250d61a3ad1b05e68271",
+    "benchmark_harness_commit": "bfd3874168c195b6b792d007b9633d72b78910d9",
+    "command": "python3 scripts/benchmark-listener.py --seconds 180 --clients 4 --documents 768 --write-interval 15",
+    "raw_sha256": "a14b66bc8c254efd4d13fa7b22042ba2a042515d360a385cd8dcad3461eeddbb",
+    "result": {
+      "target_seconds": 180,
+      "elapsed_seconds": 180.906,
+      "workload": {
+        "readers": 4,
+        "corpus_documents": 768,
+        "separate_scope_documents": 1,
+        "write_interval_seconds": 15,
+        "corpus_setup_seconds": 12.214
+      },
+      "latency": {
+        "evidence_verify": {
+          "iterations": 19,
+          "p50_ms": 169.276,
+          "p95_ms": 176.68,
+          "max_ms": 176.68
+        },
+        "graph": {
+          "iterations": 215,
+          "p50_ms": 181.855,
+          "p95_ms": 191.991,
+          "max_ms": 4393.414
+        },
+        "import_text": {
+          "iterations": 10,
+          "p50_ms": 1238.709,
+          "p95_ms": 5442.501,
+          "max_ms": 5442.501
+        },
+        "protection_status": {
+          "iterations": 215,
+          "p50_ms": 2.242,
+          "p95_ms": 2.482,
+          "max_ms": 3.083
+        },
+        "read_after_write": {
+          "iterations": 10,
+          "p50_ms": 197.327,
+          "p95_ms": 201.824,
+          "max_ms": 201.824
+        },
+        "search_exact": {
+          "iterations": 108,
+          "p50_ms": 1268.791,
+          "p95_ms": 4490.65,
+          "max_ms": 6577.349
+        },
+        "search_full_text": {
+          "iterations": 107,
+          "p50_ms": 1436.19,
+          "p95_ms": 5673.249,
+          "max_ms": 6712.887
+        }
+      },
+      "retry_policy": "Retry-After plus up to 99 ms of jitter, bounded to 10 seconds per operation",
+      "retry_counts": {
+        "busy": 406
+      },
+      "successful_operations_per_second": 3.781,
+      "listener_tree_rss_mib": {
+        "first": 78.633,
+        "peak": 151.715,
+        "end": 96.559,
+        "samples": 19
+      },
+      "final_objects_verified": 779,
+      "final_ledger_entries_verified": 63,
+      "writes_verified": 10
+    },
+    "scope": "Same Intel host, using a private APFS disk image for the disposable vault. Other local development checks overlapped part of the run. The recorded retry policy wording denotes the start window for new attempts. This 180-second run used a larger corpus and a different retry policy than the earlier 900-second run, so the results cannot isolate the effect of either change."
+  }
 }
