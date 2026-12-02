@@ -1,5 +1,37 @@
 {
   "schema": "citadel-release-eval-policy-verification/v1",
+  "current_intel_intelligence_1_50_release": {
+    "date": "2026-12-02",
+    "candidate": "e5c4330fdfd673aab095fd296d776656eb403f6d",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0 VM",
+    "browser": "Chrome 158.0.8127.38",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "suite_version": "1.50.0",
+    "active_policy_stage": "release",
+    "definition_sha256": "c8a84e4a8c72c8661cb0fe065d3ebadd3c6c71ec46ee860390601a6e47c3c66a",
+    "native_host_sha256": "eb4b9a72a2effa0c34cd64242c1a3a34fb142451aa7214e7ffc24b734af80932",
+    "relay_transport": "loopback",
+    "run_id": "eval-07046d12-58ec-4e03-a7db-368ffb8cadb2",
+    "result_sha256": "8296eb5aa8c31c3f388ff89ffb87797e60a4a02d78e8d20ee91026a580113dc4",
+    "manifest_sha256": "62e1ef4b7689a2682d30bd65cb07431225a29c31c62f2370fa1d07e6907e3d99",
+    "archived_receipts_sha256": "229211700d985405809f4288dde5659fde44761eee89b9bb68d997cc818a8ee0",
+    "verified_artifacts": 8,
+    "duration_ms": 823857,
+    "passed": 57,
+    "failed": 0,
+    "skipped": 0,
+    "single_full_run_passed": true,
+    "environment": "CITADEL_BROWSER_TEST=1. TMPDIR, MAC_CHROMIUM_TMPDIR and the Eval output directory pointed to private locations on scratch storage.",
+    "earlier_attempt": {
+      "run_id": "eval-e9bbecb2-84f8-4235-a68f-e5a1cbbb6376",
+      "passed": 54,
+      "failed": 3,
+      "manifest_sha256": "aa63cb7ed06f28920798ee3b4e604772e8d7ded8d7896740df7f71d1f67e99d9",
+      "verified_artifacts": 8,
+      "observation": "Three Chromium cases failed during browser startup. A direct examination retry recorded ENOSPC and a ProcessSingleton socket-directory failure."
+    }
+  },
   "compartment_automation_policy": {
     "date": "2026-12-02",
     "implementation_commit": "84ea29e396e7e4c81128f06fa77aef3eb86dfff1",
