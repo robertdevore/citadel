@@ -29,6 +29,13 @@ REPO = Path(__file__).resolve().parents[1]
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
 
+def operation_response(page, operation):
+    return page.expect_response(lambda response: response.url.endswith("/api/v1/operations")
+                                and response.request.method == "POST"
+                                and response.request.post_data_json.get("operation") == operation,
+                                timeout=15000)
+
+
 def raster_fixture(width=48, height=28):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
@@ -924,10 +931,7 @@ class WorkstationTests(unittest.TestCase):
             expect(workstation).not_to_have_attribute("inert", "")
             page.get_by_label("Encrypted package file").set_input_files(path)
             page.get_by_label("Incoming package passphrase", exact=True).fill(package_password)
-            with page.expect_response(lambda response: response.url.endswith("/api/v1/operations")
-                                      and response.request.method == "POST"
-                                      and response.request.post_data_json["operation"] == "courier-bundle-review",
-                                      timeout=15000) as review_response:
+            with operation_response(page, "courier-bundle-review") as review_response:
                 page.get_by_role("button", name="Review import", exact=True).click()
             self.assertEqual(review_response.value.status, 200)
             expect(page.get_by_role("heading", name="Reviewed import into Review destination")).to_be_visible()
@@ -980,7 +984,11 @@ class WorkstationTests(unittest.TestCase):
             def unlock(vault, scope):
                 page.locator("#vault").select_option(vault)
                 page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(passphrase)
-                page.get_by_role("button", name="Unlock vault").click()
+                with operation_response(page, "workstation-overview") as overview:
+                    with operation_response(page, "vault-unlock") as unlocked:
+                        page.get_by_role("button", name="Unlock vault").click()
+                    self.assertEqual(unlocked.value.status, 200)
+                self.assertEqual(overview.value.status, 200)
                 expect(workstation).to_be_visible()
                 expect(workstation).not_to_have_attribute("inert", "")
                 page.locator("#compartment").select_option(scope)
@@ -1198,26 +1206,40 @@ class WorkstationTests(unittest.TestCase):
             page.locator('nav button[data-view="documents"]').click()
             page.get_by_role("button", name="Original reservoir survey", exact=True).click()
             inspector = page.locator(".record-view")
-            inspector.get_by_role("button", name="Start conversation").click()
+
+            def update_conversation(operation, button):
+                with operation_response(page, "conversation-read") as opened:
+                    with operation_response(page, operation) as changed:
+                        inspector.get_by_role("button", name=button, exact=True).click()
+                    self.assertEqual(changed.value.status, 200)
+                self.assertEqual(opened.value.status, 200)
+
+            update_conversation("conversation-create", "Start conversation")
             expect(inspector.get_by_role("heading", name="Conversation · Original reservoir survey")).to_be_visible()
             expect(inspector.get_by_role("button", name="Open document · Original reservoir survey")).to_be_visible()
             inspector.get_by_label("Operator turn").fill("The first inspection noted a blue marker.")
-            inspector.get_by_role("button", name="Save turn").click()
+            update_conversation("conversation-append", "Save turn")
             expect(inspector.get_by_text("The first inspection noted a blue marker.", exact=True)).to_be_visible()
-            inspector.get_by_role("button", name="Reset active context").click()
+            update_conversation("conversation-reset", "Reset active context")
             expect(inspector.get_by_text("Active context starts after the latest reset.", exact=True)).to_be_visible()
             inspector.get_by_text("Branch conversation", exact=True).click()
             inspector.get_by_label("Branch title").fill("Separate reservoir review")
-            inspector.get_by_role("button", name="Create branch").click()
+            update_conversation("conversation-branch", "Create branch")
             expect(inspector.get_by_role("heading", name="Separate reservoir review")).to_be_visible()
             expect(inspector.get_by_role("button", name="Open branch source")).to_be_visible()
             page.locator('nav button[data-view="analyst"]').click()
             page.get_by_label("Search conversations").fill("blue marker")
-            page.get_by_role("button", name="Find conversations").click()
+            with operation_response(page, "conversation-list") as search:
+                page.get_by_role("button", name="Find conversations").click()
+            self.assertEqual(search.value.status, 200)
             page.get_by_role("button", name="Separate reservoir review", exact=True).click()
             inspector.get_by_role("button", name="Review conversation deletion").click()
             expect(inspector.get_by_text("Review includes 1 saved version", exact=False)).to_be_visible()
-            inspector.get_by_role("button", name="Delete reviewed conversation").click()
+            with operation_response(page, "conversation-list") as listed:
+                with operation_response(page, "conversation-delete") as deleted:
+                    inspector.get_by_role("button", name="Delete reviewed conversation").click()
+                self.assertEqual(deleted.value.status, 200)
+            self.assertEqual(listed.value.status, 200)
             expect(page.get_by_role("button", name="Separate reservoir review", exact=True)).to_have_count(0)
             expect(page.get_by_role("button", name="Conversation · Original reservoir survey", exact=True)).to_be_visible()
             self.assertTrue(call("evidence-verify", compartment=scope, id=original["id"])["verified"])
@@ -2055,12 +2077,18 @@ class WorkstationTests(unittest.TestCase):
 
             tab_to(page.locator("#passphrase"))
             page.keyboard.type("incorrect synthetic passphrase")
-            page.keyboard.press("Enter")
+            with operation_response(page, "vault-unlock") as rejected:
+                page.keyboard.press("Enter")
+            self.assertEqual(rejected.value.status, 400)
             expect(page.locator("#announcement")).not_to_be_empty()
             self.assertIn("status", page.locator("#announcement").aria_snapshot())
             expect(page.locator("#passphrase")).to_be_focused()
             page.keyboard.type(credentials["passphrase"])
-            page.keyboard.press("Enter")
+            with operation_response(page, "workstation-overview") as overview:
+                with operation_response(page, "vault-unlock") as unlocked:
+                    page.keyboard.press("Enter")
+                self.assertEqual(unlocked.value.status, 200)
+            self.assertEqual(overview.value.status, 200)
             heading = page.locator("#view-title")
             expect(heading).to_be_focused()
             expect(heading).to_have_text("Command Center")
