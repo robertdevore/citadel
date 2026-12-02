@@ -2324,8 +2324,7 @@ class WorkstationTests(unittest.TestCase):
             browser = (runtime.webkit.launch(headless=True) if use_webkit
                        else runtime.chromium.launch(executable_path=str(CHROME), headless=True))
             page = browser.new_page(viewport={"width": 320, "height": 660}, reduced_motion="reduce")
-            self.open_workstation(page)
-            expect(page.locator("#access")).not_to_have_attribute("inert", "")
+            page.goto(self.url, wait_until="domcontentloaded")
             advance_focus = "Alt+Tab" if use_webkit else "Tab"
 
             def tab_to(target, count=36):
@@ -2335,7 +2334,14 @@ class WorkstationTests(unittest.TestCase):
                     page.keyboard.press(advance_focus)
                 expect(target).to_be_focused()
 
-            tab_to(page.locator("#passphrase"))
+            access_code = page.get_by_label("Listener access code", exact=True)
+            tab_to(access_code)
+            page.keyboard.type(self.token)
+            page.keyboard.press(advance_focus)
+            expect(page.get_by_role("button", name="Connect", exact=True)).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(page.locator("#passphrase")).to_be_focused()
+            expect(access_code).to_have_value("")
             page.keyboard.type("incorrect synthetic passphrase")
             with operation_response(page, "vault-unlock") as rejected:
                 page.keyboard.press("Enter")
