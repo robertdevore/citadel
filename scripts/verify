@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+for source in ui/*.js; do node --check "$source"; done
 ./scripts/build
 ./scripts/verify-native-crypto
 ./scripts/verify-research-transport
@@ -9,9 +10,3 @@ for source in src/*.kujo; do kujo check --quiet "$source"; done
 ./scripts/verify-vm-fixtures
 python3 tests/integration.py
 python3 tests/workstation.py
-node --check ui/app.js
-node --check ui/dashboard.js
-node --check ui/visualization.js
-node --check ui/board.js
-node --check ui/examination.js
-node --check ui/reports.js
