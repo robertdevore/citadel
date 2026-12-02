@@ -51,7 +51,6 @@
   },
   "open": [
     "incremental snapshot chains",
-    "record-level selective restoration",
     "scheduled retirement and reclaiming quarantine space",
     "remote backup transport"
   ],
@@ -210,6 +209,32 @@
       "wrong kit passphrase, tampering, and a different same-vault backup rejected",
       "ambiguous recovery credentials, unsupported kit format, or unconfirmed restore rejected before staging",
       "restored copy requires the replacement passphrase and excludes the archived recovery wrapper"
+    ]
+  },
+  "selective_evidence_backup_and_restore": {
+    "date": "2026-12-01",
+    "implementation_commit": "17b59123956c7ca91385ee98c2bf3933513909be",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_evidence_backup_and_selective_restore_preserve_exact_provenance",
+    "filtered_release_eval": {
+      "run_id": "eval-6b39c86a-d2aa-40b5-a48a-a3a340a4e049",
+      "suite_version": "1.38.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "4656493e4d6bcfb116bf925af4cee4021280a762a883c220c679926efba84bf2",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 45
+    },
+    "manifest_sha256": "2049425fb733c9fc991875c3516aea84c6fc35b05bca1c2fa8c1a1e8a2de52c3",
+    "verified_artifacts": 8,
+    "compartment_backup_and_restore_regressions_passed": 2,
+    "coverage": [
+      "exact explicit scope includes original, note, and selected revision",
+      "fresh ciphertext and independent vault identity",
+      "ordinary strict restore of versioned evidence backup and named record-level restore of full archive",
+      "references, revision ancestry, and evidence digests verified in both recovered vaults",
+      "duplicate, cross-compartment, incomplete, and over-budget selections rejected",
+      "unselected original corrupted in full backup causes selective restore to fail before staging"
     ]
   }
 }
