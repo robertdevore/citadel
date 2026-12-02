@@ -72,6 +72,8 @@ Managed backup and rehearsal reviews bind the selected original-ciphertext limit
 
 Verification and restore can optionally require a versioned manifest. The CLI fixture rejected an unmanifested source before writing a restore destination, applied the byte limit to legacy verification, and preserved legacy restore with the default policy. The Recovery panel exposes strict verification and reports the encrypted vault format version. [Format compatibility verification](../artifacts/recovery-verification.json)
 
+CLI incremental backup builds a self-contained snapshot with copy-on-write clones of matching ciphertext where the filesystem supports them. The fixture verified a clone on APFS, ordinary copies on HFS+, independent restore from both, and rejection of damaged cloned bytes before publication. [Incremental backup verification](../artifacts/recovery-verification.json)
+
 The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. A separate Intel macOS fixture mounted an HFS+ disk image read-only, verified checkpoint ancestry, rehearsed recovery, and restored with a recovery token. It confirmed that both copies could authenticate the original, the source image and live vault stayed unchanged, and the source needed no lock file. Read-only coverage is limited to the tested HFS+ image. Incremental snapshot chains, compartment-only restore, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
 
 ## Catalog validation and maintenance

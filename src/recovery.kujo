@@ -113,31 +113,41 @@ func inventory(session, limit) {
     return {"objects": objects, "inventory": inventory_rows, "ciphertext_bytes": total}
 }
 
-func matching_rows(session, target, contents) {
+func matching_rows(session, target, contents, base) {
     let entries := contents["inventory"]
     let objects := contents["objects"]
     let scopes := session["catalog"]["compartments"]
     let target_session := merge(session, {"path": target})
+    let previous := get_default(base, "objects", {})
+    mut cloned_objects := 0
     for id in sort(keys(entries)) {
         authority_check(session)
         let row := entries[id]
         let relative := "objects/" + id
         let size := row["ciphertext_bytes"]
         let existing := file_exists(target + "/" + relative)
-        mut copied := {}
-        if existing {
-            copied = sha256_file_beneath(target, relative, size)
-        } else {
-            copied = copy_file_beneath(session["path"], relative, target, relative, size)
-        }
-        if !is_dict(copied) { throw("backup object copy did not complete") }
+        mut written := false
         try {
+            mut cloned := false
+            if !existing && get_default(previous, id, null) == row {
+                cloned = rpc("snapshot-clone-object " + encode_base64(base["objects_path"]) + " " +
+                    encode_base64(target + "/objects") + " " + id + " " + to_string(size)) == "cloned"
+                written = cloned
+            }
+            mut copied := {}
+            if existing || cloned { copied = sha256_file_beneath(target, relative, size) }
+            else {
+                copied = copy_file_beneath(session["path"], relative, target, relative, size)
+                written = is_dict(copied)
+            }
+            if !is_dict(copied) { throw("backup object copy did not complete") }
             if copied["bytes"] != size || copied["sha256"] != row["ciphertext_sha256"] {
                 throw("staged backup object differs from source")
             }
             check_object(target_session, scopes[objects[id]["scope"]], objects[id]["object"], false)
+            if cloned { cloned_objects += 1 }
         } except err {
-            if !existing {
+            if written {
                 let directory := target + "/objects"
                 rpc("retire-object " + encode_base64(directory) + " " + id)
                 sync_directory_beneath(directory, ".")
@@ -150,6 +160,7 @@ func matching_rows(session, target, contents) {
         throw("unexpected contents in snapshot staging")
     }
     sync_directory_beneath(target + "/objects", ".")
+    return cloned_objects
 }
 
 func clear_snapshot_temporaries(path) {
@@ -213,6 +224,27 @@ func restore_passphrase(request) {
     return request["passphrase"]
 }
 
+func incremental_base(session, request, target) {
+    let parent := get_default(request, "incremental_base", "")
+    if parent == "" { return {} }
+    directory(parent, false)
+    let vault := session["vault"]
+    let path := parent + "/" + vault
+    directory(path, false)
+    directory(path + "/objects", false)
+    rpc("snapshot-separate " + encode_base64(path) + " " + encode_base64(session["path"]))
+    rpc("snapshot-separate " + encode_base64(path) + " " + encode_base64(target))
+    let base := unlock(path, vault, get_default(request, "base_passphrase", request["passphrase"]))
+    let id := need_id(base["catalog"]["backup_manifest_id"])
+    let manifest := read_sealed(base, path, MANIFEST, "manifest")
+    if !is_dict(manifest) || manifest["format"] != BACKUP_FORMAT || manifest["id"] != id ||
+        manifest["vault"] != vault || manifest["vault_format"] != base["catalog"]["version"] ||
+        manifest["catalog"] != sha256_file_beneath(path, "vault.json", 4000000) || !is_dict(manifest["objects"]) {
+        throw("incremental base manifest does not match its authenticated vault")
+    }
+    return {"objects_path": path + "/objects", "objects": manifest["objects"]}
+}
+
 func publish(session, target_root, kind, request, wrap) {
     authority_check(session)
     let vault := session["vault"]
@@ -228,11 +260,13 @@ func publish(session, target_root, kind, request, wrap) {
     }
     let maximum := bounded_bytes(request)
     let contents := inventory(session, maximum)
+    mut base := {}
+    if kind == "backup" { base = incremental_base(session, request, target_root) }
     let transfer := stage(session, target_root, kind, envelope, maximum, resume)
     let path := transfer["path"]
     let plan := transfer["plan"]
     let ledger := verify_ledger(session)
-    matching_rows(session, path, contents)
+    let cloned_objects := matching_rows(session, path, contents, base)
     if read_file_beneath(session["path"], "vault.json", 4000000) != envelope {
         throw("snapshot source catalog changed")
     }
@@ -269,7 +303,7 @@ func publish(session, target_root, kind, request, wrap) {
         authority_check(session)
         return rpc("snapshot-publish " + encode_base64(target_root) + " " + kind + " " + vault)
     })
-    return {"vault": vault, "path": destination, "snapshot_id": plan["id"],
+    return {"vault": vault, "path": destination, "snapshot_id": plan["id"], "cloned_objects": cloned_objects,
         "ciphertext_bytes": contents["ciphertext_bytes"]}
 }
 

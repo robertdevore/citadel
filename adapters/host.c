@@ -17,6 +17,7 @@
 #include <sodium.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/clonefile.h>
 #include <sys/event.h>
 #include <sys/mount.h>
 #include <sys/resource.h>
@@ -230,6 +231,47 @@ static int retire_object(const char *encoded_directory, const char *name, FILE *
     return opaque_name(name) && unlink_owned_file(encoded_directory, name, reply);
 }
 
+static int private_snapshot_directory(const char *encoded) {
+    char *path = decode_absolute_path(encoded);
+    if (path == NULL) return -1;
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    free(path);
+    if (fd < 0) return -1;
+    struct stat st;
+    if (fstat(fd, &st) == 0 && private_stat(&st)) return fd;
+    close(fd);
+    return -1;
+}
+
+static int clone_snapshot_object(const char *base, const char *target, const char *name,
+                                 const char *size_text, FILE *reply) {
+    if (!opaque_name(name) || *size_text == '\0' || strspn(size_text, "0123456789") != strlen(size_text)) return 0;
+    errno = 0;
+    uintmax_t size = strtoumax(size_text, NULL, 10);
+    if (errno != 0 || size > 2 * MAX_OBJECT) return 0;
+    int previous = private_snapshot_directory(base);
+    int destination = private_snapshot_directory(target);
+    int source = previous < 0 ? -1 : openat(previous, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+    struct stat st;
+    int ok = source >= 0 && destination >= 0 && fstat(source, &st) == 0 && S_ISREG(st.st_mode) &&
+        st.st_uid == geteuid() && (st.st_mode & 07777) == 0600 && st.st_nlink == 1 && (uintmax_t)st.st_size == size;
+    if (ok) {
+        if (fclonefileat(source, destination, name, CLONE_NOOWNERCOPY) == 0) {
+            int copied = openat(destination, name, O_RDWR | O_NOFOLLOW | O_CLOEXEC);
+            ok = copied >= 0 && fsync(copied) == 0;
+            if (copied >= 0) close(copied);
+            if (ok) fputs("OK cloned\n", reply);
+            else unlinkat(destination, name, 0);
+        } else if (errno == EXDEV || errno == ENOTSUP || errno == EOPNOTSUPP) {
+            fputs("OK copy\n", reply);
+        } else ok = 0;
+    }
+    if (source >= 0) close(source);
+    if (destination >= 0) close(destination);
+    if (previous >= 0) close(previous);
+    return ok;
+}
+
 static int remove_snapshot_temporary(const char *directory, const char *name, FILE *reply) {
     const char prefix[] = ".kujo-beneath-";
     const size_t prefix_size = sizeof prefix - 1;
@@ -416,6 +458,9 @@ static int rpc(char *line, FILE *reply) {
     }
     if (count == 3 && strcmp(op, "snapshot-separate") == 0) return separate_snapshot_paths(fields[1], fields[2], reply);
     if (count == 2 && strcmp(op, "snapshot-source-identity") == 0) return snapshot_source_identity(fields[1], reply);
+    if (count == 5 && strcmp(op, "snapshot-clone-object") == 0) {
+        return clone_snapshot_object(fields[1], fields[2], fields[3], fields[4], reply);
+    }
     if (count == 4 && strcmp(op, "snapshot-publish") == 0) return publish_snapshot(fields[1], fields[2], fields[3], reply);
     if (count == 3 && strcmp(op, "snapshot-remove-temp") == 0) return remove_snapshot_temporary(fields[1], fields[2], reply);
     if (count == 3 && strcmp(op, "directory") == 0) {
