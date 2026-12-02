@@ -39,6 +39,7 @@ def main():
         rehearsed = private(workspace, "rehearsed")
         restored = private(workspace, "restored")
         selected = private(workspace, "selected")
+        replica = private(workspace, "replica")
         image_root = private(workspace, "image-source")
         backups = private(image_root, "backups")
         mount = private(workspace, "mount")
@@ -72,6 +73,11 @@ def main():
             _, verified = invoke(live, "backup-verify", **source, require_manifest=True, checkpoint=checkpoint,
                                  trusted_public_key=checkpoint["public_key"])
             assert verified["objects_verified"] == 1 and verified["anchor"]["verified"]
+            assert media.stat().st_dev != replica.stat().st_dev
+            _, replicated = invoke(live, "backup-replicate", **source, destination=str(replica), confirmed=True)
+            assert replicated["snapshot_id"] == verified["backup_id"] and replicated["cloned_objects"] == 0
+            _, verified_copy = invoke(live, "backup-verify", vault=vault, source=str(replica), require_manifest=True)
+            assert verified_copy["manifest_sha256"] == verified["manifest_sha256"]
             _, health = invoke(live, "backup-health", **source, max_age_ms=1)
             assert health["health"] == "stale" and health["objects_verified"] == 1
             rejected(live, "backup-verify", **source, passphrase="wrong synthetic backup passphrase")
@@ -102,7 +108,7 @@ def main():
         finally:
             image_command("detach", str(mount))
         assert hashlib.sha256(image.read_bytes()).digest() == digest
-        print("Read-only backup verified, restored, selectively recovered, and protected from retirement without source writes")
+        print("Read-only backup verified, restored, selectively recovered, replicated, and protected from retirement without source writes")
 
 
 if __name__ == "__main__":

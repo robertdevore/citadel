@@ -153,6 +153,8 @@ func catalog() {
             "Move an eligible backup into recoverable quarantine.", {}, ["stdin", "json", "confirm"]),
         command("backup recovery-kit", "backup-recovery-kit", [],
             "Seal recovery material for one verified backup.", {}, ["stdin", "json", "confirm"]),
+        command("backup replicate", "backup-replicate", [],
+            "Copy a verified backup to a separate private destination.", {}, ["stdin", "json", "confirm"]),
         command("backup rehearse", "backup-rehearse", concat(vault, ["source:path", "destination:path"]),
             "Rehearse recovery in a separate private root.", {}, ["legacy-json"]),
         command("keys rotate", "vault-rotate-key", [], "Rotate the vault key using protected credential input.", {}, ["stdin", "confirm"]),

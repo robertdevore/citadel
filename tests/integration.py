@@ -1939,6 +1939,68 @@ class CitadelTests(unittest.TestCase):
                   confirmed=True, success=False)
         self.assertEqual(self.call("backup-verify", **access)["objects_verified"], 1)
 
+    def test_backup_replication_resumes_and_preserves_recovery_kit(self):
+        evidence = self.document()
+        token = self.call("recovery-enable", confirmed=True)["recovery_token"]
+        source = self.location / "archive"
+        target = self.location / "replica"
+        source.mkdir(mode=0o700)
+        target.mkdir(mode=0o700)
+        backup = self.call("backup-create", destination=str(source))
+        password = "synthetic second factor for offline kit"
+        kit = self.call("backup-recovery-kit", source=str(source), recovery_token=token,
+                        kit_passphrase=password, confirmed=True)["recovery_kit"]
+        access = {"vault": self.vault, "source": str(source), "recovery_kit": kit, "kit_passphrase": password}
+        request = {**access, "destination": str(target), "confirmed": True}
+        legacy = self.location / "legacy"
+        legacy.mkdir(mode=0o700)
+        shutil.copytree(self.home / self.vault, legacy / self.vault)
+        for changes in ({"confirmed": False}, {"max_bytes": 1}, {"destination": str(source)},
+                        {"destination": str(self.home)}):
+            self.call("backup-replicate", **{**request, **changes}, success=False)
+            self.assertEqual(list(target.iterdir()), [])
+        legacy_request = {"source": str(legacy), "destination": str(target), "confirmed": True}
+        self.call("backup-replicate", **legacy_request, success=False)
+        self.assertEqual(list(target.iterdir()), [])
+
+        lock = self.home / ".protection.lock"
+        with lock.open("ab") as held:
+            os.fchmod(held.fileno(), 0o600)
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.call("backup-replicate", **request, success=False)
+        stage = target / f".citadel-backup-{self.vault}"
+        slot = target / self.vault
+        self.assertFalse(slot.exists())
+        self.assertTrue((stage / ".snapshot-plan.json").is_file())
+        original = stage / "objects" / evidence["id"]
+        inode = original.stat().st_ino
+        self.call("backup-replicate", **request, success=False)
+        self.call("backup-replicate", **request, resume=True, max_bytes=8000, success=False)
+        manifest_path = stage / "backup-manifest.json"
+        manifest = manifest_path.read_bytes()
+        manifest_path.write_bytes(manifest[:-1])
+        self.call("backup-replicate", **request, resume=True, success=False)
+        self.assertFalse(slot.exists())
+        manifest_path.write_bytes(manifest)
+        command = [REPO / "citadel", "--json", "backup", "replicate", "--stdin"]
+        process = subprocess.run(command, input=json.dumps({**request, "resume": True}) + "\n", text=True,
+                                 capture_output=True, timeout=120, env={**os.environ, "CITADEL_HOME": str(self.home)})
+        self.assertEqual(process.returncode, 0, process.stdout)
+        result = json.loads(process.stdout)["result"]
+        self.assertEqual(result["snapshot_id"], backup["snapshot_id"])
+        self.assertEqual(result["backup_id"], backup["snapshot_id"])
+        self.assertEqual(result["cloned_objects"], 0)
+        self.assertEqual((slot / "objects" / evidence["id"]).stat().st_ino, inode)
+        self.assertFalse(stage.exists())
+        for relative in ("vault.json", "backup-manifest.json", f"objects/{evidence['id']}"):
+            self.assertEqual((slot / relative).read_bytes(), (source / self.vault / relative).read_bytes())
+        self.call("backup-replicate", **request, resume=True, success=False)
+        restore = self.location / "restored-replica"
+        self.call("backup-restore", **{**access, "source": str(target)}, new_passphrase=NEW_PASSWORD,
+                  confirmed=True, home=restore)
+        self.assertTrue(self.call("evidence-verify", id=evidence["id"], passphrase=NEW_PASSWORD,
+                                  home=restore)["verified"])
+
     def test_backup_resumes_verified_staging_without_publishing_an_incomplete_slot(self):
         first = self.document()
         second = self.document(title="Another document", source="Two encrypted originals")

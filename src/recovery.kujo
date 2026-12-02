@@ -180,7 +180,7 @@ func clear_snapshot_temporaries(path) {
 }
 
 func stage(session, target_root, kind, envelope, maximum, resume) {
-    let path := target_root + "/.citadel-" + kind + "-" + session["vault"]
+    let path := target_root + "/.citadel-" + staging_kind(kind) + "-" + session["vault"]
     let source := sha256(envelope)
     mut plan := {}
     if file_exists(path) {
@@ -208,6 +208,11 @@ func stage(session, target_root, kind, envelope, maximum, resume) {
         clear_snapshot_temporaries(path + "/objects")
     }
     return {"path": path, "plan": plan}
+}
+
+func staging_kind(kind) {
+    if kind == "replica" { return "backup" }
+    return kind
 }
 
 func without_backup_marker(catalog) {
@@ -268,6 +273,13 @@ func incremental_base(session, request, target) {
     return {"objects_path": path + "/objects", "objects": manifest["objects"]}
 }
 
+func stage_replica_metadata(path, filename, contents) {
+    if !file_exists(path + "/" + filename) && !write_file_atomic_beneath(path, filename, contents, false) {
+        throw("replicated metadata could not be staged")
+    }
+    if read_file_beneath(path, filename, 4000000) != contents { throw("staged replica metadata differs") }
+}
+
 func publish(session, target_root, kind, request, wrap) {
     authority_check(session)
     let vault := session["vault"]
@@ -284,8 +296,19 @@ func publish(session, target_root, kind, request, wrap) {
     let maximum := bounded_bytes(request)
     let contents := inventory(session, maximum, session)
     mut base := {}
+    mut manifest_raw := ""
+    mut source_context := envelope
+    if kind == "replica" {
+        manifest_raw = read_file_beneath(session["path"], MANIFEST, 4000000)
+        if sha256(manifest_raw) != request["manifest_sha256"] { throw("verified source manifest changed") }
+        let manifest := parse_json(aes_decrypt(manifest_raw, manifest_key(session, "manifest")))
+        if manifest["catalog"]["sha256"] != sha256(envelope) || manifest["objects"] != contents["inventory"] {
+            throw("verified source inventory changed")
+        }
+        source_context = to_json([sha256(envelope), request["manifest_sha256"]])
+    }
     if kind == "backup" { base = incremental_base(session, request, target_root) }
-    let transfer := stage(session, target_root, kind, envelope, maximum, resume)
+    let transfer := stage(session, target_root, kind, source_context, maximum, resume)
     let path := transfer["path"]
     let plan := transfer["plan"]
     let ledger := verify_ledger(session)
@@ -296,6 +319,15 @@ func publish(session, target_root, kind, request, wrap) {
     let staging_session := merge(session, {"path": path})
     if kind == "backup" {
         write_versioned_backup(merge(staging_session, {"wrap": wrap}), plan, contents, ledger)
+    } else if kind == "replica" {
+        if read_file_beneath(session["path"], MANIFEST, 4000000) != manifest_raw { throw("verified source manifest changed") }
+        stage_replica_metadata(path, "vault.json", envelope)
+        stage_replica_metadata(path, MANIFEST, manifest_raw)
+        sync_directory_beneath(path, ".")
+        let staged_copy := open_snapshot_source(path, vault, request)
+        if staged_copy["catalog"] != session["catalog"] || staged_copy["wrap"] != wrap || staged_copy["key"] != session["key"] {
+            throw("replica catalog differs from the authenticated source")
+        }
     } else {
         mut live := without_backup_marker(session["catalog"])
         let relay := get_default(live, "relay_membership", {})
@@ -311,16 +343,18 @@ func publish(session, target_root, kind, request, wrap) {
         }
     }
     mut expected_files := [STAGE_PLAN, "objects", "vault.json"]
-    if kind == "backup" { expected_files = push(expected_files, MANIFEST) }
+    if kind != "restore" { expected_files = push(expected_files, MANIFEST) }
     let listing := list_dir_page(path, "", 1000, "")
     if listing["truncated"] || sort(listing["entries"]) != sort(expected_files) {
         throw("unexpected metadata in snapshot staging")
     }
     with_protection_lock(session["root"], func() {
         authority_check(session)
-        return rpc("snapshot-publish " + encode_base64(target_root) + " " + kind + " " + vault)
+        return rpc("snapshot-publish " + encode_base64(target_root) + " " + staging_kind(kind) + " " + vault)
     })
-    return {"vault": vault, "path": destination, "snapshot_id": plan["id"], "cloned_objects": cloned_objects,
+    mut result_id := plan["id"]
+    if kind == "replica" { result_id = session["catalog"]["backup_manifest_id"] }
+    return {"vault": vault, "path": destination, "snapshot_id": result_id, "cloned_objects": cloned_objects,
         "ciphertext_bytes": contents["ciphertext_bytes"]}
 }
 
@@ -510,6 +544,7 @@ export func recover(root, input, command, epoch) {
     let configuration := command == "backup-restore-configuration"
     let selective := evidence || configuration || command == "backup-restore-compartment"
     let kit_create := command == "backup-recovery-kit"
+    let replicate := command == "backup-replicate"
     let token_input := get_default(request, "recovery_token", "")
     mut kit := null
     if has_key(request, "recovery_kit") == 1 {
@@ -519,6 +554,10 @@ export func recover(root, input, command, epoch) {
     }
     if kit_create {
         if request["confirmed"] != true || token_input == "" { throw("recovery kit requires a token and confirmation") }
+        request = merge(request, {"require_manifest": true})
+    }
+    if replicate {
+        if request["confirmed"] != true { throw("backup replication requires destination confirmation") }
         request = merge(request, {"require_manifest": true})
     }
     if selective && request["confirmed"] != true { throw("selective restore requires explicit confirmation") }
@@ -552,6 +591,13 @@ export func recover(root, input, command, epoch) {
         if kit_create {
             result = {"vault": vault, "backup_id": result["backup_id"],
                 "recovery_kit": seal_recovery_kit(vault, result, token, request["kit_passphrase"])}
+        }
+        if replicate {
+            let target := request["destination"]
+            directory(target, false)
+            rpc("snapshot-separate " + encode_base64(target) + " " + encode_base64(root))
+            let transfer := merge(request, {"manifest_sha256": result["manifest_sha256"]})
+            result = merge(result, snapshot(session, target, "replica", transfer, session["wrap"]))
         }
         if selective {
             let anchor := get_default(result, "anchor", null)
