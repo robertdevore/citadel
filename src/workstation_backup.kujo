@@ -78,7 +78,9 @@ func source_request(session, request, source) {
 export func workstation_backup_health(session, request) {
     let source := source_parent(configured_roots(session), session["vault"], request["slot"])
     if slot_state(source, session["vault"], "backup") != "complete" { throw("completed backup unavailable") }
-    return recover(session["root"], source_request(session, request, source), "backup-health", session["epoch"])
+    let fields := merge(source_request(session, request, source),
+        {"require_manifest": get_default(request, "require_manifest", false)})
+    return recover(session["root"], fields, "backup-health", session["epoch"])
 }
 
 func review_plan(session, request, ticket) {

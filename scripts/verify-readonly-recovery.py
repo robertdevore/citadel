@@ -66,7 +66,7 @@ def main():
             lock = media / vault / ".lock"
             assert not lock.exists()
             source = {"vault": vault, "source": str(media)}
-            _, verified = invoke(live, "backup-verify", **source, checkpoint=checkpoint,
+            _, verified = invoke(live, "backup-verify", **source, require_manifest=True, checkpoint=checkpoint,
                                  trusted_public_key=checkpoint["public_key"])
             assert verified["objects_verified"] == 1 and verified["anchor"]["verified"]
             _, health = invoke(live, "backup-health", **source, max_age_ms=1)

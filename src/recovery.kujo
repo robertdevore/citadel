@@ -286,17 +286,23 @@ func verify_snapshot(session, request) {
     authority_check(session)
     let maximum_age := get_default(request, "max_age_ms", 0)
     if !is_int(maximum_age) || maximum_age < 0 || maximum_age > 315360000000 { throw("invalid backup health age") }
+    let require_manifest := get_default(request, "require_manifest", false)
+    if !is_bool(require_manifest) { throw("invalid backup manifest requirement") }
+    let maximum := bounded_bytes(request)
     let catalog := session["catalog"]
     let path := session["path"]
     let id := get_default(catalog, "backup_manifest_id", "")
     if id == "" {
         let entries := list_dir_page(path, "", 1000, ".json")
         if entries["truncated"] || contains(entries["entries"], MANIFEST) { throw("invalid snapshot format marker") }
-        return merge(verify_contents(session), {"backup_format": "legacy-unmanifested", "health": "unversioned"})
+        if require_manifest { throw("versioned backup manifest required") }
+        let contents := inventory(session, maximum)
+        return merge(verify_contents(session), {"backup_format": "legacy-unmanifested", "health": "unversioned",
+            "vault_format": catalog["version"], "ciphertext_bytes": contents["ciphertext_bytes"]})
     }
     need_id(id)
     let manifest := read_sealed(session, path, MANIFEST, "manifest")
-    let contents := inventory(session, bounded_bytes(request))
+    let contents := inventory(session, maximum)
     let result := verify_contents(session)
     let catalog_receipt := sha256_file_beneath(path, "vault.json", 4000000)
     if !is_dict(manifest) || manifest["format"] != BACKUP_FORMAT || manifest["id"] != id ||
@@ -311,7 +317,7 @@ func verify_snapshot(session, request) {
     mut health := "verified"
     if maximum_age > 0 && age > maximum_age { health = "stale" }
     return merge(result, {"backup_format": BACKUP_FORMAT, "backup_id": id, "health": health,
-        "created_ms": manifest["created_ms"], "age_ms": age, "max_age_ms": maximum_age,
+        "vault_format": catalog["version"], "created_ms": manifest["created_ms"], "age_ms": age, "max_age_ms": maximum_age,
         "ciphertext_bytes": contents["ciphertext_bytes"]})
 }
 

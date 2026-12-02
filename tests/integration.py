@@ -1175,7 +1175,10 @@ class CitadelTests(unittest.TestCase):
         target.mkdir(mode=0o700)
         self.assertEqual(self.call("backup-create", destination=str(target))["vault"], self.vault)
         self.call("backup-create", destination=str(target), success=False)
-        self.assertEqual(self.call("backup-verify", source=str(target))["objects_verified"], 1)
+        manifest_health = self.call("backup-verify", source=str(target), require_manifest=True)
+        self.assertEqual(manifest_health["objects_verified"], 1)
+        self.assertEqual(manifest_health["backup_format"], "citadel-backup/v1")
+        self.assertEqual(manifest_health["vault_format"], json.loads((target / self.vault / "vault.json").read_text())["version"])
         recovered = self.location / "recovery"
         self.call("backup-restore", source=str(target), home=recovered)
         self.assertEqual(self.call("search", query="42 units", home=recovered)["hits"][0]["excerpt"], MARKER)
@@ -1190,7 +1193,15 @@ class CitadelTests(unittest.TestCase):
         legacy_health = self.call("backup-health", source=str(legacy), passphrase=NEW_PASSWORD)
         self.assertEqual(legacy_health["backup_format"], "legacy-unmanifested")
         self.assertEqual(legacy_health["objects_verified"], 1)
+        self.assertEqual(legacy_health["vault_format"], json.loads((legacy / self.vault / "vault.json").read_text())["version"])
+        self.assertGreater(legacy_health["ciphertext_bytes"], 1)
+        self.call("backup-health", source=str(legacy), passphrase=NEW_PASSWORD, require_manifest=True, success=False)
+        self.call("backup-verify", source=str(legacy), passphrase=NEW_PASSWORD, max_bytes=1, success=False)
+        self.call("backup-verify", source=str(target), require_manifest="true", success=False)
         legacy_restore = self.location / "legacy-restored"
+        self.call("backup-restore", source=str(legacy), home=legacy_restore, passphrase=NEW_PASSWORD,
+                  require_manifest=True, success=False)
+        self.assertEqual(list(legacy_restore.iterdir()), [])
         self.call("backup-restore", source=str(legacy), home=legacy_restore, passphrase=NEW_PASSWORD)
         self.assertEqual(self.call("verify", home=legacy_restore, passphrase=NEW_PASSWORD)["objects_verified"], 1)
 

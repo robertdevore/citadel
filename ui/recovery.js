@@ -85,13 +85,18 @@ async function showRecovery(target, marker) {
         ageLimit.max = "3650";
         ageLimit.step = "1";
         ageLabel.append(ageLimit);
-        controls.append(ageLabel, action("Verify backup", () => {
+        const manifestLabel = element("label", "Require a versioned manifest", "recovery-checkbox");
+        const manifest = element("input");
+        manifest.type = "checkbox";
+        manifestLabel.prepend(manifest);
+        controls.append(ageLabel, manifestLabel, action("Verify backup", () => {
           if (!ageLimit.reportValidity()) return;
           const max_age_ms = ageLimit.value ? ageLimit.valueAsNumber * backupDayMs : 0;
           return runRecovery(async () => {
             review.replaceChildren();
             outcome.replaceChildren();
-            const result = await api("workstation-backup-health", {slot: slot.id, max_age_ms, ...credentials(password)});
+            const result = await api("workstation-backup-health", {slot: slot.id, max_age_ms,
+              require_manifest: manifest.checked, ...credentials(password)});
             if (marker !== generation) return;
             const heading = element("h3", "Backup verification");
             const receipt = [
@@ -99,6 +104,7 @@ async function showRecovery(target, marker) {
               ["Verified originals", String(result.objects_verified)],
               ["Created", result.created_ms ? new Date(result.created_ms).toLocaleString() : "Unavailable"],
             ];
+            if (Number.isSafeInteger(result.vault_format)) receipt.push(["Vault format version", String(result.vault_format)]);
             if (Number.isSafeInteger(result.age_ms)) {
               const days = Math.floor(result.age_ms / backupDayMs);
               receipt.push(["Backup age", days === 0 ? "Less than one day" : backupDays(days)]);
