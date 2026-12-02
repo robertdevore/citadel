@@ -196,7 +196,7 @@ class WorkstationTests(unittest.TestCase):
             return json.loads(response).get("result")
 
         def approve(plan, status=200, **fields):
-            request = {key: plan[key] for key in ("action", "source_slot", "slot", "approval", "expires_ms")}
+            request = {key: plan[key] for key in ("action", "source_slot", "slot", "approval", "expires_ms", "max_bytes")}
             return call("workstation-backup-run", status, **{**request, "confirmed": True, **fields})
 
         vault = call("vault-create", name="Managed recovery fixture")["vault"]
@@ -206,7 +206,10 @@ class WorkstationTests(unittest.TestCase):
         call("compartment-lock", compartment=scope)
         self.assertEqual(call("workstation-backup-list")["slots"], [])
         call("workstation-backup-review", 400, action="create", destination=self.tmp.name)
+        call("workstation-backup-review", 400, action="create", max_bytes=0)
+        call("workstation-backup-review", 400, action="create", max_bytes=68719476737)
         plan = call("workstation-backup-review", action="create")
+        self.assertEqual(plan["max_bytes"], 8589934592)
         self.assertEqual(list(backup.iterdir()), [])
         approve(plan, 400, confirmed=False)
         self.stop()
@@ -218,7 +221,10 @@ class WorkstationTests(unittest.TestCase):
         approve(stale, 400)
         self.assertEqual(list(backup.iterdir()), [])
 
-        current = call("workstation-backup-review", action="create")
+        current = call("workstation-backup-review", action="create", max_bytes=1048576)
+        self.assertEqual(current["max_bytes"], 1048576)
+        approve(current, 400, max_bytes=2097152)
+        self.assertEqual(list(backup.iterdir()), [])
         created = approve(current)
         snapshot = backup / vault / current["slot"] / vault
         self.assertEqual(created["path"], str(snapshot))
@@ -237,7 +243,9 @@ class WorkstationTests(unittest.TestCase):
 
         live = Path(self.tmp.name) / vault / "vault.json"
         live_bytes = live.read_bytes()
-        planned = call("workstation-backup-review", action="rehearse", source_slot=current["slot"])
+        planned = call("workstation-backup-review", action="rehearse", source_slot=current["slot"], max_bytes=1048576)
+        approve(planned, 400, max_bytes=2097152)
+        self.assertEqual(list(rehearsal.iterdir()), [])
         manifest = snapshot / "backup-manifest.json"
         protected = manifest.read_bytes()
         manifest.write_bytes(protected + b"\n")
@@ -254,7 +262,7 @@ class WorkstationTests(unittest.TestCase):
         approve(planned, 400)
         self.assertEqual(call("workstation-backup-list")["rehearsals"], [{"id": planned["slot"], "state": "complete"}])
 
-        interrupted = call("workstation-backup-review", action="create")
+        interrupted = call("workstation-backup-review", action="create", max_bytes=2097152)
         object_path = Path(self.tmp.name) / vault / "objects" / original["id"]
         ciphertext = object_path.read_bytes()
         try:
@@ -264,8 +272,16 @@ class WorkstationTests(unittest.TestCase):
             object_path.write_bytes(ciphertext)
         self.assertIn({"id": interrupted["slot"], "state": "staged"}, call("workstation-backup-list")["slots"])
         resume = call("workstation-backup-review", action="resume", source_slot=interrupted["slot"])
+        self.assertEqual(resume["max_bytes"], 2097152)
+        approve(resume, 400, max_bytes=1048576)
         approve(resume)
         self.assertEqual(call("workstation-backup-health", slot=interrupted["slot"])["objects_verified"], 1)
+        small = call("workstation-backup-review", action="create", max_bytes=1)
+        approve(small, 400)
+        self.assertIn({"id": small["slot"], "state": "empty"}, call("workstation-backup-list")["slots"])
+        small_rehearsal = call("workstation-backup-review", action="rehearse", source_slot=current["slot"], max_bytes=1)
+        approve(small_rehearsal, 400)
+        self.assertIn({"id": small_rehearsal["slot"], "state": "empty"}, call("workstation-backup-list")["rehearsals"])
         print("Managed recovery bound its reviewed source, destination, listener and live revision")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
@@ -323,15 +339,21 @@ class WorkstationTests(unittest.TestCase):
             activate(page.get_by_role("button", name="Modules", exact=True))
             activate(page.get_by_role("button", name="Recovery", exact=True))
             focused_heading("Recovery")
+            budget = page.get_by_role("spinbutton", name="Backup and rehearsal ciphertext limit in MiB (optional)")
+            budget.fill("2")
             start = page.get_by_role("button", name="Review new vault backup", exact=True)
             activate(start)
             focused_heading("Reviewed encrypted vault backup")
+            expect(page.get_by_text("Ciphertext limit", exact=True)).to_be_visible()
             activate(page.get_by_role("button", name="Discard recovery review", exact=True))
             expect(start).to_be_focused()
             self.assertEqual(list(backup.iterdir()), [])
             activate(start)
             focused_heading("Reviewed encrypted vault backup")
-            activate(page.get_by_role("button", name="Create encrypted backup", exact=True))
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                                      response.request.post_data_json.get("operation") == "workstation-backup-run") as transfer:
+                activate(page.get_by_role("button", name="Create encrypted backup", exact=True))
+            self.assertEqual(transfer.value.request.post_data_json["max_bytes"], 2097152)
             focused_heading("Encrypted backup completed")
             slot = call("workstation-backup-list")["slots"][0]["id"]
             activate(page.get_by_text(slot + " · Complete", exact=True), backwards=True)

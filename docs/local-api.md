@@ -50,8 +50,8 @@ The workstation Recovery group uses the current vault credentials and private lo
 
 - `workstation-backup-list` returns backup and rehearsal slots with their completion states.
 - `workstation-backup-health` takes a completed `slot`, an optional `backup_passphrase`, and optional `max_age_ms` for age-aware integrity verification. For versioned backups, the response includes `age_ms` calculated from the authenticated manifest and the requested `max_age_ms`. A zero limit checks integrity without marking the snapshot stale.
-- `workstation-backup-review` accepts `action` equal to `create`, `resume`, or `rehearse`. Resume and rehearsal take a `source_slot`. The review returns the source and destination, the slot, the approval, and its expiry.
-- `workstation-backup-run` takes the reviewed `action`, `slot`, `source_slot`, `approval`, `expires_ms`, and `confirmed: true`. Rehearsal can take a separate `backup_passphrase`. Review binds the listener, vault revision, and selected source and destination.
+- `workstation-backup-review` accepts `action` equal to `create`, `resume`, or `rehearse`. Resume and rehearsal take a `source_slot`. Create and rehearsal can specify `max_bytes` for referenced original ciphertext. The default is 8 GiB, with a maximum of 64 GiB. Resume uses the limit from its authenticated staging plan. The review returns the source and destination, the slot, the approval, its expiry, and the applied `max_bytes`.
+- `workstation-backup-run` takes the reviewed `action`, `slot`, `source_slot`, `approval`, `expires_ms`, and `confirmed: true`. Echo a reviewed custom `max_bytes` for create or rehearsal. An omitted limit uses the default for create or rehearsal and the original limit for resume. Rehearsal can take a separate `backup_passphrase`. Review binds the listener, vault revision, source, destination, and byte limit.
 
 ## Missions
 

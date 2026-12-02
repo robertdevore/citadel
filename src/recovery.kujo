@@ -40,10 +40,21 @@ export func verify_contents(session) {
         "retired_ciphertext_present": retirement_pending}
 }
 
-func bounded_bytes(request) {
+export func bounded_bytes(request) {
     let limit := get_default(request, "max_bytes", DEFAULT_LIMIT)
     if !is_int(limit) || limit < 1 || limit > MAX_LIMIT { throw("invalid backup storage limit") }
     return limit
+}
+
+export func backup_resume_limit(session, target) {
+    let stage := ".citadel-backup-" + session["vault"] + "/" + STAGE_PLAN
+    let raw := read_file_beneath(target, stage, 4000000)
+    let plan := parse_json(aes_decrypt(raw, manifest_key(session, "stage")))
+    if !is_dict(plan) || plan["format"] != BACKUP_FORMAT || plan["kind"] != "backup" ||
+        plan["vault"] != session["vault"] || has_key(plan, "max_bytes") == 0 {
+        throw("invalid staged backup plan")
+    }
+    return {"max_bytes": bounded_bytes(plan), "fingerprint": sha256(raw)}
 }
 
 func manifest_key(session, purpose) {

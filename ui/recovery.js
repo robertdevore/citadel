@@ -2,6 +2,7 @@
 
 const backupDayMs = 24 * 60 * 60 * 1000;
 const backupDays = days => `${days} ${days === 1 ? "day" : "days"}`;
+const backupMiB = 1024 * 1024;
 
 async function showRecovery(target, marker) {
   const pane = section("Managed encrypted backups");
@@ -19,10 +20,12 @@ async function showRecovery(target, marker) {
     }
   }
 
-  function reviewAction(label, actionName, sourceSlot = "") {
+  function reviewAction(label, actionName, sourceSlot = "", limit) {
     return action(label, event => {
+      if (limit && !limit.reportValidity()) return;
       const opener = event.currentTarget;
-      return runRecovery(() => prepare(actionName, sourceSlot, opener));
+      const budget = limit?.value ? {max_bytes: limit.valueAsNumber * backupMiB} : {};
+      return runRecovery(() => prepare(actionName, sourceSlot, opener, budget));
     });
   }
 
@@ -56,7 +59,17 @@ async function showRecovery(target, marker) {
     if (listing.last_completed) {
       locations.push(["Last recorded backup", new Date(listing.last_completed.completed_ms).toLocaleString()]);
     }
-    slots.append(facts(locations), reviewAction("Review new vault backup", "create"));
+    const transferControls = element("div", undefined, "annotation-form");
+    const budgetLabel = element("label", "Backup and rehearsal ciphertext limit in MiB (optional)");
+    const limit = element("input");
+    limit.type = "number";
+    limit.min = "1";
+    limit.max = "65536";
+    limit.step = "1";
+    limit.placeholder = "8192";
+    budgetLabel.append(limit);
+    transferControls.append(budgetLabel, reviewAction("Review new vault backup", "create", "", limit));
+    slots.append(facts(locations), transferControls);
     slots.append(element("h3", "Backup slots"));
     if (!listing.slots.length) slots.append(element("p", "No backups at this location."));
     for (const slot of listing.slots) {
@@ -98,7 +111,7 @@ async function showRecovery(target, marker) {
           });
         }));
         line.append(controls);
-        if (listing.rehearsal_home) line.append(reviewAction("Review rehearsal", "rehearse", slot.id));
+        if (listing.rehearsal_home) line.append(reviewAction("Review rehearsal", "rehearse", slot.id, limit));
       }
       if (slot.state === "staged") line.append(reviewAction("Review resume", "resume", slot.id));
       slots.append(line);
@@ -110,26 +123,28 @@ async function showRecovery(target, marker) {
     }
   }
 
-  async function prepare(actionName, sourceSlot, opener) {
+  async function prepare(actionName, sourceSlot, opener, budget) {
     review.replaceChildren();
     outcome.replaceChildren();
-    const plan = await api("workstation-backup-review", {action: actionName, source_slot: sourceSlot});
+    const plan = await api("workstation-backup-review", {action: actionName, source_slot: sourceSlot, ...budget});
     if (marker !== generation) return;
     const isRehearsal = actionName === "rehearse";
     const title = isRehearsal ? "Reviewed recovery rehearsal" : "Reviewed encrypted vault backup";
+    const reviewedBudget = Number.isSafeInteger(plan.max_bytes) ? {max_bytes: plan.max_bytes} : {};
     const details = [
       ["Scope", "Entire vault, including locked compartments"],
       ["Operation", caption(plan.action)],
       ["Destination", plan.destination],
       ["Expires", new Date(plan.expires_ms).toLocaleTimeString()],
     ];
+    if (reviewedBudget.max_bytes) details.push(["Ciphertext limit", `${plan.max_bytes.toLocaleString()} bytes`]);
     if (plan.source_location) details.push(["Backup source", plan.source_location]);
     const controls = element("div", undefined, "annotation-form");
     const password = isRehearsal && backupPassphrase(controls);
     controls.append(action(isRehearsal ? "Restore and verify separate copy" : "Create encrypted backup", () => runRecovery(async () => {
       const result = await api("workstation-backup-run", {
         action: plan.action, source_slot: plan.source_slot, slot: plan.slot, approval: plan.approval,
-        expires_ms: plan.expires_ms, confirmed: true, ...(password ? credentials(password) : {}),
+        expires_ms: plan.expires_ms, ...reviewedBudget, confirmed: true, ...(password ? credentials(password) : {}),
       });
       if (marker !== generation) return;
       review.replaceChildren();
