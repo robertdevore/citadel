@@ -30,6 +30,33 @@
     "verified_standard_package_files": 59
   },
   "optional_ocr_package": {"verified_package_files": 70, "ocr": "extracted", "redaction_verified": true},
+  "declassification": {
+    "date": "2026-12-02",
+    "implementation_commit": "6d91d7aced0a0ced8fd49480bf0f6e0f6a17dab2",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_declassification_requires_a_reviewed_text_copy_and_audit",
+    "filtered_release_eval": {
+      "run_id": "eval-db229909-f811-46b5-84b5-20a1d111afc1",
+      "suite_version": "1.3.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "767567d6a60926c7cbef92e00c5f3bd744bf35d18fd182cc86994f290b30f07d",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 7
+    },
+    "manifest_sha256": "6ac4e72c3eba2c9b77392b5b4aedd16493eebc8d671f2d5a09d219f75c764201",
+    "verified_artifacts": 8,
+    "ordinary_text_and_raster_pdf_redaction_regressions": "passed",
+    "coverage": [
+      "both protected named commands exercise reviewed preview and confirmation",
+      "cross-scope requests, lower-than-floor levels, blank reasons and unchanged classification are denied",
+      "changed reason, excerpt or classification, stale policy, expired review and unconfirmed submission are denied",
+      "retry reuses the saved copy and the authenticated activity feed records exactly one declassification",
+      "source bytes and classification are unchanged; both stored objects verify",
+      "Courier review exposes the copy text and omits original provenance and local justification",
+      "raising the compartment floor blocks future export of the copy"
+    ]
+  },
   "limits": [
     "Saved artifacts are plain UTF-8 text, including serialized JSON for field removal.",
     "Layout-preserving PDF and broader structured document redaction remain open."
