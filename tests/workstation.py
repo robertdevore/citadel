@@ -832,6 +832,47 @@ class WorkstationTests(unittest.TestCase):
         self.assertFalse(call("mission-read", compartment=scope, id=initial)["current"])
         print("Chromium edited a mission plan, assigned and completed a task, and opened read-only history")
 
+    def test_demo_seeds_a_verified_backup(self):
+        backup_home = tempfile.TemporaryDirectory(prefix="citadel-demo-backup-")
+        self.addCleanup(backup_home.cleanup)
+        env = {**os.environ, "CITADEL_HOME": self.tmp.name}
+
+        def seed(destination):
+            return subprocess.run([REPO / "citadel", "--json", "demo", "--backup-to", destination],
+                                  capture_output=True, text=True, timeout=90, env=env)
+
+        nested = Path(self.tmp.name) / "nested-backup"
+        nested.mkdir(mode=0o700)
+        self.assertEqual(seed("relative-backup").returncode, 2)
+        self.assertNotEqual(seed(str(nested)).returncode, 0)
+        listed = subprocess.run([REPO / "citadel", "--json", "vault-list"], capture_output=True,
+                                text=True, timeout=15, check=True, env=env)
+        self.assertEqual(json.loads(listed.stdout)["result"]["vaults"], [])
+
+        seeded = seed(backup_home.name)
+        self.assertEqual(seeded.returncode, 0, seeded.stdout + seeded.stderr)
+        demo = json.loads(seeded.stdout)["result"]
+        backup = demo["backup_verification"]
+        self.assertEqual(backup["backup_format"], "citadel-backup/v1")
+        self.assertEqual(backup["health"], "verified")
+        self.assertGreaterEqual(backup["objects_verified"], 3)
+        vault, archive = demo["vaults"]
+        self.assertTrue((Path(backup_home.name) / vault / "backup-manifest.json").is_file())
+        self.assertFalse((Path(backup_home.name) / archive).exists())
+
+        access = {"vault": vault, "passphrase": demo["demo_passphrase"]}
+        checked = subprocess.run([REPO / "citadel", "request"], capture_output=True, text=True,
+                                 input=json.dumps({"operation": "backup-verify", "source": backup_home.name,
+                                                   **access}) + "\n", timeout=30, check=True, env=env)
+        self.assertEqual(json.loads(checked.stdout)["result"], backup)
+        bearer = {"Authorization": "Bearer " + self.token}
+        status, _, body = self.post({"operation": "workstation-backup-list", **access}, **bearer)
+        self.assertEqual(status, 200, body)
+        completed = json.loads(body)["result"]["last_completed"]
+        self.assertEqual(completed["snapshot_id"], backup["backup_id"])
+        self.assertEqual(completed["ciphertext_bytes"], backup["ciphertext_bytes"])
+        print("The synthetic demo published an encrypted backup and independently verified its receipt")
+
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_demo_opens_the_scripted_evidence_source(self):
         from playwright.sync_api import expect, sync_playwright

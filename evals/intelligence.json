@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.28.0",
+  "version": "1.29.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -42,6 +42,7 @@
     "python3 tests/integration.py CitadelTests.test_conversation_history_branch_context_export_and_reviewed_deletion",
     "python3 tests/workstation.py WorkstationTests.test_browser_saves_and_forks_document_conversation",
     "python3 tests/workstation.py WorkstationTests.test_browser_demo_opens_the_scripted_evidence_source",
+    "python3 tests/workstation.py WorkstationTests.test_demo_seeds_a_verified_backup",
     "python3 scripts/verify-crash-boundaries.py",
     "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree",
     "python3 tests/integration.py CitadelTests.test_pdf_text_is_page_scoped_and_original_is_verified",
@@ -249,6 +250,15 @@
       "timeout_seconds": 120
     },
     {
+      "name": "Synthetic demo seeds and verifies an encrypted backup",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_demo_seeds_a_verified_backup",
+        "expected": "The synthetic demo published an encrypted backup and independently verified its receipt"
+      },
+      "timeout_seconds": 120
+    },
+    {
       "name": "Process death at catalog, snapshot and original-export publication boundaries",
       "check": "output_contains",
       "params": {
@@ -423,6 +433,7 @@
         "python3 tests/integration.py CitadelTests.test_conversation_history_branch_context_export_and_reviewed_deletion",
         "python3 tests/workstation.py WorkstationTests.test_browser_saves_and_forks_document_conversation",
         "python3 tests/workstation.py WorkstationTests.test_browser_demo_opens_the_scripted_evidence_source",
+        "python3 tests/workstation.py WorkstationTests.test_demo_seeds_a_verified_backup",
         "python3 scripts/verify-crash-boundaries.py",
         "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree",
         "python3 tests/integration.py CitadelTests.test_pdf_text_is_page_scoped_and_original_is_verified",
@@ -480,6 +491,7 @@
         "python3 tests/integration.py CitadelTests.test_conversation_history_branch_context_export_and_reviewed_deletion",
         "python3 tests/workstation.py WorkstationTests.test_browser_saves_and_forks_document_conversation",
         "python3 tests/workstation.py WorkstationTests.test_browser_demo_opens_the_scripted_evidence_source",
+        "python3 tests/workstation.py WorkstationTests.test_demo_seeds_a_verified_backup",
         "python3 scripts/verify-crash-boundaries.py",
         "python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree",
         "python3 tests/integration.py CitadelTests.test_pdf_text_is_page_scoped_and_original_is_verified",

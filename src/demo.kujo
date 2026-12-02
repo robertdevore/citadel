@@ -1,14 +1,20 @@
 from service import execute
+from host import directory, rpc
+from storage import root_path
 
 const PASSWORD := "fictional Citadel Meridian demo"
 const RAW := "Fictional field note. On 2026-11-13 the Meridian instrument measured 42 units."
 
-export func demo() {
+export func demo(backup_directory) {
     if !is_string(env("CITADEL_HOME")) || env("CITADEL_HOME") == "" {
         throw("set CITADEL_HOME to a dedicated empty synthetic directory")
     }
     if len(execute({"operation": "vault-list"})["vaults"]) > 0 {
         throw("synthetic directory already contains vaults")
+    }
+    if backup_directory != "" {
+        directory(backup_directory, false)
+        rpc("snapshot-separate " + encode_base64(root_path()) + " " + encode_base64(backup_directory))
     }
     let primary := execute({"operation": "vault-create", "name": "Meridian calibration · synthetic", "passphrase": PASSWORD})
     let secondary := execute({"operation": "vault-create", "name": "Transport archive · synthetic", "passphrase": PASSWORD})
@@ -59,7 +65,15 @@ export func demo() {
         "title": "Fictional Overwatch infrastructure summary", "source": bundle, "expected_digest": digest}))
     execute(merge(scope, {"operation": "report-create", "type": "daily", "title": "Meridian daily intelligence · synthetic"}))
     let authorization := execute(merge(scope, {"operation": "export-propose", "id": original["id"], "destination": "local-stdout"}))
-    return {"mode": "synthetic", "vaults": [primary["vault"], secondary["vault"]],
-        "demo_passphrase": PASSWORD, "review_authorization": authorization["id"],
-        "verification": execute(merge(access, {"operation": "verify"}))}
+    mut result := {"mode": "synthetic", "vaults": [primary["vault"], secondary["vault"]],
+        "demo_passphrase": PASSWORD, "review_authorization": authorization["id"]}
+    if backup_directory != "" {
+        let backup := execute(merge(access, {"operation": "backup-create", "destination": backup_directory}))
+        let verified := execute(merge(access, {"operation": "backup-verify", "source": backup_directory}))
+        if !backup["status_recorded"] || verified["health"] != "verified" || verified["backup_id"] != backup["snapshot_id"] {
+            throw("synthetic backup did not produce a verified receipt")
+        }
+        result = merge(result, {"backup_verification": verified})
+    }
+    return merge(result, {"verification": execute(merge(access, {"operation": "verify"}))})
 }
