@@ -84,6 +84,8 @@ The backup retention planner authenticates every supplied snapshot before applyi
 
 Explicit retirement reauthenticates the reviewed inventory under snapshot locks and moves one eligible version to private quarantine on the same filesystem. The fixture rejected a corrupt keeper, changed review, replacement directory, and existing quarantine path. A pair of concurrent confirmations moved the snapshot once, and a clean restore verified the quarantined original. Scheduled enforcement and reclaiming quarantine space remain open. [Retirement verification](../artifacts/recovery-verification.json)
 
+Portable recovery kits encrypt an existing recovery token with an independent passphrase and bind it to a verified backup. The fixture used the kit to restore an exact copy into a clean vault root after live token revocation. It rejected a different backup of the same vault, an altered kit, and a wrong kit passphrase. [Portable kit verification](../artifacts/recovery-verification.json)
+
 The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. A separate Intel macOS fixture mounted an HFS+ disk image read-only, verified checkpoint ancestry, rehearsed recovery, and restored with a recovery token. It confirmed that both copies could authenticate the original, the source image and live vault stayed unchanged, and the source needed no lock file. Read-only coverage is limited to the tested HFS+ image. Incremental snapshot chains, record-level selective restore, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
 
 ## Catalog validation and maintenance

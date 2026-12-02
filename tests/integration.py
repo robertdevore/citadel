@@ -1727,6 +1727,63 @@ class CitadelTests(unittest.TestCase):
                   confirmed=True, success=False)
         self.call("backup-rehearse", **fields, confirmed=True, success=False)
 
+    def test_portable_recovery_kit_is_encrypted_and_bound_to_one_backup(self):
+        original = self.document()
+        token = self.call("recovery-enable", confirmed=True)["recovery_token"]
+        first = self.location / "first"
+        second = self.location / "second"
+        first.mkdir(mode=0o700)
+        second.mkdir(mode=0o700)
+        backup = self.call("backup-create", destination=str(first))
+        self.call("backup-create", destination=str(second))
+        kit_password = "synthetic passphrase for separate recovery media"
+        issue = {"vault": self.vault, "source": str(first), "recovery_token": token,
+                 "kit_passphrase": kit_password, "confirmed": True}
+        self.call("backup-recovery-kit", **{**issue, "confirmed": False}, success=False)
+        self.call("backup-recovery-kit", **{**issue, "recovery_token": "A" * 43}, success=False)
+        command = [REPO / "citadel", "--json", "backup", "recovery-kit", "--stdin"]
+        process = subprocess.run(command, input=json.dumps(issue) + "\n", text=True, capture_output=True,
+                                 timeout=120, env={**os.environ, "CITADEL_HOME": str(self.home)})
+        self.assertEqual(process.returncode, 0, process.stderr)
+        receipt = json.loads(process.stdout)["result"]
+        self.assertEqual(receipt["backup_id"], backup["snapshot_id"])
+        self.assertNotIn(token, process.stdout)
+        self.assertNotIn(kit_password, process.stdout)
+        kit = receipt["recovery_kit"]
+        self.assertEqual(set(kit), {"format", "salt", "ciphertext"})
+        self.assertEqual(kit["format"], "citadel-recovery-kit/v1")
+        self.call("recovery-disable", confirmed=True)
+        access = {"source": str(first), "recovery_kit": kit, "kit_passphrase": kit_password,
+                  "passphrase": "wrong synthetic archive passphrase"}
+        self.assertEqual(self.call("backup-verify", **access)["backup_id"], backup["snapshot_id"])
+        restore = self.location / "restored"
+        fields = {**access, "confirmed": True, "new_passphrase": NEW_PASSWORD}
+        corrupted = {**kit, "ciphertext": "?" + kit["ciphertext"][1:]}
+        for changes in ({"confirmed": False}, {"source": str(second)}, {"recovery_kit": corrupted},
+                        {"kit_passphrase": "synthetic wrong kit password"}, {"recovery_token": token},
+                        {"recovery_kit": {**kit, "format": "citadel-recovery-kit/v2"}}):
+            with self.subTest(changes=sorted(changes)):
+                self.call("backup-restore", home=restore, **{**fields, **changes}, success=False)
+                self.assertEqual(list(restore.iterdir()), [])
+        copied = self.location / "copied"
+        copied.mkdir(mode=0o700)
+        shutil.copytree(first / self.vault, copied / self.vault)
+        scratch = self.location / "rehearsal"
+        scratch.mkdir(mode=0o700)
+        rehearsal = self.call("backup-rehearse", **fields, destination=str(scratch))
+        self.assertTrue(rehearsal["rehearsed"])
+        self.assertEqual(rehearsal["restored_verification"]["objects_verified"], 1)
+        command = [REPO / "citadel", "--json", "backup", "restore", "--stdin"]
+        process = subprocess.run(command, input=json.dumps({**fields, "vault": self.vault, "source": str(copied)}) + "\n",
+                                 text=True, capture_output=True, timeout=120,
+                                 env={**os.environ, "CITADEL_HOME": str(restore)})
+        self.assertEqual(process.returncode, 0, process.stderr)
+        self.call("verify", home=restore, success=False)
+        self.assertTrue(self.call("evidence-verify", home=restore, id=original["id"], passphrase=NEW_PASSWORD)["verified"])
+        self.call("recovery-reset", home=restore, recovery_token=token, new_passphrase=PASSWORD,
+                  confirmed=True, success=False)
+        self.assertEqual(self.call("backup-verify", **access)["objects_verified"], 1)
+
     def test_backup_resumes_verified_staging_without_publishing_an_incomplete_slot(self):
         first = self.document()
         second = self.document(title="Another document", source="Two encrypted originals")

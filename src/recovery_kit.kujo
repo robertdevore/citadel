@@ -1,0 +1,33 @@
+from host import derive, rpc
+from storage import key_for, need_id, validate_passphrase
+
+const FORMAT := "citadel-recovery-kit/v1"
+const MAX_BYTES := 8192
+
+func kit_key(salt, passphrase) {
+    validate_passphrase(passphrase)
+    return key_for(derive(salt, passphrase), FORMAT)
+}
+
+export func seal_recovery_kit(vault, backup, token, passphrase) {
+    let salt := rpc("salt argon2id")
+    let binding := {"format": FORMAT, "vault": vault, "backup_id": backup["backup_id"],
+        "manifest_sha256": backup["manifest_sha256"], "recovery_token": token}
+    return {"format": FORMAT, "salt": salt, "ciphertext": aes_encrypt(to_json(binding), kit_key(salt, passphrase))}
+}
+
+export func open_recovery_kit(kit, vault, passphrase) {
+    if !is_dict(kit) || sort(keys(kit)) != ["ciphertext", "format", "salt"] || kit["format"] != FORMAT ||
+        !is_string(kit["salt"]) || !regex_match(kit["salt"], "^[0-9a-f]{32}$") ||
+        !is_string(kit["ciphertext"]) || byte_length(kit["ciphertext"]) > MAX_BYTES {
+        throw("unsupported recovery kit envelope")
+    }
+    let binding := parse_json(aes_decrypt(kit["ciphertext"], kit_key(kit["salt"], passphrase)))
+    if !is_dict(binding) || binding["format"] != FORMAT || binding["vault"] != vault ||
+        !is_string(binding["manifest_sha256"]) || !regex_match(binding["manifest_sha256"], "^[0-9a-f]{64}$") ||
+        !is_string(binding["recovery_token"]) || !regex_match(binding["recovery_token"], "^[A-Za-z0-9_-]{43}$") {
+        throw("invalid recovery kit binding")
+    }
+    need_id(binding["backup_id"])
+    return binding
+}

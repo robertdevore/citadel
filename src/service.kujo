@@ -1568,7 +1568,8 @@ export func execute_as(request, surface, channel) {
     }
     let root := root_path()
     let retention := contains(["backup-retention-plan", "backup-retire"], command)
-    if (retention || contains(["backup-compartment", "backup-restore-compartment"], command)) && surface != "cli" {
+    if (retention || contains(["backup-compartment", "backup-restore-compartment", "backup-recovery-kit"], command) ||
+        has_key(request, "recovery_kit") == 1) && surface != "cli" {
         throw("operation requires the local CLI")
     }
     if command == "protection-status" { return protection_status(root) }
@@ -1608,10 +1609,10 @@ export func execute_as(request, surface, channel) {
     if command != "vault-unlock" && vault_is_locked(state, vault) { throw("vault is in lockdown") }
     if get_default(request, "required_session_epoch", epoch) != epoch { throw("vault authorization ended") }
     if retention { return backup_retention(root, request, epoch, command == "backup-retire") }
-    if contains(["backup-verify", "backup-health", "backup-restore", "backup-rehearse", "backup-restore-compartment"], command) {
+    if contains(["backup-verify", "backup-health", "backup-restore", "backup-rehearse", "backup-restore-compartment", "backup-recovery-kit"], command) {
         let result := recover(root, request, command, epoch)
         require_vault_open(root, vault, epoch)
-        if command != "backup-restore-compartment" && get_default(request, "include_model", false) == true {
+        if !contains(["backup-restore-compartment", "backup-recovery-kit"], command) && get_default(request, "include_model", false) == true {
             return merge(result, {"model": information_backup(result)})
         }
         return result

@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.36.0",
+  "version": "1.37.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -24,6 +24,7 @@
     "python3 tests/integration.py CitadelTests.test_selective_compartment_restore_authenticates_full_backup",
     "python3 tests/integration.py CitadelTests.test_backup_retention_plans_only_verified_versions",
     "python3 tests/integration.py CitadelTests.test_backup_retirement_rechecks_review_and_preserves_recoverability",
+    "python3 tests/integration.py CitadelTests.test_portable_recovery_kit_is_encrypted_and_bound_to_one_backup",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -170,6 +171,14 @@
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/integration.py CitadelTests.test_backup_retirement_rechecks_review_and_preserves_recoverability"
+      },
+      "timeout_seconds": 120
+    },
+    {
+      "name": "Portable recovery kits seal credentials for one authenticated backup",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_portable_recovery_kit_is_encrypted_and_bound_to_one_backup"
       },
       "timeout_seconds": 120
     },
@@ -461,6 +470,7 @@
         "python3 tests/integration.py CitadelTests.test_selective_compartment_restore_authenticates_full_backup",
         "python3 tests/integration.py CitadelTests.test_backup_retention_plans_only_verified_versions",
         "python3 tests/integration.py CitadelTests.test_backup_retirement_rechecks_review_and_preserves_recoverability",
+        "python3 tests/integration.py CitadelTests.test_portable_recovery_kit_is_encrypted_and_bound_to_one_backup",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -524,6 +534,7 @@
         "python3 tests/integration.py CitadelTests.test_selective_compartment_restore_authenticates_full_backup",
         "python3 tests/integration.py CitadelTests.test_backup_retention_plans_only_verified_versions",
         "python3 tests/integration.py CitadelTests.test_backup_retirement_rechecks_review_and_preserves_recoverability",
+        "python3 tests/integration.py CitadelTests.test_portable_recovery_kit_is_encrypted_and_bound_to_one_backup",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",

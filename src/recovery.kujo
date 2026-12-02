@@ -5,6 +5,7 @@ from storage import active_compartment, check_object, key_for, need_id, new_vaul
     object_filename, rewrap, save, transfer_object, unlock, unlock_recovery
 from storage_schema import verify_catalog_schema
 from protection import require_vault_open, with_protection_lock
+from recovery_kit import open_recovery_kit, seal_recovery_kit
 
 const MAX_FILE := 4294967296
 const DEFAULT_LIMIT := 8589934592
@@ -428,7 +429,8 @@ func verify_snapshot(session, request) {
             "vault_format": catalog["version"], "ciphertext_bytes": contents["ciphertext_bytes"]})
     }
     need_id(id)
-    let manifest := read_sealed(session, path, MANIFEST, "manifest")
+    let manifest_raw := read_file_beneath(path, MANIFEST, 4000000)
+    let manifest := parse_json(aes_decrypt(manifest_raw, manifest_key(session, "manifest")))
     let contents := inventory(session, maximum, session)
     let result := verify_contents(session)
     let catalog_receipt := sha256_file_beneath(path, "vault.json", 4000000)
@@ -445,12 +447,25 @@ func verify_snapshot(session, request) {
     if maximum_age > 0 && age > maximum_age { health = "stale" }
     return merge(result, {"backup_format": BACKUP_FORMAT, "backup_id": id, "health": health,
         "vault_format": catalog["version"], "created_ms": manifest["created_ms"], "age_ms": age, "max_age_ms": maximum_age,
-        "ciphertext_bytes": contents["ciphertext_bytes"]})
+        "ciphertext_bytes": contents["ciphertext_bytes"], "manifest_sha256": sha256(manifest_raw)})
 }
 
-export func recover(root, request, command, epoch) {
+export func recover(root, input, command, epoch) {
+    mut request := input
     let vault := need_id(request["vault"])
     let selective := command == "backup-restore-compartment"
+    let kit_create := command == "backup-recovery-kit"
+    let token_input := get_default(request, "recovery_token", "")
+    mut kit := null
+    if has_key(request, "recovery_kit") == 1 {
+        if kit_create || token_input != "" { throw("select exactly one recovery credential") }
+        kit = open_recovery_kit(request["recovery_kit"], vault, request["kit_passphrase"])
+        request = merge(request, {"recovery_token": kit["recovery_token"], "require_manifest": true})
+    }
+    if kit_create {
+        if request["confirmed"] != true || token_input == "" { throw("recovery kit requires a token and confirmation") }
+        request = merge(request, {"require_manifest": true})
+    }
     if selective && request["confirmed"] != true { throw("selective restore requires explicit confirmation") }
     let source := request["source"]
     directory(source, false)
@@ -472,10 +487,17 @@ export func recover(root, request, command, epoch) {
                 "max_bytes": get_default(request, "max_source_bytes", DEFAULT_LIMIT)})
         }
         mut result := verify_snapshot(session, verification)
+        if kit != null && (kit["backup_id"] != result["backup_id"] || kit["manifest_sha256"] != result["manifest_sha256"]) {
+            throw("recovery kit belongs to a different backup")
+        }
         if has_key(request, "checkpoint") == 1 {
             result = merge(result, {"anchor": verify_anchor(session, request["checkpoint"], request["trusted_public_key"])})
         }
         authority_check(session)
+        if kit_create {
+            result = {"vault": vault, "backup_id": result["backup_id"],
+                "recovery_kit": seal_recovery_kit(vault, result, token, request["kit_passphrase"])}
+        }
         if selective {
             let projected := project_compartment(session, request, root, "restore")
             let anchor := get_default(result, "anchor", null)
@@ -565,7 +587,7 @@ func evaluate_retention(root, request, epoch, locations, order) {
             "age_ms": now - created, "ciphertext_bytes": backup["ciphertext_bytes"]})
         fingerprints = push(fingerprints, [location["parent"], identity, id,
             sha256_file_beneath(path, "vault.json", 4000000)["sha256"],
-            sha256_file_beneath(path, MANIFEST, 4000000)["sha256"]])
+            backup["manifest_sha256"]])
     }
     let ranked := sort(times)
     mut cutoff_index := len(ranked) - keep
