@@ -33,5 +33,51 @@
   "platform": "Intel macOS 26.6.2",
   "runtime": "Kujo 1.10.0 VM",
   "samples_per_case": 5,
-  "includes_vault_unlock": false
+  "includes_vault_unlock": false,
+  "full_text_scoring_comparison": {
+    "date": "2026-12-02",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "baseline": "46124f7c8153a3e7b5d88fbb3caf3419eddc651d",
+    "single_pass_candidate": "d47b02667702a1699e1afd2d3ec7313f0bde0154",
+    "vocabulary_cache_candidate": "348b56b00b355fdc13979584ebef5534f9c3ea38",
+    "probe_path_on_cache_branch": "scripts/benchmark-lexical-search.kujo",
+    "probe_sha256": "a2434add5e8e667a85a041068be74ba3bfc9ede9801433b716b7064225c20257",
+    "raw_receipts_archive_sha256": "02ec92200fe88dfa7ce5906399a117de24d646e278ea608bdd479c86a7b05ab3",
+    "identical_response_pages": 40,
+    "response_digest_sha256": "423928c295b5549089512f02088e440ba30aed841b5d2e8e691b4683aa6f1df8",
+    "workload": "27 query timings per shape and condition across three alternating runs per comparison. Both synthetic shapes include 768 records. Repeated vocabularies model boilerplate, and varied vocabularies add a different word to each record. Full responses cover exact, phrase, full-text and Boolean modes at five offsets for each corpus.",
+    "median_ms": {
+      "baseline": {
+        "repeated-indexed": 170.04,
+        "repeated-scan": 243.05,
+        "varied-indexed": 173.02,
+        "varied-scan": 241.2
+      },
+      "cache": {
+        "repeated-indexed": 140.03,
+        "repeated-scan": 255.22,
+        "varied-indexed": 202.82,
+        "varied-scan": 251.25
+      },
+      "control": {
+        "repeated-indexed": 166.92,
+        "repeated-scan": 240.4,
+        "varied-indexed": 174.55,
+        "varied-scan": 244.66
+      },
+      "score": {
+        "repeated-indexed": 150.6,
+        "repeated-scan": 224.97,
+        "varied-indexed": 154.24,
+        "varied-scan": 225.08
+      }
+    },
+    "native_integration": [
+      "ranked and Boolean scope, filters, and source spans",
+      "private semantic and hybrid search"
+    ],
+    "vm_fixtures_passed": 6,
+    "scope": "In-memory query execution excludes vault access, admission, and retries. Control runs use the same baseline revision as the baseline runs, in a separate alternating comparison. The single-pass change improved both corpus shapes. The cache variant remains on its experiment branch."
+  }
 }
