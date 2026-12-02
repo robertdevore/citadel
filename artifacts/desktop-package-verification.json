@@ -292,5 +292,27 @@
     },
     "raw_receipts_archive_sha256": "d898b4d9f94458bd77aa26e78e75e92450972eb61d3d502e06341daf01a19070",
     "scope": "Standard unsigned Intel development bundle with synthetic data. This run omitted the optional OCR worker and notice kit and simulated desktop lifecycle notifications."
+  },
+  "workstation_source_inventory": {
+    "date": "2026-12-02",
+    "candidate": "5a0d751832f59bc00269460ce977d6ea5b537579",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "approved_source_files": 67,
+    "inventory_sha256": "c23066b382a3175311eab6f28e13940dde3b2817bafc1de177e726bf5f63645e",
+    "unlisted_regular_file_excluded": true,
+    "unlisted_symlink_excluded": true,
+    "listed_symlink_rejected": true,
+    "package_manifest_sha256": "b7ac9542a698407b92e39eef2c99ddacd70cdc3cb0c01d42a983bd161c69a72d",
+    "archived_source_inventory_verified": true,
+    "package_files_verified": 78,
+    "desktop_lock_events": [
+      "sleep",
+      "session",
+      "screen"
+    ],
+    "webview_loaded": true,
+    "listener_closed_after_abrupt_parent_exit": true,
+    "raw_receipts_archive_sha256": "a45c512390b87ae41e12759176ae42f2e9848baa7333171f53aa61abb80d0f25",
+    "scope": "Unsigned Intel development bundle with synthetic data. Porcelain and Git archive input inventories verified; simulated lifecycle events."
   }
 }
