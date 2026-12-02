@@ -20,7 +20,7 @@ from benchmark import PASSWORD, REPO, invoke
 ORIGINAL = "Synthetic crash-check original xh7"
 INTERRUPTED = "Synthetic interrupted original qw5"
 BOUNDARY_MARKER = "citadel crash boundary reached "
-OPERATIONS = ("import", "rotation", "backup", "restore", "export", "lockdown")
+OPERATIONS = ("import", "rotation", "vault-rotation", "backup", "restore", "export", "lockdown")
 RESTORE_CATALOG_CHECK = "restore-catalog-check"
 
 
@@ -51,6 +51,7 @@ def crash_at(home, library, target, edge, operation, **fields):
             syscalls = {
                 "import-text": {"rename", "renameat"},
                 "compartment-rotate-key": {"rename", "renameat"},
+                "vault-rotate-key": {"rename", "renameat"},
                 "lockdown": {"rename", "renameat"},
                 "backup-create": {"renameatx_np"},
                 "backup-restore": {"renameatx_np"},
@@ -128,6 +129,92 @@ def rotation_case(root, library, edge):
     return {"syscall": syscall, "new_generation_visible": after, "original_id_and_digest_preserved": True,
             "orphan_ciphertext": len(verified["unreferenced_ciphertext"]),
             "key_generation_after_recovery": 2, "retirement_complete": True}
+
+
+def require_rejected(home, operation, **fields):
+    try:
+        invoke(home, operation, **fields)
+    except subprocess.CalledProcessError as error:
+        assert json.loads(error.stdout)["ok"] is False, operation
+    else:
+        raise AssertionError(f"{operation} unexpectedly succeeded")
+
+
+def vault_rotation_case(root, library, edge):
+    home, access, original = fixture(root)
+    vault = access["vault"]
+    _, first = invoke(home, "inspect", **access, id=original)
+    _, second = invoke(home, "compartment-create", vault=vault, name="Locked companion scope")
+    companion = {"vault": vault, "compartment": second["id"]}
+    _, second_record = invoke(home, "import-text", **companion, title="Companion original", source=INTERRUPTED)
+    _, second_original = invoke(home, "inspect", **companion, id=second_record["id"])
+    invoke(home, "compartment-lock", **companion)
+    _, token = invoke(home, "recovery-enable", vault=vault, confirmed=True)
+    recovery = {"vault": vault, "confirmed": True, "recovery_token": token["recovery_token"]}
+    _, checkpoint = invoke(home, "ledger-checkpoint", vault=vault)
+    trust = {"checkpoint": checkpoint, "trusted_public_key": checkpoint["public_key"]}
+    _, identity = invoke(home, "courier-identity", vault=vault)
+    backup = root / "backup-before-rotation"
+    backup.mkdir(mode=0o700)
+    invoke(home, "backup-create", vault=vault, destination=str(backup))
+
+    catalog = home / vault / "vault.json"
+    previous_catalog = catalog.read_bytes()
+    replacement = "synthetic root rotation replacement passphrase"
+    rotate = {"vault": vault, "confirmed": True, "confirmed_retire_recovery": True,
+              "new_passphrase": replacement}
+    syscall = crash_at(home, library, "vault.json", edge, "vault-rotate-key", **rotate)
+    published = edge == "after"
+    assert (catalog.read_bytes() != previous_catalog) == published
+    _, visible = invoke(home, "vault-info", vault=vault, passphrase=replacement if published else PASSWORD)
+    assert visible["key_generation"] == (2 if published else 1)
+    require_rejected(home, "vault-info", vault=vault, passphrase=PASSWORD if published else replacement)
+    current = {"vault": vault, "passphrase": replacement}
+    expected_retired = {record["object"].get("storage_id", record["id"]) for record in (first, second_original)}
+    if published:
+        initial = verify_vault(home, current, 2)
+        assert set(initial["retired_ciphertext_present"]) == expected_retired
+        require_rejected(home, "recovery-reset", **recovery, new_passphrase=PASSWORD)
+        _, finished = invoke(home, "vault-retire-ciphertext", **current, confirmed=True)
+    else:
+        initial = verify_vault(home, {"vault": vault}, 2, 2)
+        assert initial["retired_ciphertext_present"] == []
+        # Use a disposable copy to prove the previously active recovery token without changing the live fixture.
+        copied = root / "recovery-copy"
+        shutil.copytree(home, copied)
+        invoke(copied, "recovery-reset", **recovery, new_passphrase=replacement)
+        verify_vault(copied, current, 2, 2)
+        _, finished = invoke(home, "vault-rotate-key", **rotate)
+    assert finished["key_generation"] == 2 and finished["retired"] == 2
+    assert not finished["retirement_pending"] and not finished["recovery_enabled"]
+    require_rejected(home, "vault-info", vault=vault)
+    require_rejected(home, "recovery-reset", **recovery, new_passphrase=PASSWORD)
+    _, retired = invoke(home, "vault-retire-ciphertext", **current, confirmed=True)
+    assert retired["retired"] == 0 and retired["key_generation"] == 2 and not retired["retirement_pending"]
+    _, restored = invoke(home, "verify", **current, **trust)
+    assert restored["objects_verified"] == 2 and restored["anchor"]["verified"]
+    assert restored["retired_ciphertext_present"] == []
+    assert len(restored["unreferenced_ciphertext"]) == (0 if published else 2)
+    assert not any((catalog.parent / "objects" / name).exists() for name in expected_retired)
+    _, current_identity = invoke(home, "courier-identity", **current)
+    assert current_identity == identity
+    locked = {**companion, "passphrase": replacement}
+    require_rejected(home, "inspect", **locked, id=second_record["id"])
+    invoke(home, "compartment-unlock", **locked)
+    for scope, previous in ((access, first), (companion, second_original)):
+        _, preserved = invoke(home, "inspect", **scope, passphrase=replacement, id=previous["id"])
+        assert preserved["body"] in (ORIGINAL, INTERRUPTED) and preserved["body"] == previous["body"]
+        assert preserved["object"]["sha256"] == previous["object"]["sha256"]
+    _, restored_backup = invoke(home, "backup-verify", vault=vault, source=str(backup), **trust)
+    assert restored_backup["objects_verified"] == 2 and restored_backup["anchor"]["verified"]
+    return {"syscall": syscall, "new_generation_visible": published,
+            "old_recovery_token_verified_on_copy_before_publication": not published,
+            "old_passphrase_and_recovery_token_rejected_after_rotation": True,
+            "old_backup_and_checkpoint_verified": True,
+            "courier_identity_preserved": True, "locked_compartment_preserved": True,
+            "originals_after_recovery": restored["objects_verified"],
+            "orphan_ciphertext": len(restored["unreferenced_ciphertext"]),
+            "key_generation_after_recovery": 2, "retirement_idempotent": True}
 
 
 def snapshot_case(root, library, edge, kind):
@@ -348,6 +435,8 @@ def main():
                     result = import_case(root, library, edge)
                 elif operation == "rotation":
                     result = rotation_case(root, library, edge)
+                elif operation == "vault-rotation":
+                    result = vault_rotation_case(root, library, edge)
                 elif operation == "export":
                     result = export_case(root, library, edge)
                 elif operation == "lockdown":
