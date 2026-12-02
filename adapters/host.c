@@ -506,20 +506,34 @@ int main(int argc, char **argv) {
         return sodium_init() < 0 ? 2 : embedding_worker_main();
     }
     if (argc < 3 || sodium_init() < 0) return 1;
-    runtime_path = argv[1];
     umask(077);
     struct rlimit core = {0, 0};
     if (setrlimit(RLIMIT_CORE, &core) != 0) return 1;
+    int background_json = strcmp(argv[1], "--background-supervisor-json") == 0;
+    if (background_json || strcmp(argv[1], "--background-supervisor") == 0) {
+        if (argc < 4 || getenv("CITADEL_DESKTOP_PARENT") != NULL) return 1;
+        int result = detach_listener(background_json);
+        if (result >= 0) return result;
+        argv++;
+    }
+    runtime_path = argv[1];
     const char *desktop = getenv("CITADEL_DESKTOP_PARENT");
     int parent_watch = desktop ? watch_desktop_parent(desktop) : -1;
     if (desktop && parent_watch < 0) return 1;
     int to_child[2], from_child[2];
     if (pipe(to_child) != 0 || pipe(from_child) != 0) return 1;
+    sigset_t forwarded, previous;
+    sigemptyset(&forwarded);
+    sigaddset(&forwarded, SIGINT);
+    sigaddset(&forwarded, SIGTERM);
+    sigaddset(&forwarded, SIGHUP);
+    if (sigprocmask(SIG_BLOCK, &forwarded, &previous) != 0) return 1;
     pid_t child = fork();
     if (child < 0) return 1;
     if (child == 0) {
         if (dup2(to_child[0], STDIN_FILENO) < 0 || dup2(from_child[1], STDOUT_FILENO) < 0) _exit(127);
         close(to_child[0]); close(to_child[1]); close(from_child[0]); close(from_child[1]);
+        if (sigprocmask(SIG_SETMASK, &previous, NULL) != 0) _exit(127);
         execv(argv[1], argv + 1);
         _exit(127);
     }
@@ -531,6 +545,7 @@ int main(int argc, char **argv) {
     sigaction(SIGINT, &action, NULL);
     sigaction(SIGTERM, &action, NULL);
     sigaction(SIGHUP, &action, NULL);
+    sigprocmask(SIG_SETMASK, &previous, NULL);
     close(to_child[0]);
     close(from_child[1]);
     signal(SIGPIPE, SIG_IGN);

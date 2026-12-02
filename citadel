@@ -14,11 +14,18 @@ fi
 export CITADEL_INSTALL="$root"
 network_flag=""
 command="${1:-}"
-case "$command" in --json|--human) command="${2:-}" ;; esac
+option="${2:-}"
+format="${1:-}"
+case "$command" in --json|--human) command="${2:-}"; option="${3:-}" ;; esac
+supervision=""
+if [ "$command" = start ] && [ "$option" = --background ]; then
+    supervision=--background-supervisor
+    if [ "$format" = --json ]; then supervision=--background-supervisor-json; fi
+fi
 case "$command" in
     serve|start|relay-mailbox-serve) network_flag="--allow-net-server" ;;
 esac
 # network_flag is empty or one fixed Kujo capability flag.
-exec "$root/.build/citadel-host" "$runtime" run --isolated-imports --untrusted \
+exec "$root/.build/citadel-host" $supervision "$runtime" run --isolated-imports --untrusted \
     --allow-fs-read --allow-fs-write --allow-fs-delete --allow-env-read \
     --allow-clock --allow-random $network_flag --scheduler-no-timeout "$root/src/main.kujo" -- "$@"

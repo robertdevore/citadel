@@ -5,6 +5,7 @@ import errno
 import fcntl
 import hashlib
 import hmac
+import http.client
 import http.server
 import io
 import json
@@ -521,6 +522,52 @@ class CitadelTests(unittest.TestCase):
             self.assertEqual(run("stop", expected=1)["code"], "operation_failed")
             self.assertEqual(run("start", "--managed", str(port), expected=1)["code"], "operation_failed")
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "fixture")
+
+    def test_background_listener_returns_after_its_own_loopback_bind(self):
+        executable = str(REPO / "citadel")
+        with tempfile.TemporaryDirectory(prefix="citadel-svc-", dir="/tmp") as temporary:
+            env = {**os.environ, "CITADEL_HOME": temporary}
+
+            def run(*args, expected=0):
+                result = subprocess.run([executable, *args], env=env, capture_output=True, timeout=15)
+                self.assertEqual(result.returncode, expected)
+                return result.stdout.decode().strip()
+
+            misuse = run("--json", "start", "--background", "bad-port", expected=2)
+            self.assertEqual(json.loads(misuse)["code"], "usage")
+            with socket.socket() as occupied:
+                occupied.bind(("127.0.0.1", 0))
+                occupied.listen()
+                port = occupied.getsockname()[1]
+                failure = run("--json", "start", "--background", str(port), expected=1)
+                self.assertEqual(json.loads(failure)["code"], "operation_failed")
+                self.assertNotIn("/#", failure)
+                self.assertFalse(Path(temporary, ".listener.sock").exists())
+
+            for output_format in ("--json", "--human"):
+                try:
+                    output = run(output_format, "start", "--background", str(port))
+                    self.assertEqual(len(output.splitlines()), 1)
+                    readiness = json.loads(output)["result"]["url"] if output_format == "--json" else output
+                    self.assertTrue(readiness.startswith(f"http://127.0.0.1:{port}/#"))
+                    bearer = readiness.partition("#")[2]
+                    client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+                    try:
+                        client.request("GET", "/api/v1/capabilities", headers={"Authorization": f"Bearer {bearer}"})
+                        self.assertEqual(client.getresponse().status, 200)
+                    finally:
+                        client.close()
+                    with socket.socket() as probe:
+                        probe.bind(("127.0.0.1", 0))
+                        other_port = probe.getsockname()[1]
+                    duplicate = run("--json", "start", "--background", str(other_port), expected=1)
+                    self.assertEqual(json.loads(duplicate)["code"], "operation_failed")
+                    self.assertNotIn("/#", duplicate)
+                    self.assertEqual(json.loads(run("--json", "stop"))["result"], {"stopped": True})
+                    with self.assertRaises(ConnectionRefusedError):
+                        socket.create_connection(("127.0.0.1", port), timeout=2)
+                finally:
+                    run("--json", "stop")
 
     def test_information_model_views_lineage_scope_and_provenance(self):
         contract = self.call("model-schema", passphrase="not needed")

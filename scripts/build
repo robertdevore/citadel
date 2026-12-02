@@ -34,6 +34,6 @@ xml_headers="$(xcrun --sdk macosx --show-sdk-path)/usr/include/libxml2"
 # pkg-config supplies separate compiler arguments.
 # shellcheck disable=SC2046
 cc -fobjc-arc -std=c11 -D_DARWIN_C_SOURCE -O2 -Wall -Wextra -Werror -Wl,-headerpad_max_install_names \
-    -I"$xml_headers" $(pkg-config --cflags libsodium libarchive libcurl yaml-0.1) adapters/host.c adapters/listener.c adapters/crypto.c adapters/intake.c adapters/office.c adapters/mail.c adapters/media.c adapters/web-page.c adapters/structured.c adapters/document-sandbox.c adapters/embedding.m adapters/pdf.m adapters/pdf-redaction.m adapters/pdf-report.m adapters/job.c adapters/research.c \
+    -I"$xml_headers" $(pkg-config --cflags libsodium libarchive libcurl yaml-0.1) adapters/host.c adapters/listener.c adapters/background.c adapters/crypto.c adapters/intake.c adapters/office.c adapters/mail.c adapters/media.c adapters/web-page.c adapters/structured.c adapters/document-sandbox.c adapters/embedding.m adapters/pdf.m adapters/pdf-redaction.m adapters/pdf-report.m adapters/job.c adapters/research.c \
     $(pkg-config --libs libsodium libarchive libcurl yaml-0.1) -lz -lxml2 -lexpat -framework CoreFoundation -framework Foundation -framework CoreGraphics -framework CoreText -framework ImageIO -framework NaturalLanguage -o "$staging"
 mv -f "$staging" .build/citadel-host

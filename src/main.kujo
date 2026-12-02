@@ -25,7 +25,7 @@ func legacy_help() {
         "citadel automation-tick VAULT COMPARTMENT", "citadel automation-watch VAULT COMPARTMENT SECONDS",
         "citadel automation-cancel VAULT COMPARTMENT ID",
         "citadel research-watch VAULT COMPARTMENT SECONDS", "citadel demo [--backup-to DIRECTORY]", "citadel serve [PORT]",
-        "citadel start [--managed] [PORT]", "citadel stop",
+        "citadel start [--managed|--background] [PORT]", "citadel stop",
         "citadel relay-mailbox-configure --stdin", "citadel relay-mailbox-serve PORT",
         "citadel terminal-commands VAULT COMPARTMENT", "citadel request < terminal-operation-json",
         "citadel courier-identity VAULT", "citadel request < courier-bundle-operation-json",
@@ -43,7 +43,7 @@ func help(group) {
     if group == "" {
         print("Usage: citadel [--human|--json] GROUP COMMAND [ARGUMENTS]")
         print("Read command details with citadel help GROUP. Use --stdin for one protected JSON request.")
-        print("Lifecycle: init, start [--managed] [PORT], stop, status, doctor, version")
+        print("Lifecycle: init, start [--managed|--background] [PORT], stop, status, doctor, version")
         print("Demonstration: demo [--backup-to DIRECTORY]")
         print("Compatibility: legacy flat commands and citadel request retain JSON output.")
     }
@@ -241,7 +241,7 @@ if command == "status" && len(argv) == 1 {
 }
 if command == "serve" || command == "start" {
     let json := named_json || (command == "serve" && legacy_json)
-    let managed := command == "start" && len(argv) > 1 && argv[1] == "--managed"
+    let managed := command == "start" && len(argv) > 1 && contains(["--managed", "--background"], argv[1])
     mut port_at := 1
     if managed { port_at = 2 }
     if len(argv) > port_at + 1 || (len(argv) == port_at + 1 && !regex_match(argv[port_at], "^[0-9]{1,5}$")) {

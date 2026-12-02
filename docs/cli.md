@@ -9,6 +9,7 @@ Use `citadel --help` for available groups and `citadel help GROUP` for command a
 - `citadel status` reports the Information Firewall and default vault protection state.
 - `citadel start [PORT]` runs the loopback listener in the foreground. It prints a workstation link containing that listener's bearer. Use Ctrl+C in the launching terminal to stop it. Prefix the command with `--json` for a readiness envelope containing `result.url`.
 - `citadel start --managed [PORT]` also lets you run `citadel stop` from a second terminal with the same `CITADEL_HOME`. Each data directory supports one managed listener and must fit the macOS Unix socket path limit. `citadel --json stop` reports whether it stopped a listener in `result.stopped`.
+- `citadel start --background [PORT]` detaches a managed listener and returns its workstation link after loopback startup succeeds. Copy the link when the command returns. Run `citadel stop` with the same `CITADEL_HOME` to stop it.
 
 ## Commands and output
 
