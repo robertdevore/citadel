@@ -134,6 +134,11 @@ func lock_api_operation(gate) {
     return handle
 }
 
+func benchmark_clock(policy) {
+    if policy["benchmark_timing"] { return performance_now() }
+    return 0
+}
+
 func browser_operation(req, authority, token_digest, key, gate, policy, take, events) {
     if !approved_request(req, authority, token_digest, key, policy) { return revoked_response() }
     let decoded := prepared_request(req, events, take)
@@ -157,6 +162,7 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
             return problem(400, "operation_failed", "Citadel rejected the request or could not verify the operation")
         }
     }
+    let queued := benchmark_clock(policy)
     mut handle := 0
     try {
         handle = lock_api_operation(gate)
@@ -164,6 +170,7 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
         if !authorization_valid(policy) { return revoked_response() }
         return problem(429, "busy", "Citadel is processing another local request")
     }
+    let admitted := benchmark_clock(policy)
     mut result := null
     try {
         if !authorization_valid(policy) { throw("local API session revoked") }
@@ -174,6 +181,7 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
         if !authorization_valid(policy) { return revoked_response() }
         return problem(400, "operation_failed", "Citadel rejected the request or could not verify the operation")
     }
+    let executed := benchmark_clock(policy)
     file_unlock(handle)
     if !authorization_valid(policy) { return revoked_response() }
     if events {
@@ -181,7 +189,14 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
         if !authorization_valid(policy) { return revoked_response() }
         return api_response(set_header(http_response(200, payload), "Content-Type", "text/event-stream; charset=utf-8"))
     }
-    return api_response(json_response(200, {"ok": true, "result": result}))
+    mut response := json_response(200, {"ok": true, "result": result})
+    if policy["benchmark_timing"] {
+        let admission_ms := to_int(max(0, admitted - queued))
+        let operation_ms := to_int(max(0, executed - admitted))
+        response = set_header(response, "X-Citadel-Benchmark-Timing",
+            to_string(admission_ms) + "," + to_string(operation_ms))
+    }
+    return api_response(response)
 }
 
 export func serve(port, json, managed) {
@@ -201,7 +216,8 @@ export func serve(port, json, managed) {
     let hidden := env_or("CITADEL_LOCK_ON_HIDDEN", "0")
     if !contains(["0", "1"], hidden) { throw("invalid workstation visibility policy") }
     let policy := {"root": root, "session_epoch": load_protection(root)["session_epoch"],
-        "expires": current_timestamp() + 28800000, "idle_seconds": idle, "lock_on_hidden": hidden == "1"}
+        "expires": current_timestamp() + 28800000, "idle_seconds": idle, "lock_on_hidden": hidden == "1",
+        "benchmark_timing": env_or("CITADEL_BENCHMARK_TIMING", "0") == "1"}
     let desktop_proof := env_or("CITADEL_DESKTOP_PROOF", "")
     if desktop_proof != "" && !regex_match(desktop_proof, "^[0-9a-f]{64}$") {
         throw("invalid desktop listener proof")

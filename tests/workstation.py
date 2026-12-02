@@ -163,7 +163,7 @@ class WorkstationTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.start_listener()
 
-    def start_listener(self, backup_home="", rehearsal_home=""):
+    def start_listener(self, backup_home="", rehearsal_home="", benchmark_timing=False):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
@@ -173,6 +173,7 @@ class WorkstationTests(unittest.TestCase):
             stderr=subprocess.PIPE, env={
                 **os.environ, "CITADEL_HOME": self.tmp.name,
                 "CITADEL_IDLE_SECONDS": "300", "CITADEL_LOCK_ON_HIDDEN": "0",
+                "CITADEL_BENCHMARK_TIMING": "1" if benchmark_timing else "0",
                 "CITADEL_WORKSTATION_BACKUP_HOME": str(backup_home),
                 "CITADEL_WORKSTATION_REHEARSAL_HOME": str(rehearsal_home),
             },
@@ -1306,6 +1307,35 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(self.post({"operation": "protection-status"}, **bearer)[0], 200)
         time.sleep(1)
         self.assertEqual(self.get(path, **bearer)[0], 200)
+
+    def test_benchmark_timing_is_opt_in_for_admitted_operations(self):
+        request = {"operation": "vault-list"}
+        timing = "x-citadel-benchmark-timing"
+        bearer = {"Authorization": "Bearer " + self.token}
+        status, headers, _ = self.post(request, **bearer)
+        self.assertEqual(status, 200)
+        self.assertIsNone(header(headers, timing))
+        self.stop()
+        self.start_listener(benchmark_timing=True)
+        bearer = {"Authorization": "Bearer " + self.token}
+
+        status, headers, _ = self.post(request, **bearer)
+        self.assertEqual(status, 200)
+        fields = (header(headers, timing) or "").split(",")
+        self.assertEqual(len(fields), 2)
+        self.assertTrue(all(value.isascii() and value.isdecimal() for value in fields))
+
+        status, headers, _ = self.post(request)
+        self.assertEqual(status, 403)
+        self.assertIsNone(header(headers, timing))
+        status, headers, _ = self.post({"operation": "protection-status"}, **bearer)
+        self.assertEqual(status, 200)
+        self.assertIsNone(header(headers, timing))
+        with (Path(self.tmp.name) / ".api-request.lock").open("r+b") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            status, headers, _ = self.post(request, **bearer)
+        self.assertEqual(status, 429)
+        self.assertIsNone(header(headers, timing))
 
     def test_admission_waits_for_one_slot_and_preserves_protection(self):
         bearer = {"Authorization": "Bearer " + self.token}

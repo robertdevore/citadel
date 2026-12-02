@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from threading import Event
 import time
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 from benchmark import bounded_integer, millisecond_series
 
@@ -26,6 +26,8 @@ class RequestTiming(NamedTuple):
     total: float
     successful_attempt: float
     prior_attempts_and_backoff: float
+    admission_lock: Optional[float] = None
+    operation_execution: Optional[float] = None
 
 
 def resident_mib(pid):
@@ -35,7 +37,7 @@ def resident_mib(pid):
     return sum(int(value) for value in result.split()) / 1024
 
 
-def concurrent_benchmark(root, request, credentials, original, pid, seconds, clients, documents, write_interval):
+def concurrent_benchmark(root, request, credentials, original, pid, seconds, clients, documents, write_interval, profile):
     corpus_started = time.monotonic()
     for offset in range(1, documents, 16):
         files = []
@@ -133,10 +135,14 @@ def concurrent_benchmark(root, request, credentials, original, pid, seconds, cli
     if verified["objects_verified"] != expected or verified["unreferenced_ciphertext"]:
         raise RuntimeError("final evidence and ledger verification did not match the workload")
     def timing_series(field):
-        return {name: millisecond_series([getattr(timing, field) for timing in timings])
-                for name, timings in sorted(totals.items()) if timings}
+        series = {}
+        for name, timings in sorted(totals.items()):
+            values = [value for timing in timings if (value := getattr(timing, field)) is not None]
+            if values:
+                series[name] = millisecond_series(values)
+        return series
 
-    return {
+    output = {
         "target_seconds": seconds, "elapsed_seconds": round(elapsed, 3),
         "workload": {"readers": clients, "corpus_documents": documents, "separate_scope_documents": 1,
                      "write_interval_seconds": write_interval, "corpus_setup_seconds": round(catalogue_seconds, 3)},
@@ -151,15 +157,20 @@ def concurrent_benchmark(root, request, credentials, original, pid, seconds, cli
         "final_objects_verified": verified["objects_verified"], "final_ledger_entries_verified": verified["ledger"]["entries"],
         "writes_verified": writes,
     }
+    if profile:
+        output["admission_lock_latency"] = timing_series("admission_lock")
+        output["operation_execution_latency"] = timing_series("operation_execution")
+    return output
 
 
-def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
+def benchmark(root, seconds, clients=1, documents=1, write_interval=0, profile=False):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     server = subprocess.Popen([REPO / "citadel", "--json", "start", str(port)], stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              env={**os.environ, "CITADEL_HOME": str(root)})
+                              env={**os.environ, "CITADEL_HOME": str(root),
+                                   "CITADEL_BENCHMARK_TIMING": "1" if profile else "0"})
     try:
         ready, _, _ = select.select([server.stdout], [], [], 15)
         if not ready:
@@ -187,11 +198,18 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
                     connection.request("POST", "/api/v1/operations", data, headers)
                     response = connection.getresponse()
                     retry_after = response.getheader("Retry-After")
+                    server_timing = response.getheader("X-Citadel-Benchmark-Timing")
                     reply = json.loads(response.read())
                 if response.status == 200 and reply["ok"]:
                     finished = time.monotonic()
+                    admission, execution = None, None
+                    if profile and operation != "protection-status":
+                        fields = (server_timing or "").split(",")
+                        if len(fields) != 2 or not all(value.isascii() and value.isdecimal() for value in fields):
+                            raise RuntimeError(f"listener operation {operation} returned invalid benchmark timing")
+                        admission, execution = [int(value) / 1000 for value in fields]
                     return RequestTiming(finished - started, finished - attempt_started,
-                                         attempt_started - started), reply["result"]
+                                         attempt_started - started, admission, execution), reply["result"]
                 code = reply.get("code")
                 if retry is None or response.status != 429 or code not in ("busy", "rate_limited"):
                     raise RuntimeError(f"listener operation {operation} failed with HTTP {response.status} ({code})")
@@ -203,7 +221,7 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
                     raise RuntimeError(f"listener operation {operation} exhausted its retry budget ({code})")
                 time.sleep(delay)
 
-        concurrent = clients > 1 or documents > 1 or write_interval > 0
+        concurrent = profile or clients > 1 or documents > 1 or write_interval > 0
         credentials["vault"] = request("vault-create", name="Synthetic listener benchmark")[1]["vault"]
         credentials["compartment"] = request("compartment-create", name="Synthetic measurements", classification=0)[1]["id"]
         source = "A reference calibration station measured 42 units." if concurrent else "A lamp calibration measured 42 units."
@@ -211,7 +229,7 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
         request("record-add", kind="note", title="Measurement reference", refs=[original])
         if concurrent:
             return concurrent_benchmark(root, request, credentials, original, server.pid,
-                                        seconds, clients, documents, write_interval)
+                                        seconds, clients, documents, write_interval, profile)
         initial_rss = resident_mib(server.pid)
         rss = [initial_rss]
         search, graph, health = [], [], []
@@ -259,8 +277,11 @@ if __name__ == "__main__":
     parser.add_argument("--clients", type=bounded_integer(1, 16), default=1)
     parser.add_argument("--documents", type=bounded_integer(1, 768), default=1)
     parser.add_argument("--write-interval", type=bounded_integer(0, 300), default=0)
+    parser.add_argument("--server-timing", action="store_true", help="collect gate wait and operation time from the synthetic listener")
     args = parser.parse_args()
     if args.write_interval and not 5 <= args.write_interval < args.seconds:
         parser.error("--write-interval must be zero or at least five seconds and shorter than --seconds")
     with tempfile.TemporaryDirectory(prefix="citadel-listener-benchmark-") as workspace:
-        print(json.dumps(benchmark(Path(workspace), args.seconds, args.clients, args.documents, args.write_interval), indent=2))
+        result = benchmark(Path(workspace), args.seconds, args.clients, args.documents, args.write_interval,
+                           args.server_timing)
+        print(json.dumps(result, indent=2))
