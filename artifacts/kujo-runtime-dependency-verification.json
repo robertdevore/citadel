@@ -50,5 +50,64 @@
   "limitations": [
     "Final symbol retention and redistribution obligations require separate review beyond declared Cargo inputs.",
     "Production approval requires a verified patched runtime and independent review."
-  ]
+  ],
+  "source_advisory_recheck": {
+    "date": "2026-12-02",
+    "advisory_database": {
+      "commit": "9f3c50ad6a9b0dd1c74c5a15e16df52c7e29604c",
+      "committed_at": "2026-12-02T09:17:49Z",
+      "archive_sha256": "a994d02dfc83bc967bee010500ba32967a38aaae0cf199be3d1930e56b9c4889",
+      "advisories_loaded": 1596
+    },
+    "cargo_audit_version": "0.22.2",
+    "latest_published_release": {
+      "tag": "v1.10.0",
+      "published_at": "2026-11-20T14:42:42Z"
+    },
+    "patched_source_commit": "a801346ed30da6273009c9073ba3726582909fda",
+    "matrix": {
+      "published": {
+        "url_version": "2.5.8",
+        "lock_sha256": "adb447ad7351ce81e3e22a6a2f66c62c8efb78d3a2fa089619cb8df14c4ff45e",
+        "targets": {
+          "x86_64-apple-darwin": {
+            "vulnerability_ids": [
+              "RUSTSEC-2026-0592"
+            ],
+            "informational_warning_kinds": [],
+            "exit_code": 1,
+            "receipt_sha256": "2de1b20724ac4aa7b1661749d19c6f1cc1c7215dafa8a45bc746e3af762fbe5a"
+          },
+          "aarch64-apple-darwin": {
+            "vulnerability_ids": [
+              "RUSTSEC-2026-0592"
+            ],
+            "informational_warning_kinds": [],
+            "exit_code": 1,
+            "receipt_sha256": "9f7ae9670b917e78387abb9fe117bc3bbb3a34ffad79e4dc9eb84e27ac21266f"
+          }
+        }
+      },
+      "patched": {
+        "url_version": "2.5.9",
+        "lock_sha256": "067ef7cd0ffbb1dd48544301e67759606ce1d65f55354f86178ae80fc52d74bb",
+        "targets": {
+          "x86_64-apple-darwin": {
+            "vulnerability_ids": [],
+            "informational_warning_kinds": [],
+            "exit_code": 0,
+            "receipt_sha256": "4915d4078f6874041acd4a485b53cdabf3f71633a1c3044bf249553e330eca72"
+          },
+          "aarch64-apple-darwin": {
+            "vulnerability_ids": [],
+            "informational_warning_kinds": [],
+            "exit_code": 0,
+            "receipt_sha256": "585dc52196d4acd5344418110bc31df0408d2b4e2c0a7a7f1d2d1afbcf5e691b"
+          }
+        }
+      }
+    },
+    "scope": "Target-filtered source lockfile checks. Runtime build, packaging and behavior require separate receipts.",
+    "receipt_bundle_sha256": "e372cf4bf713b454c5a6b8d85d1b4840096889fc1de6e44c2ae9c1c1e7fb9965"
+  }
 }
