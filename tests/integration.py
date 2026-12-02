@@ -932,6 +932,33 @@ class CitadelTests(unittest.TestCase):
         copied = self.model("document", received["id"], **{k: v for k, v in incoming.items() if k != "trusted_sender"})
         self.assertEqual(copied["provenance"]["origin"], "courier-import")
 
+        def project(choice, export_fields, import_fields):
+            selection = [{"id": original["id"], **choice}]
+            plan = self.call("courier-bundle-propose", selection=selection, **export_fields)
+            package = self.call("courier-bundle-export", selection=selection, id=plan["id"], sha256=plan["sha256"],
+                                confirmed=True, **export_fields)["package"]
+            review = self.call("courier-bundle-review", package=package, **import_fields)
+            items = self.call("courier-bundle-import", package=package, confirmed=True,
+                              **self.courier_review_fields(review), **import_fields)["records"]
+            return items[0]["id"]
+
+        def assess(copy):
+            access = {"vault": recipient, "compartment": target}
+            claim = self.call("record-add", kind="claim", title="Courier source comparison",
+                              details={"support": [received["id"], copy]}, **access)
+            receipt = self.call("claim-assess", id=claim["id"], **access)
+            self.assertEqual(len(receipt["support_groups"]), 2)
+            self.assertEqual(receipt["independence"], "unverified")
+            return receipt["source_lineage_counts"]["supporting"]
+
+        signed = project({}, {"destination": destination}, incoming)
+        self.assertEqual(assess(signed), 1)
+        unsigned = project({}, {"destination": "local-stdout", "package_passphrase": COURIER_PASSWORD},
+                           {"vault": recipient, "compartment": target, "package_passphrase": COURIER_PASSWORD})
+        self.assertEqual(assess(unsigned), 2)
+        redacted = project({"body": "Reviewed summary"}, {"destination": destination}, incoming)
+        self.assertEqual(assess(redacted), 2)
+
     def automation(self, workflow, **changes):
         return self.call("automation-create", **{
             "workflow": workflow, "name": "Meridian automation",

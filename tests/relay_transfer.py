@@ -1,4 +1,6 @@
 """Verify reviewed record exchange, retries and immutable conflicts on local Relay peers."""
+import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -267,10 +269,32 @@ class RelayTransferTests(unittest.TestCase):
         acknowledge(kept)
         print("Reviewed Relay tombstones deleted matched versions and retained concurrent edits", flush=True)
 
+        office = integration.office_bundle("docx", [("word/document.xml", integration.word_document(
+            "The fictional relay inspection found a stable pressure reading."))])
+        upload = {"filename": "inspection.docx", "source": base64.b64encode(office).decode(),
+                  "title": "Inspection original", "classification": 0}
+        original = authority("import-selected-file", compartment=scope, **upload)
+        local_original = peer("import-selected-file", compartment=target, **upload)
+        batch = send([{"id": original["id"]}])
+        _, projection = receive(batch["envelope"])
+        copy_id = projection["records"][0]["id"]
+        copy = peer("inspect", compartment=target, id=copy_id)
+        self.assertEqual(copy["details"]["relay"]["sender_signing_key"], source["signing_key"])
+        digest = hashlib.sha256(office).hexdigest()
+        self.assertEqual(copy["details"]["relay"]["source_sha256"], digest)
+        self.assertNotEqual(copy["object"]["sha256"], digest)
+        claim = peer("record-add", compartment=target, kind="claim", title="Inspection corroboration",
+                     details={"support": [local_original["id"], copy_id]})
+        assessed = peer("claim-assess", compartment=target, id=claim["id"])
+        self.assertEqual(len(assessed["support_groups"]), 2)
+        self.assertEqual(assessed["source_lineage_counts"], {"supporting": 1, "contradicting": 0, "shared": 0})
+        self.assertEqual(assessed["independence"], "unverified")
+        self.assertTrue(acknowledge(projection)["acknowledged"])
+
         authority("compartment-policy", compartment=scope, classification=1)
         conflict = send([selection[0]])
         peer("relay-review-receive", remote_scope=scope, envelope=conflict["envelope"], success=False)
-        self.assertEqual(peer("storage-validate")["objects_verified"], 1)
+        self.assertEqual(peer("storage-validate")["objects_verified"], 3)
 
         changed = authority("relay-publish", expected_previous=group["membership_sha256"], confirmed=True,
                             members={**members, recipient: {"card": device, "grants": {scope: "write"}}})
