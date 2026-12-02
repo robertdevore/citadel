@@ -383,6 +383,8 @@ Integrated candidate `8e17656` passed all 58 deterministic intelligence cases in
 
 The subsequent candidate `dda3a38` passed 57 of 58 cases in the same release suite. The final Chromium semantic-search case exceeded its 90-second command budget, leaving the run inconclusive. The native semantic and hybrid test passed, and all eight evidence files verified. [Full-text candidate Eval receipt](../artifacts/release-eval-policy-verification.json)
 
+The focused repeat on the same candidate passed the Chromium semantic-search case in 31.7 seconds. All eight repeat artifacts verified. Across the two runs, every deterministic case has a passing result. The initial integrated run remains recorded as inconclusive. [Focused Chromium receipt](../artifacts/release-eval-policy-verification.json)
+
 Build Citadel and install Python Playwright and Chrome before running the release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 For the optional TLS gateway check, set `CITADEL_MAILBOX_TEST_CADDY` to the absolute path to Caddy 2.11.9 and put OpenSSL on `PATH`. The mailbox fixture uses the gateway when that variable is set. It verifies plain loopback delivery by default.

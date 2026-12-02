@@ -1380,5 +1380,24 @@
     "manifest_items_verified": 8,
     "manifest_sha256": "47b1ce4e8f191d82c2198286741b20eaf336cfe0953f73dd4547ffc18e57b18b",
     "raw_receipts_archive_sha256": "7c12943e6e2e2a9c5fdfb99f1b69e85192792b3c5ed2c2c741e774fa11da91e8"
+  },
+  "full_text_candidate_intel_semantic_browser_recheck": {
+    "date": "2026-12-02",
+    "candidate": "dda3a38c450a3ce5a9e799bb22cd6da4203ddb9b",
+    "initial_run_id": "eval-de27a2bd-cb80-4aff-aa55-725d53636997",
+    "run_id": "eval-7eeade7b-783e-4bb9-bcef-11d6255178b6",
+    "suite_version": "1.53.0",
+    "policy_stage": "release",
+    "case": "Chromium searches a locally built semantic index without browser egress",
+    "passed": 1,
+    "failed": 0,
+    "skipped_by_selection": 57,
+    "duration_ms": 31824,
+    "case_duration_ms": 31749,
+    "manifest_items_verified": 8,
+    "manifest_sha256": "ad8dff1c63d475f55386d699efd1763200395303f6284cb81a34440f8e9c0701",
+    "raw_receipts_archive_sha256": "3a4c9c27c4aa2acc5bc8422cad312fe6bd9298b12e8d056ca8512284cc0405c5",
+    "coverage_across_runs": 58,
+    "scope": "Focused repeat on the same candidate and suite definition. The earlier timeout remains in its own receipt. Synthetic browser and loopback vault only."
   }
 }
