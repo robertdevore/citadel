@@ -288,6 +288,30 @@ def main():
         imported = call("import-selected-file", compartment=report_scope, title="Packaged PDF copy",
                         filename="report.pdf", source=exported["payload"])
         assert "Packaged report · Café" in call("inspect", compartment=report_scope, id=imported["id"])["body"]
+        excerpt = "Meridian water level 47."
+        evidence = synthetic_pdf(["", excerpt])
+        original = call("import-selected-file", compartment=report_scope, title="Packaged survey notes",
+                        filename="survey.pdf", classification=0, source=base64.b64encode(evidence).decode())
+        call("compartment-policy", compartment=report_scope, model_enabled=True)
+        profile = call("analyst-profile")
+        planned = call("analyst-propose", compartment=report_scope, model=profile["models"][0],
+                       query="What water level did the Meridian survey record?", retrieval_query="Meridian")
+        citation, = planned["sources"]
+        assert citation["id"] == original["id"] and citation["excerpt"] == excerpt
+        source = citation["source"]
+        assert source["original_sha256"] == hashlib.sha256(evidence).hexdigest()
+        assert (source["part"], source["part_start"], source["part_end"]) == ("Page 2", 0, len(excerpt))
+
+        demo_backup = directory / "demo-backup"
+        demo_backup.mkdir(mode=0o700)
+        demo_environment = {**environment, "CITADEL_HOME": str(directory / "demo-vaults")}
+        result = subprocess.run([workstation / "citadel", "--json", "demo", "--backup-to", demo_backup],
+                                text=True, capture_output=True, env=demo_environment, timeout=60, check=True)
+        demo = json.loads(result.stdout)["result"]
+        primary, _ = demo["vaults"]
+        backup = demo["backup_verification"]
+        assert demo["mode"] == "synthetic" and backup["health"] == "verified" and backup["objects_verified"] >= 3
+        assert (demo_backup / primary / "backup-manifest.json").is_file()
     print(json.dumps({"manifest_files_verified": len(observed), "runtime": manifest["runtime"],
                       "architecture": manifest["architecture"], "libraries": manifest["libraries"],
                       "native_versions": native_versions,
@@ -307,6 +331,8 @@ def main():
                       "packaged_structured_processing_verified": True,
                       "packaged_xml_yaml_processing_verified": True,
                       "packaged_source_citations_verified": True,
+                      "packaged_analyst_citation_span_verified": True,
+                      "packaged_demo_backup_verified": True,
                       "packaged_report_pdf_verified": True,
                       "packaged_image_preview_verified": True,
                       "packaged_tiff_preview_verified": True,
