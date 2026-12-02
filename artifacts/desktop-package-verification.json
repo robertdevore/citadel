@@ -528,5 +528,145 @@
       "Separate sleep and session checks timed out before their successful reruns"
     ],
     "receipt_bundle_sha256": "5f5832a9972bc7e17c4e4b61aa31a0bcb970fc533c71684cbaeb8cceae3a40ad"
+  },
+  "patched_intel_standard_and_ocr_recheck": {
+    "candidate_commit": "3523425a9031494ce0fb5508ac0fa89e54f2c583",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "kujo_source_commit": "a801346ed30da6273009c9073ba3726582909fda",
+    "bundles": {
+      "standard": {
+        "prelaunch": {
+          "verified_files": 91,
+          "manifest_sha256": "dbd4ba9031944644296f41116a08078063ccf1b1d6c97a12c591303cb30cb522"
+        },
+        "smoke": {
+          "manifest_files_verified": 91,
+          "runtime": "kujo 1.10.0",
+          "architecture": "x86_64",
+          "libraries": [
+            "libarchive.13.dylib",
+            "libb2.1.dylib",
+            "liblz4.1.dylib",
+            "liblzma.5.dylib",
+            "libsodium.26.dylib",
+            "libyaml-0.2.dylib",
+            "libzstd.1.dylib"
+          ],
+          "native_versions": {
+            "libarchive.13.dylib": "3.8.11",
+            "libsodium.26.dylib": "1.0.22",
+            "liblzma.5.dylib": "5.8.4"
+          },
+          "notice_components_verified": 8,
+          "ocr_model_sha256": null,
+          "desktop_lock_events_verified": [
+            "sleep",
+            "session",
+            "screen"
+          ],
+          "packaged_office_worker_verified": true,
+          "packaged_pdf_worker_verified": true,
+          "packaged_pdf_preview_verified": true,
+          "packaged_redaction_verified": true,
+          "packaged_pdf_redaction_verified": true,
+          "packaged_embedded_jpeg_pdf_verified": true,
+          "packaged_batch_intake_verified": true,
+          "packaged_zip_intake_verified": true,
+          "packaged_email_processing_verified": true,
+          "packaged_media_metadata_verified": true,
+          "packaged_web_page_processing_verified": true,
+          "packaged_structured_processing_verified": true,
+          "packaged_xml_yaml_processing_verified": true,
+          "packaged_source_citations_verified": true,
+          "packaged_analyst_citation_span_verified": true,
+          "packaged_demo_backup_verified": true,
+          "packaged_report_pdf_verified": true,
+          "packaged_image_preview_verified": true,
+          "packaged_tiff_preview_verified": true,
+          "packaged_audio_preview_verified": true,
+          "packaged_movie_preview_verified": true,
+          "packaged_semantic_search_verified": true,
+          "packaged_ocr_status": "unavailable",
+          "webview_loaded": true,
+          "isolated_listener_group": true,
+          "listener_port_closed": true,
+          "listener_closed_after_abrupt_parent_exit": true,
+          "vault_verified_after_exit": true
+        }
+      },
+      "ocr": {
+        "prelaunch": {
+          "verified_files": 114,
+          "manifest_sha256": "0a5eff23ac9de2ceabebc95a96e4edd0f2bdd6e35ad2b97916c26023fe86294e"
+        },
+        "smoke": {
+          "manifest_files_verified": 114,
+          "runtime": "kujo 1.10.0",
+          "architecture": "x86_64",
+          "libraries": [
+            "libarchive.13.dylib",
+            "libb2.1.dylib",
+            "libgif.dylib",
+            "libjpeg.8.dylib",
+            "libleptonica.6.dylib",
+            "liblz4.1.dylib",
+            "liblzma.5.dylib",
+            "libopenjp2.7.dylib",
+            "libpng16.16.dylib",
+            "libsharpyuv.0.dylib",
+            "libsodium.26.dylib",
+            "libtesseract.5.dylib",
+            "libtiff.6.dylib",
+            "libwebp.7.dylib",
+            "libwebpmux.3.dylib",
+            "libyaml-0.2.dylib",
+            "libzstd.1.dylib"
+          ],
+          "native_versions": {
+            "libarchive.13.dylib": "3.8.11",
+            "libsodium.26.dylib": "1.0.22",
+            "liblzma.5.dylib": "5.8.4"
+          },
+          "notice_components_verified": 19,
+          "ocr_model_sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+          "desktop_lock_events_verified": [
+            "sleep",
+            "session",
+            "screen"
+          ],
+          "packaged_office_worker_verified": true,
+          "packaged_pdf_worker_verified": true,
+          "packaged_pdf_preview_verified": true,
+          "packaged_redaction_verified": true,
+          "packaged_pdf_redaction_verified": true,
+          "packaged_embedded_jpeg_pdf_verified": true,
+          "packaged_batch_intake_verified": true,
+          "packaged_zip_intake_verified": true,
+          "packaged_email_processing_verified": true,
+          "packaged_media_metadata_verified": true,
+          "packaged_web_page_processing_verified": true,
+          "packaged_structured_processing_verified": true,
+          "packaged_xml_yaml_processing_verified": true,
+          "packaged_source_citations_verified": true,
+          "packaged_analyst_citation_span_verified": true,
+          "packaged_demo_backup_verified": true,
+          "packaged_report_pdf_verified": true,
+          "packaged_image_preview_verified": true,
+          "packaged_tiff_preview_verified": true,
+          "packaged_audio_preview_verified": true,
+          "packaged_movie_preview_verified": true,
+          "packaged_semantic_search_verified": true,
+          "packaged_ocr_status": "extracted",
+          "webview_loaded": true,
+          "isolated_listener_group": true,
+          "listener_port_closed": true,
+          "listener_closed_after_abrupt_parent_exit": true,
+          "vault_verified_after_exit": true
+        }
+      }
+    },
+    "standard_packaged_chromium_diagnostics": true,
+    "receipt_bundle_sha256": "038b8ed2fc23bcee8ed6452bcaf6b804991bb83f8ebe5cbceade6ac3f2aa29be",
+    "scope": "Intel development builds with synthetic macOS lock notifications and separate Chromium diagnostics."
   }
 }
