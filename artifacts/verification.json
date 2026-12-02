@@ -21,5 +21,15 @@
   "runledger_id": "2026-11-30-codex-citadel-development-milestone-verification-001",
   "maturity": "development",
   "production_release_ready": false,
-  "independent_security_review": "open"
+  "independent_security_review": "open",
+  "native_crypto_candidate_recheck": {
+    "date": "2026-12-02",
+    "candidate": "27660b5ed84c01a4df6d68bda8a9934ae2002f06",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "libsodium": "1.0.22",
+    "command": "sh scripts/verify-native-crypto",
+    "result": "passed",
+    "stdout_sha256": "6f4634fc15868850c07b0c80bd4cfba056010ca6808d2b5197a2c8c281e48b77",
+    "scope": "RFC 8032 known-answer and authenticated stream checks in the native adapter. Independent review remains open."
+  }
 }

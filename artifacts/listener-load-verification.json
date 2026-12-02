@@ -1031,5 +1031,218 @@
         "webview_and_listener_shutdown": "passed"
       }
     }
+  },
+  "bounded_admission_sustained_768": {
+    "date": "2026-12-02",
+    "source_commit": "b06b5b0e73ea5f0a3689f74cab0e43597b8abb0f",
+    "command": "python3 scripts/benchmark-listener.py --seconds 900 --clients 4 --documents 768 --write-interval 15",
+    "raw_sha256": "b0b7500131aa4722d51f609acc53510870a76365fe3c76caef2fe6248c243798",
+    "successful_operations": 3907,
+    "development_target_checks": {
+      "elapsed_seconds_min": {
+        "target": 900,
+        "actual": 901.998,
+        "passed": true
+      },
+      "successful_operations_per_second_min": {
+        "target": 4,
+        "actual": 4.331,
+        "passed": true
+      },
+      "search_exact_p95_ms_max": {
+        "target": 2500,
+        "actual": 2558.112,
+        "passed": false
+      },
+      "search_full_text_p95_ms_max": {
+        "target": 2500,
+        "actual": 2846.674,
+        "passed": false
+      },
+      "graph_p95_ms_max": {
+        "target": 2500,
+        "actual": 2817.555,
+        "passed": false
+      },
+      "import_text_p95_ms_max": {
+        "target": 3000,
+        "actual": 2858.899,
+        "passed": true
+      },
+      "protection_status_p95_ms_max": {
+        "target": 250,
+        "actual": 5.965,
+        "passed": true
+      },
+      "listener_rss_end_growth_mib_max": {
+        "target": 64,
+        "actual": 26.575,
+        "passed": true
+      },
+      "writes_verified_min": {
+        "target": 25,
+        "actual": 51,
+        "passed": true
+      }
+    },
+    "all_targets_passed": false,
+    "result": {
+      "target_seconds": 900,
+      "elapsed_seconds": 901.998,
+      "workload": {
+        "readers": 4,
+        "corpus_documents": 768,
+        "separate_scope_documents": 1,
+        "write_interval_seconds": 15,
+        "corpus_setup_seconds": 12.149
+      },
+      "latency": {
+        "evidence_verify": {
+          "iterations": 121,
+          "p50_ms": 441.238,
+          "p95_ms": 2895.292,
+          "max_ms": 4349.589
+        },
+        "graph": {
+          "iterations": 1228,
+          "p50_ms": 572.774,
+          "p95_ms": 2817.555,
+          "max_ms": 7122.563
+        },
+        "import_text": {
+          "iterations": 51,
+          "p50_ms": 567.808,
+          "p95_ms": 2858.899,
+          "max_ms": 3188.19
+        },
+        "protection_status": {
+          "iterations": 1228,
+          "p50_ms": 2.862,
+          "p95_ms": 5.965,
+          "max_ms": 39.469
+        },
+        "read_after_write": {
+          "iterations": 51,
+          "p50_ms": 1334.035,
+          "p95_ms": 4305.951,
+          "max_ms": 5418.953
+        },
+        "search_exact": {
+          "iterations": 615,
+          "p50_ms": 422.679,
+          "p95_ms": 2558.112,
+          "max_ms": 5358.806
+        },
+        "search_full_text": {
+          "iterations": 613,
+          "p50_ms": 607.041,
+          "p95_ms": 2846.674,
+          "max_ms": 5822.715
+        }
+      },
+      "successful_attempt_latency": {
+        "evidence_verify": {
+          "iterations": 121,
+          "p50_ms": 319.222,
+          "p95_ms": 680.552,
+          "max_ms": 713.223
+        },
+        "graph": {
+          "iterations": 1228,
+          "p50_ms": 327.861,
+          "p95_ms": 692.15,
+          "max_ms": 876.913
+        },
+        "import_text": {
+          "iterations": 51,
+          "p50_ms": 456.95,
+          "p95_ms": 736.998,
+          "max_ms": 750.405
+        },
+        "protection_status": {
+          "iterations": 1228,
+          "p50_ms": 2.861,
+          "p95_ms": 5.965,
+          "max_ms": 39.469
+        },
+        "read_after_write": {
+          "iterations": 51,
+          "p50_ms": 411.806,
+          "p95_ms": 701.633,
+          "max_ms": 789.221
+        },
+        "search_exact": {
+          "iterations": 615,
+          "p50_ms": 361.991,
+          "p95_ms": 690.846,
+          "max_ms": 850.609
+        },
+        "search_full_text": {
+          "iterations": 613,
+          "p50_ms": 510.26,
+          "p95_ms": 996.437,
+          "max_ms": 1390.891
+        }
+      },
+      "prior_attempts_and_backoff_latency": {
+        "evidence_verify": {
+          "iterations": 121,
+          "p50_ms": 0.0,
+          "p95_ms": 2490.346,
+          "max_ms": 3899.248
+        },
+        "graph": {
+          "iterations": 1228,
+          "p50_ms": 0.0,
+          "p95_ms": 2157.951,
+          "max_ms": 6389.288
+        },
+        "import_text": {
+          "iterations": 51,
+          "p50_ms": 0.0,
+          "p95_ms": 2142.183,
+          "max_ms": 2581.85
+        },
+        "protection_status": {
+          "iterations": 1228,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0,
+          "max_ms": 0.025
+        },
+        "read_after_write": {
+          "iterations": 51,
+          "p50_ms": 1028.698,
+          "p95_ms": 3648.232,
+          "max_ms": 4629.732
+        },
+        "search_exact": {
+          "iterations": 615,
+          "p50_ms": 0.0,
+          "p95_ms": 2131.943,
+          "max_ms": 4985.863
+        },
+        "search_full_text": {
+          "iterations": 613,
+          "p50_ms": 0.0,
+          "p95_ms": 2137.643,
+          "max_ms": 5058.19
+        }
+      },
+      "retry_policy": "Retry-After plus up to 99 ms of jitter, with a 10 second retry window",
+      "retry_counts": {
+        "busy": 1234
+      },
+      "successful_operations_per_second": 4.331,
+      "listener_tree_rss_mib": {
+        "first": 76.441,
+        "peak": 175.461,
+        "end": 103.016,
+        "samples": 91
+      },
+      "final_objects_verified": 820,
+      "final_ledger_entries_verified": 104,
+      "writes_verified": 51
+    },
+    "scope": "One Intel macOS 26.6.2 development host using the private APFS disk image. Other local verification ran during part of the test. The target values come from the earlier 512-document run, which also used a longer write interval. The comparison describes this synthetic workload and leaves production capacity open."
   }
 }
