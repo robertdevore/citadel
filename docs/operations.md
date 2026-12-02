@@ -300,7 +300,7 @@ A question that names one of inbound, outbound, northbound, southbound, eastboun
 
 Completed results distinguish three evidence outcomes. `no-public-candidates` means the selected context yielded no matching Public excerpts, so no provider request was sent. `model-abstained` means the approved provider request completed and the model selected none of the reviewed excerpts. `model-selected-candidates` means Citadel could bind every cited excerpt to its reviewed source. Saved model turns preserve the distinction and the number of reviewed candidates. A saved selection prompts you to open the cited originals and compare them with the question before relying on it.
 
-When attaching model-selected excerpts to a report, inspect the draft's Public question, model tag, approved payload digest, and linked originals. Compare each selected passage with the question before treating it as evidence. Existing drafts created before the question was recorded still open with their original references.
+In **Dossiers**, select an AI evidence draft and use **Review selected excerpts** before attaching it to a report. The draft shows its stored Public question, model tag, approved payload digest, excerpts, and links to the cited originals. Compare each passage with the question before treating it as evidence. From a saved report, use **Open AI-selected drafting evidence** to return to the draft. Older drafts still open with the provenance and references they recorded.
 
 ### Saved conversations
 

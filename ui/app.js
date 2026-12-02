@@ -370,6 +370,12 @@ function renderMarks(target, text, ranges = [], shift = 0) {
   target.append(document.createTextNode(characters.slice(position).join("")));
 }
 
+async function openRecord(id, source) {
+  let heading;
+  await run(async () => { heading = await inspect(id, undefined, source); });
+  if (heading?.isConnected) heading.focus();
+}
+
 function row(item, description = "", clickable = true, classification = true) {
   const line = element("div", undefined, "row");
   const title = element(clickable ? "button" : "strong");
@@ -377,9 +383,7 @@ function row(item, description = "", clickable = true, classification = true) {
   else title.textContent = item.title;
   if (clickable) {
     title.type = "button";
-    title.addEventListener("click", () => run(() => inspect(item.id, undefined, item.source)).then(() => {
-      byId("results").querySelector(".record-view h2")?.focus();
-    }));
+    title.addEventListener("click", () => openRecord(item.id, item.source));
   }
   const tag = classification ? classifications[item.classification] + " · " + item.kind : item.kind;
   const label = element("span", tag, "tag");
@@ -579,7 +583,8 @@ async function inspect(id, initial, source) {
     const conversation = await api("conversation-read", {compartment, id});
     if (marker !== generation) return;
     article.append(renderConversation(conversation, compartment, marker));
-  } else if (item.report_review) article.append(renderReport(item, compartment, marker));
+  } else if (item.information_origin === "analyst-report-draft") article.append(renderAnalystDraft(item));
+  else if (item.report_review) article.append(renderReport(item, compartment, marker));
   else {
     article.append(element("p", item.body || "No text available."));
     if (item.kind === "mission") {
@@ -604,6 +609,7 @@ async function inspect(id, initial, source) {
   byId("results").querySelector(".record-view")?.remove();
   byId("results").prepend(article);
   if (initial) heading.focus();
+  return heading;
 }
 
 async function retrieveSearch(query, compartment, mode, offset) {

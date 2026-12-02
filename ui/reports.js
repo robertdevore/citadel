@@ -45,14 +45,18 @@ async function showReports(target, compartment, marker) {
   setDefaults();
   const submit = element("button", "Create report");
   submit.type = "submit";
+  const reviewDraft = action("Review selected excerpts", () => openRecord(draft.value));
+  reviewDraft.disabled = true;
+  draft.addEventListener("change", () => { reviewDraft.disabled = !draft.value; });
   schedule.addEventListener("change", () => {
     submit.textContent = schedule.value ? "Authorize schedule" : "Create report";
     draft.disabled = Boolean(schedule.value);
+    reviewDraft.disabled = draft.disabled || !draft.value;
   });
   editor.append(labeledField("Report template", type, "report-type"),
     labeledField("Report title", title, "report-title"), labeledField("Reporting period in days", days, "report-days"),
     labeledField("Repeat interval", schedule, "report-schedule"));
-  if (index.drafts.length) editor.append(labeledField("AI-selected evidence", draft, "report-draft"));
+  if (index.drafts.length) editor.append(labeledField("AI-selected evidence", draft, "report-draft"), reviewDraft);
   editor.append(submit);
   editor.addEventListener("submit", event => {
     event.preventDefault();
@@ -110,6 +114,26 @@ function reportReview(authoring, item, compartment, marker) {
   authoring.append(form);
 }
 
+function renderAnalystDraft(item) {
+  const draft = element("div", undefined, "analyst-report-draft");
+  const details = item.details ?? {};
+  const rows = [];
+  if (details.question) rows.push(["Public question", details.question]);
+  if (details.model) rows.push(["Model", details.model]);
+  if (details.approved_payload_sha256) rows.push(["Approved payload SHA-256", details.approved_payload_sha256]);
+  const count = details.evidence_assessment?.candidate_count;
+  if (Number.isInteger(count)) rows.push(["Reviewed candidates", String(count)]);
+  draft.append(element("p", "Compare the model-selected excerpts with the question before attaching them as evidence.", "muted"));
+  if (rows.length) draft.append(facts(rows));
+  const excerpts = documentTextRegion(item.body);
+  excerpts.setAttribute("aria-label", "Model-selected excerpts");
+  draft.append(element("h3", "Selected excerpts"), excerpts);
+  for (const id of item.refs ?? []) {
+    draft.append(action("Open cited source " + id, () => openRecord(id)));
+  }
+  return draft;
+}
+
 function renderReport(item, compartment, marker) {
   const data = item.details.report;
   const report = element("div", undefined, "report-detail");
@@ -121,7 +145,7 @@ function renderReport(item, compartment, marker) {
   overview.append(element("p", data.summary));
   const source = section("Relevant sources");
   populateRows(source, data.sources.map(item => row(item)), "No sources in this period.");
-  if (data.draft) source.append(action("Open AI-selected drafting evidence", () => run(() => inspect(data.draft.id))));
+  if (data.draft) source.append(action("Open AI-selected drafting evidence", () => openRecord(data.draft.id)));
   const body = element("details");
   body.append(element("summary", "Full report text"), element("pre", item.body, "document-text"));
   const authoring = section("Review and versions");
