@@ -461,5 +461,27 @@
         ]
       }
     ]
+  },
+  "decision_and_verification_holdout": {
+    "date": "2026-12-02",
+    "candidate": "ac2cf650d3ada1fe0a1cd1640708a08a0c0dbadf",
+    "eval_source": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "fixture_sha256": "a8fdb6294cb714d232c979a2d20de9478f76821e0223027e6f575d64239554a9",
+    "source_records": 12,
+    "questions": 7,
+    "annotated_abstentions": 2,
+    "verified_candidate_sets": 7,
+    "verified_approval_payloads": 7,
+    "invalid_candidate_excerpts": 0,
+    "suite_version": "1.54.0",
+    "eval_run_id": "eval-9caf981f-5829-4272-a81f-38a23a1f4a46",
+    "eval_definition_sha256": "4327ee481e461dfccdf9a514274685fc248a7e5db03f1dc0538c78f109c3a1d5",
+    "eval_passed": 1,
+    "eval_skipped_by_selection": 58,
+    "eval_duration_ms": 29003,
+    "eval_manifest_items_verified": 8,
+    "eval_manifest_sha256": "1d02e617b7c9fe990f03886c64efaf1bb318cd40c0d77eeebd3c8c48a0365fec",
+    "raw_receipts_archive_sha256": "3c968a5edb9605c0dc0968961c18f23c5375c27fb0a599606efc419cdf5080bb",
+    "scope": "Deterministic Intel development test with short author-annotated synthetic English originals. It checks candidate scope and exact review payloads. Model selection and abstention require a separate live run."
   }
 }
