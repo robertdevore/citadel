@@ -422,8 +422,10 @@ class WorkstationTests(unittest.TestCase):
         access["vault"] = call("vault-create", name="Analyst handoff fixture")["vault"]
         scope = call("compartment-create", name="Public review", classification=0)["id"]
         other = call("compartment-create", name="Different review", classification=0)["id"]
-        public = call("import-text", compartment=scope, title="Survey notes", classification=0,
-                      source="Meridian fixture evidence records water level 47.")
+        excerpt = "Meridian water level 47."
+        original = synthetic_pdf(["", excerpt])
+        public = call("import-selected-file", compartment=scope, title="Survey notes", classification=0,
+                      filename="survey.pdf", source=base64.b64encode(original).decode("ascii"))
         call("import-text", compartment=scope, title="Private measurement", classification=1,
              source="Meridian private review canary.")
         question = {"compartment": scope, "query": "What did the Meridian survey record?",
@@ -439,6 +441,11 @@ class WorkstationTests(unittest.TestCase):
         reviewed = call("analyst-review", **question, report_draft_title="Reviewed public excerpts", conversation=saved["id"])
         self.assertEqual(reviewed["sha256"], hashlib.sha256(reviewed["payload"].encode()).hexdigest())
         self.assertEqual([hit["id"] for hit in reviewed["sources"]], [public["id"]])
+        self.assertEqual(reviewed["sources"][0]["excerpt"], excerpt)
+        source = reviewed["sources"][0]["source"]
+        self.assertEqual(source["original_sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(source["part"], "Page 2")
+        self.assertEqual((source["part_start"], source["part_end"]), (0, len(excerpt)))
         self.assertNotIn("private review canary", reviewed["payload"])
         self.assertNotIn("transcript-history fixture", reviewed["payload"])
         self.assertNotIn("unrelated public text", reviewed["payload"])
@@ -471,6 +478,8 @@ class WorkstationTests(unittest.TestCase):
         evidence = conversation["turns"][1]["model_receipt"]
         self.assertEqual(evidence["approved_payload_sha256"], reviewed["sha256"])
         self.assertEqual(evidence["citations"][0]["id"], public["id"])
+        self.assertEqual(draft["details"]["citations"], evidence["citations"])
+        self.assertEqual(draft["details"]["citations"][0]["source"], source)
         self.assertEqual(evidence["performance"], measured)
         self.assertEqual(evidence["evidence_assessment"], selected_assessment)
         self.assertEqual(captured, [("/api/chat", reviewed["payload"].encode())])
@@ -556,10 +565,12 @@ class WorkstationTests(unittest.TestCase):
                 expect(inspector.get_by_role("heading", name=draft["title"], exact=True)).to_be_focused()
                 for value in (question["query"], question["model"], reviewed["sha256"]):
                     expect(inspector.get_by_text(value, exact=True)).to_be_visible()
-                expect(inspector.get_by_role("region", name="Model-selected excerpts")).to_contain_text(
-                    "Meridian fixture evidence records water level 47.")
+                expect(inspector.get_by_role("region", name="Model-selected excerpts")).to_contain_text(excerpt)
+                expect(inspector.get_by_text("Page 2", exact=True)).to_be_visible()
                 inspector.get_by_role("button", name="Open cited source " + public["id"], exact=True).click()
                 expect(inspector.get_by_role("heading", name="Survey notes", exact=True)).to_be_focused()
+                expect(inspector.get_by_role("heading", name="Page 2", exact=True)).to_be_visible()
+                expect(inspector.get_by_role("region", name="Extracted document text").locator("mark")).to_have_text(excerpt)
                 page.get_by_label("Report title", exact=True).fill("Reviewed survey findings")
                 page.get_by_role("button", name="Create report", exact=True).click()
                 expect(inspector.get_by_role("heading", name="Reviewed survey findings", exact=True)).to_be_visible()
@@ -568,6 +579,7 @@ class WorkstationTests(unittest.TestCase):
                 browser.close()
             print("Chromium verified the source-review prompt and opened the cited original")
             print("Chromium reviewed Analyst drafting evidence before attachment and from the saved report")
+            print("Chromium opened the exact approved PDF passage from the Analyst report draft")
         print("Workstation review authorized exactly one byte-matched local CLI payload")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")

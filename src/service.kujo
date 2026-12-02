@@ -29,7 +29,7 @@ from activity_feed import activity_feed
 from recovery import verify_contents, backup, recover
 from workstation_backup import workstation_backup_operation, workstation_backup_list, workstation_backup_review,
     workstation_backup_health, workstation_backup_authorize
-from analyst import plan, invoke_guarded, analyst_profile
+from analyst import plan, invoke_guarded, analyst_profile, citation_receipt
 from conversations import managed_conversation, require_conversation_head, new_conversation, branch_conversation,
     operator_turn, conversation_read, conversation_export, list_conversations, conversation_owned_ids, conversation_model_scope, model_turn
 from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open, seal_bundle, open_bundle
@@ -795,7 +795,7 @@ func run_approved_model(session, compartment, proposal, draft, id, ticket, state
                 "classification": 0, "refs": refs, "body": join(excerpts, "\n\n"),
                 "details": {"method": result["method"], "approval_id": id, "question": draft["question"],
                     "model": draft["model"], "approved_payload_sha256": proposal["sha256"],
-                    "evidence_assessment": assessment}})
+                    "evidence_assessment": assessment, "citations": map(hits, citation_receipt)}})
             generated = push(generated, merge(record, {"information_origin": "analyst-report-draft"}))
             receipt = merge(receipt, {"report_draft": record["id"]})
         }

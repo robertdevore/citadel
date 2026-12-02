@@ -429,7 +429,7 @@ export func analyst_direction(question) {
     return selected_pair
 }
 
-export func analyst_directional_excerpt(record, found, question, direction) {
+func analyst_directional_excerpt(record, found, question, direction) {
     if len(direction) == 0 { return found }
     let text := record["body"]
     let tokens := words(text)
@@ -459,19 +459,18 @@ export func analyst_directional_excerpt(record, found, question, direction) {
             let hits := question_matches(trimmed, terms)
             if hits > score {
                 let offset := start + len(sentence) - len(trim_start(sentence))
-                best = {"start": offset, "end": offset + len(trimmed), "text": trimmed}
+                best = {"start": offset, "text": trimmed}
                 score = hits
             }
         }
         start = end
     }
     if best == null { return found }
-    let span := {"start": best["start"], "end": best["end"]}
     return merge(found, {"excerpt": best["text"], "offset": best["start"], "field": "body",
-        "highlights": [], "source": source_reference(record, span)})
+        "highlights": []})
 }
 
-export func analyst_excerpt(record, found, question) {
+func analyst_excerpt(record, found, question) {
     let text := record["body"]
     let short_body := len(text) <= ANALYST_EXCERPT_WIDTH
     if short_body && found["field"] == "body" && found["offset"] == 0 { return found }
@@ -514,9 +513,19 @@ export func analyst_excerpt(record, found, question) {
             }
         }
     }
-    let span := {"start": best["start"], "end": best["end"]}
     return merge(found, {"excerpt": best["text"], "offset": best["start"], "field": "body",
-        "highlights": [], "source": source_reference(record, span)})
+        "highlights": []})
+}
+
+export func analyst_candidate(record, found, question, direction) {
+    let candidate := analyst_directional_excerpt(record, analyst_excerpt(record, found, question), question, direction)
+    if candidate == null { return null }
+    mut span := null
+    if candidate["field"] == "body" {
+        let offset := candidate["offset"]
+        span = {"start": offset, "end": offset + len(candidate["excerpt"])}
+    }
+    return merge(candidate, {"source": source_reference(record, span)})
 }
 
 func hit(record, query, requested, score) {

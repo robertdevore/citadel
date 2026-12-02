@@ -128,8 +128,11 @@ function renderAnalystDraft(item) {
   const excerpts = documentTextRegion(item.body);
   excerpts.setAttribute("aria-label", "Model-selected excerpts");
   draft.append(element("h3", "Selected excerpts"), excerpts);
+  const citations = details.citations ?? [];
   for (const id of item.refs ?? []) {
-    draft.append(action("Open cited source " + id, () => openRecord(id)));
+    const citation = citations.find(item => item.id === id && item.source?.record === id);
+    if (citation?.source.part) draft.append(element("p", citation.source.part, "muted"));
+    draft.append(action("Open cited source " + id, () => openRecord(id, citation?.source)));
   }
   return draft;
 }

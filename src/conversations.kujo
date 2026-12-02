@@ -1,4 +1,5 @@
 from intelligence import intelligence_record, record_for, summary
+from analyst import citation_receipt
 
 const ORIGIN := "analyst-conversation"
 const HISTORY_LIMIT := 128
@@ -126,8 +127,7 @@ export func model_turn(scope, id, result, question, model, digest, approval) {
     for hit in result["sources"] {
         refs = push(refs, hit["id"])
         sections = push(sections, hit["title"] + "\n" + hit["excerpt"])
-        citations = push(citations, {"id": hit["id"], "field": hit["field"], "offset": hit["offset"],
-            "length": len(hit["excerpt"]), "source": hit["source"]})
+        citations = push(citations, citation_receipt(hit))
     }
     let assessment := result["evidence_assessment"]
     if assessment["state"] == "no-public-candidates" {

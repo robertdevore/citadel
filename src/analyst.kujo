@@ -1,4 +1,4 @@
-from search import analyst_direction, analyst_directional_excerpt, analyst_excerpt, search_records
+from search import analyst_candidate, analyst_direction, search_records
 from host import rpc
 from protection import protection_path
 
@@ -62,7 +62,7 @@ export func plan(compartment, query, retrieval_query, model) {
     mut hits := []
     for hit in candidates {
         let record := public_records[hit["id"]]
-        let excerpt := analyst_directional_excerpt(record, analyst_excerpt(record, hit, query), query, direction)
+        let excerpt := analyst_candidate(record, hit, query, direction)
         if excerpt != null { hits = push(hits, excerpt) }
         if len(hits) == 6 { break }
     }
@@ -82,6 +82,11 @@ export func plan(compartment, query, retrieval_query, model) {
         "messages": [{"role": "system", "content": system},
             {"role": "user", "content": to_json({"query": query, "sources": numbered})}]})
     return {"destination": DESTINATION, "sha256": sha256(payload), "payload": payload, "sources": hits}
+}
+
+export func citation_receipt(hit) {
+    return {"id": hit["id"], "field": hit["field"], "offset": hit["offset"],
+        "length": len(hit["excerpt"]), "source": hit["source"]}
 }
 
 export func validate_selection(selected, sources) {
