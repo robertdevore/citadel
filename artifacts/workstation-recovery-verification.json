@@ -196,5 +196,28 @@
         "recheck": "a later run reached the same panel and timed out in the browser input driver under host load"
       }
     }
+  },
+  "keyboard_rehearsal_integrity_recheck": {
+    "candidate_commit": "71cd42728aabf34bc41039d7c5f8134e61d7e3bf",
+    "engine": "Google Chrome 158.0.8127.38",
+    "fixture_sha256": "9644eb0bc110fe5908ad6cd8d6fce52da5ac97bdb287ec5b6d2cd6ef9e474bf8",
+    "scope": [
+      "Keyboard review, creation, credential rejection and retry, manifest and age limits, and a separate managed rehearsal.",
+      "An independent CLI inspection of the rehearsal authenticated the original body and SHA-256.",
+      "The encrypted live catalog remained byte-identical during rehearsal."
+    ],
+    "release_eval": {
+      "run_id": "eval-b1d8d722-38d6-478e-965a-f7684f3b59c9",
+      "suite_version": "1.58.0",
+      "duration_ms": 87434,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 58,
+      "active_policy_stage": "release"
+    },
+    "eval_runner_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "verified_artifacts": 8,
+    "manifest_sha256": "eeb1bd08662e21ca97be555baba169a42a14e9a6b7381ec7c02e9b032e64fd1a",
+    "receipt_bundle_sha256": "6a251b0a732f4b86cb8778a78c3b67c26e0f60aa7cafbee293d337006eebf811"
   }
 }
