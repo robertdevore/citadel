@@ -17,7 +17,7 @@
   "restored_root_requires_reauthorization_including_same_path": "passed",
   "open": [
     "unattended scheduling and credential custody",
-    "scheduled backup creation, document intake and classification",
+    "scheduled document intake and classification",
     "authorized external collection and isolated external workflow execution"
   ],
   "scheduled_record_retention": {
@@ -43,6 +43,30 @@
       "128 referenced expired records cannot block a separate eligible record",
       "own schedule stays authorized after an atomic retirement while other approvals renew",
       "disabled retention and changed compartment policy require explicit reauthorization"
+    ]
+  },
+  "foreground_backup_creation": {
+    "date": "2026-12-02",
+    "implementation_commit": "773853a9bae4b050a918e8145b71351665ab26cc",
+    "fixture": "python3 tests/backup_watch.py",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "filtered_release_eval": {
+      "run_id": "eval-52cbf425-7984-41ca-a876-d2ab10683a1a",
+      "suite_version": "1.45.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "fd328b79b7dffea3e206c85a697d4631629ecbb485067c289b5eb07ec062e21d",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 51
+    },
+    "manifest_sha256": "cac9d6c95f414841d4252363542660a47b03a9a60193ca0680cff8b618038752",
+    "verified_artifacts": 8,
+    "coverage": [
+      "review leaves destination unchanged",
+      "missing confirmation, expired review, changed run limit, and changed destination rejected",
+      "two independently authenticated full backups published under separate private slots",
+      "both completions recorded in the live vault",
+      "watch stops at the confirmed run limit"
     ]
   }
 }
