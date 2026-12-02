@@ -864,5 +864,107 @@
     },
     "scope": "Python unittest outcomes and Eval stdout retention. A killed outer process may not have a completed unittest report.",
     "raw_archive_sha256": "b9c19a9a0d233cf946e5968b159bbb7f013223fc0bc828a8383789c03979ecfe"
+  },
+  "archived_intel_intelligence_1_30_release": {
+    "date": "2026-12-01",
+    "candidate": "ab939f90ab543a7fa81318ba7906020b415f101a",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "source_archive_sha256": "d08749b84e4be95709354ad428f093ea14bd4a02abc6b434e018cdb6ceaf8ee1",
+    "eval_source_archive_sha256": "b22899a4113ab9dc3b78af50872b8010965aaf42ac36023af4a3fbb47dd24ce8",
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "macos": "26.6.2",
+    "native_host_sha256": "cc8b00861d6abfa78173f0d7f971cd17e4f78c2241bbecb84a991337124d46d8",
+    "fixture_storage": "Temporary HFS Plus RAM volume",
+    "policy": {
+      "stage": "release",
+      "strict_command_policy_enforced": true,
+      "path_allowlist_enforced": true,
+      "sha256": "4df502902bb7ed623975bc6e3c83343775ea2dc403797e35266c93fb21532e05"
+    },
+    "full_run": {
+      "run_id": "eval-e6a7f692-0291-44b9-bec3-268bfb65c0d4",
+      "suite_version": "1.30.0",
+      "definition_sha256": "ff0e5cfcd6fc1ffa7b5c2a9de00f70f6f863eece5ebce9bd667d269c27ba51c0",
+      "duration_ms": 1361064,
+      "total": 40,
+      "passed": 38,
+      "failed": 1,
+      "skipped": 0,
+      "execution_errors": 1,
+      "gate": "inconclusive",
+      "process_exit_code": 2,
+      "verified_artifacts": 8,
+      "manifest_sha256": "6481ca79b547c1eac1bd619bb295f7ec28a765ac186961a606c50dd23f12df4a",
+      "initial_issues": {
+        "Annotated intelligence quality and scope": {
+          "outcome": "timed_out",
+          "message": "Command execution failed: Command timed out after 90000ms and was terminated"
+        },
+        "Browser document examination and inert PDF page navigation": {
+          "outcome": "failed",
+          "message": "Output does not contain expected text"
+        }
+      }
+    },
+    "focused_rechecks": [
+      {
+        "case": "Annotated intelligence quality and scope",
+        "run_id": "eval-be53f88d-539b-426b-8955-4b213cf0aefe",
+        "outcome": "passed",
+        "gate": "pass",
+        "manifest_sha256": "5574cefb548eaef9180c1c6ad6d33a4283474bf0222fa2dd574f8274fa8d712d"
+      },
+      {
+        "case": "Browser document examination and inert PDF page navigation",
+        "run_id": "eval-0f827e9e-0a8e-47e5-bb79-174bd3419d99",
+        "outcome": "failed",
+        "gate": "fail",
+        "manifest_sha256": "40b4870d288c6259896f972148ad84708e56567b36b99f5dcd4d6062228369ad"
+      },
+      {
+        "case": "Browser document examination and inert PDF page navigation",
+        "run_id": "eval-d6c9ed10-d25d-4dd2-acc7-26064bec57e0",
+        "outcome": "evaluator_error",
+        "gate": "inconclusive",
+        "manifest_sha256": "6498fdfad3688f766c7d275ef4f039180a68eb5585e4cbe29e06b482b2c8c18d"
+      },
+      {
+        "case": "Browser document examination and inert PDF page navigation",
+        "run_id": "eval-1e3d863c-5ea7-4e76-8ff2-6f670843e341",
+        "outcome": "failed",
+        "gate": "fail",
+        "manifest_sha256": "7dc66d23a06d088a851f6e9da90bfdf058a475d7a878a71d0abbe35d5c7986e5"
+      }
+    ],
+    "distinct_cases_passing": 39,
+    "remaining_without_pass": [
+      "Browser document examination and inert PDF page navigation"
+    ],
+    "verified_completion_markers": {
+      "pdf_report_draft": "Chromium opened the exact approved PDF passage from the Analyst report draft",
+      "scripted_demo": "Chromium opened the scripted demo evidence from its saved conversation",
+      "demo_backup": "The synthetic demo published an encrypted backup and independently verified its receipt",
+      "slow_provider": "Reviewed local model request finished after the default HTTP deadline",
+      "relay_tls": "TLS 1.3 gateway verified certificate identity, sealed delivery, and route revocation"
+    },
+    "caddy": {
+      "version": "v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=",
+      "asset_sha256": "22af256a2cc45606f6bfa8786cd89130529331319665926f4e972234a658fb30",
+      "scope": "Optional TLS gateway bound to loopback"
+    },
+    "raw_archive_sha256": "a922e759da67fd3921fae42dd7cd40dd43030007b3ca80990a75812f04bbb950",
+    "strict_spec": {
+      "candidate": "93e484b95d1d0a703563c997fd42a2aa5d4b63c8",
+      "spec_checkout": "cd548f629dfdb59089217955dc0f4fa9ce9abf72",
+      "version": {
+        "version": "1.0.2",
+        "contract": "1.0.0",
+        "schema_version": "1.0.0"
+      },
+      "total": 2,
+      "passed": 2,
+      "receipt_sha256": "bf30ac294ee0bbf4b056aca82a10fbcf8d77cf179c168955308c2388ac806a4f"
+    }
   }
 }
