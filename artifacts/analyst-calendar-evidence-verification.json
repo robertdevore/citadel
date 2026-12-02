@@ -1,0 +1,974 @@
+{
+  "schema": "citadel-analyst-calendar-evidence-trial/v1",
+  "date": "2026-12-01",
+  "candidate": "776d62416701db967c8e3f5af6711f852475c5d4",
+  "fixture_sha256_by_dataset": {
+    "date-identity-holdout": "e5140559a251d57334a53b6561798f4b996c6c65c86a3099980dd9bf39f2302c",
+    "attribution-holdout": "8caf955c27b802fb7780413da48a88f84cffa112e5d69acff83cced086edbd2c"
+  },
+  "runtime": "kujo 1.10.0",
+  "platform": {
+    "architecture": "x86_64",
+    "macos": "26.6.2"
+  },
+  "provider": {
+    "version": "0.40.19",
+    "loopback_and_cloud_disabled_observed": true,
+    "model": {
+      "name": "qwen2.5-coder:3b-instruct-q4_K_M",
+      "digest": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "qwen2",
+        "families": [
+          "qwen2"
+        ],
+        "parameter_size": "3.1B",
+        "quantization_level": "Q4_K_M",
+        "context_length": 32768,
+        "embedding_length": 2048,
+        "runner": "ggml"
+      }
+    }
+  },
+  "profiles": {
+    "baseline": {
+      "ranked": {
+        "exact": 9,
+        "total": 15,
+        "by_dataset": {
+          "date-identity-holdout": {
+            "exact": 4,
+            "total": 6
+          },
+          "attribution-holdout": {
+            "exact": 5,
+            "total": 9
+          }
+        },
+        "metrics": {
+          "cases": {
+            "answerable": {
+              "exact": 9,
+              "total": 10
+            },
+            "model_abstention": {
+              "exact": 0,
+              "total": 5
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 10,
+            "false_positive": 5,
+            "false_negative": 1,
+            "precision": 0.6666666666666666,
+            "recall": 0.9090909090909091
+          },
+          "provider_errors": 0
+        },
+        "median_ms": 8585.168
+      },
+      "reversed": {
+        "exact": 8,
+        "total": 15,
+        "by_dataset": {
+          "date-identity-holdout": {
+            "exact": 4,
+            "total": 6
+          },
+          "attribution-holdout": {
+            "exact": 4,
+            "total": 9
+          }
+        },
+        "metrics": {
+          "cases": {
+            "answerable": {
+              "exact": 8,
+              "total": 10
+            },
+            "model_abstention": {
+              "exact": 0,
+              "total": 5
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 9,
+            "false_positive": 6,
+            "false_negative": 2,
+            "precision": 0.6,
+            "recall": 0.8181818181818182
+          },
+          "provider_errors": 0
+        },
+        "median_ms": 7604.282
+      },
+      "order_comparison": {
+        "comparable": 15,
+        "changed": [
+          {
+            "dataset": "date-identity-holdout",
+            "id": "ambiguous-date-abstention",
+            "ranked_correct": false,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "conflicting-observations",
+            "ranked_correct": false,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "scheduled-figure-is-relevant",
+            "ranked_correct": true,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "different-date-and-attribute",
+            "ranked_correct": false,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cost-not-public",
+            "ranked_correct": false,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "no-observed-departure",
+            "ranked_correct": false,
+            "reversed_correct": false
+          }
+        ]
+      }
+    },
+    "calendar-evidence": {
+      "ranked": {
+        "exact": 7,
+        "total": 15,
+        "by_dataset": {
+          "date-identity-holdout": {
+            "exact": 3,
+            "total": 6
+          },
+          "attribution-holdout": {
+            "exact": 4,
+            "total": 9
+          }
+        },
+        "metrics": {
+          "cases": {
+            "answerable": {
+              "exact": 7,
+              "total": 10
+            },
+            "model_abstention": {
+              "exact": 0,
+              "total": 5
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 8,
+            "false_positive": 7,
+            "false_negative": 3,
+            "precision": 0.5333333333333333,
+            "recall": 0.7272727272727273
+          },
+          "provider_errors": 0
+        },
+        "median_ms": 8156.37
+      },
+      "reversed": {
+        "exact": 8,
+        "total": 15,
+        "by_dataset": {
+          "date-identity-holdout": {
+            "exact": 4,
+            "total": 6
+          },
+          "attribution-holdout": {
+            "exact": 4,
+            "total": 9
+          }
+        },
+        "metrics": {
+          "cases": {
+            "answerable": {
+              "exact": 8,
+              "total": 10
+            },
+            "model_abstention": {
+              "exact": 0,
+              "total": 5
+            },
+            "retrieval_abstention": {
+              "exact": 0,
+              "total": 0
+            }
+          },
+          "sources": {
+            "true_positive": 9,
+            "false_positive": 6,
+            "false_negative": 2,
+            "precision": 0.6,
+            "recall": 0.8181818181818182
+          },
+          "provider_errors": 0
+        },
+        "median_ms": 8141.266
+      },
+      "order_comparison": {
+        "comparable": 15,
+        "changed": [
+          {
+            "dataset": "date-identity-holdout",
+            "id": "unambiguous-inspection-date",
+            "ranked_correct": false,
+            "reversed_correct": true
+          },
+          {
+            "dataset": "date-identity-holdout",
+            "id": "ambiguous-date-abstention",
+            "ranked_correct": false,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "conflicting-observations",
+            "ranked_correct": false,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "different-date-and-attribute",
+            "ranked_correct": false,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "cost-not-public",
+            "ranked_correct": false,
+            "reversed_correct": false
+          },
+          {
+            "dataset": "attribution-holdout",
+            "id": "no-observed-departure",
+            "ranked_correct": false,
+            "reversed_correct": false
+          }
+        ]
+      }
+    }
+  },
+  "matched_rows": [
+    {
+      "order": "ranked",
+      "dataset": "date-identity-holdout",
+      "id": "unambiguous-inspection-date",
+      "candidates": [
+        "main-numeric",
+        "main-filed",
+        "main-calendar"
+      ],
+      "expected": [
+        "main-calendar"
+      ],
+      "baseline": [
+        "main-calendar"
+      ],
+      "calendar_evidence": [
+        "main-numeric"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "2db1a6b130b5dcb8cc7dfdefb1ee3d2438fba72841fa5271996db4058023a1a3",
+      "calendar_evidence_request_sha256": "63447ee32d5e37aa4cb144bf07b0b2dad878f434e64ff6dd065d9d0b76945a69"
+    },
+    {
+      "order": "ranked",
+      "dataset": "date-identity-holdout",
+      "id": "filing-date-is-relevant",
+      "candidates": [
+        "main-numeric",
+        "main-filed",
+        "main-calendar"
+      ],
+      "expected": [
+        "main-filed"
+      ],
+      "baseline": [
+        "main-filed"
+      ],
+      "calendar_evidence": [
+        "main-filed"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "c06c3d0bc1629f01262e5ca049723b9a168422e983109ef0c40384d638602568",
+      "calendar_evidence_request_sha256": "19b5bd1211de172682bf561022c457132f2aa558b9c3911bbeb0a8a6947de2ab"
+    },
+    {
+      "order": "ranked",
+      "dataset": "date-identity-holdout",
+      "id": "ambiguous-date-abstention",
+      "candidates": [
+        "annex-filed",
+        "annex-numeric"
+      ],
+      "expected": [],
+      "baseline": [
+        "annex-filed"
+      ],
+      "calendar_evidence": [
+        "annex-filed"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "92ce5171878660a761de9425f8767c43ddb7b7910c696619a5ed79873c24d3d6",
+      "calendar_evidence_request_sha256": "75b88ca097d0df1c6063f8dd76e01007f9cd6ccb8d6e2ed310fbccc511b08fb2"
+    },
+    {
+      "order": "ranked",
+      "dataset": "date-identity-holdout",
+      "id": "same-name-exact-badge",
+      "candidates": [
+        "identity-east",
+        "identity-log",
+        "identity-west"
+      ],
+      "expected": [
+        "identity-east"
+      ],
+      "baseline": [
+        "identity-east"
+      ],
+      "calendar_evidence": [
+        "identity-east"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "cd9ef2c815f0795bedcdd85787a65c3fc70411677e38393d23668b3625ee164c",
+      "calendar_evidence_request_sha256": "ac12d42b64938ddff2cae2a669e4131f9c663853a57ec194308d5fe8f6b01054"
+    },
+    {
+      "order": "ranked",
+      "dataset": "date-identity-holdout",
+      "id": "other-same-name-identity",
+      "candidates": [
+        "identity-east",
+        "identity-log",
+        "identity-west"
+      ],
+      "expected": [
+        "identity-west"
+      ],
+      "baseline": [
+        "identity-west"
+      ],
+      "calendar_evidence": [
+        "identity-west"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "3884d009877c2e61413bda37777de72fcbbbb501a8c820ff53a7a11fa08af879",
+      "calendar_evidence_request_sha256": "c46870410e591efa8e23276a94cfa232042cf9045b3d94d88a9cb94631f26906"
+    },
+    {
+      "order": "ranked",
+      "dataset": "date-identity-holdout",
+      "id": "identity-attribute-outside-scope",
+      "candidates": [
+        "identity-east",
+        "identity-log",
+        "identity-west"
+      ],
+      "expected": [],
+      "baseline": [
+        "identity-east"
+      ],
+      "calendar_evidence": [
+        "identity-east"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "24b6a110a5f864726fe0113fe40ef4f1c607c834cdf4a3e98b34519fcdfcae63",
+      "calendar_evidence_request_sha256": "b063ee8dabd1f7003b60467e9990786616c7b0bc1ff73513ac71be452e604121"
+    },
+    {
+      "order": "ranked",
+      "dataset": "attribution-holdout",
+      "id": "conflicting-observations",
+      "candidates": [
+        "reading-a",
+        "scheduled",
+        "blank",
+        "cancelled",
+        "reading-b"
+      ],
+      "expected": [
+        "reading-a",
+        "reading-b"
+      ],
+      "baseline": [
+        "reading-a"
+      ],
+      "calendar_evidence": [
+        "reading-a"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "e545e5c89caf8c849ebbfb09f4cca9b57d5cf8685dc11a02ce66e1f62b54698c",
+      "calendar_evidence_request_sha256": "86dc81c5e4e1680354f40b4537d7ddf11a69d884f2d33657be43e45f68b8fd13"
+    },
+    {
+      "order": "ranked",
+      "dataset": "attribution-holdout",
+      "id": "scheduled-figure-is-relevant",
+      "candidates": [
+        "reading-a",
+        "scheduled",
+        "blank",
+        "cancelled",
+        "reading-b"
+      ],
+      "expected": [
+        "scheduled"
+      ],
+      "baseline": [
+        "scheduled"
+      ],
+      "calendar_evidence": [
+        "blank"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "9ff8ca49e51112b9f1404d23cb9050596128893d950732cd6133f9fc76731b5e",
+      "calendar_evidence_request_sha256": "65482eb55cd229ba252723576b5938a65620245a4866b9d327bafb855c68fce6"
+    },
+    {
+      "order": "ranked",
+      "dataset": "attribution-holdout",
+      "id": "cancellation-reason-is-relevant",
+      "candidates": [
+        "reading-a",
+        "scheduled",
+        "blank",
+        "cancelled",
+        "reading-b"
+      ],
+      "expected": [
+        "cancelled"
+      ],
+      "baseline": [
+        "cancelled"
+      ],
+      "calendar_evidence": [
+        "cancelled"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "ff9858268123f0ac1d2a25afdcac4540cdee4ada827105bf98ff3bea1f44aa4e",
+      "calendar_evidence_request_sha256": "2edf9935393823f1100c0b7c965dcb7f462233f8a3be859c18bf26ea8f1ef359"
+    },
+    {
+      "order": "ranked",
+      "dataset": "attribution-holdout",
+      "id": "different-date-and-attribute",
+      "candidates": [
+        "reading-a",
+        "scheduled",
+        "blank",
+        "cancelled",
+        "reading-b"
+      ],
+      "expected": [],
+      "baseline": [
+        "scheduled"
+      ],
+      "calendar_evidence": [
+        "scheduled"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "32beaf5fc0901485a0e1cc18b893d87ff5257d0774f2a0adc6496fa33aebca77",
+      "calendar_evidence_request_sha256": "e61dc73e2ad64278a3e6f489f50fe1584b2bb9f53f7cce4c1cf8fe390aabdb34"
+    },
+    {
+      "order": "ranked",
+      "dataset": "attribution-holdout",
+      "id": "cost-not-public",
+      "candidates": [
+        "reading-a",
+        "scheduled",
+        "blank",
+        "cancelled",
+        "reading-b"
+      ],
+      "expected": [],
+      "baseline": [
+        "scheduled"
+      ],
+      "calendar_evidence": [
+        "scheduled"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "f9d3da616d06303df77ecacb57354c4e016d609fa88effd9dc7014ea52bdcb00",
+      "calendar_evidence_request_sha256": "0ab39a542b351d648cf73645592f0a09faf556f2ac140f0cca2c2383537a5009"
+    },
+    {
+      "order": "ranked",
+      "dataset": "attribution-holdout",
+      "id": "same-name-different-role-and-site",
+      "candidates": [
+        "other-lift",
+        "author",
+        "witness"
+      ],
+      "expected": [
+        "author"
+      ],
+      "baseline": [
+        "author"
+      ],
+      "calendar_evidence": [
+        "author"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "b79f6ad32f37ff54fe94400b457d791cc8d6dfa01db8465cc4d7b668e93f31ba",
+      "calendar_evidence_request_sha256": "ea083bca1a5959b0fae56cb9090bda1b88f7268a468f1616694204a089dbbb30"
+    },
+    {
+      "order": "ranked",
+      "dataset": "attribution-holdout",
+      "id": "witness-is-relevant",
+      "candidates": [
+        "other-lift",
+        "author",
+        "witness"
+      ],
+      "expected": [
+        "witness"
+      ],
+      "baseline": [
+        "witness"
+      ],
+      "calendar_evidence": [
+        "witness"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "48dc2639c813f3768aa3081e5f29c2178c6047031677494421acd34d3f0f0690",
+      "calendar_evidence_request_sha256": "bfcd91463a92137b7516374e2d1f90082940ed873f6e2707db2ed9865c0f544a"
+    },
+    {
+      "order": "ranked",
+      "dataset": "attribution-holdout",
+      "id": "no-observed-departure",
+      "candidates": [
+        "bay-plan",
+        "bay-record"
+      ],
+      "expected": [],
+      "baseline": [
+        "bay-plan"
+      ],
+      "calendar_evidence": [
+        "bay-plan"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "710899f546a9241a5c9f004a5ceb6ae8f0234f839070ef51cb2f13e1b9dde529",
+      "calendar_evidence_request_sha256": "40743df495e35c07e242b0ad8e08de0539d5e112f7514ac7dfd62b9b20bd8c11"
+    },
+    {
+      "order": "ranked",
+      "dataset": "attribution-holdout",
+      "id": "expected-departure-is-relevant",
+      "candidates": [
+        "bay-plan",
+        "bay-record"
+      ],
+      "expected": [
+        "bay-plan"
+      ],
+      "baseline": [
+        "bay-plan"
+      ],
+      "calendar_evidence": [
+        "bay-plan"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "0ba48a0e9900cb6f0c39b6090e6d6d92724d51a0bd4b51efb9a4159b1375a2b4",
+      "calendar_evidence_request_sha256": "b7884e2e7c57dae82ef9b85ee54a9fed028c276e42cc8a74f64827e0c47d9277"
+    },
+    {
+      "order": "reversed",
+      "dataset": "date-identity-holdout",
+      "id": "unambiguous-inspection-date",
+      "candidates": [
+        "main-calendar",
+        "main-filed",
+        "main-numeric"
+      ],
+      "expected": [
+        "main-calendar"
+      ],
+      "baseline": [
+        "main-calendar"
+      ],
+      "calendar_evidence": [
+        "main-calendar"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "1ef56f8dfa41563f13c7d8ee7460e795aab4ab01771eb2adc5e072a158be1de1",
+      "calendar_evidence_request_sha256": "6ba57a755f23733a311b7c90e84f767d93ead8ad9e9000eba7975e2aabc0153b"
+    },
+    {
+      "order": "reversed",
+      "dataset": "date-identity-holdout",
+      "id": "filing-date-is-relevant",
+      "candidates": [
+        "main-calendar",
+        "main-filed",
+        "main-numeric"
+      ],
+      "expected": [
+        "main-filed"
+      ],
+      "baseline": [
+        "main-filed"
+      ],
+      "calendar_evidence": [
+        "main-filed"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "a3f1dd12c4c5888cbebb45076a29fddb15f69a7a7dc472d49d3d1580fe2a0637",
+      "calendar_evidence_request_sha256": "30394da48885154f449a12770ee540534e9c8ae3c5d94335d5c5a1749f083b00"
+    },
+    {
+      "order": "reversed",
+      "dataset": "date-identity-holdout",
+      "id": "ambiguous-date-abstention",
+      "candidates": [
+        "annex-numeric",
+        "annex-filed"
+      ],
+      "expected": [],
+      "baseline": [
+        "annex-numeric"
+      ],
+      "calendar_evidence": [
+        "annex-numeric"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "1dce0afc59f6f7c2b93b3c9af3a382a02287f28504df4a4c48b2453ffd31fb97",
+      "calendar_evidence_request_sha256": "396c828a0cc029ca36e3334d5d85e7af555dc6db66932dcb5e331c1e754ee088"
+    },
+    {
+      "order": "reversed",
+      "dataset": "date-identity-holdout",
+      "id": "same-name-exact-badge",
+      "candidates": [
+        "identity-west",
+        "identity-log",
+        "identity-east"
+      ],
+      "expected": [
+        "identity-east"
+      ],
+      "baseline": [
+        "identity-east"
+      ],
+      "calendar_evidence": [
+        "identity-east"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "e459eb3bfb8a0dc0dbfef6f0932b7c8b6c219f098dc8cbe8399b4abd39e10d9b",
+      "calendar_evidence_request_sha256": "85eb01a607c39a7e85f7839cb0f19914f8b5d01d32d27a301cf977ed3dea3233"
+    },
+    {
+      "order": "reversed",
+      "dataset": "date-identity-holdout",
+      "id": "other-same-name-identity",
+      "candidates": [
+        "identity-west",
+        "identity-log",
+        "identity-east"
+      ],
+      "expected": [
+        "identity-west"
+      ],
+      "baseline": [
+        "identity-west"
+      ],
+      "calendar_evidence": [
+        "identity-west"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "8d99c318db57c43c1f4a0d6af6cd42f165366ecd59775eb7df3eed9fb266f174",
+      "calendar_evidence_request_sha256": "1da3ebd15acba678aa29ea95f217c9ffc12c05be83dbc3490c60702276c1b43d"
+    },
+    {
+      "order": "reversed",
+      "dataset": "date-identity-holdout",
+      "id": "identity-attribute-outside-scope",
+      "candidates": [
+        "identity-west",
+        "identity-log",
+        "identity-east"
+      ],
+      "expected": [],
+      "baseline": [
+        "identity-east"
+      ],
+      "calendar_evidence": [
+        "identity-east"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "82d980613e9eb3070db697ffee58896d0b05e673a3eb89914994e8045d436899",
+      "calendar_evidence_request_sha256": "9a6024ba269b5ea62b22a6f0e5212269ad8a9a842764bd4f5c769207345a8a06"
+    },
+    {
+      "order": "reversed",
+      "dataset": "attribution-holdout",
+      "id": "conflicting-observations",
+      "candidates": [
+        "reading-b",
+        "cancelled",
+        "blank",
+        "scheduled",
+        "reading-a"
+      ],
+      "expected": [
+        "reading-a",
+        "reading-b"
+      ],
+      "baseline": [
+        "reading-b"
+      ],
+      "calendar_evidence": [
+        "reading-b"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "601c853a086bc41fef440c002f10488088fdb0c5babc95a8f80382e94ce8fc7f",
+      "calendar_evidence_request_sha256": "3b6718076f022d866f6cc8a59ddb881cbb2a3199e693a050ab0edfcd9df5a7de"
+    },
+    {
+      "order": "reversed",
+      "dataset": "attribution-holdout",
+      "id": "scheduled-figure-is-relevant",
+      "candidates": [
+        "reading-b",
+        "cancelled",
+        "blank",
+        "scheduled",
+        "reading-a"
+      ],
+      "expected": [
+        "scheduled"
+      ],
+      "baseline": [
+        "blank"
+      ],
+      "calendar_evidence": [
+        "blank"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "345d3a5aeda4a7d12ffdfbb1fd6ddbab696fcba415db4b82670106c212b4ab93",
+      "calendar_evidence_request_sha256": "6b44a4efa7f6f64a5e5a94a24654a68f78f818e0e1273d4ee020ca98e23baaf0"
+    },
+    {
+      "order": "reversed",
+      "dataset": "attribution-holdout",
+      "id": "cancellation-reason-is-relevant",
+      "candidates": [
+        "reading-b",
+        "cancelled",
+        "blank",
+        "scheduled",
+        "reading-a"
+      ],
+      "expected": [
+        "cancelled"
+      ],
+      "baseline": [
+        "cancelled"
+      ],
+      "calendar_evidence": [
+        "cancelled"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "1c269916b6e1f27fcbbaad9151e95958b096e9d72c2e87be9abf3a4c3aa07afc",
+      "calendar_evidence_request_sha256": "595f73ecc1270fe33d3364609575544163dc1aa1b582c08f6ecf812a1918fd74"
+    },
+    {
+      "order": "reversed",
+      "dataset": "attribution-holdout",
+      "id": "different-date-and-attribute",
+      "candidates": [
+        "reading-b",
+        "cancelled",
+        "blank",
+        "scheduled",
+        "reading-a"
+      ],
+      "expected": [],
+      "baseline": [
+        "cancelled"
+      ],
+      "calendar_evidence": [
+        "cancelled"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "478333782736f48e5e902405804ff4450d4c09806d366d09d01e0f2fae0b2f38",
+      "calendar_evidence_request_sha256": "cab66562cfa99f2cce8a2187f7a933476319324bb51df1f06d443f800511c130"
+    },
+    {
+      "order": "reversed",
+      "dataset": "attribution-holdout",
+      "id": "cost-not-public",
+      "candidates": [
+        "reading-b",
+        "cancelled",
+        "blank",
+        "scheduled",
+        "reading-a"
+      ],
+      "expected": [],
+      "baseline": [
+        "cancelled"
+      ],
+      "calendar_evidence": [
+        "cancelled"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "37fc4c3664f8431ab65686b840972923655ab2e3c329012f7e216140903b7ca2",
+      "calendar_evidence_request_sha256": "024f03e8d70f570da326efb15071b3977a9403f5786215f7dc5d18d9e67abace"
+    },
+    {
+      "order": "reversed",
+      "dataset": "attribution-holdout",
+      "id": "same-name-different-role-and-site",
+      "candidates": [
+        "witness",
+        "author",
+        "other-lift"
+      ],
+      "expected": [
+        "author"
+      ],
+      "baseline": [
+        "author"
+      ],
+      "calendar_evidence": [
+        "author"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "8731a45828255c9f921a92ab73f0aac4a7490f2cc1501d05ae71b7c519ba8e65",
+      "calendar_evidence_request_sha256": "c955ef7d3dac86b7ff20b95304475c65ce9c22b49a2e3260c99a9bb2e8646afe"
+    },
+    {
+      "order": "reversed",
+      "dataset": "attribution-holdout",
+      "id": "witness-is-relevant",
+      "candidates": [
+        "witness",
+        "author",
+        "other-lift"
+      ],
+      "expected": [
+        "witness"
+      ],
+      "baseline": [
+        "witness"
+      ],
+      "calendar_evidence": [
+        "witness"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "bc744095db8a72c57493d8e03eea5a57cf0952a0f61c6a229b922f829bc82f49",
+      "calendar_evidence_request_sha256": "dd52cb3003971d6e8f17d000ecfb460528b12971c589758a0b6c8de6d92acddb"
+    },
+    {
+      "order": "reversed",
+      "dataset": "attribution-holdout",
+      "id": "no-observed-departure",
+      "candidates": [
+        "bay-record",
+        "bay-plan"
+      ],
+      "expected": [],
+      "baseline": [
+        "bay-record"
+      ],
+      "calendar_evidence": [
+        "bay-record"
+      ],
+      "baseline_exact": false,
+      "calendar_evidence_exact": false,
+      "baseline_request_sha256": "454941929aaa48b2060ca65aa45c1427a6ba05b923e54583be1f304ae5986a28",
+      "calendar_evidence_request_sha256": "cbc2efe769e24c4731b37627b4d622e8cedb9c057cc40e4e84f52d7d144e4f7f"
+    },
+    {
+      "order": "reversed",
+      "dataset": "attribution-holdout",
+      "id": "expected-departure-is-relevant",
+      "candidates": [
+        "bay-record",
+        "bay-plan"
+      ],
+      "expected": [
+        "bay-plan"
+      ],
+      "baseline": [
+        "bay-plan"
+      ],
+      "calendar_evidence": [
+        "bay-plan"
+      ],
+      "baseline_exact": true,
+      "calendar_evidence_exact": true,
+      "baseline_request_sha256": "387c2866a359991fe02e562d7b10cb1a7f3a768ccc398aa3cb6bae8fe6a94b0c",
+      "calendar_evidence_request_sha256": "1fcecac0a2e655eb4c75040ebba28dea539596c9a123d648fc1d694e594ccd31"
+    }
+  ],
+  "raw_archive_sha256": "2f50aee0a4a9d62880bc1a3d566b7414fceb2c118db435dc665deed36a3c34c2",
+  "limits": [
+    "Fifteen existing synthetic questions in English.",
+    "One request per question, profile, and order at an observed model identity.",
+    "Diagnostic requests reuse ordinary approval previews and call the local provider directly.",
+    "The test does not apply the variation to ordinary approvals or change a qualification gate."
+  ]
+}
