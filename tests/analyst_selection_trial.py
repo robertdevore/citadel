@@ -20,6 +20,13 @@ EXACT_ATTRIBUTE_INSTRUCTIONS = (
     "Keep each excerpt that states the requested fact, including conflicting observations. "
     "Choose no sources when the exact fact is absent."
 )
+CALENDAR_EVIDENCE_INSTRUCTIONS = (
+    " For a date question, the excerpt must connect the date to the action asked about. "
+    "For example, 'the form was filed on 18 June' gives a filing date, and 'the visit occurred on 16 June' "
+    "gives a visit date. Neither can supply the other's date. Accept a numeric date for a calendar date "
+    "only if the excerpt establishes the month and day order or makes that order unambiguous. "
+    "If no excerpt gives an unambiguous date for the requested action, return an empty choices array."
+)
 
 PROMPTS = {
     "direct": (
@@ -168,6 +175,8 @@ ORDINAL_NEUTRAL = 'Return a choices array containing the relevant excerpt number
 def trial_prompt(system, variant):
     if variant == "exact-attribute":
         return system + EXACT_ATTRIBUTE_INSTRUCTIONS
+    if variant == "calendar-evidence":
+        return system + CALENDAR_EVIDENCE_INSTRUCTIONS
     if variant == "without-ordinal-example":
         if system.count(ORDINAL_EXAMPLE) != 1:
             raise RuntimeError("the approved system prompt must contain one ordinal example")
@@ -284,7 +293,7 @@ def compare_orders(ranked, reversed_order):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--datasets", nargs="+", choices=DATASETS, default=["holdout", "excerpt-window"])
-    parser.add_argument("--variants", nargs="+", choices=("baseline", *PROMPTS, "without-ordinal-example"),
+    parser.add_argument("--variants", nargs="+", choices=("baseline", *PROMPTS, "without-ordinal-example", "calendar-evidence"),
                         default=["baseline", *(name for name in PROMPTS if name != "quoted-evidence")])
     parser.add_argument("--models", nargs="+", choices=MODELS, default=MODELS)
     parser.add_argument("--compare-candidate-order", action="store_true",
