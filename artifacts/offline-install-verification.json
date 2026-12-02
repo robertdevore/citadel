@@ -204,5 +204,33 @@
     },
     "verified_eval_artifacts": 8,
     "receipt_bundle_sha256": "ee8d77e12fb68ec4b76adf967b470d35865f57095552d118091f1e28aa83e824"
+  },
+  "private_runtime_copy_replacement_recheck": {
+    "candidate_commit": "c4638958cd828fcc074c8c85928a9a8ec5ad86d6",
+    "runtime_pin": {
+      "expected_sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14",
+      "source_runtime_verified_before_execution": true,
+      "source_runtime_staged_privately": true,
+      "installed_runtime_verified": true,
+      "mismatched_runtime_rejected_before_execution": true
+    },
+    "caller_path_replaced_after_private_copy": true,
+    "replacement_or_preexisting_wrong_digest_executed": false,
+    "package_files_verified": 78,
+    "migration": {
+      "backup_format": "legacy-unmanifested",
+      "restored_vault_format": 1,
+      "rotated_vault_format": 2,
+      "previous_checkpoint_and_courier_identity_preserved": true,
+      "old_credential_rejected_for_rotated_copy": true,
+      "offline_source_and_full_text_search_verified_after_rotation": true,
+      "prior_catalog_unchanged": true
+    },
+    "desktop_removal_rehearsal": {
+      "vault_files_preserved": 7,
+      "reinstalled_bundle_verified": true,
+      "original_ledger_and_offline_verified": true
+    },
+    "receipt_bundle_sha256": "ef70879d423fe4550459dfcc6536e201512d145d887280a7fc2110244b05153f"
   }
 }
