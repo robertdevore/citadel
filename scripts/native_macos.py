@@ -56,6 +56,7 @@ def bundle_dependencies(binaries, frameworks):
     copies = {}
     source_hashes = {}
     reused = set()
+    modified = set()
 
     def interface_versions(path):
         identity = command("/usr/bin/otool", "-L", path).splitlines()[1]
@@ -88,12 +89,19 @@ def bundle_dependencies(binaries, frameworks):
                 target.chmod(0o644)
                 relocate(original, target, install_id, ocr)
                 command("/usr/bin/install_name_tool", "-id", "@loader_path/" + target.name, target)
+                modified.add(target)
             if binary is not None:
                 relative = os.path.relpath(target, binary.parent)
                 command("/usr/bin/install_name_tool", "-change", name, "@loader_path/" + relative, binary)
+                modified.add(binary)
 
     for source, binary in binaries:
         relocate(source, binary, ocr=source.name == "citadel-ocr-worker")
+    # Relocation changes bytes covered by the arm64 signatures.
+    for binary in sorted(modified):
+        if "arm64" in command("/usr/bin/lipo", "-archs", binary).split():
+            command("/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", binary)
+            command("/usr/bin/codesign", "--verify", "--strict", binary)
     return source_hashes, sorted(reused)
 
 

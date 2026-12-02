@@ -1,4 +1,4 @@
-"""Verify an Intel macOS development package with a disposable synthetic vault."""
+"""Verify a macOS development package with a disposable synthetic vault."""
 import argparse
 import base64
 import hashlib
@@ -86,6 +86,11 @@ def main():
                 for path in contents.rglob("*") if path.is_file() and path != resources / "manifest.json"}
     if observed != manifest["sha256"]:
         raise SystemExit("Package file manifest did not verify")
+    if manifest["architecture"] == "arm64":
+        for name in observed:
+            if name.startswith(("Frameworks/", "Resources/workstation/.build/")):
+                subprocess.run(["/usr/bin/codesign", "--verify", "--strict", contents / name],
+                               check=True, timeout=45)
     if args.expect_runtime_sha256 is not None and observed.get("Resources/bin/kujo") != args.expect_runtime_sha256:
         raise SystemExit("Packaged Kujo executable did not match the expected SHA-256")
     if "workstation_inventory_sha256" in manifest:
