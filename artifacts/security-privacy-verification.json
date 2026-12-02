@@ -39,5 +39,54 @@
     "missing_third_party_dependencies": "rejected",
     "third_party_libraries_observed": 6,
     "independent_distribution_provenance_verified": false
+  },
+  "listener_browser_history": {
+    "date": "2026-12-02",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "browser": "Google Chrome 158.0.8127.38",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "original_observation": {
+      "candidate": "f3b3f9ca03b8a62fc21e3df45ae61f3f0a978d61",
+      "result": "Listener bearer bytes were present in the persistent Chromium History database.",
+      "sanitized_test_output_sha256": "b44f1ada1005f5c563ce4c94d0236c72e8093ddb3e30a1f0249a78a0c6f9afba"
+    },
+    "recheck": {
+      "candidate": "b44a5e91d7900f44fe25e0011464244814a322b6",
+      "status": "pass",
+      "profile_canaries_absent": [
+        "listener access code",
+        "passphrase",
+        "protected title",
+        "protected document body"
+      ],
+      "verified_controls": [
+        "plain loopback URL",
+        "invalid access code rejection",
+        "valid access code in Authorization header",
+        "cleared input",
+        "protected response no-store",
+        "lock and reload cleanup",
+        "foreground, managed and background startup",
+        "native WebView startup, protected state discard and listener shutdown"
+      ],
+      "verification_commands": [
+        "CITADEL_BROWSER_TEST=1 CITADEL_NATIVE_WEBKIT_TEST=1 python3 tests/workstation.py WorkstationTests.test_browser_persistent_profile_excludes_protected_canaries WorkstationTests.test_local_api_boundaries WorkstationTests.test_embedded_webkit_tiff_and_gif_previews",
+        "python3 tests/integration.py CitadelTests.test_named_cli_secure_prompt_and_foreground_start CitadelTests.test_managed_listener_stops_from_another_process CitadelTests.test_background_listener_returns_after_its_own_loopback_bind",
+        "Packaged Citadel --verify, --verify-lock screen, and --verify-lock sleep"
+      ],
+      "bundle": {
+        "verified_files": 78,
+        "manifest_sha256": "126fae0a9b8edf442f056311e88e18c0a144136c8a21000d2c667dc35571d91a"
+      },
+      "receipt_sha256": {
+        "workstation.log": "1f30c82c7393e5f048560c291e66f3c378cd24bed579a43b40441737efbf5419",
+        "cli.log": "be6c8b27a4f35b4125d305b1447cf5b5a6bfc9bd4c6dd08731e24f82059e7417",
+        "manifest.json": "c24a46c156a4ca1e5db6b7e24ee1ba96c40e4b4f4fc6c650888be59bc6547659",
+        "desktop-start.json": "260e162d80aa70303e6019d1b81effd6a3a21928890faf52c6c3f33bb53d195a",
+        "desktop-screen.json": "5d53696008a1399d109ed3a59cc0bc410ba58bd53285d452e05c704cf944f2ea",
+        "desktop-sleep.json": "cd85e15de11f33838a19b0323f618318cc9f8e49219624a82020333d20245f34"
+      },
+      "scope": "Fresh synthetic Chromium profile and same-host Intel WebKit. OS persistence, third-party browser components, other platforms and independent review require separate evidence."
+    }
   }
 }
