@@ -4,8 +4,10 @@ import base64
 from functools import partial
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
+import time
 
 from integration import CitadelTests, MODEL, REPO
 
@@ -20,6 +22,7 @@ DATASETS = {
     "date-identity-holdout": REPO / "evals/fixtures/analyst-date-identity-holdout.json",
 }
 MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
+QUALIFICATION_MODEL = "qwen3.5:4b"
 
 
 def score(expected, observed):
@@ -127,11 +130,23 @@ def evaluate_retrieval(call, scope, questions, originals, documents, model, prev
                 name: name in excerpts and forbidden not in excerpts[name] for name, forbidden in checks.items()
             }
         if model:
+            row["approved_payload_sha256"] = proposal["sha256"]
+            if model == QUALIFICATION_MODEL:
+                approved_request = json.loads(proposal["payload"])
+                row["qualification_payload_matches"] = (
+                    row["approved_context_matches"] and approved_request["model"] == QUALIFICATION_MODEL
+                    and approved_request.get("think") is False and "tools" not in approved_request
+                    and approved_request["messages"][0]["content"].endswith(
+                        "Choose no sources when the exact fact is absent.")
+                    and proposal["destination"] == "http://127.0.0.1:11435/api/chat"
+                )
+            started = time.monotonic()
             outcome = call(
                 "analyst-approve", **query, entry="analyst-request", id=proposal["id"],
                 destination=proposal["destination"], sha256=proposal["sha256"],
                 public_query_confirmed=True, success=None,
             )
+            row["approval_elapsed_seconds"] = round(time.monotonic() - started, 3)
             if not outcome["ok"]:
                 row.update(model_error=outcome.get("code", "unknown_error"), selected=[],
                            selection=rates(score(expected, set())), invalid_citations=0, returned_citations=0,
@@ -281,11 +296,14 @@ def model_passed(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", choices=MODELS, help="score selection with an already running local-only Ollama")
+    parser.add_argument("--model", choices=(*MODELS, QUALIFICATION_MODEL),
+                        help="score selection through approval with a local-only Ollama")
     parser.add_argument("--dataset", choices=DATASETS, default="north-pier")
     parser.add_argument("--compare-with", type=Path, metavar="CITADEL",
                         help="also run a baseline checkout's launcher on the same disposable vault")
     args = parser.parse_args()
+    if args.model == QUALIFICATION_MODEL and os.environ.get("CITADEL_ANALYST_QUALIFY_4B") != "1":
+        parser.error("the 4B qualification requires CITADEL_ANALYST_QUALIFY_4B=1")
     if args.compare_with and not args.model:
         parser.error("--compare-with requires --model")
     data = json.loads(DATASETS[args.dataset].read_text(encoding="utf-8"))
@@ -303,6 +321,7 @@ def main():
                   "questions": questions}
         passed = all(row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
                      and row.get("approved_context_matches", True)
+                     and row.get("qualification_payload_matches", True)
                      for row in questions)
         passed &= all(all(row.get(key, {}).values()) for row in questions
                       for key in ("evidence_excerpts", "evidence_parts", "excluded_excerpt_text"))
