@@ -338,6 +338,27 @@ class CitadelTests(unittest.TestCase):
             fields["id"] = identifier
         return self.call("model-read", **fields)
 
+    def test_doctor_reports_platform_capabilities_without_opening_a_vault(self):
+        unused_home = self.location / "unused-doctor-home"
+        result = subprocess.run([REPO / "citadel", "--json", "doctor"], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, check=True, timeout=15,
+                                env={**os.environ, "CITADEL_HOME": str(unused_home)})
+        self.assertFalse(unused_home.exists())
+        self.assertEqual(result.stderr, "")
+        report = json.loads(result.stdout)
+        capabilities = report["platform_capabilities"]
+        self.assertEqual(capabilities["os"], "macos")
+        self.assertEqual(report["platform"], {"x86_64": "macos-intel", "arm64": "macos-arm64"}.get(
+            capabilities["binary_architecture"], "macos-unverified"))
+        self.assertFalse(report["release_ready"])
+        self.assertIn("document-worker-sandbox", capabilities["security_facilities"])
+        self.assertIn("pdf", capabilities["document_processors"])
+        self.assertEqual(capabilities["credential_stores"], {
+            "vault": "passphrase", "os_integration": "unavailable", "hardware_backed_keys": "unavailable"})
+        self.assertEqual(capabilities["local_providers"]["analyst"], "ollama-loopback")
+        worker = REPO / ".build/citadel-ocr-worker"
+        self.assertEqual(capabilities["ocr_worker"], "executable-present" if os.access(worker, os.X_OK) else "absent")
+
     def test_named_cli_protected_input_output_and_confirmation(self):
         access = {"vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD}
 
@@ -1003,6 +1024,7 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(result["status"], "completed")
         diagnostics = self.terminal_run(*self.terminal("diagnostics"))
         self.assertEqual(diagnostics["output"]["runtime"], "Kujo 1.10.0")
+        self.assertEqual(diagnostics["output"]["capabilities"]["platform_capabilities"]["os"], "macos")
         destination = self.location / "terminal-backups"
         destination.mkdir(mode=0o700)
         self.call("terminal-plan", action="backup-create", origin="agent-proposal",

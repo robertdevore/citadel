@@ -458,6 +458,16 @@ static int rpc(char *line, FILE *reply) {
         free(source);
         return ok;
     }
+    if (count == 1 && strcmp(op, "platform-architecture") == 0) {
+#if defined(__x86_64__)
+        fputs("OK x86_64\n", reply);
+#elif defined(__arm64__) || defined(__aarch64__)
+        fputs("OK arm64\n", reply);
+#else
+        fputs("OK unknown\n", reply);
+#endif
+        return 1;
+    }
     if (count == 1 && strcmp(op, "ocr-available") == 0) {
         fputs(document_ocr_available(program_path) ? "OK yes\n" : "OK no\n", reply);
         return 1;

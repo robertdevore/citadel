@@ -1,5 +1,23 @@
+from host import rpc
+
+func platform_capabilities(architecture) {
+    mut ocr_worker := "absent"
+    if rpc("ocr-available") == "yes" { ocr_worker = "executable-present" }
+    return {"os": "macos", "binary_architecture": architecture,
+        "security_facilities": ["native-encrypted-storage", "document-worker-sandbox", "loopback-workstation"],
+        "credential_stores": {"vault": "passphrase", "os_integration": "unavailable", "hardware_backed_keys": "unavailable"},
+        "document_processors": ["office", "pdf", "image", "email", "media-metadata", "saved-web-pages", "structured-text"],
+        "ocr_worker": ocr_worker,
+        "local_providers": {"analyst": "ollama-loopback", "semantic_index": "macos-natural-language"}}
+}
+
 export func capabilities() {
-    return {"version": 1, "platform": "macos-intel", "maturity": "development",
+    let architecture := rpc("platform-architecture")
+    mut target := "macos-unverified"
+    if architecture == "x86_64" { target = "macos-intel" }
+    if architecture == "arm64" { target = "macos-arm64" }
+    return {"version": 1, "platform": target, "maturity": "development",
+        "platform_capabilities": platform_capabilities(architecture),
         "modules": [
             {"name": "Vault", "contract": 1, "state": "active", "mandatory": true},
             {"name": "Compartments", "contract": 1, "state": "active", "mandatory": true},

@@ -11,6 +11,8 @@ Use `citadel --help` for available groups and `citadel help GROUP` for command a
 - `citadel start --managed [PORT]` also lets you run `citadel stop` from a second terminal with the same `CITADEL_HOME`. Each data directory supports one managed listener and must fit the macOS Unix socket path limit. `citadel --json stop` reports whether it stopped a listener in `result.stopped`.
 - `citadel start --background [PORT]` detaches a managed listener and returns its workstation link after loopback startup succeeds. Copy the link when the command returns. Run `citadel stop` with the same `CITADEL_HOME` to stop it.
 
+The JSON doctor report includes `platform_capabilities`. It lists the native binary architecture, built-in security facilities and document processors, Citadel's credential storage support, and configured provider types. It checks whether the optional OCR worker is executable. Provider and model readiness use separate diagnostics. The architecture value identifies the app binary, and the compatibility matrix tracks platform verification. [Platform compatibility](compatibility.md)
+
 ## Commands and output
 
 Named commands default to concise human output. For protected record contents, identifiers, source metadata, and receipts, explicitly prefix the command with `--json`. Some commands require that flag because their results are needed for the next approved operation. Legacy flat commands, `citadel request`, `citadel analyst-request`, and the existing backup commands retain their JSON defaults. Prefix those with `--human` to suppress operation data. The unflagged `citadel help` retains its JSON usage list.
