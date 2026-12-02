@@ -236,5 +236,29 @@
       "duplicate, cross-compartment, incomplete, and over-budget selections rejected",
       "unselected original corrupted in full backup causes selective restore to fail before staging"
     ]
+  },
+  "configuration_backup_and_restore": {
+    "date": "2026-12-01",
+    "implementation_commit": "5fff8b11e9d4a4db06d8098a04e43f1546e49653",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_configuration_backup_and_restore_preserve_policy_without_data_or_grants",
+    "filtered_release_eval": {
+      "run_id": "eval-b83fb573-34cc-47c6-9b00-31db98048bc0",
+      "suite_version": "1.39.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "2a3cc480b71c072121077485fdce08891b02df53c6625f28f6b1854f1c7ff9f6",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 46
+    },
+    "manifest_sha256": "e4dae5dd076fa832898ab2305d52ee1f89ce1c98afda55b7e342251bea497f63",
+    "verified_artifacts": 8,
+    "compartment_and_evidence_regressions_passed": 2,
+    "coverage": [
+      "versioned configuration archive restores normally and settings directly recover from a full backup",
+      "storage quota, vault archive state, compartment identity, floor, lock, and record retention preserved",
+      "new keys and identity; source data, schedules, model permission, and recovery wrapper excluded",
+      "corrupt source original and independent source byte bound enforced before configuration publication"
+    ]
   }
 }
