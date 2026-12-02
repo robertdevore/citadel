@@ -760,6 +760,20 @@
         }
       }
     },
-    "scope": "Process-group SIGKILL immediately before or after catalog rename on local APFS and a disposable HFS+ disk image. Power-loss behavior requires separate verification."
+    "scope": "Process-group SIGKILL immediately before or after catalog rename on local APFS and a disposable HFS+ disk image. Power-loss behavior requires separate verification.",
+    "release_eval": {
+      "candidate": "c71c8ded41ad1d2e2b7c929c98664aa258e2041e",
+      "eval_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+      "run_id": "eval-6f6e1856-a3d6-426a-a1ed-f3909fcc903a",
+      "suite_version": "1.62.0",
+      "active_policy_stage": "release",
+      "filter": "Process death at catalog",
+      "cases_passed_in_matrix": 22,
+      "excluded_by_filter": 60,
+      "duration_ms": 272282,
+      "verified_artifacts": 8,
+      "result_sha256": "34efa677ac18b06121c7669700583789f3d95d25c7a820f948fae9561bde7001",
+      "artifact_manifest_sha256": "b2e7111810705038b4153317fffdc5991f71c821da242aff17705c432514dd96"
+    }
   }
 }
