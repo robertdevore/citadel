@@ -108,6 +108,21 @@ func optional_timestamp(value, key) {
     }
 }
 
+func redaction_source_classification(record, receipt) {
+    let classification := record["classification"]
+    if has_key(receipt, "declassification") == 0 { return classification }
+    let decision := receipt["declassification"]
+    if receipt["schema"] != "citadel-redaction/v1" || !is_dict(decision) || len(keys(decision)) != 4 ||
+        !name(decision["reason"]) || trim(decision["reason"]) == "" ||
+        !is_int(decision["reviewed_ms"]) || decision["reviewed_ms"] < 1 || decision["reviewed_ms"] > record["created_ms"] {
+        throw("invalid declassification decision")
+    }
+    let source := level(decision["source_classification"])
+    let target := level(decision["target_classification"])
+    if target >= source || target > classification { throw("invalid declassification level") }
+    return max(source, classification)
+}
+
 func valid_record(record, id, scope, records) {
     if !is_dict(record) || record["version"] != 1 || record["id"] != id || record["scope"] != scope["id"] ||
         !contains(KINDS, record["kind"]) || !name(record["title"]) || !is_string(record["body"]) ||
@@ -131,8 +146,9 @@ func valid_record(record, id, scope, records) {
         for key in ["source_sha256", "source_text_sha256", "review_sha256"] {
             if !is_string(receipt[key]) || !regex_match(receipt[key], "^[0-9a-f]{64}$") { throw("invalid redaction digest") }
         }
+        let source_level := redaction_source_classification(record, receipt)
         if has_key(records, source) == 1 &&
-            (records[source]["kind"] != "document" || level(records[source]["classification"]) > record["classification"]) {
+            (records[source]["kind"] != "document" || level(records[source]["classification"]) > source_level) {
             throw("invalid redaction source")
         }
     }

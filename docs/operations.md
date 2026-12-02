@@ -238,6 +238,12 @@ For JSON, use a separate field review with paths such as `["customer", "email"]`
 
 Use **Verify redacted copy** to check the saved artifact and its source, and **Show redaction history** on the source to return to prior copies. The CLI provides `documents redact-preview`, `documents redact-save`, `documents redact-history`, and `documents redact-verify`. The preview and save commands accept protected `--stdin` requests. To release text or write a local `.txt` file, use the usual export approval against the **redacted copy's record ID**. Courier exports its reviewed text without an original attachment or private redaction receipt. The original classification still applies to export.
 
+### Declassify a redacted text copy
+
+Use `citadel --json documents declassify-preview --stdin` with the vault credentials, compartment, original document `id`, and the text redaction selectors. Set `target_classification` below the source classification and at or above the compartment floor. Supply the operator's `reason` for approval. Review the full title and output text. Within five minutes, submit the same request with `confirmed: true`, the returned `receipt.review_sha256`, and `receipt.declassification.reviewed_ms` as `reviewed_ms` to `citadel --json documents declassify-save --stdin`.
+
+The command saves a new encrypted record and a `document.declassify-copy` event. The source keeps its original bytes and classification. The private receipt records both levels, the reason, the source digests, and the output digest. Sharing the copy requires its own export approval. Courier omits the source ID, original attachment, and private declassification receipt.
+
 For PDFs, open **PDF regions**, load a source page, then drag or enter the region coordinates and add the region. Review the rendered result on each affected page before confirming. Citadel overwrites the selected pixels in memory and creates new, image-only PDF pages. Page order, orientation and rendered aspect ratio are preserved. The saved pages have a maximum edge of 576 pixels and omit searchable text, annotations, attachments and original metadata. The worker accepts up to eight pages, 24 regions, 16 MiB of source bytes and a 256 KiB generated PDF. Dense pages can exceed the output limit. Use the approved local file export for the redacted PDF; the original remains a separate record.
 
 ## Private search

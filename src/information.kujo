@@ -97,6 +97,9 @@ func record_origin(record) {
     if known == "operator-redaction" {
         let receipt := record["details"]["redaction"]
         provenance = merge(provenance, {"source_document": receipt["source_record"], "source_sha256": receipt["source_sha256"]})
+        if has_key(receipt, "declassification") == 1 {
+            provenance = merge(provenance, {"declassification": receipt["declassification"]})
+        }
     }
     if known == "operator-import" && has_key(record["details"], "intake") == 1 {
         provenance = merge(provenance, {"intake": record["details"]["intake"]})

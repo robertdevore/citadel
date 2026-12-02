@@ -2203,6 +2203,69 @@ class CitadelTests(unittest.TestCase):
         self.call("document-redaction-verify", id=derivative, success=False)
         self.call("export-propose", id=derivative, destination=destination, success=False)
 
+    def test_declassification_requires_a_reviewed_text_copy_and_audit(self):
+        text = "Public schedule. PRIVATE-FIXTURE stays in the source."
+        original = self.document(source=text, classification=3)
+        fields = {"id": original["id"], "title": "Public schedule excerpt", "excerpt": {"start": 0, "end": 16},
+                  "target_classification": 1, "reason": "Approved release of the schedule only"}
+        self.call("document-declassification-preview", **{**fields, "target_classification": 0}, success=False)
+        self.call("document-declassification-preview", **{**fields, "target_classification": 3}, success=False)
+        self.call("document-declassification-preview", **{**fields, "reason": " "}, success=False)
+        self.call("document-declassification-preview", **fields, compartment=self.other, success=False)
+
+        def declassify(command, request):
+            invocation = subprocess.run(
+                [REPO / "citadel", "--json", "documents", command, "--stdin"],
+                input=json.dumps({**request, "vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD}) + "\n",
+                capture_output=True, text=True, timeout=30, env={**os.environ, "CITADEL_HOME": str(self.home)},
+            )
+            self.assertEqual(invocation.returncode, 0, invocation.stderr)
+            self.assertNotIn(PASSWORD, invocation.stdout)
+            return json.loads(invocation.stdout)["result"]
+
+        preview = declassify("declassify-preview", fields)
+        decision = preview["receipt"]["declassification"]
+        self.assertEqual((preview["classification"], preview["text"]), (1, "Public schedule."))
+        self.assertEqual((decision["source_classification"], decision["target_classification"], decision["reason"]),
+                         (3, 1, fields["reason"]))
+        self.assertEqual(self.call("records")["total"], 1)
+        approval = {**fields, "confirmed": True, "review_sha256": preview["receipt"]["review_sha256"],
+                    "reviewed_ms": decision["reviewed_ms"]}
+        for change in ({"confirmed": False}, {"reason": "Different approval"}, {"target_classification": 2},
+                       {"reviewed_ms": 1}, {"excerpt": {"start": 0, "end": 15}}):
+            self.call("document-declassification-save", **{**approval, **change}, success=False)
+        self.call("document-redaction-save", **approval, success=False)
+        self.assertEqual(self.call("records")["total"], 1)
+
+        self.call("compartment-policy", classification=1)
+        self.call("document-declassification-save", **approval, success=False)
+        fresh = declassify("declassify-preview", fields)
+        decision = fresh["receipt"]["declassification"]
+        approval.update(review_sha256=fresh["receipt"]["review_sha256"], reviewed_ms=decision["reviewed_ms"])
+        saved = declassify("declassify-save", approval)
+        self.assertEqual(saved["classification"], 1)
+        self.assertEqual(self.call("document-declassification-save", **approval)["id"], saved["id"])
+        source = self.call("inspect", id=original["id"])
+        self.assertEqual((source["body"], source["classification"]), (text, 3))
+        self.call("export-propose", id=source["id"], destination="local-stdout", success=False)
+        ticket = self.call("export-propose", id=saved["id"], destination="local-stdout")
+        self.assertEqual(ticket["preview"], "Public schedule.")
+        courier = self.call("courier-bundle-propose", destination="local-stdout", selection=[{"id": saved["id"]}])
+        self.assertNotIn("PRIVATE-FIXTURE", json.dumps(courier))
+        self.assertNotIn(fields["reason"], json.dumps(courier))
+        self.assertNotIn(source["id"], json.dumps(courier))
+        proof = self.call("document-redaction-verify", id=saved["id"])
+        self.assertTrue(proof["source_verified"])
+        view = self.call("inspect", id=saved["id"], include_model=True)["model"]
+        self.assertEqual(view["provenance"]["declassification"], decision)
+        self.assertEqual(self.call("storage-validate")["objects_verified"], 2)
+        events = self.call("activity-feed")["events"]
+        self.assertEqual([event["subject"] for event in events if event["action"] == "document.declassify-copy"], [saved["id"]])
+        self.call("compartment-policy", classification=2)
+        self.call("document-declassification-save", **approval, success=False)
+        self.call("export-propose", id=saved["id"], destination="local-stdout", success=False)
+        self.assertEqual(self.call("storage-validate")["objects_verified"], 2)
+
     def test_pdf_redaction_exports_only_reviewed_raster_pages(self):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))

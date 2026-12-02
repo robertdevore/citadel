@@ -1,10 +1,12 @@
 from documents import verify_derivation
 from intelligence import record_for, summary
 from storage import check_object, key_for, label, render_pdf_redaction
+from policy import level
 
 const RESULT_LIMIT := 65536
 const MATCH_LIMIT := 256
 const MARKER := "[REDACTED]"
+const DECLASSIFICATION_REVIEW_MS := 300000
 
 func choices(request, key, limit) {
     let items := get_default(request, key, [])
@@ -179,6 +181,30 @@ export func document_redaction(session, scope, request) {
         "receipt": {"schema": "citadel-redaction/v1", "source_record": document["id"],
             "source_sha256": source_digest, "source_text_sha256": content_digest, "excerpt": excerpt,
             "output_sha256": output_digest, "redactions": result["count"], "review_sha256": review}}
+}
+
+export func document_declassification(session, scope, request, saving) {
+    if get_default(request, "format", "text") != "text" { throw("declassification requires a redacted text copy") }
+    let target := level(request["target_classification"])
+    let reason := label(request["reason"])
+    if trim(reason) == "" || target < scope["floor"] { throw("invalid declassification policy") }
+    let now := current_timestamp()
+    mut reviewed := now
+    if saving {
+        reviewed = request["reviewed_ms"]
+        if !is_int(reviewed) || reviewed > now || now - reviewed >= DECLASSIFICATION_REVIEW_MS {
+            throw("declassification review expired")
+        }
+    }
+    let preview := document_redaction(session, scope, request)
+    let source := preview["classification"]
+    if target >= source { throw("declassification requires a lower classification") }
+    let receipt := preview["receipt"]
+    let decision := {"source_classification": source, "target_classification": target, "reason": reason, "reviewed_ms": reviewed}
+    let key := key_for(session["key"], "redaction/declassification/v1")
+    let seal := hmac_sha256(key, to_json([receipt["review_sha256"], decision]))
+    return merge(preview, {"classification": target,
+        "receipt": merge(receipt, {"review_sha256": seal, "declassification": decision})})
 }
 
 func pdf_mask_selection(request) {

@@ -20,7 +20,7 @@ from storage_maintenance import apply_deletion, deletion_review
 from policy import authorized, destination_allowed, effective, level
 from documents import process_document, verify_derivation, exchange_document, document_format
 from examination import document_examination, document_annotation, document_preview
-from redaction import document_redaction, document_pdf_redaction, redaction_history, verify_redaction
+from redaction import document_redaction, document_pdf_redaction, document_declassification, redaction_history, verify_redaction
 from intake import archive_inputs, archive_source, batch_inputs, watched_inputs
 from reports import make_report, report_listing, report_review, change_report_review, report_export, is_report,
     require_report_approval
@@ -385,11 +385,13 @@ func review_redaction(session, compartment, request, artifact) {
     return document_redaction(session, compartment, request)
 }
 
-func save_redaction(session, compartment, request) {
-    let preview := review_redaction(session, compartment, request, true)
+func save_redaction(session, compartment, request, declassify) {
+    if get_default(request, "confirmed", false) != true { throw("redaction requires confirmation of the exact preview") }
+    mut preview := {}
+    if declassify { preview = document_declassification(session, compartment, request, true) }
+    else { preview = review_redaction(session, compartment, request, true) }
     let receipt := preview["receipt"]
-    if get_default(request, "confirmed", false) != true ||
-        get_default(request, "review_sha256", "") != receipt["review_sha256"] {
+    if get_default(request, "review_sha256", "") != receipt["review_sha256"] {
         throw("redaction requires confirmation of the exact preview")
     }
     return with_protection_lock(session["root"], func() {
@@ -416,7 +418,9 @@ func save_redaction(session, compartment, request) {
         if redacted["object"]["sha256"] != receipt["output_sha256"] || redacted["body"] != expected {
             throw("redaction derivative did not match the preview")
         }
-        commit(session, stage_records(session, compartment, [redacted]), "document.redact", compartment["id"], redacted["id"])
+        mut action := "document.redact"
+        if declassify { action = "document.declassify-copy" }
+        commit(session, stage_records(session, compartment, [redacted]), action, compartment["id"], redacted["id"])
         return merge(summary(redacted), {"redaction": receipt})
     })
 }
@@ -1267,7 +1271,9 @@ func scoped(session, request, command) {
     }
     if command == "document-preview" { return document_preview(session, compartment, request) }
     if command == "document-redaction-preview" { return review_redaction(session, compartment, request, false) }
-    if command == "document-redaction-save" { return save_redaction(session, compartment, request) }
+    if command == "document-redaction-save" { return save_redaction(session, compartment, request, false) }
+    if command == "document-declassification-preview" { return document_declassification(session, compartment, request, false) }
+    if command == "document-declassification-save" { return save_redaction(session, compartment, request, true) }
     if command == "document-redaction-history" { return redaction_history(compartment, request["id"]) }
     if command == "document-redaction-verify" { return verify_redaction(session, compartment, request["id"]) }
     if command == "document-annotate" {
@@ -1678,6 +1684,9 @@ export func execute_as(request, surface, channel) {
         throw("Relay requires the local CLI")
     }
     if command == "analyst-review" && surface != "workstation" { throw("review requires the workstation") }
+    if contains(["document-declassification-preview", "document-declassification-save"], command) && surface != "cli" {
+        throw("declassification requires the local CLI")
+    }
     if (research_operation(command) || command == "diagnostics-watchdog") && surface != "cli" { throw("operation requires the local CLI") }
     if contains(["import-files", "import-directory", "import-archive", "import-watch-plan", "import-watch"], command) &&
         surface != "cli" { throw("local paths require the CLI") }
