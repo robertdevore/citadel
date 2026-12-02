@@ -330,5 +330,118 @@
     "webview_loaded": true,
     "listener_closed_after_abrupt_parent_exit": true,
     "raw_receipts_archive_sha256": "fefca1806daab2aefbe683cb3822ad83d7f6af8fe0b243a465ee8622639f405e"
+  },
+  "pinned_kujo_runtime_verification": {
+    "date": "2026-12-02",
+    "candidate": "b0295ac2a0f8df402721c011a3e3240d51068ccc",
+    "expected_runtime_sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14",
+    "expected_digest_provenance": "artifacts/kujo-runtime-dependency-verification.json, published Kujo v1.10.0 Intel executable",
+    "manifest_sha256": "e7706e1a3b3047489970b6b85e802f427d6312554338a5c2a84511d2116a36c2",
+    "unpinned_manifest_identical": true,
+    "rejected_mismatched_digest_at_desktop_verification": true,
+    "desktop_smoke": {
+      "manifest_files_verified": 78,
+      "runtime": "kujo 1.10.0",
+      "architecture": "x86_64",
+      "libraries": [
+        "libarchive.13.dylib",
+        "libb2.1.dylib",
+        "liblz4.1.dylib",
+        "liblzma.5.dylib",
+        "libsodium.26.dylib",
+        "libyaml-0.2.dylib",
+        "libzstd.1.dylib"
+      ],
+      "native_versions": {
+        "libarchive.13.dylib": "3.8.11",
+        "libsodium.26.dylib": "1.0.22",
+        "liblzma.5.dylib": "5.8.4"
+      },
+      "notice_components_verified": 0,
+      "ocr_model_sha256": null,
+      "desktop_lock_events_verified": [
+        "sleep",
+        "session",
+        "screen"
+      ],
+      "packaged_office_worker_verified": true,
+      "packaged_pdf_worker_verified": true,
+      "packaged_pdf_preview_verified": true,
+      "packaged_redaction_verified": true,
+      "packaged_pdf_redaction_verified": true,
+      "packaged_embedded_jpeg_pdf_verified": true,
+      "packaged_batch_intake_verified": true,
+      "packaged_zip_intake_verified": true,
+      "packaged_email_processing_verified": true,
+      "packaged_media_metadata_verified": true,
+      "packaged_web_page_processing_verified": true,
+      "packaged_structured_processing_verified": true,
+      "packaged_xml_yaml_processing_verified": true,
+      "packaged_source_citations_verified": true,
+      "packaged_analyst_citation_span_verified": true,
+      "packaged_demo_backup_verified": true,
+      "packaged_report_pdf_verified": true,
+      "packaged_image_preview_verified": true,
+      "packaged_tiff_preview_verified": true,
+      "packaged_audio_preview_verified": true,
+      "packaged_movie_preview_verified": true,
+      "packaged_semantic_search_verified": true,
+      "packaged_ocr_status": "unavailable",
+      "webview_loaded": true,
+      "isolated_listener_group": true,
+      "listener_port_closed": true,
+      "listener_closed_after_abrupt_parent_exit": true,
+      "vault_verified_after_exit": true
+    },
+    "offline_pin_and_legacy_restore": {
+      "schema": "citadel-offline-installer-verification/v1",
+      "candidate_commit": "b0295ac2a0f8df402721c011a3e3240d51068ccc",
+      "previous_commit": "2cf9a419e48dbe24546081540a5512ff3f3a58fe",
+      "system": "x86_64",
+      "macos_version": "26.6.2",
+      "macos_build": "25G83",
+      "runtime": "kujo 1.10.0",
+      "archive_sha256": "cd42a2992f73fc664dca6687152f1964afe30cc0260da03c4af473b33bb2c981",
+      "archive_identical_on_repeat": true,
+      "source_archives_matched_git_tree": true,
+      "source_builds_without_process_network": true,
+      "offline_package_manifest_sha256": "c3e555cb6cf02c05f9d8804043906fbd45d98f1dde8976a1d5e2ddaafc52726b",
+      "offline_package_files_verified": 78,
+      "tampered_bundle_file_rejected": true,
+      "offline_network_probe": "A reachable IPv4 loopback socket was denied to both sandboxed environments.",
+      "packaged_path": "Clean Install User/Applications/Citadel.app",
+      "packaged_cli_uses_bundled_runtime": true,
+      "packaged_developer_dependency_roots_denied": [
+        "/usr/local",
+        "/opt/homebrew"
+      ],
+      "packaged_supplied_native_prefix_denied": true,
+      "packaged_notice_source_denied": false,
+      "packaged_notice_components_verified": 0,
+      "restored_originals_verified": 1,
+      "existing_restore_destination_rejected": true,
+      "restored_ledger_search_and_offline_verified": true,
+      "prior_vault_preserved": true,
+      "legacy_v1_migration": {
+        "backup_format": "legacy-unmanifested",
+        "restored_vault_format": 1,
+        "rotated_vault_format": 2,
+        "previous_checkpoint_and_courier_identity_preserved": true,
+        "old_credential_rejected_for_rotated_copy": true,
+        "offline_source_and_full_text_search_verified_after_rotation": true,
+        "prior_catalog_unchanged": true
+      },
+      "runtime_pin": {
+        "expected_sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14",
+        "installed_runtime_verified": true,
+        "mismatched_runtime_rejected_before_execution": true
+      },
+      "limits": [
+        "Same Intel macOS host with preinstalled staging dependencies.",
+        "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."
+      ]
+    },
+    "raw_receipts_archive_sha256": "436d580d7cfe71a6eb37b1d0563a53e556ec67e962f2f8d5462c83c014277a25",
+    "scope": "Unsigned Intel macOS development package with synthetic vaults. Xcode emitted cache-write warnings on the host with a full data volume. Both package manifests and the application checks verified."
   }
 }
