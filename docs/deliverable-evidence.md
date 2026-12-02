@@ -1,6 +1,6 @@
 # Citadel deliverable evidence
 
-The source baseline for this inventory is `a59cb9b4abc7c3459b1d11f530105bde9ce9c4ca`. It is an Intel macOS development build for synthetic data. Receipts identify the exact revisions and workloads they cover. Release approval requires the open checks in the [release gates](release-gates.md) and independent review described in the [security assurance report](security-assurance.md).
+The source baseline for this inventory is `66eac390242b3682cf587da30300f86d690a175a`. It is an Intel macOS development build for synthetic data. Receipts identify the exact revisions and workloads they cover. Release approval requires the open checks in the [release gates](release-gates.md) and independent review described in the [security assurance report](security-assurance.md).
 
 ## Requested deliverables
 

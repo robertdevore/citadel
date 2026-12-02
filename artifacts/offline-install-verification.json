@@ -46,5 +46,44 @@
     "Same Intel macOS host with preinstalled staging dependencies.",
     "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified.",
     "The desktop UI remains covered by its separate WebKit fixture."
-  ]
+  ],
+  "integrated_intel_candidate": {
+    "date": "2026-12-02",
+    "result": {
+      "schema": "citadel-offline-installer-verification/v1",
+      "candidate_commit": "66eac390242b3682cf587da30300f86d690a175a",
+      "previous_commit": "e58c326588a4943f5711d57196810545db0d8523",
+      "system": "x86_64",
+      "macos_version": "26.6.2",
+      "macos_build": "25G83",
+      "runtime": "kujo 1.10.0",
+      "archive_sha256": "00893280ba9261ea893e49f5c35b9a16356ee7d3856c3f35174b048bbfcc0bf6",
+      "archive_identical_on_repeat": true,
+      "source_archives_matched_git_tree": true,
+      "source_builds_without_process_network": true,
+      "offline_package_manifest_sha256": "4fae41c351fdf73ee65c6db3419338507abd8d785b107b1aaca3102fc8a9abca",
+      "offline_package_files_verified": 78,
+      "tampered_bundle_file_rejected": true,
+      "offline_network_probe": "A reachable IPv4 loopback socket was denied to both sandboxed environments.",
+      "packaged_path": "Clean Install User/Applications/Citadel.app",
+      "packaged_cli_uses_bundled_runtime": true,
+      "packaged_developer_dependency_roots_denied": [
+        "/usr/local",
+        "/opt/homebrew"
+      ],
+      "packaged_supplied_native_prefix_denied": true,
+      "packaged_notice_source_denied": false,
+      "packaged_notice_components_verified": 0,
+      "restored_originals_verified": 1,
+      "existing_restore_destination_rejected": true,
+      "restored_ledger_search_and_offline_verified": true,
+      "prior_vault_preserved": true,
+      "limits": [
+        "Same Intel macOS host with preinstalled staging dependencies.",
+        "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."
+      ]
+    },
+    "stdout_sha256": "c3da975b00d980dcf260a5b902c4460dccdbcc3e2da0314b3785bfc8ef6146d6",
+    "raw_receipts_archive_sha256": "fefca1806daab2aefbe683cb3822ad83d7f6af8fe0b243a465ee8622639f405e"
+  }
 }

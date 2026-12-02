@@ -74,6 +74,8 @@ Verify an encrypted backup and keep its credentials and an independently stored 
 
 Stop the listener and remove the source installation after preserving backups. Confirm the location of the data root first, especially if you placed `CITADEL_HOME` under the installation directory. Keep the vault directory private and separately owned by the operator.
 
+Integrated candidate `66eac39` reproduced its Git archive, rejected a changed bundle file, and restored an encrypted backup from `e58c326` through the bundled CLI under process network denial. The same Intel host verified the original, index search and activity ledger. The unsigned desktop smoke verified all 78 package files and simulated the three lock events. Physical offline installation, signing and notarization remain open. [Offline receipt](../artifacts/offline-install-verification.json), [desktop receipt](../artifacts/desktop-package-verification.json)
+
 ## Optional local OCR
 
 Build the regular host first. With Tesseract 5.5 or later, Leptonica, and a trusted English `eng.traineddata` file already installed, build the optional worker. The builder reads the local model and embeds it in the worker. It never fetches a model from a catalog or a URL.

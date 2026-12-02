@@ -314,5 +314,21 @@
     "listener_closed_after_abrupt_parent_exit": true,
     "raw_receipts_archive_sha256": "a45c512390b87ae41e12759176ae42f2e9848baa7333171f53aa61abb80d0f25",
     "scope": "Unsigned Intel development bundle with synthetic data. Porcelain and Git archive input inventories verified; simulated lifecycle events."
+  },
+  "integrated_intel_candidate": {
+    "date": "2026-12-02",
+    "candidate": "66eac390242b3682cf587da30300f86d690a175a",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "package_manifest_sha256": "7d24ac52f42685f6f6d34cf63a2ccad6e950fe93726281bb8f0cf4168511e160",
+    "smoke_sha256": "314b26ddaa435985370a67318023e1d955b15d5772cfd4ac3f2508f3a0b958a3",
+    "package_files_verified": 78,
+    "desktop_lock_events": [
+      "sleep",
+      "session",
+      "screen"
+    ],
+    "webview_loaded": true,
+    "listener_closed_after_abrupt_parent_exit": true,
+    "raw_receipts_archive_sha256": "fefca1806daab2aefbe683cb3822ad83d7f6af8fe0b243a465ee8622639f405e"
   }
 }
