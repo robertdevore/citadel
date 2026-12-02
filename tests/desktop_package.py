@@ -18,7 +18,7 @@ from integration import (
     REPO, jpeg_scan_pdf, mail_fixture, markup_datasets, movie_fixture, office_bundle, saved_page_archive, saved_page_fixture,
     source_citation_fixtures, structured_fixtures, synthetic_pdf, wave_fixture, word_document, zip_bundle,
 )
-from workstation import convert_raster, tiff_fixture
+from workstation import tiff_fixture
 
 
 def verify_abrupt_parent_exit(launcher, environment):
@@ -198,7 +198,7 @@ def main():
         raster = call("document-preview", compartment=scope, id=imported_pdf["id"], page=1)
         assert (raster["page"], raster["pages"], raster["type"]) == (1, 1, "image/png")
         assert base64.b64decode(raster["encoded"], validate=True).startswith(b"\x89PNG\r\n\x1a\n")
-        image = convert_raster(directory, "jpeg")
+        image = (REPO / "fixtures/ocr/calibration.jpg").read_bytes()
         original_image = call("import-selected-file", compartment=scope, title="Packaged image original",
                               filename="synthetic.jpeg", source=base64.b64encode(image).decode())
         thumbnail = call("document-preview", compartment=scope, id=original_image["id"])
