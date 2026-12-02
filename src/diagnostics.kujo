@@ -110,10 +110,29 @@ func recommendations(report) {
 
 export func diagnostics_history(scope) { return get_default(scope, "diagnostics_history", []) }
 
+func backup_status(catalog, scope, now) {
+    let receipt := get_default(catalog, "last_completed_backup", null)
+    if receipt == null { return {"state": "unrecorded"} }
+    let chain := catalog["ledger"]
+    let snapshot := receipt["snapshot_id"]
+    mut scoped_events := 0
+    mut since := null
+    for offset in range(len(chain)) {
+        let entry := chain[len(chain) - offset - 1]
+        if entry["action"] == "backup.complete" && entry["scope"] == "" && entry["subject"] == snapshot {
+            since = scoped_events
+            break
+        }
+        if entry["scope"] == scope { scoped_events += 1 }
+    }
+    let completed := receipt["completed_ms"]
+    return {"state": "recorded", "completed_ms": completed, "age_ms": max(0, now - completed),
+        "scope_ledger_events_since_completion": since}
+}
+
 export func diagnostic_status(session, scope, check) {
     let catalog := session["catalog"]
     let history := diagnostics_history(scope)
-    let stored_backup := get_default(catalog, "last_completed_backup", null)
     let state := load_protection(session["root"])
     let schedule := operate_automation(session, scope, {}, "automation-list")
     let now := current_timestamp()
@@ -141,8 +160,7 @@ export func diagnostic_status(session, scope, check) {
         get_default(observed, "policy_version", 0) == scope["policy_version"] {
         provider = merge(provider, observed["result"])
     }
-    mut backup := {"state": "unrecorded"}
-    if stored_backup != null { backup = {"state": "recorded", "completed_ms": stored_backup["completed_ms"]} }
+    let backup := backup_status(catalog, scope["id"], now)
     mut pool := {"available": false}
     try { pool = merge(worker_status(session["root"]), {"available": true}) }
     except err {}

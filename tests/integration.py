@@ -1371,6 +1371,7 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(self.call("diagnostics-history")["history"], [])
         status = self.call("diagnostics-status")
         self.assertEqual(status["schema"], "citadel-diagnostics/v1")
+        self.assertEqual(status["backup"], {"state": "unrecorded"})
         self.assertEqual(status["checks"]["evidence"]["state"], "unchecked")
         self.assertTrue(status["resources"]["available"])
         self.assertGreater(status["resources"]["runtime_footprint_bytes"], 0)
@@ -1381,6 +1382,22 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(checked["checks"]["ledger"]["state"], "verified")
         self.assertEqual(len(self.call("diagnostics-history")["history"]), 1)
         self.assertEqual(self.call("diagnostics-history", compartment=self.other)["history"], [])
+        destination = self.location / "diagnostic-backups"
+        destination.mkdir(mode=0o700)
+        completed = self.call("backup-create", destination=str(destination))
+        self.assertTrue(completed["status_recorded"])
+        backup_report = self.call("diagnostics-status")
+        backup = backup_report["backup"]
+        self.assertEqual(backup["state"], "recorded")
+        self.assertGreater(backup["completed_ms"], 0)
+        self.assertEqual(backup["age_ms"], max(0, backup_report["timestamp_ms"] - backup["completed_ms"]))
+        field = "scope_ledger_events_since_completion"
+        self.assertEqual(backup[field], 0)
+        self.document(compartment=self.other, title="Separate scope event", source="Synthetic other scope")
+        self.assertEqual(self.call("diagnostics-status")["backup"][field], 0)
+        self.assertEqual(self.call("diagnostics-status", compartment=self.other)["backup"][field], 1)
+        self.document(title="Local scope event", source="Synthetic local scope")
+        self.assertEqual(self.call("diagnostics-status")["backup"][field], 1)
         ciphertext = self.home / self.vault / "objects" / document["object"]["id"]
         with ciphertext.open("ab") as stream:
             stream.write(b"synthetic trailed bytes")

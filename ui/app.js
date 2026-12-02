@@ -1144,6 +1144,12 @@ async function administration(target, data, marker) {
             ["Due workflows", String(info.workflows.due)],
             ["Recorded checks", String(info.recorded_checks)],
           ];
+          if (Number.isSafeInteger(info.backup.completed_ms)) {
+            latest.push(["Last completed backup", new Date(info.backup.completed_ms).toLocaleString()]);
+          }
+          if (Number.isSafeInteger(info.backup.scope_ledger_events_since_completion)) {
+            latest.push(["Compartment activity events since backup", String(info.backup.scope_ledger_events_since_completion)]);
+          }
           const pool = info.worker_pool;
           if (pool?.available) latest.push(["Active network workers", String(pool.active)],
             ["Waiting network workers", String(pool.waiting)]);

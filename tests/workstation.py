@@ -3502,12 +3502,24 @@ class WorkstationTests(unittest.TestCase):
             pair = identifiers[20 + i * 2:22 + i * 2]
             call("record-add", compartment=compartment, kind="relationship", title=f"Graph link {i}",
                  refs=pair, details={"from": pair[0], "to": pair[1], "relation": "observed with"})
+        backup_home = tempfile.TemporaryDirectory(prefix="citadel-graph-backup-")
+        self.addCleanup(backup_home.cleanup)
+        backup = subprocess.run([REPO / "citadel", "request"], capture_output=True, text=True, check=True, timeout=30,
+                                input=json.dumps({**access, "operation": "backup-create", "destination": backup_home.name}) + "\n",
+                                env={**os.environ, "CITADEL_HOME": self.tmp.name})
+        self.assertTrue(json.loads(backup.stdout)["result"]["status_recorded"])
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
             page.goto(self.url)
+            expect(page.locator("#access")).not_to_have_attribute("inert", "")
+            page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
-            page.get_by_role("button", name="Unlock vault").click()
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                                      response.request.post_data_json.get("operation") == "vault-unlock") as unlocking:
+                page.get_by_role("button", name="Unlock vault").click()
+            self.assertTrue(unlocking.value.ok, unlocking.value.status)
+            expect(page.locator("#workstation")).not_to_have_attribute("inert", "")
             page.locator("#compartment").select_option(compartment)
             page.get_by_role("heading", name="Recent records", exact=True).wait_for()
 
@@ -3549,6 +3561,10 @@ class WorkstationTests(unittest.TestCase):
             page.locator('nav button[data-view="diagnostics"]').click()
             expect(page.get_by_role("heading", name="Local runtime status")).to_be_visible()
             expect(page.get_by_text("Runtime memory footprint", exact=True)).to_be_visible()
+            expect(page.get_by_text("Last completed backup", exact=True)).to_be_visible()
+            activity_count = page.get_by_text("Compartment activity events since backup", exact=True).locator(
+                "xpath=following-sibling::dd[1]")
+            expect(activity_count).to_have_text("0")
             page.get_by_role("button", name="Run scoped checks").click()
             expect(page.get_by_text("Verified", exact=True)).to_have_count(3)
             if os.environ.get("CITADEL_GRAPH_BENCHMARK") == "1":
