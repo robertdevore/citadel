@@ -20,7 +20,10 @@ from benchmark import PASSWORD, REPO, invoke
 ORIGINAL = "Synthetic crash-check original xh7"
 INTERRUPTED = "Synthetic interrupted original qw5"
 BOUNDARY_MARKER = "citadel crash boundary reached "
-OPERATIONS = ("import", "rotation", "vault-rotation", "backup", "replica", "restore", "export", "lockdown")
+CREDENTIAL_OPERATIONS = {"rewrap": "vault.rewrap", "recovery-reset": "recovery-reset"}
+OPERATIONS = ("import", "rotation", "vault-rotation", *CREDENTIAL_OPERATIONS, "backup", "replica",
+              "restore", "export", "lockdown")
+CATALOG_RENAME = {"rename", "renameat"}
 RESTORE_CATALOG_CHECK = "restore-catalog-check"
 VAULT_RETIREMENT_CHECK = "vault-retirement-check"
 
@@ -50,10 +53,12 @@ def crash_at(home, library, target, edge, operation, **fields):
             ready, _, _ = select.select([child.stderr], [], [], 35)
             marker = child.stderr.readline().decode(errors="replace").rstrip() if ready else ""
             syscalls = {
-                "import-text": {"rename", "renameat"},
-                "compartment-rotate-key": {"rename", "renameat"},
-                "vault-rotate-key": {"rename", "renameat"} if target == "vault.json" else {"unlinkat"},
-                "lockdown": {"rename", "renameat"},
+                "import-text": CATALOG_RENAME,
+                "compartment-rotate-key": CATALOG_RENAME,
+                "vault-rotate-key": CATALOG_RENAME if target == "vault.json" else {"unlinkat"},
+                "rewrap": CATALOG_RENAME,
+                "recovery-reset": CATALOG_RENAME,
+                "lockdown": CATALOG_RENAME,
                 "backup-create": {"renameatx_np"},
                 "backup-restore": {"renameatx_np"},
                 "backup-replicate": {"renameatx_np"},
@@ -140,6 +145,69 @@ def require_rejected(home, operation, **fields):
         assert json.loads(error.stdout)["ok"] is False, operation
     else:
         raise AssertionError(f"{operation} unexpectedly succeeded")
+
+
+def credential_case(root, library, edge, operation):
+    home, access, original = fixture(root)
+    vault = access["vault"]
+    _, token = invoke(home, "recovery-enable", vault=vault, confirmed=True)
+    recovery = {"vault": vault, "confirmed": True, "recovery_token": token["recovery_token"]}
+    _, checkpoint = invoke(home, "ledger-checkpoint", vault=vault)
+    trust = {"checkpoint": checkpoint, "trusted_public_key": checkpoint["public_key"]}
+    _, before = invoke(home, "inspect", **access, id=original)
+    _, initial = invoke(home, "vault-info", vault=vault)
+
+    catalog = home / vault / "vault.json"
+    ciphertext = catalog.parent / "objects" / before["object"].get("storage_id", original)
+    previous_catalog = catalog.read_bytes()
+    previous_ciphertext = ciphertext.read_bytes()
+    replacement = "synthetic credential crash replacement passphrase"
+    is_reset = operation == "recovery-reset"
+    request = {**(recovery if is_reset else {"vault": vault}), "new_passphrase": replacement}
+    syscall = crash_at(home, library, "vault.json", edge, operation, **request)
+    published = edge == "after"
+    assert (catalog.read_bytes() != previous_catalog) == published
+    active = {"vault": vault, "passphrase": replacement if published else PASSWORD}
+    rejected = PASSWORD if published else replacement
+    require_rejected(home, "vault-info", vault=vault, passphrase=rejected)
+    _, visible = invoke(home, "workstation-overview", **active)
+    assert visible["vault"]["recovery_enabled"] == (not is_reset or not published)
+    action = CREDENTIAL_OPERATIONS[operation]
+    _, activity = invoke(home, "activity", **active)
+    assert sum(entry["action"] == action for entry in activity["entries"]) == int(published)
+    if not published:
+        _, retried = invoke(home, operation, **request)
+        assert retried["rewrapped"]
+
+    current = {**access, "passphrase": replacement}
+    require_rejected(home, "vault-info", vault=vault, passphrase=PASSWORD)
+    _, overview = invoke(home, "workstation-overview", vault=vault, passphrase=replacement)
+    final = overview["vault"]
+    assert final["recovery_enabled"] == (not is_reset) and final["key_generation"] == initial["key_generation"]
+    if is_reset:
+        committed = catalog.read_bytes()
+        require_rejected(home, "recovery-reset", **recovery, new_passphrase=PASSWORD)
+        assert catalog.read_bytes() == committed
+    else:
+        copied = root / "recovery-copy"
+        shutil.copytree(home, copied)
+        _, reset = invoke(copied, "recovery-reset", **recovery, new_passphrase=PASSWORD)
+        assert reset["rewrapped"] and not reset["recovery_enabled"]
+        _, recovered_original = invoke(copied, "evidence-verify", **access, id=original)
+        assert recovered_original["verified"]
+
+    verified = verify_vault(home, {**current, **trust}, 1)
+    assert verified["anchor"]["verified"] and verified["retired_ciphertext_present"] == []
+    _, preserved = invoke(home, "inspect", **current, id=original)
+    assert preserved["object"] == before["object"] and preserved["body"] == ORIGINAL
+    assert ciphertext.read_bytes() == previous_ciphertext
+    _, activity = invoke(home, "activity", **current)
+    assert sum(entry["action"] == action for entry in activity["entries"]) == 1
+    return {"syscall": syscall, "replacement_credential_visible_after_crash": published,
+            "retry_committed": not published, "old_passphrase_retired": True,
+            "recovery_token_remained_usable": not is_reset, "consumed_recovery_token_rejected": is_reset,
+            "ledger_event_count": 1, "previous_checkpoint_verified": True,
+            "key_generation_unchanged": True, "original_ciphertext_unchanged": True}
 
 
 def vault_rotation_case(root, library, edge, *, during_retirement=False):
@@ -493,6 +561,8 @@ def main():
                     result = rotation_case(root, library, edge)
                 elif operation == "vault-rotation":
                     result = vault_rotation_case(root, library, edge)
+                elif operation in CREDENTIAL_OPERATIONS:
+                    result = credential_case(root, library, edge, operation)
                 elif operation == "replica":
                     result = replica_case(root, library, edge)
                 elif operation == "export":
