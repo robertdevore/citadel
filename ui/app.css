@@ -228,6 +228,7 @@ mark { background: var(--accent); color: #122620; border-radius: .12em; }
 .section-panel > :last-child { margin-bottom: 0; }
 .detail-grid { display: grid; grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr); gap: .6rem 1rem; }
 .detail-grid dd { margin: 0; overflow-wrap: anywhere; }
+.diagnostic-support { white-space: pre-wrap; overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 .row {
   display: grid;

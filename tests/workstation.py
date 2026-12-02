@@ -1823,6 +1823,13 @@ class WorkstationTests(unittest.TestCase):
             })
             for private in (canary, original["id"], access["vault"], first, access["passphrase"]):
                 self.assertNotIn(private, safe_text)
+            for width in (320, 390):
+                page.set_viewport_size({"width": width, "height": 850})
+                dimensions = support.evaluate("node => [node.clientWidth, node.scrollWidth]")
+                self.assertLessEqual(dimensions[1], dimensions[0], (width, dimensions))
+                self.assertEqual(support.text_content(), safe_text)
+                print(f"Support report at {width}px: client {dimensions[0]}px, content {dimensions[1]}px")
+            page.set_viewport_size({"width": 1280, "height": 850})
 
             page.locator("#compartment").select_option(second)
             expect(page.get_by_text("No checks recorded for this compartment.")).to_be_visible()

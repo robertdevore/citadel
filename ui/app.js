@@ -1235,7 +1235,7 @@ async function administration(target, data, marker) {
           pane.append(action("Show support report", () => run(async () => {
             const report = await api("diagnostics-support", {compartment: scope.id});
             if (marker === generation) support.replaceChildren(element("h3", "Support report"),
-              element("pre", JSON.stringify(report, null, 2)));
+              element("pre", JSON.stringify(report, null, 2), "diagnostic-support"));
           })), support, history);
           await refreshHistory();
         } catch (error) {
