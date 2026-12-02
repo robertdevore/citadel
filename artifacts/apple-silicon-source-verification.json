@@ -1,0 +1,100 @@
+{
+  "schema": "citadel-apple-silicon-source-verification/v1",
+  "date": "2026-12-02",
+  "candidate_commit": "a9cecfe4ff6a77872ebd1a5995c7ee07ecee3eb0",
+  "host_architecture": "x86_64",
+  "target_architecture": "arm64",
+  "compiler": "Apple clang version 17.0.0 (clang-1700.4.4.1)",
+  "macos_sdk": "26.1",
+  "third_party_header_versions": {
+    "libsodium": "1.0.22",
+    "libarchive": "3.8.11",
+    "libcurl": "8.7.1",
+    "libyaml": "0.2.5"
+  },
+  "required_native_adapter_objects": [
+    {
+      "source": "adapters/background.c",
+      "sha256": "2688d98df7ce4f9cbfdce5c3fe269044ee2759b1ac20c131aa2dedd5ed528079"
+    },
+    {
+      "source": "adapters/crypto.c",
+      "sha256": "3192249a67b6a7d48a5adaef6a4dc34970c38b3b3f8f0694c1753674e2bd8512"
+    },
+    {
+      "source": "adapters/document-sandbox.c",
+      "sha256": "9cb9b67e2f11815f3767602eeb4c23283d66dd5126fbaa32e94366161e0734cc"
+    },
+    {
+      "source": "adapters/embedding.m",
+      "sha256": "b63eba959d97c41c954b9ec5daaa31272ebdcd8e246d7d6d50be33ba3a6505e6"
+    },
+    {
+      "source": "adapters/host.c",
+      "sha256": "93477c36b8acc767a3524480167d6a369ab2504910096930b51927e1c359ccb3"
+    },
+    {
+      "source": "adapters/intake.c",
+      "sha256": "ee416200314e1f94f052c172b46e97b72c21660fe5431296ed7d1a60eeb17e11"
+    },
+    {
+      "source": "adapters/job.c",
+      "sha256": "74f071dc496dd0ec39d174ad1ca347f670f0b8f8aff78ea6e5cd0879ced7d3af"
+    },
+    {
+      "source": "adapters/listener.c",
+      "sha256": "549562a6d281a2e4e02a9a0bd0ef11573ff5bdc8f51e6546cf11bd1d76b63869"
+    },
+    {
+      "source": "adapters/mail.c",
+      "sha256": "4101c4de202488d48e04905af875aa7d77614e43c2bc59cf1d1d8f43de5453c8"
+    },
+    {
+      "source": "adapters/media.c",
+      "sha256": "ca0af9ca228dd9c063cda0b32841d7a3016ae2497b5c1c13a953b7a6b6551cf1"
+    },
+    {
+      "source": "adapters/office.c",
+      "sha256": "993cdd8789637adc5a64378ca5428fd0ba99dd00836b85cede975604fd4e380f"
+    },
+    {
+      "source": "adapters/pdf-redaction.m",
+      "sha256": "59c7dc5701748f7e0d4c014ec2a0b73ebf43620bbec40cdaf20ecbf273677968"
+    },
+    {
+      "source": "adapters/pdf-report.m",
+      "sha256": "506ade1b2bf8091e7dd3dfe9893b782df6d8259082898b26d264b9232aba0c4e"
+    },
+    {
+      "source": "adapters/pdf.m",
+      "sha256": "66762da6c7870540749b2d55da5f9aca27a48947dde9762a05888394f09eaa0b"
+    },
+    {
+      "source": "adapters/research.c",
+      "sha256": "e90ab7418a990f3ec95a9021d5a0432472586e59f7a1e2d2d8bc1a6ad6b5b462"
+    },
+    {
+      "source": "adapters/structured.c",
+      "sha256": "c0ad475eeb5fdd65c15770d5445a165d7d7ec9fb9cb47494f396f18bf2826b2b"
+    },
+    {
+      "source": "adapters/web-page.c",
+      "sha256": "06572e506c5e62fb37cbe47be79feb36dbbda4c15acfcd4c76f896e7de1b8cf1"
+    }
+  ],
+  "desktop_launcher": {
+    "source": "desktop/Citadel.m",
+    "sha256": "51da6665ce01c6bc74f5a037ef3d146a8589654d1c2727833e3f47943c1bbb8e",
+    "minimum_macos": "26.0",
+    "frameworks_checked": [
+      "AppKit",
+      "WebKit",
+      "Security"
+    ]
+  },
+  "receipt_bundle_sha256": "ee95302dbd1d00637d869159b7ced2e8e75cc6381e8fbf5aa4eb3fc044fc0f22",
+  "remaining": [
+    "Apple Silicon native dependency linkage and optional OCR",
+    "Apple Silicon Kujo runtime, a complete app bundle, and physical hardware verification"
+  ]
+}
