@@ -50,5 +50,26 @@
     "The source and packaged evidence uses separate vault roots and processes on one host. Physical two-host deployment, certificate custody and distribution, and network load remain unverified.",
     "The gateway terminates TLS and forwards to the local mailbox over loopback. Device fingerprints, source addresses, timing and ciphertext lengths remain visible to that host.",
     "Bulk content keys, durable byte-level resume, deletion propagation and reconciliation remain open."
-  ]
+  ],
+  "integrated_intel_requalification": {
+    "date": "2026-12-02",
+    "source_commit": "429d7d02645d7b9823c81857eca76083e42af6ca",
+    "package_source_commit": "66eac390242b3682cf587da30300f86d690a175a",
+    "package_manifest_sha256": "7d24ac52f42685f6f6d34cf63a2ccad6e950fe93726281bb8f0cf4168511e160",
+    "gateway_asset": "caddy_2.11.9_mac_amd64.tar.gz",
+    "gateway_release_url": "https://github.com/caddyserver/caddy/releases/expanded_assets/v2.11.9",
+    "eval_version": "1.53.0",
+    "eval_case": "Signed opaque Relay mailbox delivery across a listener restart",
+    "eval_run_id": "eval-b04b9191-429e-4e18-887c-33f6f2a90aae",
+    "eval_passed": 1,
+    "eval_failed": 0,
+    "eval_skipped_by_selection": 57,
+    "eval_verified_artifacts": 8,
+    "eval_manifest_sha256": "7aa509d7a198e48fe95f1e3367dca66aa66a2851e0df1fa3224094687d23f32c",
+    "packaged_fixture_exit_status": 0,
+    "packaged_fixture_elapsed_seconds": 66.649,
+    "source_and_packaged_confirmation": "TLS 1.3 gateway verified certificate identity, sealed delivery, and route revocation",
+    "raw_receipts_sha256": "9fe4899c0568e97e9e59573a328d01547ba707d91d95246a01beff511ccd6ae3",
+    "scope": "Same-host Intel macOS with separately enrolled disposable vaults. The packaged run used the bundled workstation CLI and runtime."
+  }
 }

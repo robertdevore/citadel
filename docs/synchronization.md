@@ -85,6 +85,8 @@ On each enrolled device, confirm the address, DNS identity, trust bundle, and in
 
 Caddy terminates TLS on the mailbox host. It can see source addresses, timing, device identifiers and sealed ciphertext, and it forwards the request to the local mailbox over loopback. Use a relay host with OS access controlled independently of participant devices. The fixture uses separate vaults and listener processes on one development host. A separate handshake check verified replacing the certificate and key under the same trusted private CA. Physical two-host deployment, operational certificate lifecycle, and gateway availability under network load remain release gates. [TLS verification](../artifacts/relay-tls-verification.json)
 
+On December 2, the focused release Eval and the integrated Intel bundle’s CLI both verified certificate identity, sealed delivery across a mailbox restart, and route revocation through TLS 1.3 on the same host. The bundle used its included runtime. [Integrated TLS receipt](../artifacts/relay-tls-verification.json)
+
 ## Enrollment and authority design
 
 - An authorized operator creates a separate signing and key-agreement identity for each device using a platform credential store. Enrollment verifies the device fingerprints over an authenticated, operator-confirmed channel. Give the operator an explicit list of the compartments and access granted to that device.
