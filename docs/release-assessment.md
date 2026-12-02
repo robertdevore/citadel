@@ -304,6 +304,8 @@ The 768-document listener probe also measured the stages inside successful prote
 
 Full-text search now checks required terms while scoring them. On both 768-record synthetic corpora, all 40 output pages matched the prior implementation. Median query time fell from 166.9 to 150.6 ms for indexed repeated vocabulary and from 174.6 to 154.2 ms for indexed varied vocabulary. Scan medians fell from 240.4 to 225.0 ms and 244.7 to 225.1 ms. A separate decoded-vocabulary cache sped up repeated vocabulary and slowed varied vocabulary, so it stays on its experiment branch. These measurements exclude vault access and listener admission. [Search scoring receipt](../artifacts/search-benchmark.json)
 
+In the sequential three-minute listener recheck of the single-pass full-text change, successful-attempt p95 fell from 908 to 885 ms. End-to-end full-text p95 rose from 3.03 to 3.10 seconds. Throughput remained below four operations per second, and both runs missed the 2.5-second exact search, full-text search and graph targets. Both verified 779 originals and 63 ledger entries. The short comparison leaves sustained throughput and tail latency open. [Listener comparison receipt](../artifacts/listener-load-verification.json)
+
 Graph ordering probes preserved complete lineage responses and page cursors across sparse and dense fixtures. Callback sorting and decorated string keys were slower on the 768-record fixture. Flattening sorted groups had mixed results at 3,072 records, where sparse graph median rose from 86.3 to 92.1 ms and dense median fell from 67.4 to 61.5 ms. The release keeps the existing graph ordering. [Graph comparison receipt](../artifacts/graph-stream-listener-performance.json)
 
 ## Diagnostics and support
