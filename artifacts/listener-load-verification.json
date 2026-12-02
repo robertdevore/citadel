@@ -1791,5 +1791,249 @@
       }
     },
     "disposition": "The candidate remains on its experiment branch. Full-text search reached the three-minute target, and exact search, graph, throughput and import missed their targets. The observed import tail uses ten samples per run. One sequential pair does not establish run-to-run variation."
+  },
+  "instrumented_listener_768": {
+    "date": "2026-12-02",
+    "candidate": "7e66a284b5ab490ae8b445abfa03aea5777d03b9",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "command": "python3 scripts/benchmark-listener.py --seconds 180 --clients 4 --documents 768 --write-interval 15 --server-timing",
+    "raw_sha256": "9bacd1250996bf7de538a104b9e7d17bb3c0920d491d542331b0827c6db83ac4",
+    "raw_receipts_archive_sha256": "176678a688dd6aba6e2dd2e3f0eaa7bb639544cac497dfc39e64c62119699376",
+    "measurement": "The successful response exposes the admission lock wait and protected execution time only in this instrumented run. Earlier refusals and retry backoff are measured on the client. Percentiles are computed for each component independently.",
+    "result": {
+      "target_seconds": 180,
+      "elapsed_seconds": 183.788,
+      "workload": {
+        "readers": 4,
+        "corpus_documents": 768,
+        "separate_scope_documents": 1,
+        "write_interval_seconds": 15,
+        "corpus_setup_seconds": 21.201
+      },
+      "latency": {
+        "evidence_verify": {
+          "iterations": 20,
+          "p50_ms": 584.047,
+          "p95_ms": 2425.201,
+          "max_ms": 2550.682
+        },
+        "graph": {
+          "iterations": 217,
+          "p50_ms": 620.356,
+          "p95_ms": 3207.326,
+          "max_ms": 5123.628
+        },
+        "import_text": {
+          "iterations": 10,
+          "p50_ms": 1066.526,
+          "p95_ms": 3675.414,
+          "max_ms": 3675.414
+        },
+        "protection_status": {
+          "iterations": 217,
+          "p50_ms": 3.647,
+          "p95_ms": 5.782,
+          "max_ms": 6.517
+        },
+        "read_after_write": {
+          "iterations": 10,
+          "p50_ms": 1544.149,
+          "p95_ms": 6368.772,
+          "max_ms": 6368.772
+        },
+        "search_exact": {
+          "iterations": 110,
+          "p50_ms": 587.619,
+          "p95_ms": 2453.559,
+          "max_ms": 3173.711
+        },
+        "search_full_text": {
+          "iterations": 107,
+          "p50_ms": 842.208,
+          "p95_ms": 3428.497,
+          "max_ms": 4495.467
+        }
+      },
+      "successful_attempt_latency": {
+        "evidence_verify": {
+          "iterations": 20,
+          "p50_ms": 570.581,
+          "p95_ms": 622.918,
+          "max_ms": 633.766
+        },
+        "graph": {
+          "iterations": 217,
+          "p50_ms": 374.071,
+          "p95_ms": 632.381,
+          "max_ms": 738.628
+        },
+        "import_text": {
+          "iterations": 10,
+          "p50_ms": 380.364,
+          "p95_ms": 748.123,
+          "max_ms": 748.123
+        },
+        "protection_status": {
+          "iterations": 217,
+          "p50_ms": 3.646,
+          "p95_ms": 5.781,
+          "max_ms": 6.517
+        },
+        "read_after_write": {
+          "iterations": 10,
+          "p50_ms": 499.221,
+          "p95_ms": 625.033,
+          "max_ms": 625.033
+        },
+        "search_exact": {
+          "iterations": 110,
+          "p50_ms": 504.198,
+          "p95_ms": 644.312,
+          "max_ms": 726.842
+        },
+        "search_full_text": {
+          "iterations": 107,
+          "p50_ms": 730.462,
+          "p95_ms": 920.469,
+          "max_ms": 937.812
+        }
+      },
+      "prior_attempts_and_backoff_latency": {
+        "evidence_verify": {
+          "iterations": 20,
+          "p50_ms": 0.0,
+          "p95_ms": 2079.277,
+          "max_ms": 2136.988
+        },
+        "graph": {
+          "iterations": 217,
+          "p50_ms": 0.0,
+          "p95_ms": 2568.534,
+          "max_ms": 4731.577
+        },
+        "import_text": {
+          "iterations": 10,
+          "p50_ms": 515.358,
+          "p95_ms": 3215.96,
+          "max_ms": 3215.96
+        },
+        "protection_status": {
+          "iterations": 217,
+          "p50_ms": 0.0,
+          "p95_ms": 0.0,
+          "max_ms": 0.001
+        },
+        "read_after_write": {
+          "iterations": 10,
+          "p50_ms": 1065.648,
+          "p95_ms": 5786.047,
+          "max_ms": 5786.047
+        },
+        "search_exact": {
+          "iterations": 110,
+          "p50_ms": 0.0,
+          "p95_ms": 2056.526,
+          "max_ms": 2629.387
+        },
+        "search_full_text": {
+          "iterations": 107,
+          "p50_ms": 0.0,
+          "p95_ms": 2574.361,
+          "max_ms": 3656.906
+        }
+      },
+      "retry_policy": "Retry-After plus up to 99 ms of jitter, with a 10 second retry window",
+      "retry_counts": {
+        "busy": 268
+      },
+      "successful_operations_per_second": 3.76,
+      "listener_tree_rss_mib": {
+        "first": 84.516,
+        "peak": 167.336,
+        "end": 105.285,
+        "samples": 20
+      },
+      "final_objects_verified": 779,
+      "final_ledger_entries_verified": 63,
+      "writes_verified": 10,
+      "admission_lock_latency": {
+        "evidence_verify": {
+          "iterations": 20,
+          "p50_ms": 296.0,
+          "p95_ms": 325.0,
+          "max_ms": 347.0
+        },
+        "graph": {
+          "iterations": 217,
+          "p50_ms": 47.0,
+          "p95_ms": 324.0,
+          "max_ms": 372.0
+        },
+        "import_text": {
+          "iterations": 10,
+          "p50_ms": 40.0,
+          "p95_ms": 388.0,
+          "max_ms": 388.0
+        },
+        "read_after_write": {
+          "iterations": 10,
+          "p50_ms": 169.0,
+          "p95_ms": 308.0,
+          "max_ms": 308.0
+        },
+        "search_exact": {
+          "iterations": 110,
+          "p50_ms": 178.0,
+          "p95_ms": 309.0,
+          "max_ms": 407.0
+        },
+        "search_full_text": {
+          "iterations": 107,
+          "p50_ms": 177.0,
+          "p95_ms": 386.0,
+          "max_ms": 404.0
+        }
+      },
+      "operation_execution_latency": {
+        "evidence_verify": {
+          "iterations": 20,
+          "p50_ms": 279.5,
+          "p95_ms": 295.0,
+          "max_ms": 296.0
+        },
+        "graph": {
+          "iterations": 217,
+          "p50_ms": 301.0,
+          "p95_ms": 327.0,
+          "max_ms": 412.0
+        },
+        "import_text": {
+          "iterations": 10,
+          "p50_ms": 350.0,
+          "p95_ms": 355.0,
+          "max_ms": 355.0
+        },
+        "read_after_write": {
+          "iterations": 10,
+          "p50_ms": 314.5,
+          "p95_ms": 331.0,
+          "max_ms": 331.0
+        },
+        "search_exact": {
+          "iterations": 110,
+          "p50_ms": 316.5,
+          "p95_ms": 337.0,
+          "max_ms": 356.0
+        },
+        "search_full_text": {
+          "iterations": 107,
+          "p50_ms": 533.0,
+          "p95_ms": 563.0,
+          "max_ms": 833.0
+        }
+      }
+    },
+    "scope": "One synthetic three-minute run on the instrumentation branch. Protection-status bypasses the admission gate and carries no timing header. Sustained and representative workload capacity remains unverified."
   }
 }
