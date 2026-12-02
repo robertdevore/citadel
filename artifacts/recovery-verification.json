@@ -23,12 +23,49 @@
     "native_host_sha256": "57a10c7b9aff887a8b88a22544e7b029535a0e05aeeb53068ecf0a2ed3be9cc4",
     "fixture": "python3 scripts/verify-readonly-recovery.py",
     "filesystem": "HFS+ inside an ownership-enabled UDRO disk image mounted read-only",
-    "coverage": ["checkpoint-verified snapshot", "age-aware health verification", "wrong passphrase and damaged manifest rejected", "independent rehearsal and recovery-token restore", "original verification in both copies", "existing destination rejected", "source image and live vault unchanged", "no source-side lock file"],
+    "coverage": [
+      "checkpoint-verified snapshot",
+      "age-aware health verification",
+      "wrong passphrase and damaged manifest rejected",
+      "independent rehearsal and recovery-token restore",
+      "original verification in both copies",
+      "existing destination rejected",
+      "source image and live vault unchanged",
+      "no source-side lock file"
+    ],
     "writable_source_regression_cases_passed": 2
   },
   "open": [
     "incremental snapshot chains",
     "compartment and selective restoration",
     "automated retention and remote backup transport"
-  ]
+  ],
+  "strict_manifest_compatibility": {
+    "date": "2026-12-01",
+    "implementation_commit": "37710efb680759fb59119f946abf8dfbce630a63",
+    "platform": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0, Chrome 158.0.8127.38",
+    "cli_and_workstation_cases_passed": 4,
+    "prior_release_v1_roundtrip": "passed",
+    "read_only_hfs_fixture": "passed with strict manifest verification",
+    "coverage": [
+      "versioned verification accepted",
+      "unmanifested source rejected before destination creation in strict mode",
+      "legacy ciphertext limit enforced",
+      "legacy restore accepted by default",
+      "invalid flag type rejected",
+      "reported vault format verified",
+      "Chromium sends the strict option"
+    ],
+    "filtered_release_eval": {
+      "run_id": "eval-4da394e4-d04c-4f84-b077-f10b3c78ea31",
+      "suite_version": "1.31.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "5853ba6347a5c5913728b3446f63729cd734b8f76526723895bd3a144ebb9b53",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 38
+    },
+    "manifest_sha256": "9792e7984f3a4813e28a6cbe518bcd804a25353fa3a87af1b464b2134de61827",
+    "verified_artifacts": 8
+  }
 }
