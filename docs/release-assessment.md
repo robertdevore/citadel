@@ -120,6 +120,8 @@ The workstation inspector uses the information model for provenance and revision
 
 Claim assessment counts original records and their locally reviewed redaction copies in the same group. Existing SHA-256 groups remain available. Reports and corroboration charts use the lineage counts. The targeted Intel release Eval verified transitive local redactions, a source group present on both sides of a claim, and compartment denial. [Corroboration verification](../artifacts/release-eval-policy-verification.json)
 
+A corroboration check grouped the binary original and a separate unredacted Courier text copy using the pinned sender's reported original digest. The passphrase-only and redacted imports had different stored digests and remained distinct. The assessment still treats independence as unverified. [Courier corroboration receipt](../artifacts/release-eval-policy-verification.json)
+
 ## Workstation command center
 
 The command center presents recent records, compartment activity, storage usage, classification, due workflows, and current approvals from authenticated data. The API fixture verifies a real due workflow and pending approval and checks that another compartment’s content stays outside the projection. The workstation tests cover 21 module destinations, keyboard navigation and focus, persisted display preferences, narrow-screen navigation, and protected context removal on lock. Chrome renders were inspected at 1440 and 390 pixels.

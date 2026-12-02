@@ -1276,5 +1276,23 @@
       "Chromium visualization and board"
     ],
     "scope": "Synthetic local redaction lineage in one compartment. External republication and factual source independence remain unverified."
+  },
+  "signed_courier_corroboration": {
+    "date": "2026-12-02",
+    "candidate": "3d50a5e998b174a898748600e652f264eec487e1",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "suite_version": "1.52.0",
+    "policy_stage": "release",
+    "filter": "Courier recipient signatures, originals and corroboration",
+    "run_id": "eval-780b829f-bfc4-4026-b942-8800c8166f0f",
+    "passed": 1,
+    "failed": 0,
+    "excluded_by_filter": 57,
+    "definition_sha256": "6598686fc7d2b5302426e8a6c960182b49e789c32d552fde2ea8818d83d05e13",
+    "manifest_items_verified": 8,
+    "manifest_sha256": "8a022baf81907f53afc679e254f3dd667bc4df0a6086dca7ebf7ecf325646eb2",
+    "raw_receipts_archive_sha256": "46829e13187a49cedd0824f7857eb65b17853cfccdc9d69956ffc2909a05d5e5",
+    "scope": "The signed Courier original and non-redacted text projection are one reported source group. Unrelated bytes from unsigned or redacted projections retained distinct groups. Cross-device Relay provenance and source independence remain open."
   }
 }
