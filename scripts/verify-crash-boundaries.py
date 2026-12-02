@@ -21,9 +21,10 @@ ORIGINAL = "Synthetic crash-check original xh7"
 INTERRUPTED = "Synthetic interrupted original qw5"
 BOUNDARY_MARKER = "citadel crash boundary reached "
 OPERATIONS = ("import", "rotation", "backup", "restore", "export", "lockdown")
+RESTORE_CATALOG_CHECK = "restore-catalog-check"
 
 
-def crash_at(home, library, target, edge, operation, **fields):
+def fixture_process(home, library, target, edge, resume_after_stop=False):
     runtime = shutil.which("kujo")
     if not runtime or subprocess.check_output([runtime, "--version"], text=True).strip() != "kujo 1.10.0":
         raise RuntimeError("Kujo 1.10.0 is required")
@@ -32,12 +33,16 @@ def crash_at(home, library, target, edge, operation, **fields):
                "--allow-fs-read", "--allow-fs-write", "--allow-fs-delete", "--allow-env-read",
                "--allow-clock", "--allow-random", "--scheduler-no-timeout", REPO / "src/main.kujo",
                "--", "request"]
-    request = {"operation": operation, "passphrase": PASSWORD, **fields}
     env = {**os.environ, "CITADEL_HOME": str(home), "CITADEL_INSTALL": str(REPO),
            "DYLD_INSERT_LIBRARIES": str(library), "CITADEL_TEST_CRASH_TARGET": target,
-           "CITADEL_TEST_CRASH_EDGE": edge}
-    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          start_new_session=True, env=env) as child:
+           "CITADEL_TEST_CRASH_EDGE": edge, "CITADEL_TEST_RESUME_AFTER_STOP": str(int(resume_after_stop))}
+    return subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            start_new_session=True, env=env)
+
+
+def crash_at(home, library, target, edge, operation, **fields):
+    request = {"operation": operation, "passphrase": PASSWORD, **fields}
+    with fixture_process(home, library, target, edge) as child:
         try:
             child.stdin.write((json.dumps(request) + "\n").encode())
             child.stdin.close()
@@ -272,13 +277,60 @@ def lockdown_case(root, library, edge):
             "approval_rejected_after_unlock": True, "original_verified_after_unlock": True}
 
 
+def restore_catalog_case(root, library):
+    home, access, original = fixture(root)
+    backup = root / "backup"
+    backup.mkdir(mode=0o700)
+    restored = root / "restored"
+    restored.mkdir(mode=0o700)
+    vault = access["vault"]
+    invoke(home, "backup-create", **access, destination=str(backup))
+    request = {"operation": "backup-restore", "passphrase": PASSWORD, **access, "source": str(backup)}
+    with fixture_process(restored, library, "vault.json", "after", resume_after_stop=True) as child:
+        try:
+            child.stdin.write((json.dumps(request) + "\n").encode())
+            child.stdin.close()
+            child.stdin = None
+            assert select.select([child.stderr], [], [], 35)[0], "staged catalog was not observed"
+            marker = child.stderr.readline().decode().strip().removeprefix(BOUNDARY_MARKER)
+            assert marker in ("rename after", "renameat after"), marker
+            deadline = time.monotonic() + 5
+            while True:
+                processes = subprocess.check_output(["ps", "-axo", "pgid=,state="], text=True, timeout=5)
+                if any(group == str(child.pid) and state.startswith("T")
+                       for group, state in (line.split() for line in processes.splitlines() if line.strip())):
+                    break
+                assert time.monotonic() < deadline, "staged restore process did not stop"
+                time.sleep(0.02)
+            staged_catalog = restored / f".citadel-restore-{vault}" / "vault.json"
+            assert staged_catalog.is_file() and not (restored / vault).exists()
+            staged_catalog.write_text("synthetic staged catalog corruption", encoding="utf-8")
+            os.killpg(child.pid, signal.SIGCONT)
+            output, _ = child.communicate(timeout=15)
+            assert child.returncode == 1 and json.loads(output)["ok"] is False
+        finally:
+            if child.poll() is None:
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                child.wait(timeout=8)
+    assert not (restored / vault).exists() and staged_catalog.is_file()
+    invoke(restored, "backup-restore", **access, source=str(backup), resume=True)
+    _, verified = invoke(restored, "evidence-verify", **access, id=original)
+    assert verified["verified"]
+    return {"operation": RESTORE_CATALOG_CHECK, "syscall": marker.split()[0], "damaged_catalog_rejected": True,
+            "failed_restore_remained_unpublished": True, "original_verified_after_resume": True}
+
+
 def main():
     if not __debug__:
         raise SystemExit("Run the crash matrix with Python assertions enabled.")
     if platform.system() != "Darwin":
         raise SystemExit("The process-crash matrix requires the macOS publication adapter.")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--operation", choices=OPERATIONS, action="append", help="Verify only the named operation.")
+    parser.add_argument("--operation", choices=OPERATIONS + (RESTORE_CATALOG_CHECK,), action="append",
+                        help="Verify only the named operation.")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="citadel-crash-") as workspace:
         work = Path(workspace).resolve()
@@ -303,7 +355,12 @@ def main():
                 else:
                     result = snapshot_case(root, library, edge, operation)
                 checks.append({"operation": operation, "edge": edge, **result})
-        print(json.dumps({"platform": platform.platform(), "termination": "SIGKILL process group", "cases_passed": len(checks),
+        if not args.operation or RESTORE_CATALOG_CHECK in args.operation:
+            root = work / RESTORE_CATALOG_CHECK
+            root.mkdir(mode=0o700)
+            checks.append(restore_catalog_case(root, library))
+        print(json.dumps({"platform": platform.platform(), "termination": "SIGKILL process group for crash cases",
+                          "cases_passed": len(checks),
                           "cases": checks}, indent=2))
 
 

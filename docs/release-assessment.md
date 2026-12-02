@@ -262,6 +262,8 @@ The earlier link-based export could leave two names for the same plaintext after
 
 The lockdown fixture kills the command before or after publication of `protection.json` while a separate loopback listener remains live. Before publication, the previous state and listener authorization remain usable. After publication, the vault is locked and the existing listener bearer is revoked. Both cases preserve offline mode. Retrying a pre-publication interruption completes lockdown, and a fresh vault unlock in either case preserves the original and leaves the prior export approval and listener bearer revoked. The focused cases passed on both APFS and HFS+. [Crash matrix](../scripts/verify-crash-boundaries.py), [observed results](../artifacts/publication-crash-verification.json)
 
+The restore fixture introduces synthetic corruption after the staged catalog has been written. Citadel rejects the damaged catalog before publishing the destination. A retry with the same authenticated staging plan and source restores and verifies the original. [Crash matrix](../scripts/verify-crash-boundaries.py), [observed results](../artifacts/publication-crash-verification.json)
+
 ## Verification coverage and limits
 
 | Requested surface | Executed evidence in the development build | Remaining verification |

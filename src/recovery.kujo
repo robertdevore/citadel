@@ -208,6 +208,11 @@ func open_snapshot_source(path, vault, request) {
     return unlock(path, vault, request["passphrase"])
 }
 
+func restore_passphrase(request) {
+    if get_default(request, "recovery_token", "") != "" { return request["new_passphrase"] }
+    return request["passphrase"]
+}
+
 func publish(session, target_root, kind, request, wrap) {
     authority_check(session)
     let vault := session["vault"]
@@ -249,6 +254,10 @@ func publish(session, target_root, kind, request, wrap) {
                     "transfer_generation_floor": relay["membership"]["generation"]})})
         }
         save(staging_session, live, wrap, true)
+        let staged_copy := unlock(path, vault, restore_passphrase(request))
+        if staged_copy["catalog"] != live || staged_copy["wrap"] != wrap || staged_copy["key"] != session["key"] {
+            throw("restored catalog differs from the authenticated source state")
+        }
     }
     mut expected_files := [STAGE_PLAN, "objects", "vault.json"]
     if kind == "backup" { expected_files = push(expected_files, MANIFEST) }
@@ -356,9 +365,7 @@ export func recover(root, request, command, epoch) {
             }
             result = merge(result, snapshot(session, destination, "restore", request, wrap))
             if command == "backup-rehearse" {
-                mut opened := {}
-                if token != "" { opened = unlock(result["path"], vault, request["new_passphrase"]) }
-                else { opened = unlock(result["path"], vault, request["passphrase"]) }
+                let opened := unlock(result["path"], vault, restore_passphrase(request))
                 result = merge(result, {"rehearsed": true, "restored_verification": verify_contents(opened)})
             }
         }

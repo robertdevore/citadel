@@ -26,6 +26,8 @@ static void stop_at(bool applicable, const char *boundary, const char *operation
     if (length < 1 || (size_t)length >= sizeof(marker) ||
         write(STDERR_FILENO, marker, (size_t)length) != length) _exit(126);
     raise(SIGSTOP);
+    const char *resume = getenv("CITADEL_TEST_RESUME_AFTER_STOP");
+    if (resume != NULL && strcmp(resume, "1") == 0) return;
     _exit(125);
 }
 
