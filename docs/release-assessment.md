@@ -66,6 +66,8 @@ The recovery fixtures verify the encrypted manifest, ciphertext byte budget, sna
 
 The workstation Recovery panel uses private storage locations configured at listener startup. The API fixture verified that approvals reject another listener, a changed live catalog, a changed source manifest, and replay. Chromium created and verified a backup and rehearsed restoration into a separate copy. The fixture verified the restored original and compared the live encrypted catalog before and after rehearsal. The packaged Intel app passed WebKit startup and the managed Recovery API fixture. [Workstation Recovery verification](../artifacts/workstation-recovery-verification.json)
 
+The Recovery panel accepts an optional maximum age in whole days and shows the age from the authenticated backup manifest. The API fixture verified that a backup beyond the chosen limit is marked stale while its original still verifies. The Chromium fixture confirmed the submitted limit and verification receipt. [Backup age verification](../artifacts/workstation-recovery-verification.json)
+
 The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. Incremental snapshot chains, compartment-only restore, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
 
 ## Catalog validation and maintenance

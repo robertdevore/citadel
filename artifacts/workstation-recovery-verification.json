@@ -91,5 +91,29 @@
   ],
   "remaining": [
     "Incremental chains, selective restore, automated retention, remote backup transport, and independent assurance remain open."
-  ]
+  ],
+  "backup_age_recheck": {
+    "date": "2026-12-01",
+    "implementation_commit": "0ab9c3473d12ddbf947bebf40507f6ce2e71dc2b",
+    "platform": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0, Chrome 158.0.8127.38",
+    "direct_cli_and_workstation_cases_passed": 3,
+    "coverage": [
+      "default integrity verification",
+      "stale classification with original still verified",
+      "out-of-range age rejection",
+      "Chromium input validation and exact threshold submission",
+      "visible receipt and focused heading"
+    ],
+    "filtered_release_eval": {
+      "run_id": "eval-3708bc9c-5b43-4f65-b5f2-f4d7e882987d",
+      "suite_version": "1.31.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "5853ba6347a5c5913728b3446f63729cd734b8f76526723895bd3a144ebb9b53",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 38
+    },
+    "manifest_sha256": "4b6eca06f4f6ba0f57f2f387effbed6c31ca7145f76f7666f5db511ddd3ffdba",
+    "verified_artifacts": 8
+  }
 }
