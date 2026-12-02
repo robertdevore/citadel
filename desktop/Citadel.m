@@ -59,6 +59,7 @@ static NSData *readStartupLine(NSFileHandle *output) {
 @property NSInteger port;
 @property (copy) NSString *proof;
 @property (strong) NSURL *launchURL;
+@property (copy) NSString *accessCode;
 @property (strong) NSWindow *window;
 @property (strong) WKWebView *webView;
 @property (strong) NSTask *listener;
@@ -179,13 +180,15 @@ static NSData *readStartupLine(NSFileHandle *output) {
     }
     id result = envelope[@"result"];
     id address = [result isKindOfClass:NSDictionary.class] ? result[@"url"] : nil;
+    id code = [result isKindOfClass:NSDictionary.class] ? result[@"access_code"] : nil;
     NSURL *url = [address isKindOfClass:NSString.class] ? [NSURL URLWithString:address] : nil;
-    if (![self allowedURL:url] || url.fragment.length != 43 || [url.fragment rangeOfString:@"^[A-Za-z0-9_-]{43}$"
-                                                   options:NSRegularExpressionSearch].location != 0) {
-        [self fail:@"startup-url"];
+    if (![self allowedURL:url] || ![code isKindOfClass:NSString.class] || [code length] != 43 ||
+        [code rangeOfString:@"[^A-Za-z0-9_-]" options:NSRegularExpressionSearch].location != NSNotFound) {
+        [self fail:@"startup-address"];
         return;
     }
     self.launchURL = url;
+    self.accessCode = code;
     NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     config.connectionProxyDictionary = @{};
     config.HTTPShouldSetCookies = NO;
@@ -197,15 +200,13 @@ static NSData *readStartupLine(NSFileHandle *output) {
 - (BOOL)allowedURL:(NSURL *)url {
     return [url.scheme isEqualToString:@"http"] && [url.host isEqualToString:@"127.0.0.1"] &&
         url.port.integerValue == self.port && [url.path isEqualToString:@"/"] && !url.user && !url.password &&
-        !url.query;
+        !url.query && !url.fragment;
 }
 
 - (void)verifyListener:(NSUInteger)attempt {
     if (self.stopping) return;
     if (!self.listener.running || attempt >= 30) { [self fail:@"listener-proof"]; return; }
-    NSURLComponents *components = [NSURLComponents componentsWithURL:self.launchURL resolvingAgainstBaseURL:NO];
-    components.fragment = nil;
-    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:components.URL];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.launchURL];
     request.HTTPMethod = @"HEAD";
     [[self.probe dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         (void)data; (void)error;
@@ -261,8 +262,7 @@ static NSData *readStartupLine(NSFileHandle *output) {
     decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
     (void)webView;
     NSURL *url = action.request.URL;
-    BOOL valid = [self allowedURL:url] && action.targetFrame.isMainFrame &&
-        (!url.fragment || [url.fragment isEqualToString:self.launchURL.fragment]);
+    BOOL valid = [self allowedURL:url] && action.targetFrame.isMainFrame;
     decide(valid ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 
@@ -280,15 +280,21 @@ static NSData *readStartupLine(NSFileHandle *output) {
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
     (void)navigation;
-    if (!self.verifyMode || self.stopping) return;
-    [self checkWorkstation];
+    if (self.stopping || ![self allowedURL:webView.URL]) return;
+    [webView callAsyncJavaScript:@"await connectWorkstation(code);" arguments:@{@"code": self.accessCode}
+                         inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+        (void)result;
+        if (self.stopping) return;
+        if (error) { [self fail:@"workstation-connection"]; return; }
+        if (self.verifyMode) [self checkWorkstation];
+    }];
 }
 
 - (void)checkWorkstation {
     if (self.stopping) return;
     NSString *ready = @"document.title === 'Citadel' && location.hash === '' && "
         @"navigator.userAgent.includes('CitadelDesktop') && typeof showCourier === 'function' && "
-        @"typeof showRecovery === 'function' && "
+        @"typeof showRecovery === 'function' && document.querySelector('#connect').hidden && "
         @"document.querySelector('#vault').options.length > 0";
     [self.webView evaluateJavaScript:ready completionHandler:^(id result, NSError *error) {
         if (self.stopping) return;
@@ -356,6 +362,7 @@ static NSData *readStartupLine(NSFileHandle *output) {
     self.window.contentView = nil;
     self.webView = nil;
     self.launchURL = nil;
+    self.accessCode = nil;
     self.proof = nil;
     if (self.verificationPreferencesDomain) {
         [self.preferences removePersistentDomainForName:self.verificationPreferencesDomain];
@@ -394,7 +401,7 @@ static NSData *readStartupLine(NSFileHandle *output) {
     (void)application;
     BOOL stopped = [self stop];
     if (self.verifyMode) {
-        if (!self.verifiedWorkstation || !stopped || self.webView || self.launchURL || self.proof ||
+        if (!self.verifiedWorkstation || !stopped || self.webView || self.launchURL || self.accessCode || self.proof ||
             (self.verificationLockEvent && (!self.systemProtectionTriggered || !self.verificationSettingsExercised))) exit(1);
         printf("{\"webview_loaded\":true,\"listener_group_isolated\":true,\"listener_stopped\":true,"
                "\"protected_state_discarded\":true,\"system_lock_triggered\":%s,"

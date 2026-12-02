@@ -15,9 +15,9 @@ Install Kujo **1.10.0**, a C compiler, and `pkg-config`. Make libsodium **1.0.21
 ./citadel serve
 ```
 
-Open the exact loopback URL printed by the last command. Its fragment is an API credential. Keep it local. The native terminal prompt disables echo. The workstation locks after five minutes without local interaction. Stop its listener with Ctrl+C. The default vault directory is `~/.citadel`. Set `CITADEL_HOME` to use a different private absolute directory.
+Open the printed loopback URL and enter the separate listener access code under **Connect to Citadel**. Keep the access code local. The native terminal prompt disables echo. The workstation locks after five minutes without local interaction. Stop its listener with Ctrl+C. The default vault directory is `~/.citadel`. Set `CITADEL_HOME` to use a different private absolute directory.
 
-To keep the listener running after the terminal exits, use `./citadel start --background`. Open the link it prints and use `./citadel stop` with the same data directory when finished.
+To keep the listener running after the terminal exits, use `./citadel start --background`. Open the link it prints, enter the separate access code, and use `./citadel stop` with the same data directory when finished.
 
 Use `./citadel lockdown --all` to lock the data root and revoke its listener credentials. Unlock each needed vault with `./citadel vault-unlock VAULT`, then restart the listener for a fresh link. Use `./citadel offline on` to disable Citadel’s model and public research network connections while keeping local vault operations available.
 

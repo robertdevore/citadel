@@ -43,13 +43,21 @@ static size_t match_proof(char *header, size_t size, size_t count, void *context
 }
 
 static int listener_port(const char *line, int json) {
-    const char *prefix = json ? "{\"ok\":true,\"result\":{\"url\":\"http://127.0.0.1:" : "http://127.0.0.1:";
+    const char *prefix = "http://127.0.0.1:";
+    if (json) {
+        const char *envelope = "{\"ok\":true,\"result\":{";
+        if (strncmp(line, envelope, strlen(envelope)) != 0) return 0;
+        line = strstr(line + strlen(envelope), "\"url\":\"");
+        if (!line) return 0;
+        line += sizeof "\"url\":\"" - 1;
+    }
     size_t length = strlen(prefix);
     if (strncmp(line, prefix, length) != 0) return 0;
     const char *digits = line + length;
     char *end;
     long port = strtol(digits, &end, 10);
-    if (end == digits || port < 1024 || port > 65535 || strncmp(end, "/#", 2) != 0) return 0;
+    const char *suffix = json ? "/\"" : "/  Access code: ";
+    if (end == digits || port < 1024 || port > 65535 || strncmp(end, suffix, strlen(suffix)) != 0) return 0;
     return (int)port;
 }
 

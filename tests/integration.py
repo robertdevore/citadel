@@ -477,8 +477,9 @@ class CitadelTests(unittest.TestCase):
             try:
                 ready, _, _ = select.select([server.stdout], [], [], 15)
                 self.assertTrue(ready, "the foreground listener failed to announce readiness")
-                url = json.loads(server.stdout.readline())["result"]["url"]
-                self.assertTrue(url.startswith(f"http://127.0.0.1:{port}/#"))
+                readiness = json.loads(server.stdout.readline())["result"]
+                self.assertEqual(readiness["url"], f"http://127.0.0.1:{port}/")
+                self.assertRegex(readiness["access_code"], r"^[A-Za-z0-9_-]{43}$")
                 for _ in range(20):
                     try:
                         with socket.create_connection(("127.0.0.1", port), timeout=0.5):
@@ -525,7 +526,8 @@ class CitadelTests(unittest.TestCase):
                     self.assertTrue(select.select([server.stdout], [], [], 10)[0])
                     readiness = json.loads(server.stdout.readline())
                     self.assertTrue(readiness["ok"])
-                    self.assertTrue(readiness["result"]["url"].startswith(f"http://127.0.0.1:{port}/#"))
+                    self.assertEqual(readiness["result"]["url"], f"http://127.0.0.1:{port}/")
+                    self.assertRegex(readiness["result"]["access_code"], r"^[A-Za-z0-9_-]{43}$")
                     self.assertTrue(stat.S_ISSOCK(endpoint.lstat().st_mode))
                     self.assertEqual(stat.S_IMODE(endpoint.lstat().st_mode) & 0o077, 0)
                     self.assertEqual(run("start", "--managed", str(port), expected=1)["code"], "operation_failed")
@@ -569,16 +571,20 @@ class CitadelTests(unittest.TestCase):
                 port = occupied.getsockname()[1]
                 failure = run("--json", "start", "--background", str(port), expected=1)
                 self.assertEqual(json.loads(failure)["code"], "operation_failed")
-                self.assertNotIn("/#", failure)
+                self.assertNotIn("access_code", failure)
                 self.assertFalse(Path(temporary, ".listener.sock").exists())
 
             for output_format in ("--json", "--human"):
                 try:
                     output = run(output_format, "start", "--background", str(port))
                     self.assertEqual(len(output.splitlines()), 1)
-                    readiness = json.loads(output)["result"]["url"] if output_format == "--json" else output
-                    self.assertTrue(readiness.startswith(f"http://127.0.0.1:{port}/#"))
-                    bearer = readiness.partition("#")[2]
+                    if output_format == "--json":
+                        readiness = json.loads(output)["result"]
+                        url, bearer = readiness["url"], readiness["access_code"]
+                    else:
+                        url, _, bearer = output.partition("  Access code: ")
+                    self.assertEqual(url, f"http://127.0.0.1:{port}/")
+                    self.assertRegex(bearer, r"^[A-Za-z0-9_-]{43}$")
                     client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
                     try:
                         client.request("GET", "/api/v1/capabilities", headers={"Authorization": f"Bearer {bearer}"})
@@ -590,7 +596,7 @@ class CitadelTests(unittest.TestCase):
                         other_port = probe.getsockname()[1]
                     duplicate = run("--json", "start", "--background", str(other_port), expected=1)
                     self.assertEqual(json.loads(duplicate)["code"], "operation_failed")
-                    self.assertNotIn("/#", duplicate)
+                    self.assertNotIn("access_code", duplicate)
                     self.assertEqual(json.loads(run("--json", "stop"))["result"], {"stopped": True})
                     with self.assertRaises(ConnectionRefusedError):
                         socket.create_connection(("127.0.0.1", port), timeout=2)

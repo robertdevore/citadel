@@ -169,7 +169,7 @@ class WorkstationTests(unittest.TestCase):
             self.port = probe.getsockname()[1]
         self.authority = f"127.0.0.1:{self.port}"
         self.server = subprocess.Popen(
-            [REPO / "citadel", "serve", str(self.port)], stdout=subprocess.PIPE,
+            [REPO / "citadel", "--json", "serve", str(self.port)], stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, env={
                 **os.environ, "CITADEL_HOME": self.tmp.name,
                 "CITADEL_IDLE_SECONDS": "300", "CITADEL_LOCK_ON_HIDDEN": "0",
@@ -180,9 +180,10 @@ class WorkstationTests(unittest.TestCase):
         self.addCleanup(self.stop)
         ready, _, _ = select.select([self.server.stdout], [], [], 15)
         self.assertTrue(ready, "local listener did not announce its URL")
-        self.url = self.server.stdout.readline().decode().strip()
-        self.assertTrue(self.url.startswith(f"http://{self.authority}/#"))
-        self.token = self.url.split("#")[1]
+        readiness = json.loads(self.server.stdout.readline())["result"]
+        self.url = readiness["url"]
+        self.assertEqual(self.url, f"http://{self.authority}/")
+        self.token = readiness["access_code"]
         for _ in range(30):
             try:
                 self.assertEqual(self.get("/")[0], 200)
@@ -190,6 +191,12 @@ class WorkstationTests(unittest.TestCase):
             except OSError:
                 time.sleep(0.1)
         self.fail("local listener did not bind")
+
+    def open_workstation(self, page):
+        page.goto(self.url, wait_until="domcontentloaded")
+        page.locator("#access-code").fill(self.token)
+        page.locator("#connect button").click()
+        page.locator("#vault-access").wait_for(state="visible", timeout=BROWSER_ASSERTION_MS)
 
     def managed_recovery_roots(self):
         location = tempfile.TemporaryDirectory(prefix="citadel-managed-recovery-")
@@ -377,7 +384,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
-            page.goto(self.url, wait_until="domcontentloaded")
+            self.open_workstation(page)
             expect(page.locator("#access")).not_to_have_attribute("inert", "")
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
@@ -432,7 +439,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page(viewport={"width": 320, "height": 660}, reduced_motion="reduce")
             with page.expect_response(lambda response: response.request.method == "POST" and
                                       response.request.post_data_json.get("operation") == "api-capabilities"):
-                page.goto(self.url)
+                self.open_workstation(page)
 
             forward_tab = "Alt+Tab" if use_webkit else "Tab"
             backward_tab = "Alt+Shift+Tab" if use_webkit else "Shift+Tab"
@@ -578,7 +585,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page()
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -789,7 +796,7 @@ class WorkstationTests(unittest.TestCase):
             with sync_playwright() as runtime:
                 browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
                 page = browser.new_page()
-                page.goto(self.url)
+                self.open_workstation(page)
                 page.locator("#vault").select_option(access["vault"])
                 page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
                 page.get_by_role("button", name="Unlock vault").click()
@@ -860,7 +867,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page()
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -922,7 +929,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page(accept_downloads=True)
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -1009,7 +1016,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(user_agent="CitadelDesktop courier compatibility fixture")
-            page.goto(self.url)
+            self.open_workstation(page)
             workstation = page.locator("#workstation")
 
             def unlock(vault, scope):
@@ -1081,7 +1088,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page()
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -1191,7 +1198,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page()
-            page.goto(self.url)
+            self.open_workstation(page)
             expect(page.locator("#vault option")).to_have_count(2)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
@@ -1229,7 +1236,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page()
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -1791,7 +1798,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1280, "height": 850})
-            page.goto(self.url)
+            self.open_workstation(page)
             expect(page.locator("#access")).not_to_have_attribute("inert", "")
             page.locator("#vault").select_option(access["vault"])
             page.locator("#passphrase").fill(access["passphrase"])
@@ -1848,6 +1855,77 @@ class WorkstationTests(unittest.TestCase):
             expect(support).to_have_count(0)
             browser.close()
         print("Chromium verified scoped diagnostic history, safe support report and lock cleanup")
+
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_persistent_profile_excludes_protected_canaries(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        access = {"passphrase": "velum39 synthetic browser passphrase"}
+        bearer = {"Authorization": "Bearer " + self.token}
+
+        def call(operation, **fields):
+            status, _, response = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, response)
+            return json.loads(response)["result"]
+
+        access["vault"] = call("vault-create", name="Persistent browser fixture")["vault"]
+        scope = call("compartment-create", name="Protected browser evidence", classification=2)["id"]
+        title = "Vesper72 protected title marker"
+        body = "Quillon68 private original body marker."
+        call("import-text", compartment=scope, title=title, source=body, classification=2)
+
+        with tempfile.TemporaryDirectory(prefix="citadel-browser-profile-") as profile:
+            with sync_playwright() as runtime:
+                context = runtime.chromium.launch_persistent_context(profile, executable_path=str(CHROME),
+                    headless=True, viewport={"width": 1280, "height": 850},
+                    args=["--disable-background-networking"])
+                page = context.pages[0]
+                page.goto(self.url)
+                expect(page.locator("#vault-access")).to_be_hidden()
+                page.locator("#access-code").fill("A" * 43)
+                page.locator("#connect button").click()
+                expect(page.locator("#notice")).to_have_text("Citadel rejected the listener access code.")
+                expect(page.locator("#access-code")).to_have_value("")
+                page.locator("#access-code").fill(self.token)
+                page.locator("#connect button").click()
+                expect(page.locator("#vault-access")).to_be_visible()
+                self.assertEqual(page.url, self.url)
+                expect(page.locator("#access-code")).to_have_value("")
+                expect(page.locator("#access")).not_to_have_attribute("inert", "")
+                page.locator("#vault").select_option(access["vault"])
+                page.locator("#passphrase").fill(access["passphrase"])
+                page.get_by_role("button", name="Unlock vault").click()
+                page.locator("#compartment").select_option(scope)
+                page.locator('nav button[data-view="documents"]').click()
+                with operation_response(page, "inspect") as inspected:
+                    page.get_by_role("button", name=title, exact=True).click()
+                self.assertEqual(inspected.value.headers["cache-control"], "no-store")
+                expect(page.get_by_role("region", name="Extracted document text")).to_contain_text(body)
+                stores = page.evaluate("""async () => ({local: Object.keys(localStorage),
+                    session: Object.keys(sessionStorage), caches: await caches.keys(),
+                    databases: await indexedDB.databases(),
+                    serviceWorkers: (await navigator.serviceWorker.getRegistrations()).length})""")
+                self.assertTrue(set(stores.pop("local")) <= {"citadel-density", "citadel-motion"})
+                self.assertEqual(stores, {"session": [], "caches": [], "databases": [], "serviceWorkers": 0})
+                page.locator("#lock").click()
+                expect(page.get_by_text(body, exact=True)).to_have_count(0)
+                expect(page.get_by_role("heading", name=title)).to_have_count(0)
+                page.reload()
+                expect(page.locator("#connect")).to_be_visible()
+                expect(page.locator("#access-code")).to_have_value("")
+                context.close()
+
+            browser_files = [path for path in Path(profile).rglob("*") if not path.is_symlink() and path.is_file()]
+            self.assertTrue(any(path.name == "History" for path in browser_files))
+            canaries = {name: [value.encode(codec) for codec in ("utf-8", "utf-16-le", "utf-16-be")]
+                        for name, value in {"title": title, "body": body, "passphrase": access["passphrase"],
+                                            "listener token": self.token}.items()}
+            for path in browser_files:
+                contents = path.read_bytes()
+                for name, encoded in canaries.items():
+                    self.assertFalse(any(value in contents for value in encoded),
+                                     (name, str(path.relative_to(profile))))
+        print("Chromium verified no-store, lock cleanup and a canary-free persisted browser profile")
 
     def test_document_examination_annotations_and_raster_are_scoped(self):
         bearer = {"Authorization": "Bearer " + self.token}
@@ -2187,11 +2265,11 @@ class WorkstationTests(unittest.TestCase):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
-        other = subprocess.Popen([REPO / "citadel", "serve", str(port)], stdout=subprocess.PIPE,
+        other = subprocess.Popen([REPO / "citadel", "--json", "serve", str(port)], stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, env={**os.environ, "CITADEL_HOME": self.tmp.name})
         try:
             self.assertTrue(select.select([other.stdout], [], [], 15)[0])
-            other_token = other.stdout.readline().decode().strip().split("#")[1]
+            other_token = json.loads(other.stdout.readline())["result"]["access_code"]
             for attempt in range(20):
                 try:
                     with http_connection(port) as connection:
@@ -2246,7 +2324,7 @@ class WorkstationTests(unittest.TestCase):
             browser = (runtime.webkit.launch(headless=True) if use_webkit
                        else runtime.chromium.launch(executable_path=str(CHROME), headless=True))
             page = browser.new_page(viewport={"width": 320, "height": 660}, reduced_motion="reduce")
-            page.goto(self.url)
+            self.open_workstation(page)
             expect(page.locator("#access")).not_to_have_attribute("inert", "")
             advance_focus = "Alt+Tab" if use_webkit else "Tab"
 
@@ -2401,7 +2479,7 @@ class WorkstationTests(unittest.TestCase):
             for label, size in (("desktop", {"width": 1280, "height": 820}),
                                 ("mobile", {"width": 320, "height": 660})):
                 page = browser.new_page(viewport=size, reduced_motion="reduce")
-                page.goto(self.url)
+                self.open_workstation(page)
                 page.evaluate(source)
 
                 def scan(state):
@@ -2474,7 +2552,7 @@ class WorkstationTests(unittest.TestCase):
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             context = browser.new_context(viewport={"width": 1280, "height": 820}, reduced_motion="reduce")
             page = context.new_page()
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(credentials["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
             expect(page.locator("#lock-state")).to_have_text("UNLOCKED")
@@ -2512,7 +2590,7 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_label("Motion", exact=True).select_option("reduced")
             self.assertEqual(page.locator("body").get_attribute("data-density"), "compact")
             second = context.new_page()
-            second.goto(self.url)
+            self.open_workstation(second)
             expect(second.locator("body")).to_have_attribute("data-density", "compact")
             expect(second.locator("body")).to_have_attribute("data-motion", "reduced")
             second.close()
@@ -2550,7 +2628,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
             page.locator("#compartment").select_option(scope)
@@ -2639,7 +2717,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
-            page.goto(self.url)
+            self.open_workstation(page)
             expect(page.locator("#access")).not_to_have_attribute("inert", "")
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -2696,7 +2774,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             with page.expect_response(lambda response: response.url.endswith("/api/v1/operations") and
@@ -2745,7 +2823,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -2799,7 +2877,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -2867,7 +2945,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -2925,7 +3003,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page()
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -2974,7 +3052,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page()
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -3013,7 +3091,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page()
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -3107,7 +3185,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page()
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -3179,7 +3257,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page()
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -3231,7 +3309,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page()
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -3282,7 +3360,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page()
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -3329,7 +3407,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page()
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
@@ -3385,7 +3463,7 @@ class WorkstationTests(unittest.TestCase):
         subprocess.run(["cc", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror", "-framework", "AppKit",
                         "-framework", "WebKit", REPO / "tests/embedded_webkit.m", "-o", runner], check=True, timeout=30)
         outcome = subprocess.run([runner, REPO / "tests/embedded_image_preview.js"], text=True,
-                                 input=json.dumps({**access, "url": self.url}), capture_output=True, timeout=65)
+                                 input=json.dumps({**access, "url": self.url, "access_code": self.token}), capture_output=True, timeout=65)
         self.assertEqual(outcome.returncode, 0, outcome.stderr)
         result = json.loads(outcome.stdout)
         self.assertIn("AppleWebKit/", result.pop("user_agent"))
@@ -3444,7 +3522,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page(viewport={"width": 1440, "height": 960})
             requests = []
             page.on("request", lambda request: requests.append(request.url))
-            page.goto(self.url)
+            self.open_workstation(page)
             expect(page.locator("#access")).not_to_have_attribute("inert", "")
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
@@ -3665,7 +3743,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1280, "height": 820})
-            page.goto(self.url)
+            self.open_workstation(page)
 
             def unlock():
                 page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
@@ -3736,7 +3814,7 @@ class WorkstationTests(unittest.TestCase):
             page = browser.new_page(viewport={"width": 1280, "height": 820})
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.goto(self.url)
+            self.open_workstation(page)
             page.locator("summary").filter(has_text="Create vault").click()
             page.get_by_label("Vault name").fill("Synthetic Meridian Vault")
             page.locator("#new-passphrase").fill("browser fixture passphrase")
@@ -3939,7 +4017,7 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 960})
-            page.goto(self.url)
+            self.open_workstation(page)
             expect(page.locator("#access")).not_to_have_attribute("inert", "")
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])

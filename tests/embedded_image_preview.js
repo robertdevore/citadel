@@ -39,7 +39,8 @@ async function show(format) {
     focusedClick(await until(`${format} preview action`, () => inspectorButton(`Show ${format} preview`)));
 }
 
-await until("vault access", () => !select("#access").inert &&
+await connectWorkstation(fixture.access_code);
+await until("vault access", () => !select("#vault-access").hidden && !select("#access").inert &&
     select(`#vault option[value="${fixture.vault}"]`));
 choose("#vault", fixture.vault);
 select('#unlock input[type="password"]').value = fixture.passphrase;

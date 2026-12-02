@@ -21,4 +21,8 @@ Scope is the Intel macOS development build, its ordinary local CLI and browser, 
 
 ## Verification boundary
 
+An earlier Chromium check found the listener bearer in the persistent profile's History database after Citadel removed the fragment from the visible URL. Current releases provide a clean URL and a separate access code. The browser sends it only in the same-origin Authorization header and clears the input after submission. The packaged WebView receives the code in memory after it verifies the child listener. Stop older listeners to invalidate their credentials.
+
+Run `CITADEL_BROWSER_TEST=1 python3 tests/workstation.py WorkstationTests.test_browser_persistent_profile_excludes_protected_canaries` to exercise connection, protected document display, lock, and reload using a disposable Chromium profile. The fixture scans profile files for a synthetic title, body, passphrase, and listener access code. It checks the observed browser configuration and leaves OS capture, password managers, and extensions for separate review. [Local API authorization](local-api.md)
+
 Run `python3 tests/integration.py CitadelTests.test_vault_and_backup_files_exclude_plaintext_canaries` after building the native adapter. The test creates a synthetic title, body, annotation and known passphrase, rebuilds the lexical index, verifies the live and backup vaults, and inspects actual on-disk files. It exercises the normal CLI routes. It covers these synthetic plaintext canaries and file modes on the exercised paths. It does not measure browser capture, OS storage remnants, provider logs, or crash residue. [Threat model](threat-model.md)

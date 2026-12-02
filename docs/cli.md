@@ -7,9 +7,9 @@ Use `citadel --help` for available groups and `citadel help GROUP` for command a
 - `citadel init` prepares the private data directory. It uses `CITADEL_HOME` or the default `~/.citadel`.
 - `citadel version` prints the application and required runtime versions. `citadel doctor` retains its JSON capability report. `citadel --human doctor` prints a short build summary.
 - `citadel status` reports the Information Firewall and default vault protection state.
-- `citadel start [PORT]` runs the loopback listener in the foreground. It prints a workstation link containing that listener's bearer. Use Ctrl+C in the launching terminal to stop it. Prefix the command with `--json` for a readiness envelope containing `result.url`.
+- `citadel start [PORT]` runs the loopback listener in the foreground. It prints the workstation URL and a separate listener access code. Enter the code in the workstation's connection form. Use Ctrl+C in the launching terminal to stop it. Prefix the command with `--json` for a readiness envelope containing `result.url` and `result.access_code`.
 - `citadel start --managed [PORT]` also lets you run `citadel stop` from a second terminal with the same `CITADEL_HOME`. Each data directory supports one managed listener and must fit the macOS Unix socket path limit. `citadel --json stop` reports whether it stopped a listener in `result.stopped`.
-- `citadel start --background [PORT]` detaches a managed listener and returns its workstation link after loopback startup succeeds. Copy the link when the command returns. Run `citadel stop` with the same `CITADEL_HOME` to stop it.
+- `citadel start --background [PORT]` detaches a managed listener and returns its workstation URL and access code after loopback startup succeeds. Keep the access code private. Run `citadel stop` with the same `CITADEL_HOME` to stop it.
 
 The JSON doctor report includes `platform_capabilities`. It lists the native binary architecture, built-in security facilities and document processors, Citadel's credential storage support, and configured provider types. It checks whether the optional OCR worker is executable. Provider and model readiness use separate diagnostics. The architecture value identifies the app binary, and the compatibility matrix tracks platform verification. [Platform compatibility](compatibility.md)
 

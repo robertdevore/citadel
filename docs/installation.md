@@ -13,7 +13,7 @@ From the project directory, run:
 ./citadel version
 ```
 
-For headless use, run the named commands in [the CLI reference](cli.md). For browser use, run `./citadel start` and open the printed loopback URL in a local browser. Stop the foreground process with Ctrl+C.
+For headless use, run the named commands in [the CLI reference](cli.md). For browser use, run `./citadel start` and open the printed loopback URL in a local browser. Enter the separate access code in the connection form. Stop the foreground process with Ctrl+C.
 
 ### Stage native dependencies
 

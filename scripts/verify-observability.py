@@ -116,17 +116,19 @@ def verify_lens(root, home, executable):
         ready, _, _ = select.select([server.stdout], [], [], 15)
         if not ready:
             raise RuntimeError("Citadel did not announce readiness")
-        url = json.loads(server.stdout.readline())["result"]["url"]
+        startup = json.loads(server.stdout.readline())["result"]
         readiness(server, port, "/")
-        base, token = url.split("#", 1)
+        base, token = startup["url"], startup["access_code"]
         subprocess.run([executable, "check", base, "--ready-selector", "#access", "--accessibility", "--check-links",
                         "--out", root / "check", "--json"], stdout=subprocess.DEVNULL, check=True, timeout=120, cwd=lens_cwd)
         flow = {
-            "name": "Citadel synthetic diagnostics", "url": base + "#token=" + token, "viewports": ["desktop", "mobile"],
+            "name": "Citadel synthetic diagnostics", "url": base, "viewports": ["desktop", "mobile"],
             "allow_external": False, "allow_destructive": False, "timeout_seconds": 5,
             "steps": [
-                {"visit": base + "#token=" + token},
-                {"wait_for_selector": "#unlock button:not([disabled])"},
+                {"visit": base},
+                {"type": {"selector": "#access-code", "value": token, "secret": True}},
+                {"click": {"selector": "#connect button", "safe": True}},
+                {"wait_for_selector": "#vault-access:not([hidden]) #unlock button:not([disabled])"},
                 {"type": {"selector": "#passphrase", "value": PASSWORD, "secret": True}},
                 {"click": {"selector": "#unlock button", "safe": True}},
                 {"wait_for_selector": "#workstation:not([hidden])"},
@@ -142,9 +144,9 @@ def verify_lens(root, home, executable):
             ],
         }
         # Mobile uses the compact navigation disclosure before selecting the view.
-        variants = {"desktop": flow["steps"], "mobile": flow["steps"][:5] + [
+        variants = {"desktop": flow["steps"], "mobile": flow["steps"][:7] + [
             {"click": {"selector": "#nav-toggle", "safe": True}},
-        ] + flow["steps"][5:]}
+        ] + flow["steps"][7:]}
         for name, steps in variants.items():
             source = root / f"{name}-input.json"
             source.write_text(json.dumps({**flow, "viewports": [name], "steps": steps}))

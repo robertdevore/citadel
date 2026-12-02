@@ -1,6 +1,6 @@
 # Local API v1
 
-Start `./citadel serve [PORT]` and use the authority and bearer printed by the listener. The default authority is `127.0.0.1:8787`. The token is the fragment of the printed URL. Send it as `Authorization: Bearer TOKEN` for every API request. Requests must use the exact loopback Host and, when present, the matching HTTP Origin. API responses use `Cache-Control: no-store` and omit CORS permissions.
+Start `./citadel serve [PORT]` and use the authority and bearer printed by the listener. The default authority is `127.0.0.1:8787`. Use the separately printed listener access code as the bearer. Scripts can read `result.url` and `result.access_code` from the `--json` startup envelope. Send the access code as `Authorization: Bearer TOKEN` for every API request. Requests must use the exact loopback Host and, when present, the matching HTTP Origin. API responses use `Cache-Control: no-store` and omit CORS permissions.
 
 The bearer expires after eight hours. Vault lockdown revokes the listener's protection epoch. Restart the listener after unlocking the vault through the CLI to obtain fresh credentials. The workstation's idle and visibility locks clear its in-memory vault credentials. Clients manage their own custody of bearer and vault credentials.
 

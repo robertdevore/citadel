@@ -33,26 +33,35 @@
         <p>Unlock your vault to work with compartment records and evidence.</p>
       </div>
       <div class="panel">
-        <form id="unlock">
-          <h2>Vault access</h2>
-          <label for="vault">Vault</label>
-          <select id="vault" required></select>
-          <label for="passphrase">Passphrase</label>
-          <input id="passphrase" type="password" required autocomplete="off">
-          <button type="submit">Unlock vault</button>
+        <form id="connect" autocomplete="off">
+          <h2>Connect to Citadel</h2>
+          <label for="access-code">Listener access code</label>
+          <input id="access-code" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="submit">Connect</button>
+          <p>Use the access code printed in the terminal that started Citadel.</p>
         </form>
-        <details>
-          <summary>Create vault</summary>
-          <form id="create-vault">
-            <label for="vault-name">Vault name</label>
-            <input id="vault-name" required maxlength="80">
-            <label for="new-passphrase">Passphrase</label>
-            <input id="new-passphrase" type="password" required minlength="12" autocomplete="new-password">
-            <label for="confirm-passphrase">Confirm passphrase</label>
-            <input id="confirm-passphrase" type="password" required minlength="12" autocomplete="new-password">
-            <button type="submit">Create vault</button>
+        <div id="vault-access" hidden>
+          <form id="unlock">
+            <h2>Vault access</h2>
+            <label for="vault">Vault</label>
+            <select id="vault" required></select>
+            <label for="passphrase">Passphrase</label>
+            <input id="passphrase" type="password" required autocomplete="off">
+            <button type="submit">Unlock vault</button>
           </form>
-        </details>
+          <details>
+            <summary>Create vault</summary>
+            <form id="create-vault">
+              <label for="vault-name">Vault name</label>
+              <input id="vault-name" required maxlength="80">
+              <label for="new-passphrase">Passphrase</label>
+              <input id="new-passphrase" type="password" required minlength="12" autocomplete="new-password">
+              <label for="confirm-passphrase">Confirm passphrase</label>
+              <input id="confirm-passphrase" type="password" required minlength="12" autocomplete="new-password">
+              <button type="submit">Create vault</button>
+            </form>
+          </details>
+        </div>
       </div>
     </section>
 

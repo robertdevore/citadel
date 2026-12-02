@@ -19,8 +19,7 @@ const diagnosticRecommendations = {
 };
 const scopedFields = ["vault-title", "context-compartment", "scope", "context-provider",
   "context-jobs", "context-approvals", "context-storage"];
-let token = location.hash.slice(1).replace(/^token=/, "");
-history.replaceState(null, "", "/");
+let token = "";
 
 let session = null;
 let view = "overview";
@@ -110,7 +109,7 @@ function resetIdle() {
 }
 
 async function api(operation, fields = {}, access = session, signal) {
-  if (!token) throw new Error("Open the workstation URL printed by Citadel.");
+  if (!token) throw new Error("Connect with the access code printed by Citadel.");
   const response = await fetch("/api/v1/operations", {
     method: "POST",
     signal: signal ?? sessionRequests.signal,
@@ -212,7 +211,7 @@ function revokeWorkstation() {
   lock();
   byId("unlock").querySelector("button").disabled = true;
   byId("create-vault").querySelector("button").disabled = true;
-  notice("Workstation authorization ended. Open the URL from a new Citadel listener.");
+  notice("Workstation authorization ended. Start a new Citadel listener and open its workstation.");
 }
 
 async function refreshProtection() {
@@ -1526,10 +1525,40 @@ byId("editor-form").addEventListener("submit", event => {
   });
 });
 
-run(async () => {
-  await refreshProtection();
-  await vaults();
-  const capabilities = await api("api-capabilities", {}, null);
-  archiveIntakeAvailable = capabilities.operations.retrieval.includes("import-selected-archive");
-  backupDiagnosticsAvailable = capabilities.operations.recovery?.includes("workstation-backup-diagnose") ?? false;
+async function connectWorkstation(code) {
+  if (token || authorizationRevoked) return;
+  if (code.length !== 43 || /[^A-Za-z0-9_-]/.test(code)) throw new Error("Enter the listener access code from Citadel.");
+  token = code;
+  try {
+    await refreshProtection();
+    await vaults();
+    const capabilities = await api("api-capabilities", {}, null);
+    archiveIntakeAvailable = capabilities.operations.retrieval.includes("import-selected-archive");
+    backupDiagnosticsAvailable = capabilities.operations.recovery?.includes("workstation-backup-diagnose") ?? false;
+  } catch (error) {
+    token = "";
+    throw error;
+  }
+  byId("connect").hidden = true;
+  byId("vault-access").hidden = false;
+  byId("passphrase").focus();
+}
+
+byId("connect").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button");
+  const input = byId("access-code");
+  const code = input.value.trim();
+  form.reset();
+  button.disabled = true;
+  notice("");
+  try {
+    await connectWorkstation(code);
+  } catch (error) {
+    notice(error.status === 403 ? "Citadel rejected the listener access code." : error.message);
+    input.focus();
+  } finally {
+    button.disabled = false;
+  }
 });

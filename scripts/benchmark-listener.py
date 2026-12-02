@@ -165,8 +165,7 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
         if not ready:
             raise RuntimeError("listener did not announce readiness")
         envelope = json.loads(server.stdout.readline())
-        url = envelope["result"]["url"]
-        token = url.split("#", 1)[1]
+        token = envelope["result"]["access_code"]
         for attempt in range(30):
             try:
                 with socket.create_connection(("127.0.0.1", port), timeout=1):

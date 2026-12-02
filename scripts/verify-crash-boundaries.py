@@ -369,14 +369,14 @@ def lockdown_case(root, library, edge):
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as api:
         try:
             assert select.select([api.stdout], [], [], 15)[0], "listener did not announce startup"
-            url = json.loads(api.stdout.readline())["result"]["url"]
-            prefix = f"http://127.0.0.1:{port}/#"
-            assert url.startswith(prefix)
+            readiness = json.loads(api.stdout.readline())["result"]
+            assert readiness["url"] == f"http://127.0.0.1:{port}/"
+            token = readiness["access_code"]
 
             def authenticated_status():
                 client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
                 try:
-                    client.request("GET", "/api/v1/capabilities", headers={"Authorization": "Bearer " + url[len(prefix):]})
+                    client.request("GET", "/api/v1/capabilities", headers={"Authorization": "Bearer " + token})
                     return client.getresponse().status
                 finally:
                     client.close()

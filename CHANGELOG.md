@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Browser workstation URLs no longer contain the listener credential. Enter the separate access code in the workstation. JSON startup clients read `result.access_code` for the Authorization header. [Local API contract](docs/local-api.md), [privacy verification](docs/privacy-audit.md)
+
 - Claim assessments, corroboration charts, and reports group originals with their recorded local redaction copies. [Verification](artifacts/release-eval-policy-verification.json)
 - The local listener allows one bounded admission wait while preserving immediate protection status and emergency lockdown. Workstation searches honor the advertised retry delay and cancel on session lock. [Local API contract](docs/local-api.md), [performance evidence](artifacts/listener-load-verification.json)
 - The CLI can start a managed background listener, return its verified loopback link, and stop it from another terminal. [CLI verification](artifacts/cli-verification.json)

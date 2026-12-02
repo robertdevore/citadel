@@ -261,8 +261,8 @@ export func serve(port, json, managed) {
         return browser_operation(request, authority, token_digest, key, gate, policy, take, true)
     })
     if managed { rpc("managed-listen " + encode_base64(root)) }
-    let url := "http://" + authority + "/#" + token
-    if json { print(to_json({"ok": true, "result": {"url": url}})) }
-    else { print(url) }
+    let url := "http://" + authority + "/"
+    if json { print(to_json({"ok": true, "result": {"url": url, "access_code": token}})) }
+    else { print(url + "  Access code: " + token) }
     server.listen()
 }
