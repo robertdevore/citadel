@@ -1,5 +1,5 @@
 name: Citadel development gate
-version: 1.22.0
+version: 1.23.0
 goal: Verify the implemented macOS Intel development milestone with synthetic evidence.
 acceptance_criteria:
   - Vault ciphertext, scope binding and evidence digests verify after successful ingestion.
@@ -8,12 +8,15 @@ acceptance_criteria:
   - The workstation opens only through a token-authenticated loopback API.
   - Intelligence results preserve source identifiers and classification.
   - Workstation Analyst reviews show the exact Public payload and bind terminal approval to that payload and its source receipts.
+  - A report evidence draft exposes its question, approved payload digest and cited originals. A page or section citation opens the complete approved span when its original and part digests match.
+  - An approval bound to earlier citation coordinates requires fresh review even if its provider payload is unchanged. Drafts from before the upgrade retain original links.
   - Saved conversations preserve scoped subjects, immutable turns, branching and context resets, and use reviewed export and deletion.
   - Completed Analyst runs record bounded local timings and validated provider token counts without retaining additional prompt text.
   - Release evidence identifies independent review and unverified feature gates.
   - Process interruption at tested publication calls leaves evidence verifiable or a resumable staged backup or restore.
   - A keyboard-only workstation workflow reaches search, document text, dialog feedback, and lock with visible focus and an accessible status.
   - An Intel macOS development package verifies its manifest, imported Office evidence, local WebKit startup, and listener shutdown.
+  - The synthetic demo seeds two vaults, opens the original linked by the scripted Analyst conversation, and can publish an authenticated encrypted backup in a separate private directory.
   - Bounded PDF extraction produces page-linked text or preserves the encrypted original with a rejection outcome.
   - Authenticated PDF previews render one original page per request, preserve page orientation, and keep actions inert.
   - The document inspector and board show on-demand, bounded image rasters from authenticated originals in the selected compartment.

@@ -1,5 +1,5 @@
 name: Citadel intelligence evaluation
-version: 1.3.0
+version: 1.4.0
 goal: Measure scoped extraction, retrieval, and evidence grounding using independently annotated synthetic sources.
 acceptance_criteria:
   - Compare original digests and extracted text with checked-in synthetic source bytes.
@@ -12,6 +12,8 @@ acceptance_criteria:
   - Verify approved excerpts can include facts later in an original and retain exact text, offsets, part identity and digests.
   - Verify title-matched sources can supply facts from short bodies without changing lexical candidate order.
   - Distinguish observations, plans and cancellations in held-out questions, including questions that explicitly request planned values or cancellation reasons.
+  - Distinguish event dates from filing dates and recognize ambiguous numeric dates. Disambiguate same-name identities using badge and action while excluding protected evidence.
+  - Compare candidate-order sensitivity on matched Public previews and preserve results for each order without treating a diagnostic as application qualification.
 risks:
   - risk: Synthetic labels and exact matching cover a narrow corpus and cannot establish general intelligence quality.
   - risk: A valid citation can be irrelevant to the question, even when its excerpt matches the original.
