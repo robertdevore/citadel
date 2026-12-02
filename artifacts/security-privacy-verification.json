@@ -87,6 +87,19 @@
         "desktop-sleep.json": "cd85e15de11f33838a19b0323f618318cc9f8e49219624a82020333d20245f34"
       },
       "scope": "Fresh synthetic Chromium profile and same-host Intel WebKit. OS persistence, third-party browser components, other platforms and independent review require separate evidence."
+    },
+    "lens_recheck": {
+      "candidate": "84bb6fcd45d239d743c6210e9eaaf2e55439b5f6",
+      "version": "Lens v1.1.1",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "locked_page_check": "passed",
+      "scoped_diagnostics_flow": "passed",
+      "artifact_credential_scan": "passed",
+      "command": "python3 scripts/verify-observability.py --lens PATH_TO_LENS",
+      "result_sha256": "44f9e92020d9a247a49a60e0b9e084312e198f280c3f8ac13c2617f8b3fed609"
     }
   }
 }
