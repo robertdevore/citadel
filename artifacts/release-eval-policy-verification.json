@@ -52,6 +52,39 @@
         "acknowledgement closes a delivered sender batch while sending is restricted",
         "configuration backup and restore preserve the Relay restriction"
       ]
+    },
+    "scoped_network_restrictions": {
+      "implementation_commit": "b086cd2347bc3697b8f17f9b2feda2b30bd0bf9f",
+      "suite_version": "1.49.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "496edd60cd5fcda6147ff587f1bf2d3c0064cecdf960000be379fd6f27273f3d",
+      "provider_and_research_eval": {
+        "run_id": "eval-8f75b1f5-3f13-4081-9f8d-8d1e4772b527",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 55,
+        "manifest_sha256": "e9eea9c5145908a8bbc576c2f7f4be1a3e0a60e12885981f06c299064f708023",
+        "verified_artifacts": 8
+      },
+      "loopback_relay_mailbox_eval": {
+        "run_id": "eval-a725f26a-d418-4fab-b075-302d0dc02cb2",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 55,
+        "manifest_sha256": "ccdc01405fa61bdaec96d406d76fe3adce9851aa8cd361d11b7a3d0068819e2f",
+        "verified_artifacts": 8
+      },
+      "pure_vm_fixtures_passed": 6,
+      "configuration_backup_and_restore": "passed",
+      "coverage": [
+        "restricted scope cannot issue a new model or research review, probe the provider, or collect and schedule a public source",
+        "loopback provider receives no rejected GET or POST and a rejected research call consumes no rate slot",
+        "removing the restriction leaves prior model and research consent unusable",
+        "another Public compartment retains its own research review",
+        "workstation and security report readbacks report the effective provider policy",
+        "Relay mailbox state and signing reject the restricted scope independently of installation-wide offline mode",
+        "configuration backup and restore preserve the network restriction"
+      ]
     }
   },
   "current_intel_intelligence_1_47_release": {
