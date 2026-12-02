@@ -4083,7 +4083,10 @@ class WorkstationTests(unittest.TestCase):
                 "xpath=following-sibling::dd[1]")
             expect(activity_count).to_have_text("0")
             page.get_by_role("button", name="Run scoped checks").click()
-            expect(page.get_by_text("Verified", exact=True)).to_have_count(3)
+            check_summary = page.get_by_text("Last completed backup", exact=True).locator("..")
+            history = page.get_by_role("heading", name="Diagnostic check history").locator("..")
+            expect(check_summary.get_by_text("Verified", exact=True)).to_have_count(3)
+            expect(history.get_by_text("Verified", exact=True)).to_have_count(3)
             if os.environ.get("CITADEL_GRAPH_BENCHMARK") == "1":
                 print(json.dumps({"chrome_version": browser.version, "viewport": [1440, 960],
                                   "graph_items": 32, "page_size": 24, "opened_ms": round(opened, 3),
