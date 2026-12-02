@@ -188,5 +188,34 @@
       }
     },
     "raw_archive_sha256": "3fd301776d03054bd689f7001b6766545a489bd0a52efcf199ca21280ef7bee2"
+  },
+  "citation_upgrade_compatibility": {
+    "date": "2026-12-01",
+    "prior_candidate": "66229080b06db118fce04cd498e06cad10b33853",
+    "current_candidate": "4f3268f7af973e48bb5f6d0f8b27dcbb5dacd08d",
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "macos": "26.6.2",
+    "prior_source_archive_sha256": "12dc30e3056d90f5da8e477dc76c60e7f9c0533a25031cec87c27c57bf00f0bc",
+    "shared_native_host_sha256": "6f547c46b2d76f09e2a2745e4b219fb60ebe6a1f2091296aca57ea6eab3b77eb",
+    "result": {
+      "prior_match_span": [
+        0,
+        8
+      ],
+      "current_excerpt_span": [
+        0,
+        24
+      ],
+      "exact_provider_payload_unchanged": true,
+      "unexpired_prior_ticket_rejected_without_provider_or_activity_change": true,
+      "fresh_review_delivered_exact_payload": true,
+      "prior_draft_record_unchanged": true,
+      "prior_draft_browser_opens_original": true,
+      "prior_draft_browser_uses_document_level_fallback": true,
+      "provider_requests": 2
+    },
+    "raw_archive_sha256": "b1be32063d4c492d2ee55ac1a5f62ba0afb1ba34441ebd276d4f74b9aab6c779",
+    "scope": "Two source revisions used the same disposable synthetic vault. The provider was a deterministic loopback fixture."
   }
 }

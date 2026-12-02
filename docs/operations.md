@@ -298,7 +298,7 @@ In a Public compartment whose policy permits model use, open **Analyst** and pre
 
 A question that names one of inbound, outbound, northbound, southbound, eastbound, or westbound can exclude opposite-only sources and narrow a mixed source to an exact sentence before approval. Create a fresh review if this changes previously approved excerpts. [Directional evidence verification](intelligence-evaluation.md#directional-evidence)
 
-Citation receipts bind the approved excerpt's entire span when it fits within one source part. Open a fresh review after upgrading if an existing ticket was bound to earlier citation coordinates.
+Citation receipts bind the approved excerpt's entire span when it fits within one source part. Prepare a fresh review after upgrading if a pending ticket was bound to earlier citation coordinates. The upgrade check held the provider payload byte-for-byte fixed and rejected the older ticket before provider contact or any activity change. Existing drafts kept their original links in Chromium. [Citation upgrade verification](../artifacts/analyst-review-verification.json)
 
 Completed results distinguish three evidence outcomes. `no-public-candidates` means the selected context yielded no matching Public excerpts, so no provider request was sent. `model-abstained` means the approved provider request completed and the model selected none of the reviewed excerpts. `model-selected-candidates` means Citadel could bind every cited excerpt to its reviewed source. Saved model turns preserve the distinction and the number of reviewed candidates. A saved selection prompts you to open the cited originals and compare them with the question before relying on it.
 
