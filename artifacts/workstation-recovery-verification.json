@@ -126,7 +126,13 @@
     "originals_verified_after_base_path_removed": 2,
     "apfs_chromium_receipt_cloned_originals": 2,
     "chromium_opt_in": "CITADEL_BROWSER_TEST=1",
-    "coverage": ["base selection and manifest bound to approval", "caller-supplied path and fingerprint rejected", "earlier base passphrase accepted", "ordinary managed recovery API regression passed", "named CLI incremental restore regression passed"]
+    "coverage": [
+      "base selection and manifest bound to approval",
+      "caller-supplied path and fingerprint rejected",
+      "earlier base passphrase accepted",
+      "ordinary managed recovery API regression passed",
+      "named CLI incremental restore regression passed"
+    ]
   },
   "reviewed_ciphertext_budget": {
     "date": "2026-12-01",
@@ -152,5 +158,29 @@
     },
     "manifest_sha256": "3f4e94ee65c73849967c591f54773cc5983bd4d8c95f604ce0c063f311f46d10",
     "verified_artifacts": 8
+  },
+  "managed_backup_diagnostics": {
+    "date": "2026-12-02",
+    "implementation_commit": "206a56792e305b32596e089710b9f7cef67606b2",
+    "fixture": "python3 tests/workstation.py WorkstationTests.test_workstation_recovery_reviews_bind_paths_and_session",
+    "local_api": "passed",
+    "filtered_cli_release_eval": {
+      "run_id": "eval-3930cb22-172a-40b7-a8c6-9ef653569a0d",
+      "suite_version": "1.42.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "1311b544a9abd30f0af825ee74a3292ddcdd8671a6085b016aa1dab508564c5d",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 48
+    },
+    "manifest_sha256": "69971a774b7c61adf964644b5c82af44316f958ceb7667b52e96d2481a64d499",
+    "verified_artifacts": 8,
+    "dom_fixture": "passed diagnostic status and focus, credential clearing, retry, supported byte limit, legacy fallback",
+    "browser": {
+      "status": "unverified end-to-end",
+      "system_chrome": "launch timeout",
+      "chromium_headless_shell": "partial browser coverage reached credential failure and focused result; full workflow did not complete",
+      "webkit": "installed Playwright has no matching browser executable"
+    }
   }
 }
