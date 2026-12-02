@@ -20,7 +20,7 @@ import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
-from native_macos import verify_bundle
+from native_macos import digest, verify_bundle
 
 NO_NETWORK = "(version 1)(allow default)(deny network*)"
 PASSPHRASE = "Synthetic offline installation rehearsal"
@@ -111,6 +111,8 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     pkg_config = shutil.which("pkg-config")
     if not runtime or not pkg_config:
         raise ValueError("stage Kujo 1.10.0 and pkg-config before running this fixture")
+    if runtime_sha256 is not None and digest(Path(runtime)) != runtime_sha256:
+        raise ValueError("The Kujo executable on PATH does not match the trusted SHA-256.")
     tools = os.pathsep.join(dict.fromkeys([str(Path(runtime).parent), str(Path(pkg_config).parent),
                                           "/usr/bin", "/bin", "/usr/sbin", "/sbin"]))
     source_data = archive(candidate)
@@ -183,6 +185,7 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         assert package_manifest["sha256"]["Resources/bin/kujo"] == runtime_sha256
         assert package_manifest["source_dependency_sha256"]["kujo"] == runtime_sha256
         runtime_pin = {"runtime_pin": {"expected_sha256": runtime_sha256,
+                                      "source_runtime_verified_before_execution": True,
                                       "installed_runtime_verified": True,
                                       "mismatched_runtime_rejected_before_execution": True}}
     notice_records = package_manifest.get("third_party_notices", {})
@@ -391,6 +394,8 @@ def main():
             print(json.dumps(rehearse(candidate, previous, Path(root).resolve(), native_prefix, prior_native_prefix,
                                       notices, legacy_v1=args.legacy_v1, runtime_sha256=args.runtime_sha256),
                              indent=2))
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
     except subprocess.CalledProcessError as error:
         raise SystemExit(f"Offline fixture command failed ({error.returncode}): {error.stderr}") from None
 
