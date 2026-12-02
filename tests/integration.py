@@ -1330,6 +1330,78 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual((slot / "backup-manifest.json").read_bytes(), manifest)
         self.assertEqual(self.call("backup-verify", source=str(source))["objects_verified"], 2)
 
+    def test_evidence_backup_and_selective_restore_preserve_exact_provenance(self):
+        evidence = self.document(title="Selected evidence", source="Selected original evidence bytes.")
+        excluded = self.document(title="Excluded evidence", source="Unselected evidence bytes.")
+        sibling = self.document(compartment=self.other, title="Other compartment")
+        note = self.call("record-add", kind="note", title="Referenced field note", refs=[evidence["id"]],
+                         classification=1)
+        revision = self.call("record-revise", id=note["id"], body="Updated field note")
+        selected = [revision["id"], note["id"], evidence["id"]]
+        archive = self.location / "evidence-backup"
+        archive.mkdir(mode=0o700)
+        selection = {"vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD,
+                     "name": "Independent evidence", "new_passphrase": NEW_PASSWORD, "confirmed": True, "ids": selected}
+        archive_request = {**selection, "destination": str(archive)}
+        invalid = ([], [sibling["id"]], [evidence["id"], evidence["id"]], [revision["id"], evidence["id"]],
+                   [revision["id"], note["id"]])
+        for ids in invalid:
+            self.call("backup-evidence", **{**archive_request, "ids": ids}, success=False)
+            self.assertEqual(list(archive.iterdir()), [])
+
+        def invoke_named(action, fields, home):
+            command = [REPO / "citadel", "--json", "backup", action, "--stdin"]
+            process = subprocess.run(command, input=json.dumps(fields) + "\n", text=True, capture_output=True,
+                                     timeout=120, env={**os.environ, "CITADEL_HOME": str(home)})
+            self.assertEqual(process.returncode, 0, process.stdout)
+            return json.loads(process.stdout)["result"]
+
+        backed_up = invoke_named("evidence", archive_request, self.home)
+        self.assertNotEqual(backed_up["vault"], self.vault)
+        self.assertEqual((backed_up["records"], backed_up["objects"]), (3, 1))
+        self.assertTrue(backed_up["status_recorded"])
+        self.assertEqual(list(archive.iterdir()), [archive / backed_up["vault"]])
+        old_ciphertext = (self.home / self.vault / "objects" / evidence["id"]).read_bytes()
+        archived_objects = list((archive / backed_up["vault"] / "objects").iterdir())
+        self.assertEqual(len(archived_objects), 1)
+        self.assertNotEqual(archived_objects[0].read_bytes(), old_ciphertext)
+        restored_archive = self.location / "restored-evidence-backup"
+        self.call("backup-restore", vault=backed_up["vault"], source=str(archive), passphrase=NEW_PASSWORD,
+                  require_manifest=True, home=restored_archive)
+
+        full = self.location / "full-backup"
+        full.mkdir(mode=0o700)
+        self.call("backup-create", destination=str(full))
+        projected = self.location / "selected-from-full"
+        restore_request = {**selection, "source": str(full)}
+        for changes in ({"confirmed": False}, {"ids": [note["id"]]}, {"max_source_bytes": 1}, {"max_bytes": 1}):
+            self.call("backup-restore-evidence", **{**restore_request, **changes}, home=projected, success=False)
+            self.assertEqual(list(projected.iterdir()), [])
+        outside = full / self.vault / "objects" / excluded["id"]
+        ciphertext = outside.read_bytes()
+        try:
+            outside.write_bytes(ciphertext[:-1])
+            self.call("backup-restore-evidence", **restore_request, home=projected, success=False)
+            self.assertEqual(list(projected.iterdir()), [])
+        finally:
+            outside.write_bytes(ciphertext)
+        restored = invoke_named("restore-evidence", restore_request, projected)
+        self.assertNotEqual(restored["vault"], self.vault)
+        self.assertEqual((restored["records"], restored["objects"]), (3, 1))
+
+        for home, vault, event in ((restored_archive, backed_up["vault"], "evidence.backup"),
+                                   (projected, restored["vault"], "evidence.restore")):
+            access = {"home": home, "vault": vault, "passphrase": NEW_PASSWORD}
+            self.assertEqual(self.call("vault-info", **access)["compartments"], 1)
+            self.assertEqual(self.call("storage-validate", **access)["objects_verified"], 1)
+            self.assertTrue(self.call("evidence-verify", **access, id=evidence["id"])["verified"])
+            self.assertEqual(self.call("inspect", **access, id=note["id"])["refs"], [evidence["id"]])
+            self.assertEqual(self.call("inspect", **access, id=revision["id"])["previous_revision"], note["id"])
+            self.call("inspect", **access, id=excluded["id"], success=False)
+            self.call("records", **access, compartment=self.other, success=False)
+            self.assertEqual([entry["action"] for entry in self.call("activity", **access)["entries"]], [event])
+        self.assertEqual(self.call("backup-verify", source=str(full))["objects_verified"], 3)
+
     def test_backup_retention_plans_only_verified_versions(self):
         original = self.document()
         first = self.location / "first"

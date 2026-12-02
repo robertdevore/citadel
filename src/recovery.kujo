@@ -342,9 +342,28 @@ export func backup(session, request) {
     return snapshot(session, request["destination"], "backup", request, session["wrap"])
 }
 
-func project_compartment(source, request, destination, kind) {
+func evidence_selection(compartment, ids) {
+    if !is_array(ids) || len(ids) < 1 || len(ids) > 128 { throw("invalid evidence backup selection") }
+    let available := compartment["records"]
+    mut records := {}
+    for id in ids {
+        need_id(id)
+        if has_key(records, id) == 1 || has_key(available, id) == 0 { throw("evidence selection unavailable") }
+        records[id] = available[id]
+    }
+    for record in values(records) {
+        for reference in record["refs"] {
+            if has_key(records, reference) == 0 { throw("select all required evidence references") }
+        }
+    }
+    return records
+}
+
+func project_compartment(source, request, destination, kind, subject) {
     let current := active_compartment(source, request["compartment"])
     let scope := current["id"]
+    mut records := current["records"]
+    if subject == "evidence" { records = evidence_selection(current, request["ids"]) }
     directory(destination, false)
     rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(source["path"]))
     let vault := opaque_id()
@@ -355,7 +374,7 @@ func project_compartment(source, request, destination, kind) {
     let now := initial["catalog"]["created_ms"]
     let maximum := bounded_bytes(request)
     mut selected := {}
-    selected[scope] = current
+    selected[scope] = {"id": scope, "records": records}
     let original := merge(source, {"catalog": {"compartments": selected}})
     inventory(original, maximum, source)
     rpc("destination-absent " + encode_base64(final))
@@ -365,7 +384,6 @@ func project_compartment(source, request, destination, kind) {
         "locked": false, "policy_version": 1, "model_enabled": false, "approvals": {},
         "key": reveal(secure_random_token(32)), "created_ms": get_default(current, "created_ms", now),
         "modified_ms": now, "retention_age_ms": get_default(current, "retention_age_ms", 0)}
-    mut records := current["records"]
     for id in sort(keys(records)) {
         authority_check(source)
         let record := records[id]
@@ -378,13 +396,14 @@ func project_compartment(source, request, destination, kind) {
     let projected := merge(projection, {"records": records})
     selected[scope] = projected
     let fresh := merge(initial["catalog"], {"compartments": selected})
-    let catalog := append_event(initial, fresh, "compartment." + kind, scope, scope)
+    let catalog := append_event(initial, fresh, subject + "." + kind, scope, scope)
     verify_catalog_schema(catalog, vault)
     let target := merge(initial, {"catalog": catalog})
     let contents := inventory(target, maximum, source)
     mut expected := catalog
     mut result := {"vault": vault, "compartment": scope, "path": final,
         "ciphertext_bytes": contents["ciphertext_bytes"], "objects": len(keys(contents["objects"]))}
+    if subject == "evidence" { result = merge(result, {"records": len(keys(records))}) }
     if kind == "backup" {
         let plan := {"id": opaque_id(), "created_ms": now}
         expected = write_versioned_backup(target, plan, contents, verify_ledger(target))
@@ -402,12 +421,12 @@ func project_compartment(source, request, destination, kind) {
     return result
 }
 
-export func backup_compartment(source, request) {
-    if request["confirmed"] != true { throw("compartment backup requires explicit confirmation") }
+export func backup_compartment(source, request, subject) {
+    if request["confirmed"] != true { throw("scoped backup requires explicit confirmation") }
     let destination := request["destination"]
     directory(destination, false)
     rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(source["root"]))
-    return project_compartment(source, request, destination, "backup")
+    return project_compartment(source, request, destination, "backup", subject)
 }
 
 func verify_snapshot(session, request) {
@@ -453,7 +472,8 @@ func verify_snapshot(session, request) {
 export func recover(root, input, command, epoch) {
     mut request := input
     let vault := need_id(request["vault"])
-    let selective := command == "backup-restore-compartment"
+    let evidence := command == "backup-restore-evidence"
+    let selective := evidence || command == "backup-restore-compartment"
     let kit_create := command == "backup-recovery-kit"
     let token_input := get_default(request, "recovery_token", "")
     mut kit := null
@@ -499,7 +519,9 @@ export func recover(root, input, command, epoch) {
                 "recovery_kit": seal_recovery_kit(vault, result, token, request["kit_passphrase"])}
         }
         if selective {
-            let projected := project_compartment(session, request, root, "restore")
+            mut subject := "compartment"
+            if evidence { subject = "evidence" }
+            let projected := project_compartment(session, request, root, "restore", subject)
             let anchor := get_default(result, "anchor", null)
             result = projected
             if anchor != null { result = merge(projected, {"source_anchor": anchor}) }
