@@ -296,6 +296,8 @@ The 15-minute follow-up completed 3,907 operations and verified 820 originals an
 
 A separate three-minute comparison tested a wider, bounded admission queue on the same 768-document workload. Busy responses fell from 275 to 91, and import p95 fell from 4.65 to 2.61 seconds. The prototype still missed the targets for throughput and p95 exact search, full-text search, and lineage graph. It remains outside the release build. Both runs authenticated 779 originals and 63 ledger entries. [Queue comparison receipt](../artifacts/listener-load-verification.json)
 
+Graph ordering probes preserved complete lineage responses and page cursors across sparse and dense fixtures. Callback sorting and decorated string keys were slower on the 768-record fixture. Flattening sorted groups had mixed results at 3,072 records, where sparse graph median rose from 86.3 to 92.1 ms and dense median fell from 67.4 to 61.5 ms. The release keeps the existing graph ordering. [Graph comparison receipt](../artifacts/graph-stream-listener-performance.json)
+
 ## Diagnostics and support
 
 The workstation and CLI expose authenticated resource, workflow, policy, storage, and backup status. Explicit checks record scoped index and evidence health and authenticate the vault ledger. The optional CLI provider probe reports the approved models present on local Ollama without including vault data in its request. The support response keeps only fixed labels and check states. Tests cover tamper detection, scope isolation, interactive limits, authorization, and offline invalidation. [Diagnostics and recovery procedures](diagnostics.md), [verification receipt](../artifacts/graph-diagnostics-verification.json)

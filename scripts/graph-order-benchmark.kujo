@@ -1,0 +1,41 @@
+from src.visualization import visualization
+
+func graph_scope(dense) {
+    mut records := {}
+    let original := repeat("f", 24)
+    records[original] = {"id": original, "kind": "document", "title": "Calibration original",
+        "created_ms": 10, "classification": 0, "status": "preserved", "refs": [], "details": {}}
+    for i in range(767) {
+        let id := repeat("a", 20) + to_string(1000 + i)
+        mut refs := []
+        if i == 766 || (dense && i % 3 == 0) { refs = [original] }
+        records[id] = {"id": id, "kind": "note", "title": "Synthetic observation",
+            "created_ms": 100 + to_int(i / 4), "classification": i % 3,
+            "status": "asserted", "refs": refs, "details": {}}
+    }
+    return {"id": repeat("s", 24), "policy_version": 1, "records": records}
+}
+
+mut evidence := {}
+for name in ["sparse", "dense"] {
+    let scope := graph_scope(name == "dense")
+    let first := {"dataset": "lineage", "limit": 24}
+    let page := visualization(scope, {}, first)
+    mut responses := [visualization(scope, {}, {"dataset": "lineage"}), page]
+    if name == "dense" {
+        let token := page["page"]
+        responses = push(responses, visualization(scope, {}, merge(first,
+            {"offset": token["next_offset"], "revision": token["revision"]})))
+    }
+    responses = push(responses, visualization(scope, {}, {"dataset": "information-flow", "limit": 24}))
+    mut samples := []
+    for i in range(15) {
+        let start := performance_now()
+        let result := visualization(scope, {}, first)
+        let elapsed := performance_now() - start
+        assert(result == page)
+        samples = push(samples, elapsed)
+    }
+    evidence[name] = {"responses": responses, "samples_ms": samples}
+}
+print(to_json(evidence))

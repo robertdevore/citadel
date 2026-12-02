@@ -91,5 +91,78 @@
         "end": 29.461
       }
     }
+  },
+  "graph_ordering_vm_comparison": {
+    "date": "2026-12-02",
+    "baseline": "8e176567671ce80e5c1402cfa729ffb6e36228df",
+    "native_flatten_candidate": "b96e892d35acb22e112f6267e774bdb2f9721c68",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "reproduction": "kujo run scripts/graph-order-benchmark.kujo",
+    "method": "Three sequential alternating samples per variant. Each 768-record sample recorded 15 timed first pages per density; each 3072-record sample recorded nine. Compare complete lineage and information-flow responses, including the dense second page and old cursor hashes. No encrypted vault or HTTP listener was involved. Other release tests were active on the host.",
+    "experiments": {
+      "callback_sort_768": {
+        "records": 768,
+        "matching_responses_including_cursors": 7,
+        "median_ms": {
+          "baseline": {
+            "sparse": 18.977,
+            "dense": 16.466
+          },
+          "prototype": {
+            "sparse": 53.187,
+            "dense": 52.889
+          }
+        }
+      },
+      "fixed_width_key_768": {
+        "records": 768,
+        "matching_responses_including_cursors": 7,
+        "median_ms": {
+          "baseline": {
+            "sparse": 18.723,
+            "dense": 16.046
+          },
+          "prototype": {
+            "sparse": 26.689,
+            "dense": 23.967
+          }
+        }
+      },
+      "native_flatten_768": {
+        "records": 768,
+        "matching_responses_including_cursors": 7,
+        "median_ms": {
+          "baseline": {
+            "sparse": 18.599,
+            "dense": 15.769
+          },
+          "prototype": {
+            "sparse": 17.775,
+            "dense": 15.065
+          }
+        }
+      },
+      "native_flatten_3072": {
+        "records": 3072,
+        "matching_responses_including_cursors": 7,
+        "median_ms": {
+          "baseline": {
+            "sparse": 86.307,
+            "dense": 67.419
+          },
+          "prototype": {
+            "sparse": 92.099,
+            "dense": 61.487
+          }
+        }
+      }
+    },
+    "native_flatten_functionality": [
+      "scoped graph and board data integration",
+      "Chromium progressive graph pages"
+    ],
+    "raw_receipts_archive_sha256": "efefcbec99ce7d329caab38f600b366b04a7ff419a28849532056f94fbdc5e40",
+    "decision": "Keep the current graph ordering. The alternatives showed regression or mixed timings across tested graph shapes."
   }
 }
