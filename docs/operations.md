@@ -22,7 +22,7 @@ Settings applies compact or comfortable spacing and supports system or reduced m
 
 Each compartment starts with the Operations workspace. The layout picker also offers Research, Analyst, Intelligence Board, Vault Management, Security, Mission Control, and Minimal. Use **Edit layout** to show or hide panels, reorder them, set half or full widths, and save a named layout. Both widths use the full available column on small screens. Each compartment can save eight layouts. **Restore default layout** selects Operations. Saved layouts remain available in the picker until deleted. Active and named layouts are stored in the encrypted vault for the selected compartment. If another client changes the layout while you edit it, reopen the command center to load the latest revision.
 
-The Analyst and Research workspaces compare up to six recent documents in the selected compartment. Evidence receipts link to records where you can verify the original bytes. Vault Management shows the last recorded completed backup. Use `backup-health` with the backup location to check the current media.
+The Analyst and Research workspaces compare up to six recent documents in the selected compartment. Evidence receipts link to records where you can verify the original bytes. Vault Management shows the last recorded completed backup. Use `backup-health` with the backup location to check the current media. Diagnostics shows up to 16 recorded index, evidence, and ledger checks for the selected compartment, newest first. **Run scoped checks** records and displays the new result.
 
 ### Visualizations and intelligence boards
 

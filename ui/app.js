@@ -1157,6 +1157,33 @@ async function administration(target, data, marker) {
       pane.append(facts(rows));
       if (scope) {
         const details = element("div");
+        const history = element("div");
+        async function refreshHistory() {
+          let entries;
+          try {
+            ({history: entries} = await api("diagnostics-history", {compartment: scope.id}));
+          } catch (error) {
+            if (error.code !== "operation_unavailable") throw error;
+            return;
+          }
+          if (marker !== generation) return;
+          const heading = element("h3", "Diagnostic check history");
+          if (!entries.length) {
+            history.replaceChildren(heading, element("p", "No checks recorded for this compartment."));
+            return;
+          }
+          const list = element("ol");
+          for (const entry of entries.slice().reverse()) {
+            const date = new Date(entry.timestamp_ms);
+            const time = element("time", date.toLocaleString());
+            time.dateTime = date.toISOString();
+            const item = element("li");
+            item.append(time, facts(Object.entries(entry.checks).map(([kind, check]) =>
+              [caption(kind), caption(check.state)])));
+            list.append(item);
+          }
+          history.replaceChildren(heading, list);
+        }
         function show(info) {
           const process = info.resources;
           const latest = [
@@ -1186,8 +1213,12 @@ async function administration(target, data, marker) {
           show(info);
           pane.append(action("Run scoped checks", () => run(async () => {
             const info = await api("diagnostics-check", {compartment: scope.id, confirmed: true});
-            if (marker === generation) show(info);
+            if (marker !== generation) return;
+            show(info);
+            await refreshHistory();
           })));
+          pane.append(history);
+          await refreshHistory();
         } catch (error) {
           if (error.code !== "operation_unavailable") throw error;
         }

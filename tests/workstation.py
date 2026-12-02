@@ -1769,6 +1769,58 @@ class WorkstationTests(unittest.TestCase):
         self.assertIn("citadel-report/v1", extracted)
         print("Scoped report review, PDF authorization, and scheduled generation verified")
 
+    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
+    def test_browser_diagnostics_history_is_compartment_scoped(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        access = {"passphrase": "synthetic diagnostic history passphrase"}
+        bearer = {"Authorization": "Bearer " + self.token}
+
+        def call(operation, **fields):
+            status, _, response = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, response)
+            return json.loads(response)["result"]
+
+        access["vault"] = call("vault-create", name="Diagnostic history vault")["vault"]
+        first = call("compartment-create", name="First diagnostics scope", classification=1)["id"]
+        second = call("compartment-create", name="Second diagnostics scope", classification=1)["id"]
+        prior = call("diagnostics-check", compartment=first, confirmed=True)
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1280, "height": 850})
+            page.goto(self.url)
+            expect(page.locator("#access")).not_to_have_attribute("inert", "")
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#passphrase").fill(access["passphrase"])
+            page.get_by_role("button", name="Unlock vault").click()
+            page.locator("#compartment").select_option(first)
+            page.locator('nav button[data-view="diagnostics"]').click()
+            title = page.get_by_role("heading", name="Diagnostic check history")
+            rows = page.locator("#results li")
+            expect(title).to_be_visible()
+            expect(rows).to_have_count(1)
+            self.assertEqual(rows.first.locator("time").evaluate("node => Date.parse(node.dateTime)"),
+                             prior["timestamp_ms"])
+            expect(rows.first).to_contain_text("Verified")
+            with operation_response(page, "diagnostics-check") as refreshed:
+                page.get_by_role("button", name="Run scoped checks").click()
+            self.assertEqual(refreshed.value.status, 200)
+            expect(rows).to_have_count(2)
+            times = rows.locator("time").evaluate_all("nodes => nodes.map(node => Date.parse(node.dateTime))")
+            self.assertGreater(times[0], times[1])
+
+            page.locator("#compartment").select_option(second)
+            expect(page.get_by_text("No checks recorded for this compartment.")).to_be_visible()
+            expect(rows).to_have_count(0)
+            page.locator("#compartment").select_option(first)
+            expect(rows).to_have_count(2)
+            page.locator("#lock").click()
+            expect(title).to_have_count(0)
+            expect(rows).to_have_count(0)
+            browser.close()
+        print("Chromium verified scoped diagnostic history and lock cleanup")
+
     def test_document_examination_annotations_and_raster_are_scoped(self):
         bearer = {"Authorization": "Bearer " + self.token}
         access = {"passphrase": "synthetic examination fixture passphrase"}
