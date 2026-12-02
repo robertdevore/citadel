@@ -213,5 +213,84 @@
     "initial_fixture_failure": "The test PDF had the default higher classification and was excluded from Public inference.",
     "raw_receipts_archive_sha256": "9d3528d3ddaa193c82a65824b4452019113489baf483d6d6f3a3006fb4a11604",
     "scope": "Intel development build with bundled notices. Simulated lifecycle notifications and synthetic data."
+  },
+  "intel_desktop_release_recheck": {
+    "date": "2026-12-02",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "bundle_source": "37d2a4f4b7d4a8b886a4f261e03c1f1f7261b528",
+    "verification_fixture_source": "69c5eb07fb95a28f0fcde2fcda2a7f92841ece40",
+    "package_manifest_sha256": "b413c5d231d9878159423bd94d31950542031719b1fc2e7fef1e997a7f859f63",
+    "smoke_sha256": "314b26ddaa435985370a67318023e1d955b15d5772cfd4ac3f2508f3a0b958a3",
+    "smoke": {
+      "manifest_files_verified": 78,
+      "runtime": "kujo 1.10.0",
+      "architecture": "x86_64",
+      "libraries": [
+        "libarchive.13.dylib",
+        "libb2.1.dylib",
+        "liblz4.1.dylib",
+        "liblzma.5.dylib",
+        "libsodium.26.dylib",
+        "libyaml-0.2.dylib",
+        "libzstd.1.dylib"
+      ],
+      "native_versions": {
+        "libarchive.13.dylib": "3.8.11",
+        "libsodium.26.dylib": "1.0.22",
+        "liblzma.5.dylib": "5.8.4"
+      },
+      "notice_components_verified": 0,
+      "ocr_model_sha256": null,
+      "desktop_lock_events_verified": [
+        "sleep",
+        "session",
+        "screen"
+      ],
+      "packaged_office_worker_verified": true,
+      "packaged_pdf_worker_verified": true,
+      "packaged_pdf_preview_verified": true,
+      "packaged_redaction_verified": true,
+      "packaged_pdf_redaction_verified": true,
+      "packaged_embedded_jpeg_pdf_verified": true,
+      "packaged_batch_intake_verified": true,
+      "packaged_zip_intake_verified": true,
+      "packaged_email_processing_verified": true,
+      "packaged_media_metadata_verified": true,
+      "packaged_web_page_processing_verified": true,
+      "packaged_structured_processing_verified": true,
+      "packaged_xml_yaml_processing_verified": true,
+      "packaged_source_citations_verified": true,
+      "packaged_analyst_citation_span_verified": true,
+      "packaged_demo_backup_verified": true,
+      "packaged_report_pdf_verified": true,
+      "packaged_image_preview_verified": true,
+      "packaged_tiff_preview_verified": true,
+      "packaged_audio_preview_verified": true,
+      "packaged_movie_preview_verified": true,
+      "packaged_semantic_search_verified": true,
+      "packaged_ocr_status": "unavailable",
+      "webview_loaded": true,
+      "isolated_listener_group": true,
+      "listener_port_closed": true,
+      "listener_closed_after_abrupt_parent_exit": true,
+      "vault_verified_after_exit": true
+    },
+    "eval": {
+      "run_id": "eval-b50893b6-4a9a-46bf-93c5-611c15021d07",
+      "version": "1.17.0",
+      "policy_stage": "release",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "definition_sha256": "c487ca8975529673fa40b3586fa32f976dc35fad58ecc60ca9b15e173a8be631",
+      "manifest_files_verified": 8,
+      "manifest_sha256": "8477035158953695d93d56c9158db70ef6a14f8f6f0687c95d6830e37f541ffd"
+    },
+    "initial_run": {
+      "run_id": "eval-a13e5a20-1174-4d9a-a4d4-44d7fde2131f",
+      "result": "The JPEG test fixture conversion with macOS sips exited 13 on the disk-constrained host. The rerun reused the checked-in calibration JPEG."
+    },
+    "raw_receipts_archive_sha256": "d898b4d9f94458bd77aa26e78e75e92450972eb61d3d502e06341daf01a19070",
+    "scope": "Standard unsigned Intel development bundle with synthetic data. This run omitted the optional OCR worker and notice kit and simulated desktop lifecycle notifications."
   }
 }

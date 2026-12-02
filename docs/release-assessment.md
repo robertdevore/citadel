@@ -384,6 +384,8 @@ kujo run --isolated-imports "$eval_entry" verify-manifest --output-dir .state/ci
 
 The AppKit and WebKit bundle contains the pinned runtime, relocated native dependencies, and the existing workstation. The separate Eval case checks the packaged manifest, synthetic Office, PDF, email, media, saved web pages, structured datasets, Markdown and source code, batch and ZIP intake, packaged PDF page rendering, WebKit access to the packaged listener, and socket closure after both the native quit path and abrupt loss of the supervising process. Run the case after building the bundle as documented in the [installation guide](installation.md). [Desktop Eval suite](../evals/desktop.json), [desktop evidence](../artifacts/desktop-package-verification.json), [XML and YAML package evidence](../artifacts/xml-yaml-verification.json)
 
+A fresh standard Intel development bundle passed the desktop 1.17.0 release Eval and the separate smoke with simulated sleep, screen lock, and session deactivation. The smoke matched all 78 packaged file digests and verified the packaged launcher, document previews, redaction, Analyst citations, demo backup, and listener shutdown. This run used the unsigned standard package without the optional OCR worker or notice kit. [Desktop verification receipt](../artifacts/desktop-package-verification.json)
+
 ## Unmet production gates
 
 - Obtain independent review of cryptographic formats, key custody, session and API boundaries, crash residue, backup behavior, dependency integrity, and model egress. Establish operational custody for external checkpoints and independently governed checkpoint and Courier identity rollover.
