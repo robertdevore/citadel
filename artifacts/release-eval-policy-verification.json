@@ -28,7 +28,31 @@
       "policy revisions invalidate earlier approvals without reactivating them on removal",
       "a second compartment can export and local inspection remains available",
       "configuration backup and restore retain export restrictions"
-    ]
+    ],
+    "relay_outbound_restrictions": {
+      "implementation_commit": "5504cc4dac17c2379e4abd8ed155150da9db695c",
+      "transport": "local peer and loopback mailbox",
+      "filtered_release_eval": {
+        "run_id": "eval-f4f51869-4958-4e28-ba6a-04fb61f5ecac",
+        "suite_version": "1.48.0",
+        "active_policy_stage": "release",
+        "definition_sha256": "daa623e94df7bb65002c7becf2dffe9ab7f405c337d1f2fe83a9056fd67e69e7",
+        "passed": 4,
+        "failed": 0,
+        "skipped": 51
+      },
+      "manifest_sha256": "4abf4ff2d0dc6718cdff923520e5b8f02498baddceee9279ddd503f374346f1d",
+      "verified_artifacts": 8,
+      "configuration_projection_and_other_export_regressions": "passed",
+      "coverage": [
+        "blocked preview, stale review after removing the restriction, and blocked outbox retrieval",
+        "blocked outbound deletion planning leaves the local record accessible",
+        "restricted sender cannot sign a pending mailbox upload",
+        "inbound records and acknowledgement signing work in a restricted receiving compartment",
+        "acknowledgement closes a delivered sender batch while sending is restricted",
+        "configuration backup and restore preserve the Relay restriction"
+      ]
+    }
   },
   "current_intel_intelligence_1_47_release": {
     "date": "2026-12-02",
