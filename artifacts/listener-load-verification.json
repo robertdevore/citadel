@@ -1649,5 +1649,147 @@
         "writes_verified": 10
       }
     }
+  },
+  "bounded_search_pagination_listener_comparison": {
+    "date": "2026-12-02",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "command": "python3 scripts/benchmark-listener.py --seconds 180 --clients 4 --documents 768 --write-interval 15",
+    "workload": "Sequential baseline and candidate runs. Four readers and one periodic writer, 768 synthetic documents plus one in a separate scope, with the same Retry-After policy.",
+    "target_scope": "Seven rate, latency and memory targets from the sustained benchmark. The sustained duration and minimum write count require separate runs.",
+    "raw_receipts_archive_sha256": "5582473858e953ac800b1a0cd1461650bab6b388fdb0c62ecdf2fa36afd01736",
+    "runs": {
+      "baseline": {
+        "candidate": "8e176567671ce80e5c1402cfa729ffb6e36228df",
+        "raw_sha256": "0335f45f7c2345e65e086ac36a9765194cf0cf88a4c6f3ed4baf4426d84fbcb6",
+        "elapsed_seconds": 181.974,
+        "target_checks": {
+          "successful_operations_per_second_min": {
+            "actual": 3.676,
+            "target": 4,
+            "passed": false
+          },
+          "listener_rss_end_growth_mib_max": {
+            "actual": 17.574,
+            "target": 64,
+            "passed": true
+          },
+          "search_exact_p95_ms_max": {
+            "actual": 3041.864,
+            "target": 2500,
+            "passed": false
+          },
+          "search_full_text_p95_ms_max": {
+            "actual": 3090.493,
+            "target": 2500,
+            "passed": false
+          },
+          "graph_p95_ms_max": {
+            "actual": 3140.433,
+            "target": 2500,
+            "passed": false
+          },
+          "import_text_p95_ms_max": {
+            "actual": 1491.904,
+            "target": 3000,
+            "passed": true
+          },
+          "protection_status_p95_ms_max": {
+            "actual": 6.161,
+            "target": 250,
+            "passed": true
+          }
+        },
+        "busy_responses": 255,
+        "import_samples": 10,
+        "writes_verified": 10,
+        "final_objects_verified": 779,
+        "final_ledger_entries_verified": 63,
+        "successful_attempt_p95_ms": {
+          "evidence_verify": 767.431,
+          "graph": 677.734,
+          "import_text": 775.422,
+          "protection_status": 6.16,
+          "read_after_write": 676.837,
+          "search_exact": 660.783,
+          "search_full_text": 932.787
+        },
+        "prior_attempts_and_backoff_p95_ms": {
+          "evidence_verify": 3648.545,
+          "graph": 2531.106,
+          "import_text": 1091.288,
+          "protection_status": 0.0,
+          "read_after_write": 3527.641,
+          "search_exact": 2504.169,
+          "search_full_text": 2529.507
+        }
+      },
+      "candidate": {
+        "candidate": "b448277bd86305442fd9d83c98a0f6f573ba3f0a",
+        "raw_sha256": "38100bb1f2cef18322a405bc31a8cb14142c500d6745eca689a833ef03c9ebb9",
+        "elapsed_seconds": 181.81,
+        "target_checks": {
+          "successful_operations_per_second_min": {
+            "actual": 3.834,
+            "target": 4,
+            "passed": false
+          },
+          "listener_rss_end_growth_mib_max": {
+            "actual": 27.285,
+            "target": 64,
+            "passed": true
+          },
+          "search_exact_p95_ms_max": {
+            "actual": 2678.495,
+            "target": 2500,
+            "passed": false
+          },
+          "search_full_text_p95_ms_max": {
+            "actual": 2351.726,
+            "target": 2500,
+            "passed": true
+          },
+          "graph_p95_ms_max": {
+            "actual": 2754.245,
+            "target": 2500,
+            "passed": false
+          },
+          "import_text_p95_ms_max": {
+            "actual": 3165.714,
+            "target": 3000,
+            "passed": false
+          },
+          "protection_status_p95_ms_max": {
+            "actual": 5.795,
+            "target": 250,
+            "passed": true
+          }
+        },
+        "busy_responses": 265,
+        "import_samples": 10,
+        "writes_verified": 10,
+        "final_objects_verified": 779,
+        "final_ledger_entries_verified": 63,
+        "successful_attempt_p95_ms": {
+          "evidence_verify": 634.479,
+          "graph": 617.441,
+          "import_text": 648.367,
+          "protection_status": 5.795,
+          "read_after_write": 644.284,
+          "search_exact": 637.365,
+          "search_full_text": 865.466
+        },
+        "prior_attempts_and_backoff_p95_ms": {
+          "evidence_verify": 1511.311,
+          "graph": 2446.183,
+          "import_text": 2522.21,
+          "protection_status": 0.0,
+          "read_after_write": 3134.364,
+          "search_exact": 2161.283,
+          "search_full_text": 1501.714
+        }
+      }
+    },
+    "disposition": "The candidate remains on its experiment branch. Full-text search reached the three-minute target, and exact search, graph, throughput and import missed their targets. The observed import tail uses ten samples per run. One sequential pair does not establish run-to-run variation."
   }
 }

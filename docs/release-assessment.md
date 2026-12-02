@@ -296,6 +296,8 @@ The 15-minute follow-up completed 3,907 operations and verified 820 originals an
 
 A separate three-minute comparison tested a wider, bounded admission queue on the same 768-document workload. Busy responses fell from 275 to 91, and import p95 fell from 4.65 to 2.61 seconds. The prototype still missed the targets for throughput and p95 exact search, full-text search, and lineage graph. It remains outside the release build. Both runs authenticated 779 originals and 63 ledger entries. [Queue comparison receipt](../artifacts/listener-load-verification.json)
 
+A three-minute listener comparison on the 768-document workload tested retaining only the search ranks needed for the page. Exact, full-text and graph p95 fell from 3.04, 3.09 and 3.14 seconds to 2.68, 2.35 and 2.75 seconds. Full-text search met its 2.5-second target. Throughput rose from 3.68 to 3.83 operations per second, below its target of four. Import p95 rose from 1.49 to 3.17 seconds across ten samples per run. Both runs authenticated 779 originals and 63 ledger entries. The candidate remains on its experiment branch. [Pagination comparison receipt](../artifacts/listener-load-verification.json)
+
 Graph ordering probes preserved complete lineage responses and page cursors across sparse and dense fixtures. Callback sorting and decorated string keys were slower on the 768-record fixture. Flattening sorted groups had mixed results at 3,072 records, where sparse graph median rose from 86.3 to 92.1 ms and dense median fell from 67.4 to 61.5 ms. The release keeps the existing graph ordering. [Graph comparison receipt](../artifacts/graph-stream-listener-performance.json)
 
 ## Diagnostics and support
