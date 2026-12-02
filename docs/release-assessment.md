@@ -207,6 +207,8 @@ The workstation and CLI generate 12 compartment-scoped report types. Reports car
 
 The Intel macOS CLI exports approved reports as selectable-text PDFs. It returns base64 and a SHA-256 of the decoded PDF bytes. The renderer lays out the report in memory and normalizes PDF timestamps and document IDs so approval can reproduce the preview. [PDF layout APIs](https://developer.apple.com/library/archive/documentation/StringsTextFonts/Conceptual/CoreText_Programming/LayoutOperations/LayoutOperations.html)
 
+The reporting release fixture re-imported the approved PDF bytes and matched their encrypted original digest to the export receipt. A PDF-only search cited the exact page and segment for the multilingual phrase. The same query returned no hits in a second compartment. [PDF search round-trip evidence](../artifacts/reporting-verification.json)
+
 Run the reporting release checks after building Citadel and installing Chromium test dependencies. Both cases require a completion marker, so a skipped browser fixture fails the gate. [Reporting Eval suite](../evals/reporting.json)
 
 ```sh

@@ -34,5 +34,27 @@
     "packaged_manifest_sha256": "9bbbd09693bc870a7e2a9204e2b6aebbec0010565d8c93f2add71cb831155bb1",
     "packaged_manifest_files_verified": 90,
     "packaged_notice_components_verified": 8
+  },
+  "pdf_search_citation_round_trip": {
+    "candidate_commit": "2b6bdab6b46a7b1ee60a248fa2f6278d352aec0e",
+    "eval_runner_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "scope": [
+      "Approved PDF bytes and authenticated re-import share a SHA-256.",
+      "The multilingual phrase cites the exact PDF page and segment digest.",
+      "The same PDF-only query returned no hits from a separate compartment."
+    ],
+    "release_eval": {
+      "run_id": "eval-297caeaf-bfac-4d6a-a4e6-7637ce4af42f",
+      "suite_version": "1.1.0",
+      "active_policy_stage": "release",
+      "duration_ms": 78316,
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "verified_artifacts": 8,
+    "artifact_manifest_sha256": "55f1d4925fabb99e9acfc8fcc9a1c0ce7894253c179c366b24f0dcad2042428d",
+    "receipt_bundle_sha256": "1abe53f508457153822f4fc68a8a945a518cbe13cc530b5dfc37375e8ed6b600"
   }
 }
