@@ -117,6 +117,23 @@ func prepared_request(req, events, take) {
     return {"request": request}
 }
 
+func lock_api_operation(gate) {
+    # Reserve the wait slot before checking the gate so new arrivals cannot bypass it.
+    let waiter := file_lock(gate + ".waiter", 0)
+    mut handle := 0
+    try { handle = file_lock(gate, 400) }
+    except err {
+        file_unlock(waiter)
+        throw(err)
+    }
+    try { file_unlock(waiter) }
+    except err {
+        file_unlock(handle)
+        throw(err)
+    }
+    return handle
+}
+
 func browser_operation(req, authority, token_digest, key, gate, policy, take, events) {
     if !approved_request(req, authority, token_digest, key, policy) { return revoked_response() }
     let decoded := prepared_request(req, events, take)
@@ -142,8 +159,9 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
     }
     mut handle := 0
     try {
-        handle = file_lock(gate, 0)
+        handle = lock_api_operation(gate)
     } except err {
+        if !authorization_valid(policy) { return revoked_response() }
         return problem(429, "busy", "Citadel is processing another local request")
     }
     mut result := null

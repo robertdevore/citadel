@@ -1,5 +1,6 @@
 """Local API tests and an optional interactive Chrome workstation smoke test."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 import fcntl
 import hashlib
@@ -1305,6 +1306,54 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(self.post({"operation": "protection-status"}, **bearer)[0], 200)
         time.sleep(1)
         self.assertEqual(self.get(path, **bearer)[0], 200)
+
+    def test_admission_waits_for_one_slot_and_preserves_protection(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic search admission passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Search admission fixture")["vault"]
+        access["compartment"] = call("compartment-create", name="Search scope")["id"]
+        record = call("import-text", title="Search original", source="Unique calibration reference")["id"]
+        search = {"operation": "search", "query": "calibration reference", **access}
+        gate_path = Path(self.tmp.name) / ".api-request.lock"
+        waiter_path = gate_path.with_suffix(".lock.waiter")
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            with gate_path.open("r+b") as gate:
+                fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                waiting = executor.submit(self.post, search, **bearer)
+                deadline = time.monotonic() + 2
+                while not waiter_path.exists() and not waiting.done() and time.monotonic() < deadline:
+                    time.sleep(0.005)
+                self.assertTrue(waiter_path.exists(), "search did not enter the protected wait slot")
+                status, headers, body = self.post({"operation": "vault-list"}, **bearer)
+                self.assertEqual((status, json.loads(body)["code"]), (429, "busy"))
+                self.assertEqual(header(headers, "retry-after"), "1")
+                self.assertFalse(call("protection-status")["offline"])
+                self.assertFalse(waiting.done(), "protection status blocked the pending search")
+            status, _, body = waiting.result(timeout=5)
+            self.assertEqual(status, 200, body)
+            self.assertEqual([item["id"] for item in json.loads(body)["result"]["hits"]], [record])
+
+        with gate_path.open("r+b") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            status, headers, body = self.post(search, **bearer)
+        self.assertEqual((status, json.loads(body)["code"]), (429, "busy"))
+        self.assertEqual(header(headers, "retry-after"), "1")
+        self.assertEqual([item["id"] for item in call("search", query=search["query"])["hits"]], [record])
+
+        with waiter_path.open("r+b") as slot:
+            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            status, _, body = self.post(search, **bearer)
+            self.assertEqual((status, json.loads(body)["code"]), (429, "busy"))
+            self.assertTrue(call("vault-lockdown", confirmed=True)["locked"])
+        status, _, body = self.post(search, **bearer)
+        self.assertEqual((status, json.loads(body)["code"]), (403, "authorization_required"))
 
     def test_local_api_information_and_scoped_event_replay(self):
         bearer = {"Authorization": "Bearer " + self.token}
