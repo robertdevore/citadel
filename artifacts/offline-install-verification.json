@@ -232,5 +232,44 @@
       "original_ledger_and_offline_verified": true
     },
     "receipt_bundle_sha256": "ef70879d423fe4550459dfcc6536e201512d145d887280a7fc2110244b05153f"
+  },
+  "current_intel_desktop_offline_recheck": {
+    "date": "2026-12-02",
+    "candidate_commit": "05f17bf5b861f7d0dd8b0bb827bd34d584abc09d",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "scope": "Same-host staged upgrade. Headless processes were denied network access. The reinstalled desktop used a localhost sandbox exception, with a denied remote UDP destination probe and verified listener shutdown.",
+    "observed_desktop_checks": {
+      "desktop_webview_authenticated": true,
+      "sandbox_remote_udp_connect_denied": true,
+      "desktop_listener_closed": true,
+      "desktop_state_discarded": true
+    },
+    "restored_vault_files_unchanged_by_desktop": true,
+    "bundled_notice_components_verified": 8,
+    "bundled_files_verified": 91,
+    "release_eval": {
+      "suite_version": "1.3.0",
+      "run_id": "eval-7d4df1d7-0563-436d-aaae-1865a61d09fc",
+      "passed": 1,
+      "duration_ms": 61648,
+      "verified_artifacts": 8,
+      "source_baseline": "7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
+      "bundle_manifest_sha256": "fa747fc56160aab028d858e2c283f1a9aacbc5bbebd7c4ea17d6e0fbeca8d0c1",
+      "result_sha256": "54ae4418c40e7cc28597d0c229b1e9c71a1fec61729a0462faedcea8000ea9a6",
+      "artifact_manifest_sha256": "02747e779f05f8c3b82a3b29ce1e5a500d8937a1febcb8626e987dce3eb16134"
+    },
+    "legacy_v1_recheck": {
+      "source_baseline": "2cf9a419e48dbe24546081540a5512ff3f3a58fe",
+      "bundle_manifest_sha256": "dec0ad4e3882a45e75a076bd9faa85e224f4a432ba0611a3994e893ae021ae54",
+      "backup_format": "legacy-unmanifested",
+      "restored_vault_format": 1,
+      "rotated_vault_format": 2,
+      "previous_checkpoint_and_courier_identity_preserved": true,
+      "old_credential_rejected_for_rotated_copy": true,
+      "offline_source_and_full_text_search_verified_after_rotation": true,
+      "prior_catalog_unchanged": true,
+      "receipt_sha256": "1a0291e7c6b475e113036785259ef9c3d3ff22a5b067f6c2b68209572b633106"
+    }
   }
 }
