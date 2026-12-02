@@ -527,5 +527,76 @@
     },
     "raw_receipts_archive_sha256": "6e45c2ef51a4854f97935d3da03c48423a24f2cb8179aee4be2f1da1a3f387e7",
     "scope": "Synthetic macOS process termination after one successful unlink during retirement, before subsequent retirement operations. Filesystem power loss remains unverified."
+  },
+  "backup_replica_publication_recheck": {
+    "date": "2026-12-02",
+    "candidate": "dcc3f0a7e34cd74d8339b99fb67ec0bb70f65566",
+    "eval_source": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime": "Kujo 1.10.0",
+    "command": "python3 scripts/verify-crash-boundaries.py --operation replica",
+    "focused_filesystems": {
+      "apfs": {
+        "stdout_sha256": "a90e75f206160464e668730b3341135eb98a6054bc8641bbf8699c634fac141b",
+        "cases": [
+          {
+            "operation": "replica",
+            "edge": "before",
+            "syscall": "renameatx_np",
+            "published_before_termination": false,
+            "resumed": true,
+            "exact_snapshot_and_source_preserved": true,
+            "existing_destination_rejected": true,
+            "restored_original_with_source_recovery_kit": true
+          },
+          {
+            "operation": "replica",
+            "edge": "after",
+            "syscall": "renameatx_np",
+            "published_before_termination": true,
+            "resumed": false,
+            "exact_snapshot_and_source_preserved": true,
+            "existing_destination_rejected": true,
+            "restored_original_with_source_recovery_kit": true
+          }
+        ]
+      },
+      "hfs": {
+        "stdout_sha256": "a90e75f206160464e668730b3341135eb98a6054bc8641bbf8699c634fac141b",
+        "cases": [
+          {
+            "operation": "replica",
+            "edge": "before",
+            "syscall": "renameatx_np",
+            "published_before_termination": false,
+            "resumed": true,
+            "exact_snapshot_and_source_preserved": true,
+            "existing_destination_rejected": true,
+            "restored_original_with_source_recovery_kit": true
+          },
+          {
+            "operation": "replica",
+            "edge": "after",
+            "syscall": "renameatx_np",
+            "published_before_termination": true,
+            "resumed": false,
+            "exact_snapshot_and_source_preserved": true,
+            "existing_destination_rejected": true,
+            "restored_original_with_source_recovery_kit": true
+          }
+        ]
+      }
+    },
+    "release_eval": {
+      "suite_version": "1.57.0",
+      "run_id": "eval-a9825278-6e65-4159-82e0-3aedf28181f1",
+      "passed": 1,
+      "skipped_by_selection": 58,
+      "observed_apfs_crash_matrix_cases": 18,
+      "duration_ms": 160108,
+      "manifest_items_verified": 8,
+      "manifest_sha256": "3815d0b1d3471ec3111f58a28d6e6c2d2f571a7958d3ee5191f2cb9ec484c33f"
+    },
+    "raw_receipts_archive_sha256": "c69b7ea466d4e29599372b453c3bdda0403c52a2b87eb9aeda95496f7765d5b9",
+    "scope": "Synthetic process termination at the macOS exclusive replica publication rename. Physical power loss remains unverified."
   }
 }
