@@ -32,6 +32,19 @@
     "command": "cd tests && python3 -m unittest integration.CitadelTests.test_background_listener_returns_after_its_own_loopback_bind integration.CitadelTests.test_managed_listener_stops_from_another_process integration.CitadelTests.test_named_cli_secure_prompt_and_foreground_start",
     "checks_passed": 3,
     "coverage": ["occupied port failure", "one readiness response in each output format", "authenticated loopback API after foreground command exit", "duplicate root rejection on another port", "shutdown and port closure", "foreground compatibility"],
+    "cancelled_start_owned_runtime_reaped": "passed with a synthetic delayed runtime",
+    "broader_cli_recheck": {
+      "initial_cli_passed": 68,
+      "initial_cli_skipped": 2,
+      "initial_cli_fixture_error": "The second disposable listener directory under /tmp could not be created because the system volume returned ENOSPC.",
+      "fixture_fix_commit": "ee76a279ad34a6b29a4487519fcf86de6899c8dc",
+      "focused_checks_passed_after_fix": 3,
+      "kujo_vm_fixtures_passed": 6,
+      "native_crypto_research_transport_and_snapshot_checks": "passed",
+      "workstation_checks_passed": 14,
+      "optional_workstation_checks_skipped": 31,
+      "workstation_javascript_syntax": "passed"
+    },
     "intel_package": {
       "manifest_sha256": "596343f9bb64257d3dfc986f6a00ba00f2eb9f54be98cebb79c6dc0e40ab60ef",
       "manifest_files_verified": 90,
