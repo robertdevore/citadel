@@ -116,6 +116,18 @@
     "manifest_sha256": "4b6eca06f4f6ba0f57f2f387effbed6c31ca7145f76f7666f5db511ddd3ffdba",
     "verified_artifacts": 8
   },
+  "managed_incremental_backup": {
+    "date": "2026-12-01",
+    "implementation_commit": "0f381afd7db4dcd623baa2677fd8af0a1bee5270",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0, Chrome 158.0.8127.38",
+    "fixture": "python3 tests/workstation.py WorkstationTests.test_managed_incremental_backup_binds_reviewed_base",
+    "apfs_api_cloned_originals": 1,
+    "hfs_api_cloned_originals": 0,
+    "originals_verified_after_base_path_removed": 2,
+    "apfs_chromium_receipt_cloned_originals": 2,
+    "chromium_opt_in": "CITADEL_BROWSER_TEST=1",
+    "coverage": ["base selection and manifest bound to approval", "caller-supplied path and fingerprint rejected", "earlier base passphrase accepted", "ordinary managed recovery API regression passed", "named CLI incremental restore regression passed"]
+  },
   "reviewed_ciphertext_budget": {
     "date": "2026-12-01",
     "implementation_commit": "4e561bf37c7076a3bb6e0dc7e459a4eebf9ebba3",
