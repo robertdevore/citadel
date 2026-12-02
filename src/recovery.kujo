@@ -16,6 +16,10 @@ const BACKUP_FORMAT := "citadel-backup/v1"
 const MAX_AGE_MS := 315360000000
 const RETENTION_MAX_SNAPSHOTS := 16
 
+func check_retention_deadline(deadline) {
+    if deadline != null && performance_now() >= deadline { throw("backup retention deadline exceeded") }
+}
+
 export func verify_contents(session) {
     let ledger := verify_ledger(session)
     mut checked := 0
@@ -24,6 +28,7 @@ export func verify_contents(session) {
     for compartment in values(session["catalog"]["compartments"]) {
         for id in get_default(compartment, "retired_objects", []) { retired_ids[need_id(id)] = true }
         for record in values(compartment["records"]) {
+            check_retention_deadline(get_default(session, "retention_deadline", null))
             if record["kind"] == "document" {
                 verify_derivation(record)
                 let object := record["object"]
@@ -81,6 +86,7 @@ func write_sealed(session, path, filename, purpose, data, overwrite) {
 }
 
 func authority_check(session) {
+    check_retention_deadline(get_default(session, "retention_deadline", null))
     require_vault_open(session["root"], session["vault"], session["epoch"])
     let source := get_default(session, "read_only_source", "")
     if source != "" && snapshot_source_identity(session["path"]) != source {
@@ -736,7 +742,12 @@ func retention_sources(root, vault, sources) {
     return {"locations": locations, "order": order}
 }
 
-func evaluate_retention(root, request, epoch, locations, order) {
+func retention_inventory_digest(root, request, epoch, fingerprints) {
+    return sha256(to_json(["citadel-backup-retention-inventory/v1", root, request["vault"], epoch,
+        request["keep_latest"], request["older_than_ms"], bounded_bytes(request), fingerprints]))
+}
+
+func evaluate_retention(root, request, epoch, locations, order, deadline) {
     let vault := need_id(request["vault"])
     let keep := request["keep_latest"]
     let age := request["older_than_ms"]
@@ -748,6 +759,7 @@ func evaluate_retention(root, request, epoch, locations, order) {
     mut times := []
     mut fingerprints := []
     for parent in order {
+        check_retention_deadline(deadline)
         let location := locations[parent]
         let item := location["credentials"]
         let path := location["path"]
@@ -758,7 +770,7 @@ func evaluate_retention(root, request, epoch, locations, order) {
             "passphrase": get_default(item, "passphrase", get_default(request, "passphrase", "")),
             "recovery_token": get_default(item, "recovery_token", ""), "max_bytes": remaining}
         let session := merge(open_snapshot_source(path, vault, fields),
-            {"root": root, "epoch": epoch, "read_only_source": identity})
+            {"root": root, "epoch": epoch, "read_only_source": identity, "retention_deadline": deadline})
         let backup := verify_snapshot(session, fields)
         let id := backup["backup_id"]
         let created := backup["created_ms"]
@@ -787,11 +799,13 @@ func evaluate_retention(root, request, epoch, locations, order) {
     }
     require_vault_open(root, vault, epoch)
     let digest := sha256(to_json(["citadel-backup-retention/v1", root, vault, epoch, keep, age, limit, fingerprints, eligible]))
-    return {"vault": vault, "observed_ms": now, "keep_latest": keep, "older_than_ms": age,
-        "eligible_count": len(eligible), "ciphertext_bytes": total, "snapshots": inventory, "review_digest": digest}
+    let plan := {"vault": vault, "observed_ms": now, "keep_latest": keep, "older_than_ms": age,
+        "eligible_count": len(eligible), "ciphertext_bytes": total, "snapshots": inventory, "review_digest": digest,
+        "inventory_digest": retention_inventory_digest(root, request, epoch, fingerprints)}
+    return {"plan": plan, "fingerprints": fingerprints}
 }
 
-func apply_retention(root, request, epoch, locations, plan) {
+func apply_retention(root, request, epoch, locations, plan, deadline) {
     if plan["review_digest"] != request["review_digest"] { throw("backup inventory differs from its retention review") }
     let id := need_id(request["backup_id"])
     for row in plan["snapshots"] {
@@ -803,10 +817,12 @@ func apply_retention(root, request, epoch, locations, plan) {
             return with_protection_lock(root, func() {
                 require_vault_open(root, vault, epoch)
                 for source in values(locations) {
+                    check_retention_deadline(deadline)
                     if snapshot_source_identity(source["path"]) != source["identity"] {
                         throw("backup location changed during retention")
                     }
                 }
+                check_retention_deadline(deadline)
                 rpc("snapshot-retire " + encode_base64(parent) + " " + vault + " " + id + " " + location["identity"])
                 return {"vault": vault, "backup_id": id, "retired": true,
                     "recovery_source": parent + "/.citadel-retired-" + id}
@@ -816,11 +832,10 @@ func apply_retention(root, request, epoch, locations, plan) {
     throw("backup is protected by the retention policy")
 }
 
-export func backup_retention(root, request, epoch, retire) {
+func with_retention_inventory(root, request, epoch, deadline, action) {
     let sources := request["snapshots"]
     let keep := request["keep_latest"]
     let age := request["older_than_ms"]
-    if retire && request["confirmed"] != true { throw("backup retirement requires explicit confirmation") }
     if !is_array(sources) || len(sources) < 1 || len(sources) > RETENTION_MAX_SNAPSHOTS {
         throw("retention requires one to sixteen backup locations")
     }
@@ -831,17 +846,100 @@ export func backup_retention(root, request, epoch, retire) {
     mut locks := []
     try {
         for parent in sort(keys(locations)) {
+            check_retention_deadline(deadline)
             let location := locations[parent]
             if starts_with(location["identity"], "writable:") {
                 locks = push(locks, file_lock(location["path"] + "/.lock", 10000))
             }
         }
-        mut result := evaluate_retention(root, request, epoch, locations, inventory["order"])
-        if retire { result = apply_retention(root, request, epoch, locations, result) }
+        let reviewed := evaluate_retention(root, request, epoch, locations, inventory["order"], deadline)
+        let result := action(locations, reviewed)
         for lock in reverse(locks) { file_unlock(lock) }
         return result
     } except err {
         for lock in reverse(locks) { file_unlock(lock) }
         throw(err)
     }
+}
+
+export func backup_retention(root, request, epoch, retire) {
+    if retire && request["confirmed"] != true { throw("backup retirement requires explicit confirmation") }
+    return with_retention_inventory(root, request, epoch, null, func(locations, reviewed) {
+        let plan := reviewed["plan"]
+        if retire { return apply_retention(root, request, epoch, locations, plan, null) }
+        return plan
+    })
+}
+
+func retention_watch_tick(root, request, epoch, deadline) {
+    return with_retention_inventory(root, request, epoch, deadline, func(locations, reviewed) {
+        let plan := reviewed["plan"]
+        if plan["inventory_digest"] != request["inventory_digest"] {
+            throw("backup inventory differs from its confirmed watch policy")
+        }
+        let rows := plan["snapshots"]
+        mut selected := null
+        for row in rows {
+            if row["eligible"] && starts_with(locations[row["source"]]["identity"], "writable:") &&
+                (selected == null || row["created_ms"] < selected["created_ms"]) {
+                selected = row
+            }
+        }
+        if selected == null { return {"retirement": null, "request": request} }
+        let id := selected["backup_id"]
+        let chosen := merge(request, {"backup_id": id, "review_digest": plan["review_digest"]})
+        let retirement := apply_retention(root, chosen, epoch, locations, plan, deadline)
+        mut remaining := []
+        mut fingerprints := []
+        mut index := 0
+        for row in reviewed["fingerprints"] {
+            if row[2] != id {
+                remaining = push(remaining, request["snapshots"][index])
+                fingerprints = push(fingerprints, row)
+            }
+            index += 1
+        }
+        return {"retirement": retirement, "request": merge(request, {"snapshots": remaining,
+            "inventory_digest": retention_inventory_digest(root, request, epoch, fingerprints)})}
+    })
+}
+
+func await_retention_tick(root, vault, epoch, next) {
+    while performance_now() < next {
+        require_vault_open(root, vault, epoch)
+        let remaining := next - performance_now()
+        if remaining > 0 { sleep(min(1000, remaining)) }
+    }
+}
+
+export func backup_retention_watch(root, request, epoch) {
+    let interval := request["interval_ms"]
+    let duration := request["duration_ms"]
+    if request["confirmed"] != true || !is_string(request["inventory_digest"]) ||
+        !regex_match(request["inventory_digest"], "^[0-9a-f]{64}$") ||
+        !is_int(interval) || interval < 1000 || interval > 3600000 ||
+        !is_int(duration) || duration < 1000 || duration > 3600000 {
+        throw("backup retention watch requires a reviewed inventory and bounded timing")
+    }
+    let deadline := performance_now() + duration
+    mut current := request
+    mut receipts := []
+    mut inspected := false
+    while performance_now() < deadline {
+        try {
+            let tick := retention_watch_tick(root, current, epoch, deadline)
+            inspected = true
+            if tick["retirement"] != null { receipts = push(receipts, tick["retirement"]) }
+            current = tick["request"]
+            if len(current["snapshots"]) <= current["keep_latest"] {
+                return {"status": "minimum-reached", "retirements": receipts}
+            }
+            await_retention_tick(root, request["vault"], epoch, min(deadline, performance_now() + interval))
+        } except err {
+            if performance_now() >= deadline { return {"status": "elapsed", "retirements": receipts} }
+            if !inspected { throw(err) }
+            return {"status": "stopped", "retirements": receipts}
+        }
+    }
+    return {"status": "elapsed", "retirements": receipts}
 }

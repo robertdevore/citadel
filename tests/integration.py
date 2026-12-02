@@ -1605,6 +1605,38 @@ class CitadelTests(unittest.TestCase):
         self.call("backup-restore", source=str(quarantine), home=restored, require_manifest=True)
         self.assertTrue(self.call("evidence-verify", home=restored, id=original["id"])["verified"])
 
+    def test_backup_retention_watch_respects_confirmed_inventory_and_floor(self):
+        self.document()
+        locations = [self.location / name for name in ("first", "middle", "newest")]
+        backups = []
+        for location in locations:
+            location.mkdir(mode=0o700)
+            backups.append(self.call("backup-create", destination=str(location)))
+        policy = {"vault": self.vault, "passphrase": PASSWORD, "keep_latest": 1, "older_than_ms": 1,
+                  "snapshots": [{"source": str(locations[index])} for index in (1, 2, 0)]}
+        reviewed = self.call("backup-retention-plan", **policy)
+        self.assertEqual(reviewed["eligible_count"], 2)
+        watch = {**policy, "inventory_digest": reviewed["inventory_digest"], "interval_ms": 1000,
+                 "duration_ms": 600000, "confirmed": True}
+        self.call("backup-retention-watch", **{**watch, "confirmed": False}, success=False)
+        self.call("backup-retention-watch", **{**watch, "interval_ms": 0}, success=False)
+        self.call("backup-retention-watch", **{**watch, "keep_latest": 2}, success=False)
+        self.assertTrue(all((location / self.vault).is_dir() for location in locations))
+        command = [REPO / "citadel", "--json", "backup", "retention-watch", "--stdin"]
+        process = subprocess.run(command, input=json.dumps(watch) + "\n", text=True, capture_output=True,
+                                 timeout=220, env={**os.environ, "CITADEL_HOME": str(self.home)})
+        self.assertEqual(process.returncode, 0, process.stdout)
+        result = json.loads(process.stdout)["result"]
+        self.assertEqual(result["status"], "minimum-reached")
+        self.assertEqual([item["backup_id"] for item in result["retirements"]],
+                         [backup["snapshot_id"] for backup in backups[:2]])
+        self.assertNotIn(PASSWORD, process.stdout)
+        for original, retired in zip(locations, result["retirements"]):
+            self.assertFalse((original / self.vault).exists())
+            verified = self.call("backup-verify", source=retired["recovery_source"], require_manifest=True)
+            self.assertEqual((verified["backup_id"], verified["objects_verified"]), (retired["backup_id"], 1))
+        self.assertEqual(self.call("backup-verify", source=str(locations[2]))["backup_id"], backups[2]["snapshot_id"])
+
     def test_vault_and_backup_files_exclude_plaintext_canaries(self):
         title = "Synthetic Orion citadel title canary"
         body = "orioncapture evidence body plaintext canary"

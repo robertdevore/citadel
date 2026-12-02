@@ -26,7 +26,7 @@ from reports import make_report, report_listing, report_review, change_report_re
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from activity_feed import activity_feed
-from recovery import verify_contents, backup, backup_projection, recover, backup_retention
+from recovery import verify_contents, backup, backup_projection, recover, backup_retention, backup_retention_watch
 from workstation_backup import workstation_backup_operation, workstation_backup_list, workstation_backup_review,
     workstation_backup_health, workstation_backup_authorize
 from analyst import plan, invoke_guarded, analyst_profile, citation_receipt
@@ -1575,7 +1575,7 @@ export func execute_as(request, surface, channel) {
         return check_checkpoint(request["checkpoint"], request["trusted_public_key"])
     }
     let root := root_path()
-    let retention := contains(["backup-retention-plan", "backup-retire"], command)
+    let retention := contains(["backup-retention-plan", "backup-retire", "backup-retention-watch"], command)
     let projected_restore := contains(["backup-restore-compartment", "backup-restore-evidence", "backup-restore-configuration"], command)
     if (retention || projected_restore || contains(["backup-compartment", "backup-evidence", "backup-configuration", "backup-recovery-kit", "backup-replicate", "backup-diagnose"], command) ||
         has_key(request, "recovery_kit") == 1) && surface != "cli" {
@@ -1617,6 +1617,7 @@ export func execute_as(request, surface, channel) {
     let epoch := state["session_epoch"]
     if command != "vault-unlock" && vault_is_locked(state, vault) { throw("vault is in lockdown") }
     if get_default(request, "required_session_epoch", epoch) != epoch { throw("vault authorization ended") }
+    if command == "backup-retention-watch" { return backup_retention_watch(root, request, epoch) }
     if retention { return backup_retention(root, request, epoch, command == "backup-retire") }
     if projected_restore || contains(["backup-verify", "backup-health", "backup-restore", "backup-rehearse", "backup-recovery-kit", "backup-replicate", "backup-diagnose"], command) {
         let result := recover(root, request, command, epoch)

@@ -151,6 +151,8 @@ func catalog() {
             "Restore settings from a versioned backup into a new empty vault.", {}, ["stdin", "json", "confirm"]),
         command("backup retention-plan", "backup-retention-plan", [],
             "Review which verified backups meet a retention policy.", {}, ["stdin", "json"]),
+        command("backup retention-watch", "backup-retention-watch", [],
+            "Quarantine eligible backups from a confirmed inventory in the foreground.", {}, ["stdin", "json", "confirm"]),
         command("backup retire", "backup-retire", [],
             "Move an eligible backup into recoverable quarantine.", {}, ["stdin", "json", "confirm"]),
         command("backup recovery-kit", "backup-recovery-kit", [],

@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.43.0",
+  "version": "1.44.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -30,6 +30,7 @@
     "python3 tests/integration.py CitadelTests.test_backup_replication_resumes_and_preserves_recovery_kit",
     "python3 tests/integration.py CitadelTests.test_recovery_diagnostics_report_bounded_failure_phases_without_writes",
     "python3 tests/retention_automation.py",
+    "python3 tests/integration.py CitadelTests.test_backup_retention_watch_respects_confirmed_inventory_and_floor",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -226,6 +227,14 @@
         "command": "python3 tests/retention_automation.py"
       },
       "timeout_seconds": 240
+    },
+    {
+      "name": "Foreground backup retirement preserves the confirmed inventory floor",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_backup_retention_watch_respects_confirmed_inventory_and_floor"
+      },
+      "timeout_seconds": 480
     },
     {
       "name": "Duplicate-source handling and compartment isolation",
@@ -521,6 +530,7 @@
         "python3 tests/integration.py CitadelTests.test_backup_replication_resumes_and_preserves_recovery_kit",
         "python3 tests/integration.py CitadelTests.test_recovery_diagnostics_report_bounded_failure_phases_without_writes",
         "python3 tests/retention_automation.py",
+        "python3 tests/integration.py CitadelTests.test_backup_retention_watch_respects_confirmed_inventory_and_floor",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -590,6 +600,7 @@
         "python3 tests/integration.py CitadelTests.test_backup_replication_resumes_and_preserves_recovery_kit",
         "python3 tests/integration.py CitadelTests.test_recovery_diagnostics_report_bounded_failure_phases_without_writes",
         "python3 tests/retention_automation.py",
+        "python3 tests/integration.py CitadelTests.test_backup_retention_watch_respects_confirmed_inventory_and_floor",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
