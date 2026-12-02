@@ -52,7 +52,7 @@
   "open": [
     "incremental snapshot chains",
     "record-level selective restoration",
-    "backup retention enforcement and scheduling",
+    "scheduled retirement and reclaiming quarantine space",
     "remote backup transport"
   ],
   "strict_manifest_compatibility": {
@@ -157,6 +157,33 @@
       "full and independent incremental backups with differing passphrases authenticated",
       "duplicate snapshot identity, corrupt ciphertext, unmanifested sources, live root, and aggregate byte limit rejected",
       "source manifests and ciphertext remain recoverable"
+    ]
+  },
+  "reviewed_backup_retirement": {
+    "date": "2026-12-01",
+    "implementation_commit": "15fdc337aa1fb4c9cd1cb035774af5ee9ffd71cc",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "native_host_sha256": "3bd2230197074d9fef704b0d716c66f1ea1c65bfa8b88cbdee83eca5d01a6476",
+    "fixture": "python3 tests/integration.py CitadelTests.test_backup_retirement_rechecks_review_and_preserves_recoverability",
+    "filtered_release_eval": {
+      "run_id": "eval-57753939-a424-403d-be7f-1179ce3af2fc",
+      "suite_version": "1.36.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "af02cb81694d65766b3893175d248496e13af35b72455188b19b1633df840eb4",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 43
+    },
+    "manifest_sha256": "d23843e0afd8b4b9dbe789e9e9576c0c99e45546bf66b892b6c9c2126d66fa61",
+    "verified_artifacts": 8,
+    "retention_planning_regression": "passed",
+    "read_only_hfs_fixture": "eligible read-only snapshot rejected for retirement without source writes",
+    "coverage": [
+      "explicit confirmation and exact reviewed policy required",
+      "corrupt keeper and byte-identical replacement slot rejected",
+      "existing quarantine path preserved",
+      "concurrent confirmation has exactly one successful move",
+      "newest snapshot verifies and quarantined original restores into a clean root"
     ]
   }
 }
