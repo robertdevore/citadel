@@ -56,7 +56,7 @@ func slots(base, vault, kind) {
 export func workstation_backup_list(session) {
     let roots := configured_roots(session)
     let vault := session["vault"]
-    return {"configured": (roots["backup"] != ""), "backup_home": roots["backup"],
+    return {"configured": (roots["backup"] != ""), "incremental_supported": true, "backup_home": roots["backup"],
         "rehearsal_home": roots["rehearsal"], "slots": slots(roots["backup"], vault, "backup"),
         "rehearsals": slots(roots["rehearsal"], vault, "restore"),
         "last_completed": get_default(session["catalog"], "last_completed_backup", null)}
@@ -94,6 +94,16 @@ func review_plan(session, request, ticket) {
     mut source := ""
     mut source_slot := ""
     mut fingerprint := null
+    let base_slot := get_default(request, "base_slot", "")
+    mut base_source := ""
+    if base_slot != "" {
+        if action != "create" { throw("incremental base requires a new backup") }
+        base_source = source_parent(roots, vault, base_slot)
+        if slot_state(base_source, vault, "backup") != "complete" { throw("completed incremental base unavailable") }
+        let path := base_source + "/" + vault
+        fingerprint = [sha256_file_beneath(path, "vault.json", 4000000)["sha256"],
+            sha256_file_beneath(path, "backup-manifest.json", 4000000)["sha256"]]
+    }
     mut limit := bounded_bytes(request)
     mut target := roots["backup"] + "/" + vault + "/" + slot
     if action == "resume" {
@@ -121,10 +131,11 @@ func review_plan(session, request, ticket) {
     }
     if action != "resume" && file_exists(target) { throw("workstation backup slot already exists") }
     let digest := sha256_file_beneath(session["path"], "vault.json", 4000000)
-    let context := ["citadel-workstation-backup/v2", session["root"], vault, session["epoch"], session["channel"],
-        action, source_slot, source, target, slot, ticket["expires_ms"], digest, fingerprint, limit]
+    let context := ["citadel-workstation-backup/v3", session["root"], vault, session["epoch"], session["channel"],
+        action, source_slot, source, target, slot, ticket["expires_ms"], digest, fingerprint, limit, base_slot, base_source]
     return {"action": action, "slot": slot, "source_slot": source_slot, "source": source, "target": target,
-        "expires_ms": ticket["expires_ms"], "max_bytes": limit, "context": to_json(context)}
+        "expires_ms": ticket["expires_ms"], "max_bytes": limit, "base_slot": base_slot,
+        "base_source": base_source, "fingerprint": fingerprint, "context": to_json(context)}
 }
 
 export func workstation_backup_review(session, request) {
@@ -134,7 +145,8 @@ export func workstation_backup_review(session, request) {
     let approval := hmac_sha256(key_for(session["key"], "workstation-backup-review"), plan["context"])
     return {"action": plan["action"], "slot": slot, "source_slot": plan["source_slot"],
         "source_location": plan["source"], "destination": plan["target"],
-        "expires_ms": plan["expires_ms"], "approval": approval, "max_bytes": plan["max_bytes"]}
+        "expires_ms": plan["expires_ms"], "approval": approval, "max_bytes": plan["max_bytes"],
+        "base_slot": plan["base_slot"]}
 }
 
 export func workstation_backup_authorize(session, request) {
@@ -162,7 +174,10 @@ export func workstation_backup_authorize(session, request) {
         return merge(source_request(session, request, plan["source"]), {"destination": plan["target"],
             "max_age_ms": 0, "max_bytes": plan["max_bytes"], "rehearse": true})
     }
-    return {"destination": plan["target"], "passphrase": request["passphrase"], "max_bytes": plan["max_bytes"],
+    let fields := {"destination": plan["target"], "passphrase": request["passphrase"], "max_bytes": plan["max_bytes"],
         "resume": (plan["action"] == "resume"),
         "rehearse": false}
+    if plan["base_slot"] == "" { return fields }
+    return merge(fields, {"incremental_base": plan["base_source"], "base_fingerprint": plan["fingerprint"],
+        "base_passphrase": get_default(request, "base_passphrase", request["passphrase"])})
 }

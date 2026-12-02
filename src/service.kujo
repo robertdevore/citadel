@@ -1389,11 +1389,16 @@ func authenticated(session, request, command, channel) {
     if command == "vault-info" { return vault_information(session) }
     if command == "workstation-overview" { return workstation_overview(session, request) }
     if workstation_backup_operation(command) {
-        for key in ["source", "destination", "recovery_token", "new_passphrase", "resume"] {
+        for key in ["source", "destination", "recovery_token", "new_passphrase", "resume", "incremental_base", "base_fingerprint"] {
             if has_key(request, key) == 1 { throw("workstation backup accepts only configured storage slots") }
         }
-        if contains(["workstation-backup-list", "workstation-backup-health"], command) && has_key(request, "max_bytes") == 1 {
-            throw("workstation backup limits apply to reviewed transfers")
+        if has_key(request, "base_passphrase") == 1 &&
+            (command != "workstation-backup-run" || get_default(request, "base_slot", "") == "") {
+            throw("base credentials require confirmation of an incremental backup")
+        }
+        if contains(["workstation-backup-list", "workstation-backup-health"], command) &&
+            (has_key(request, "max_bytes") == 1 || has_key(request, "base_slot") == 1) {
+            throw("workstation backup limits and base slots apply to reviewed transfers")
         }
         if command == "workstation-backup-list" { return workstation_backup_list(session) }
         if command == "workstation-backup-health" { return workstation_backup_health(session, request) }

@@ -74,6 +74,8 @@ Verification and restore can optionally require a versioned manifest. The CLI fi
 
 CLI incremental backup builds a self-contained snapshot with copy-on-write clones of matching ciphertext where the filesystem supports them. The fixture verified a clone on APFS, ordinary copies on HFS+, independent restore from both, and rejection of damaged cloned bytes before publication. [Incremental backup verification](../artifacts/recovery-verification.json)
 
+Managed Recovery can select an earlier completed slot for incremental backup. The approval binds its catalog and manifest. The API fixtures rejected a changed selection or manifest and accepted a base with an earlier passphrase. Chromium submitted the reviewed slot and displayed the APFS clone count. [Managed incremental verification](../artifacts/workstation-recovery-verification.json)
+
 The legacy-format script exercises backup and restore of a vault created by the prior v1 client and opens the restored copy again with that client. A separate Intel macOS fixture mounted an HFS+ disk image read-only, verified checkpoint ancestry, rehearsed recovery, and restored with a recovery token. It confirmed that both copies could authenticate the original, the source image and live vault stayed unchanged, and the source needed no lock file. Read-only coverage is limited to the tested HFS+ image. Incremental snapshot chains, compartment-only restore, automated retention, and remote backup transport remain open. [Recovery verification](../artifacts/recovery-verification.json)
 
 ## Catalog validation and maintenance

@@ -53,6 +53,8 @@ The workstation Recovery group uses the current vault credentials and private lo
 - `workstation-backup-review` accepts `action` equal to `create`, `resume`, or `rehearse`. Resume and rehearsal take a `source_slot`. Create and rehearsal can specify `max_bytes` for referenced original ciphertext. The default is 8 GiB, with a maximum of 64 GiB. Resume uses the limit from its authenticated staging plan. The review returns the source and destination, the slot, the approval, its expiry, and the applied `max_bytes`.
 - `workstation-backup-run` takes the reviewed `action`, `slot`, `source_slot`, `approval`, `expires_ms`, and `confirmed: true`. Echo a reviewed custom `max_bytes` for create or rehearsal. An omitted limit uses the default for create or rehearsal and the original limit for resume. Rehearsal can take a separate `backup_passphrase`. Review binds the listener, vault revision, source, destination, and byte limit.
 
+For incremental creation, pass a completed `base_slot` to `workstation-backup-review` and echo it in `workstation-backup-run`. The review binds that slot and the digests of its catalog and manifest. Confirmation can include `base_passphrase` for an earlier backup credential. The service resolves the base within the configured backup root, rechecks its fingerprints during transfer, and reports `cloned_objects`.
+
 ## Missions
 
 Use `record-add` with `kind: "mission"` to create a draft. `mission-list` pages current revisions in the selected compartment. `mission-read` accepts a version `id` and returns the plan, tasks, evidence references, linked workflows, available transitions and up to 32 versions of history.

@@ -277,6 +277,7 @@ mark { background: var(--accent); color: #122620; border-radius: .12em; }
 .annotation-form label { display: block; }
 .annotation-form input, .annotation-form textarea { width: 100%; }
 .annotation-form .recovery-checkbox input { width: auto; min-height: auto; margin-right: .45rem; }
+.recovery-base { width: 100%; }
 .annotation-form button[type="submit"] { justify-self: start; }
 .mission-plan p { white-space: pre-wrap; }
 .mission-form fieldset { display: grid; gap: .35rem; min-width: 0; }

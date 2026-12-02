@@ -20,17 +20,18 @@ async function showRecovery(target, marker) {
     }
   }
 
-  function reviewAction(label, actionName, sourceSlot = "", limit) {
+  function reviewAction(label, actionName, sourceSlot = "", limit, base) {
     return action(label, event => {
       if (limit && !limit.reportValidity()) return;
       const opener = event.currentTarget;
-      const budget = limit?.value ? {max_bytes: limit.valueAsNumber * backupMiB} : {};
-      return runRecovery(() => prepare(actionName, sourceSlot, opener, budget));
+      const fields = {...(limit?.value ? {max_bytes: limit.valueAsNumber * backupMiB} : {}),
+        ...(base?.value ? {base_slot: base.value} : {})};
+      return runRecovery(() => prepare(actionName, sourceSlot, opener, fields));
     });
   }
 
-  function backupPassphrase(parent) {
-    const label = element("label", "Backup passphrase (optional)");
+  function backupPassphrase(parent, text = "Backup passphrase (optional)") {
+    const label = element("label", text);
     const input = element("input");
     input.type = "password";
     input.autocomplete = "off";
@@ -39,10 +40,10 @@ async function showRecovery(target, marker) {
     return input;
   }
 
-  function credentials(field) {
+  function credentials(field, key = "backup_passphrase") {
     const passphrase = field.value;
     field.value = "";
-    return passphrase ? {backup_passphrase: passphrase} : {};
+    return passphrase ? {[key]: passphrase} : {};
   }
 
   async function refresh() {
@@ -68,7 +69,24 @@ async function showRecovery(target, marker) {
     limit.step = "1";
     limit.placeholder = "8192";
     budgetLabel.append(limit);
-    transferControls.append(budgetLabel, reviewAction("Review new vault backup", "create", "", limit));
+    transferControls.append(budgetLabel);
+    const completed = listing.slots.filter(slot => slot.state === "complete");
+    let base;
+    if (listing.incremental_supported && completed.length) {
+      const baseLabel = element("label", "Incremental base (optional)");
+      base = element("select", undefined, "recovery-base");
+      const full = element("option", "Full backup");
+      full.value = "";
+      base.append(full);
+      for (const slot of completed) {
+        const option = element("option", slot.id);
+        option.value = slot.id;
+        base.append(option);
+      }
+      baseLabel.append(base);
+      transferControls.append(baseLabel);
+    }
+    transferControls.append(reviewAction("Review new vault backup", "create", "", limit, base));
     slots.append(facts(locations), transferControls);
     slots.append(element("h3", "Backup slots"));
     if (!listing.slots.length) slots.append(element("p", "No backups at this location."));
@@ -129,10 +147,10 @@ async function showRecovery(target, marker) {
     }
   }
 
-  async function prepare(actionName, sourceSlot, opener, budget) {
+  async function prepare(actionName, sourceSlot, opener, fields) {
     review.replaceChildren();
     outcome.replaceChildren();
-    const plan = await api("workstation-backup-review", {action: actionName, source_slot: sourceSlot, ...budget});
+    const plan = await api("workstation-backup-review", {action: actionName, source_slot: sourceSlot, ...fields});
     if (marker !== generation) return;
     const isRehearsal = actionName === "rehearse";
     const title = isRehearsal ? "Reviewed recovery rehearsal" : "Reviewed encrypted vault backup";
@@ -145,18 +163,22 @@ async function showRecovery(target, marker) {
     ];
     if (reviewedBudget.max_bytes) details.push(["Ciphertext limit", `${plan.max_bytes.toLocaleString()} bytes`]);
     if (plan.source_location) details.push(["Backup source", plan.source_location]);
+    if (plan.base_slot) details.push(["Incremental base", plan.base_slot]);
     const controls = element("div", undefined, "annotation-form");
     const password = isRehearsal && backupPassphrase(controls);
+    const basePassword = plan.base_slot && backupPassphrase(controls, "Base backup passphrase (optional)");
     controls.append(action(isRehearsal ? "Restore and verify separate copy" : "Create encrypted backup", () => runRecovery(async () => {
       const result = await api("workstation-backup-run", {
         action: plan.action, source_slot: plan.source_slot, slot: plan.slot, approval: plan.approval,
         expires_ms: plan.expires_ms, ...reviewedBudget, confirmed: true, ...(password ? credentials(password) : {}),
+        ...(basePassword ? {base_slot: plan.base_slot, ...credentials(basePassword, "base_passphrase")} : {}),
       });
       if (marker !== generation) return;
       review.replaceChildren();
       await refresh();
       if (marker !== generation) return;
       const receipt = [["Destination", result.path], ["Ciphertext bytes", sizeLabel(result.ciphertext_bytes)]];
+      if (plan.base_slot) receipt.push(["Cloned originals", String(result.cloned_objects)]);
       if (isRehearsal) receipt.push(["Verified restored originals", String(result.restored_verification.objects_verified)]);
       const heading = element("h3", isRehearsal ? "Rehearsal copy verified" : "Encrypted backup completed");
       outcome.append(heading, facts(receipt));

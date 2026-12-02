@@ -236,10 +236,16 @@ func incremental_base(session, request, target) {
     rpc("snapshot-separate " + encode_base64(path) + " " + encode_base64(target))
     let base := unlock(path, vault, get_default(request, "base_passphrase", request["passphrase"]))
     let id := need_id(base["catalog"]["backup_manifest_id"])
-    let manifest := read_sealed(base, path, MANIFEST, "manifest")
+    let raw := read_file_beneath(path, MANIFEST, 4000000)
+    let catalog := sha256_file_beneath(path, "vault.json", 4000000)
+    let expected := get_default(request, "base_fingerprint", null)
+    if expected != null && expected != [catalog["sha256"], sha256(raw)] {
+        throw("incremental base differs from the reviewed snapshot")
+    }
+    let manifest := parse_json(aes_decrypt(raw, manifest_key(base, "manifest")))
     if !is_dict(manifest) || manifest["format"] != BACKUP_FORMAT || manifest["id"] != id ||
         manifest["vault"] != vault || manifest["vault_format"] != base["catalog"]["version"] ||
-        manifest["catalog"] != sha256_file_beneath(path, "vault.json", 4000000) || !is_dict(manifest["objects"]) {
+        manifest["catalog"] != catalog || !is_dict(manifest["objects"]) {
         throw("incremental base manifest does not match its authenticated vault")
     }
     return {"objects_path": path + "/objects", "objects": manifest["objects"]}

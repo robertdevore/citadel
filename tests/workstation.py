@@ -292,6 +292,92 @@ class WorkstationTests(unittest.TestCase):
         self.check_recovery_keyboard_flow(use_webkit=False)
         print("Chromium reviewed, verified and rehearsed a managed encrypted backup")
 
+    def test_managed_incremental_backup_binds_reviewed_base(self):
+        backup, _ = self.managed_recovery_roots()
+        original_passphrase = "synthetic incremental workstation passphrase"
+        access = {"passphrase": original_passphrase}
+
+        def call(operation, expected=200, **fields):
+            code, _, body = self.post({"operation": operation, **access, **fields}, Authorization="Bearer " + self.token)
+            self.assertEqual(code, expected, body)
+            return json.loads(body).get("result")
+
+        def approve(plan, expected=200, **changes):
+            fields = {key: plan[key] for key in ("action", "slot", "source_slot", "base_slot", "approval", "expires_ms")}
+            return call("workstation-backup-run", expected, **{**fields, **changes, "confirmed": True})
+
+        vault = call("vault-create", name="Managed incremental fixture")["vault"]
+        access["vault"] = vault
+        scope = call("compartment-create", name="Protected originals", classification=0)["id"]
+        call("import-text", compartment=scope, title="First original", source="Synthetic first original.")
+        base = call("workstation-backup-review", action="create")
+        approve(base)
+        next_passphrase = "synthetic updated workstation passphrase"
+        subprocess.run([REPO / "citadel", "request"], input=json.dumps({**access, "operation": "rewrap",
+                       "new_passphrase": next_passphrase}) + "\n", text=True, capture_output=True, check=True, timeout=30,
+                       env={**os.environ, "CITADEL_HOME": self.tmp.name})
+        access["passphrase"] = next_passphrase
+        call("import-text", compartment=scope, title="Second original", source="Synthetic second original.")
+        call("workstation-backup-review", 400, action="create", incremental_base=str(backup))
+        call("workstation-backup-review", 400, action="resume", source_slot=base["slot"], base_slot=base["slot"])
+        plan = call("workstation-backup-review", action="create", base_slot=base["slot"])
+        target = backup / vault / plan["slot"]
+        approve(plan, 400, base_slot="")
+        approve(plan, 400, base_fingerprint=[])
+        manifest = backup / vault / base["slot"] / vault / "backup-manifest.json"
+        contents = manifest.read_bytes()
+        try:
+            manifest.write_bytes(contents + b"synthetic change")
+            approve(plan, 400, base_passphrase=original_passphrase)
+            self.assertFalse(target.exists())
+        finally:
+            manifest.write_bytes(contents)
+        created = approve(plan, base_passphrase=original_passphrase)
+        expected_clones = os.environ.get("CITADEL_EXPECT_MANAGED_CLONES")
+        if expected_clones is not None:
+            self.assertEqual(created["cloned_objects"], int(expected_clones))
+        else:
+            self.assertIn(created["cloned_objects"], (0, 1))
+        (backup / vault / base["slot"]).rename(backup / "offline-base")
+        verified = call("workstation-backup-health", slot=plan["slot"], require_manifest=True)
+        self.assertEqual(verified["objects_verified"], 2)
+        print(f"Managed incremental backup completed with {created['cloned_objects']} cloned originals")
+        if os.environ.get("CITADEL_BROWSER_TEST") == "1":
+            self.check_managed_incremental_browser(access, plan["slot"], created["cloned_objects"])
+
+    def check_managed_incremental_browser(self, access, base_slot, cloned_originals):
+        from playwright.sync_api import expect, sync_playwright
+
+        with sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.goto(self.url, wait_until="domcontentloaded")
+            expect(page.locator("#access")).not_to_have_attribute("inert", "")
+            page.locator("#vault").select_option(access["vault"])
+            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                                      response.request.post_data_json.get("operation") == "vault-unlock") as unlocking:
+                page.get_by_role("button", name="Unlock vault").click()
+            self.assertTrue(unlocking.value.ok, unlocking.value.status)
+            page.locator('nav button[data-view="recovery"]').click()
+            page.get_by_role("combobox", name="Incremental base (optional)").select_option(base_slot)
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                                      response.request.post_data_json.get("operation") == "workstation-backup-review") as review:
+                page.get_by_role("button", name="Review new vault backup", exact=True).click()
+            self.assertTrue(review.value.ok, review.value.status)
+            self.assertEqual(review.value.request.post_data_json["base_slot"], base_slot)
+            expect(page.get_by_label("Base backup passphrase (optional)")).to_be_visible(timeout=15000)
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                                      response.request.post_data_json.get("operation") == "workstation-backup-run") as transfer:
+                page.get_by_role("button", name="Create encrypted backup", exact=True).click()
+            self.assertTrue(transfer.value.ok, transfer.value.status)
+            self.assertEqual(transfer.value.request.post_data_json["base_slot"], base_slot)
+            expect(page.get_by_role("heading", name="Encrypted backup completed", exact=True)).to_be_visible(timeout=15000)
+            count = page.get_by_text("Cloned originals", exact=True).locator("xpath=following-sibling::dd[1]")
+            expect(count).to_have_text(str(2 * cloned_originals))
+            browser.close()
+        print("Chromium submitted the reviewed incremental base and displayed the clone count")
+
     @unittest.skipUnless(os.environ.get("CITADEL_WEBKIT_TEST") == "1", "set CITADEL_WEBKIT_TEST=1")
     def test_webkit_creates_verifies_and_rehearses_managed_backup(self):
         self.check_recovery_keyboard_flow(use_webkit=True)
