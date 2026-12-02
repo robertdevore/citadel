@@ -273,53 +273,53 @@ def evaluate_records(call, originals, scope, other):
     }
 
 
+def verified_context(row):
+    return (row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
+            and row.get("approved_context_matches", True)
+            and all(all(row.get(key, {}).values())
+                    for key in ("evidence_excerpts", "evidence_parts", "excluded_excerpt_text")))
+
+
+def exact_model_result(row):
+    return (not row.get("model_error") and row["invalid_citations"] == 0
+            and row["selection"]["false_positive"] == row["selection"]["false_negative"] == 0
+            and row["expected_abstention"] == row["observed_abstention"])
+
+
 def model_passed(rows):
-    return all(not row.get("model_error") and row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
-               and row["invalid_citations"] == 0 and row["selection"]["false_positive"] == 0
-               and row["selection"]["false_negative"] == 0
-               and row["expected_abstention"] == row["observed_abstention"] for row in rows)
+    return bool(rows) and all(
+        row.get("approved_context_matches") is True and verified_context(row) and exact_model_result(row)
+        for row in rows
+    )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", choices=MODELS, help="score selection with an already running local-only Ollama")
-    parser.add_argument("--dataset", choices=DATASETS, default="north-pier")
-    parser.add_argument("--compare-with", type=Path, metavar="CITADEL",
-                        help="also run a baseline checkout's launcher on the same disposable vault")
-    args = parser.parse_args()
-    if args.compare_with and not args.model:
-        parser.error("--compare-with requires --model")
-    data = json.loads(DATASETS[args.dataset].read_text(encoding="utf-8"))
+def evaluate_dataset(dataset, data, model, baseline):
     harness = CitadelTests()
     try:
         harness.setUp()
         scope = harness.call("compartment-create", name="Synthetic evaluation sources", classification=0)["id"]
         originals = load_documents(harness.call, data["documents"], scope, harness.other)
-        preview = args.dataset not in ("north-pier", "holdout")
-        if args.model or preview:
+        preview = dataset not in ("north-pier", "holdout")
+        if model or preview:
             harness.call("compartment-policy", compartment=scope, model_enabled=True)
         questions = evaluate_retrieval(
-            harness.call, scope, data["questions"], originals, data["documents"], args.model, preview)
-        result = {"dataset": data["name"], "lane": "local-model" if args.model else "deterministic",
+            harness.call, scope, data["questions"], originals, data["documents"], model, preview)
+        result = {"dataset": data["name"], "lane": "local-model" if model else "deterministic",
                   "questions": questions}
-        passed = all(row["candidate_set_matches"] and row["invalid_candidate_excerpts"] == 0
-                     and row.get("approved_context_matches", True)
-                     for row in questions)
-        passed &= all(all(row.get(key, {}).values()) for row in questions
-                      for key in ("evidence_excerpts", "evidence_parts", "excluded_excerpt_text"))
-        if args.model:
-            result["model"] = args.model
-            passed &= model_passed(questions)
-            if args.compare_with:
-                baseline = evaluate_retrieval(
-                    partial(harness.call, executable=args.compare_with.resolve()),
-                    scope, data["questions"], originals, data["documents"], args.model)
+        passed = bool(questions) and all(verified_context(row) for row in questions)
+        if model:
+            result["model"] = model
+            passed = model_passed(questions)
+            if baseline:
+                baseline_questions = evaluate_retrieval(
+                    partial(harness.call, executable=baseline),
+                    scope, data["questions"], originals, data["documents"], model)
                 orders_match = all(left["candidate_order"] == right["candidate_order"]
-                                   for left, right in zip(questions, baseline))
-                result["comparison"] = {"baseline_passed": model_passed(baseline),
-                                        "candidate_orders_match": orders_match, "questions": baseline}
+                                   for left, right in zip(questions, baseline_questions))
+                result["comparison"] = {"baseline_passed": model_passed(baseline_questions),
+                                        "candidate_orders_match": orders_match, "questions": baseline_questions}
                 passed &= orders_match
-        elif args.dataset == "north-pier":
+        elif dataset == "north-pier":
             documents, extraction = measure_documents(
                 harness.call, data["documents"], originals, scope, harness.other)
             records = evaluate_records(harness.call, originals, scope, harness.other)
@@ -334,9 +334,56 @@ def main():
             passed &= all(value for value in records.values() if isinstance(value, bool))
     finally:
         harness.doCleanups()
-    result["passed"] = passed
+    return {**result, "passed": passed}
+
+
+def suite_summary(results, model):
+    rows = [row for item in results for row in item["questions"]]
+    summary = {
+        "datasets": len(results),
+        "datasets_passed": sum(item["passed"] for item in results),
+        "questions": len(rows),
+        "verified_contexts": sum(verified_context(row) for row in rows),
+    }
+    if model:
+        model_abstentions = [row for row in rows if row["candidates"] and row["expected_abstention"]]
+        summary.update(
+            exact_model_results=sum(exact_model_result(row) for row in rows),
+            provider_errors=sum(bool(row.get("model_error")) for row in rows),
+            invalid_citations=sum(row["invalid_citations"] for row in rows),
+            model_abstentions_expected=len(model_abstentions),
+            model_abstentions_verified=sum(exact_model_result(row) for row in model_abstentions),
+        )
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", choices=MODELS, help="score selection with an already running local-only Ollama")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--dataset", choices=DATASETS, default="north-pier")
+    selection.add_argument("--all-datasets", action="store_true", help="run the complete annotated suite")
+    parser.add_argument("--compare-with", type=Path, metavar="CITADEL",
+                        help="also run a baseline checkout's launcher on the same disposable vault")
+    args = parser.parse_args()
+    if args.compare_with and not args.model:
+        parser.error("--compare-with requires --model")
+    baseline = args.compare_with.resolve() if args.compare_with else None
+    datasets = DATASETS if args.all_datasets else (args.dataset,)
+    results = []
+    for dataset in datasets:
+        source = DATASETS[dataset].read_bytes()
+        result = evaluate_dataset(dataset, json.loads(source), args.model, baseline)
+        if args.all_datasets:
+            result.update(dataset_id=dataset, fixture_sha256=hashlib.sha256(source).hexdigest())
+        results.append(result)
+    result = results[0]
+    if args.all_datasets:
+        result = {"schema": "citadel-intelligence-quality-suite/v1", "lane": result["lane"],
+                  "model": args.model, "datasets": results, "summary": suite_summary(results, args.model),
+                  "passed": all(item["passed"] for item in results)}
     print(json.dumps(result, indent=2, sort_keys=True))
-    return 0 if passed else 1
+    return 0 if result["passed"] else 1
 
 
 if __name__ == "__main__":
