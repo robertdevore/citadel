@@ -87,10 +87,11 @@
     "No backup or rehearsal slot is created before a current reviewed confirmation.",
     "Reject arbitrary destination paths, a review from another listener, a changed live catalog, a changed source manifest, and replay.",
     "Verify locked-compartment evidence, reject incorrect snapshot credentials, and resume a managed interrupted copy.",
-    "Chromium created, verified, and rehearsed a managed encrypted backup; the API verified the restored original and unchanged live catalog."
+    "Chromium created, verified, and rehearsed a managed encrypted backup; the API verified the restored original and unchanged live catalog.",
+    "Managed incremental backup produces a self-contained snapshot. Selective restore and bounded foreground retention have separate CLI evidence in recovery-verification.json."
   ],
   "remaining": [
-    "Incremental chains, selective restore, automated retention, remote backup transport, and independent assurance remain open."
+    "Unattended retention, reclaiming quarantine space, remote backup transport, and independent assurance remain open."
   ],
   "backup_age_recheck": {
     "date": "2026-12-01",
