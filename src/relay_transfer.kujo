@@ -8,6 +8,7 @@ from storage_schema import check_growth
 from protection import require_vault_open, load_protection
 from intelligence import intelligence_record, record_for, summary
 from revision import revision_parents, sibling_parent
+from policy import scope_export_allowed
 
 const SEND := ["relay-review-send", "relay-send", "relay-review-delete", "relay-send-delete", "relay-outbox", "relay-ack"]
 const RECEIVE := ["relay-review-receive", "relay-receive"]
@@ -225,6 +226,9 @@ func send_deletion(session, ctx, transfer, request, head, member, preview) {
 }
 
 func send(session, ctx, transfer, request, command) {
+    if command != "relay-ack" && !scope_export_allowed(ctx["scope"], "relay") {
+        throw("Relay sending denied by compartment policy")
+    }
     let active := ctx["membership"]["members"]
     if active[ctx["device"]]["grants"][ctx["remote_scope"]] != "write" {
         throw("Relay sender lacks write access")
@@ -437,7 +441,7 @@ func mailbox_sign(session, ctx, transfer, request) {
         let incoming := get_default(transfer["incoming"], target, {})
         let receipt := get_default(incoming, "receipt", {})
         let ack := get_default(receipt, "acknowledgement", null)
-        let approved := pending == envelope && outgoing["session_epoch"] == session["epoch"] &&
+        let approved := scope_export_allowed(ctx["scope"], "relay") && pending == envelope && outgoing["session_epoch"] == session["epoch"] &&
             outgoing["policy_version"] == ctx["scope"]["policy_version"]
         if envelope["sender"] != ctx["device"] || !(approved || ack == envelope) {
             throw("only a current Relay outbox item or receipt can be mailed")

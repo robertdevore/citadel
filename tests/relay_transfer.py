@@ -81,6 +81,14 @@ class RelayTransferTests(unittest.TestCase):
         def acknowledge(receipt):
             return authority("relay-ack", **addressed, envelope=receipt["acknowledgement"], confirmed=True)
 
+        stale = authority("relay-review-send", **addressed, selection=selection)
+        stale_request = {**addressed, **review_fields(stale), "batch_id": stale["batch_id"],
+                         "selection": selection, "confirmed": True}
+        authority("compartment-policy", compartment=scope, export_restrictions=["relay"], confirmed=True)
+        authority("relay-review-send", **addressed, selection=selection, success=False)
+        authority("relay-send", **stale_request, success=False)
+        authority("compartment-policy", compartment=scope, export_restrictions=[], confirmed=True)
+        authority("relay-send", **stale_request, success=False)
         first = send(selection, review_token="0" * 64)
         batch = first["envelope"]
         self.assertEqual(first["sequence"], 1)
@@ -90,6 +98,8 @@ class RelayTransferTests(unittest.TestCase):
         authority("relay-review-send", **addressed, selection=selection, success=False)
         authority("compartment-lock", compartment=scope)
         authority("compartment-unlock", compartment=scope)
+        authority("relay-outbox", **addressed, confirmed=True, success=False)
+        authority("compartment-policy", compartment=scope, export_restrictions=["relay"], confirmed=True)
         authority("relay-outbox", **addressed, confirmed=True, success=False)
         ciphertext = batch["ciphertext"]
         altered = ("A" if ciphertext[0] != "A" else "B") + ciphertext[1:]
@@ -128,6 +138,9 @@ class RelayTransferTests(unittest.TestCase):
         self.assertTrue(acknowledge(receipt)["acknowledged"])
         self.assertTrue(acknowledge(receipt)["acknowledged"])
         authority("relay-outbox", **addressed, confirmed=True, success=False)
+        authority("relay-review-delete", **addressed, ids=[note["id"]], success=False)
+        authority("inspect", compartment=scope, id=note["id"])
+        authority("compartment-policy", compartment=scope, export_restrictions=[], confirmed=True)
         added = authority("record-revise", compartment=scope, id=note["id"], title="Later annotation",
                           body="Keep the original reference.")
         second = send([*selection, {"id": added["id"]}])

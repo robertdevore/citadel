@@ -1,8 +1,8 @@
 export func export_restrictions(value) {
-    if !is_array(value) || len(value) > 2 { throw("invalid compartment export restrictions") }
+    if !is_array(value) || len(value) > 3 { throw("invalid compartment export restrictions") }
     mut restrictions := []
     for rule in value {
-        if !contains(["plaintext", "courier"], rule) || contains(restrictions, rule) {
+        if !contains(["plaintext", "courier", "relay"], rule) || contains(restrictions, rule) {
             throw("invalid compartment export restriction")
         }
         restrictions = push(restrictions, rule)
@@ -18,6 +18,7 @@ export func scope_export_allowed(scope, operation) {
     if contains(["courier", "courier-recipient"], operation) {
         return !contains(restrictions, "courier")
     }
+    if operation == "relay" { return !contains(restrictions, "relay") }
     return false
 }
 

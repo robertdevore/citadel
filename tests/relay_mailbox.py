@@ -251,6 +251,8 @@ class RelayMailboxTests(unittest.TestCase):
         self.assertFalse(perform(authority, sender, "put", {"envelope": envelope})["stored"])
         self.assertEqual(perform(authority, sender, "list", {})["ids"], [])
         post(sign(authority, sender, "get", {"id": identifier}), expected=400)
+        authority("compartment-policy", export_restrictions=["relay"], confirmed=True)
+        sign(authority, sender, "put", {"envelope": envelope}, success=False)
         self.assertEqual(perform(peer, recipient, "list", {})["ids"], [identifier])
         signed_before_restart = sign(peer, recipient, "get", {"id": identifier})
 
@@ -289,6 +291,7 @@ class RelayMailboxTests(unittest.TestCase):
             self.assertNotIn(self.scope.encode(), disk)
         self.assertFalse(unused_vaults.exists())
 
+        peer("compartment-policy", compartment=receiver_scope, export_restrictions=["relay"], confirmed=True)
         incoming = {"remote_scope": self.scope, "envelope": fetched}
         review = peer("relay-review-receive", **incoming)
         receipt = peer("relay-receive", **incoming, **approval(review), confirmed=True)
@@ -300,6 +303,7 @@ class RelayMailboxTests(unittest.TestCase):
         self.assertTrue(perform(peer, recipient, "remove", {"id": identifier})["removed"])
         self.assertFalse(perform(peer, recipient, "remove", {"id": identifier})["removed"])
         self.assertTrue(perform(authority, sender, "remove", {"id": ack["id"]})["removed"])
+        authority("compartment-policy", export_restrictions=[], confirmed=True)
         deletion = {"remote_scope": self.scope, "recipient": recipient, "ids": [note["id"]]}
         decision = authority("relay-review-delete", **deletion)
         tombstone = authority("relay-send-delete", **deletion, **approval(decision), confirmed=True)

@@ -1464,7 +1464,7 @@ class CitadelTests(unittest.TestCase):
 
     def test_configuration_backup_and_restore_preserve_policy_without_data_or_grants(self):
         original = self.document(title="Excluded vault contents")
-        self.call("compartment-policy", export_restrictions=["plaintext"], confirmed=True)
+        self.call("compartment-policy", export_restrictions=["relay", "plaintext"], confirmed=True)
         public = self.call("compartment-create", name="Public review", classification=0)["id"]
         self.call("compartment-policy", compartment=public, model_enabled=True)
         self.call("compartment-lock", compartment=self.other)
@@ -1543,7 +1543,7 @@ class CitadelTests(unittest.TestCase):
                       confirmed=True, success=False)
             self.call("vault-unarchive", **access)
             self.assertEqual(self.call("model-read", type="policy", **access)["attributes"]["export_restrictions"],
-                             ["plaintext"])
+                             ["plaintext", "relay"])
             self.assertEqual(self.call("storage-delete-plan", **access, mode="retention")["ids"], [])
             self.assertEqual(self.call("automation-list", **access)["automations"], [])
         self.assertEqual(self.call("backup-verify", source=str(source))["objects_verified"], 1)
