@@ -798,5 +798,43 @@
       "computed_styles_sha256": "e9aa6d0677edd22ed7423cf60f7bdb031385de9a172304a8f1fad3c02093f328",
       "fixture_log_sha256": "f6a9e905bb407279f64431461c6e56a1878043b9fae21ee8eaf07181348b866e"
     }
+  },
+  "listener_connection_axe_recheck": {
+    "date": "2026-12-02",
+    "candidate": "d29a31cfb568c99440db77c2d711fb6bb421907c",
+    "browser": "Google Chrome 158.0.8127.38",
+    "axe_version": "4.11.4",
+    "viewports_px": {
+      "desktop": [
+        1280,
+        820
+      ],
+      "mobile": [
+        320,
+        660
+      ]
+    },
+    "viewport_state_combinations": 14,
+    "automated_violations": 0,
+    "listener_connection_results": [
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 19,
+        "state": "listener-connect",
+        "viewport": "desktop",
+        "violations": []
+      },
+      {
+        "engine": "4.11.4",
+        "manual_review_rules": [],
+        "passed_rules": 19,
+        "state": "listener-connect",
+        "viewport": "mobile",
+        "violations": []
+      }
+    ],
+    "command": "CITADEL_BROWSER_TEST=1 CITADEL_AXE_SOURCE=PATH_TO_AXE python3 tests/workstation.py WorkstationTests.test_browser_axe_task_states",
+    "receipt_sha256": "e893ece8ba488e67dd4b59deeca2eda3494ddc6a535fd33aeaca783039e839e0"
   }
 }
