@@ -12,6 +12,8 @@ const MAX_LIMIT := 68719476736
 const MANIFEST := "backup-manifest.json"
 const STAGE_PLAN := ".snapshot-plan.json"
 const BACKUP_FORMAT := "citadel-backup/v1"
+const MAX_AGE_MS := 315360000000
+const RETENTION_MAX_SNAPSHOTS := 16
 
 export func verify_contents(session) {
     let ledger := verify_ledger(session)
@@ -410,7 +412,7 @@ export func backup_compartment(source, request) {
 func verify_snapshot(session, request) {
     authority_check(session)
     let maximum_age := get_default(request, "max_age_ms", 0)
-    if !is_int(maximum_age) || maximum_age < 0 || maximum_age > 315360000000 { throw("invalid backup health age") }
+    if !is_int(maximum_age) || maximum_age < 0 || maximum_age > MAX_AGE_MS { throw("invalid backup health age") }
     let require_manifest := get_default(request, "require_manifest", false)
     if !is_bool(require_manifest) { throw("invalid backup manifest requirement") }
     let maximum := bounded_bytes(request)
@@ -504,4 +506,57 @@ export func recover(root, request, command, epoch) {
         if lock != null { file_unlock(lock) }
         throw(err)
     }
+}
+
+export func backup_retention_plan(root, request, epoch) {
+    let vault := need_id(request["vault"])
+    let sources := request["snapshots"]
+    let keep := request["keep_latest"]
+    let age := request["older_than_ms"]
+    if !is_array(sources) || len(sources) < 1 || len(sources) > RETENTION_MAX_SNAPSHOTS {
+        throw("retention requires one to sixteen backup locations")
+    }
+    if !is_int(keep) || keep < 1 || keep > RETENTION_MAX_SNAPSHOTS ||
+        !is_int(age) || age < 1 || age > MAX_AGE_MS { throw("invalid backup retention policy") }
+    let limit := bounded_bytes(request)
+    let now := current_timestamp()
+    mut seen := {}
+    mut total := 0
+    mut rows := []
+    mut times := []
+    for item in sources {
+        if !is_dict(item) { throw("invalid backup retention location") }
+        let source := item["source"]
+        directory(source, false)
+        rpc("snapshot-separate " + encode_base64(source) + " " + encode_base64(root))
+        mut remaining := limit - total
+        if remaining == 0 { remaining = 1 }
+        let fields := {"source": source, "vault": vault, "require_manifest": true,
+            "passphrase": get_default(item, "passphrase", get_default(request, "passphrase", "")),
+            "recovery_token": get_default(item, "recovery_token", ""), "max_bytes": remaining}
+        let backup := recover(root, fields, "backup-verify", epoch)
+        let id := backup["backup_id"]
+        let created := backup["created_ms"]
+        if has_key(seen, id) == 1 { throw("duplicate backup in retention inventory") }
+        if created > now { throw("backup timestamp is ahead of the retention clock") }
+        seen[id] = true
+        total += backup["ciphertext_bytes"]
+        if total > limit { throw("backup retention inventory exceeds the byte limit") }
+        times = push(times, created)
+        rows = push(rows, {"backup_id": id, "source": source, "created_ms": created,
+            "age_ms": now - created, "ciphertext_bytes": backup["ciphertext_bytes"]})
+    }
+    let ranked := sort(times)
+    mut cutoff_index := len(ranked) - keep
+    if cutoff_index < 0 { cutoff_index = 0 }
+    let keep_cutoff := ranked[cutoff_index]
+    mut eligible := 0
+    let inventory := map(rows, func(row) {
+        let expired := row["created_ms"] < keep_cutoff && row["age_ms"] > age
+        return merge(row, {"eligible": expired})
+    })
+    for row in inventory { if row["eligible"] { eligible += 1 } }
+    require_vault_open(root, vault, epoch)
+    return {"vault": vault, "observed_ms": now, "keep_latest": keep, "older_than_ms": age,
+        "eligible_count": eligible, "ciphertext_bytes": total, "snapshots": inventory}
 }

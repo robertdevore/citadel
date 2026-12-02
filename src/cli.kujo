@@ -139,6 +139,8 @@ func catalog() {
         command("backup restore", "backup-restore", concat(vault, ["source:path"]), "Restore a verified backup into the selected data root.", {}, ["legacy-json"]),
         command("backup restore-compartment", "backup-restore-compartment", [],
             "Restore one compartment from a versioned backup into a new vault.", {}, ["stdin", "json", "confirm"]),
+        command("backup retention-plan", "backup-retention-plan", [],
+            "Review which verified backups meet a retention policy.", {}, ["stdin", "json"]),
         command("backup rehearse", "backup-rehearse", concat(vault, ["source:path", "destination:path"]),
             "Rehearse recovery in a separate private root.", {}, ["legacy-json"]),
         command("keys rotate", "vault-rotate-key", [], "Rotate the vault key using protected credential input.", {}, ["stdin", "confirm"]),

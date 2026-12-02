@@ -26,7 +26,7 @@ from reports import make_report, report_listing, report_review, change_report_re
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from activity_feed import activity_feed
-from recovery import verify_contents, backup, backup_compartment, recover
+from recovery import verify_contents, backup, backup_compartment, recover, backup_retention_plan
 from workstation_backup import workstation_backup_operation, workstation_backup_list, workstation_backup_review,
     workstation_backup_health, workstation_backup_authorize
 from analyst import plan, invoke_guarded, analyst_profile, citation_receipt
@@ -1567,8 +1567,8 @@ export func execute_as(request, surface, channel) {
         return check_checkpoint(request["checkpoint"], request["trusted_public_key"])
     }
     let root := root_path()
-    if contains(["backup-compartment", "backup-restore-compartment"], command) && surface != "cli" {
-        throw("compartment backup and restore require the local CLI")
+    if contains(["backup-compartment", "backup-restore-compartment", "backup-retention-plan"], command) && surface != "cli" {
+        throw("operation requires the local CLI")
     }
     if command == "protection-status" { return protection_status(root) }
     if command == "worker-status" || command == "worker-configure" {
@@ -1606,6 +1606,7 @@ export func execute_as(request, surface, channel) {
     let epoch := state["session_epoch"]
     if command != "vault-unlock" && vault_is_locked(state, vault) { throw("vault is in lockdown") }
     if get_default(request, "required_session_epoch", epoch) != epoch { throw("vault authorization ended") }
+    if command == "backup-retention-plan" { return backup_retention_plan(root, request, epoch) }
     if contains(["backup-verify", "backup-health", "backup-restore", "backup-rehearse", "backup-restore-compartment"], command) {
         let result := recover(root, request, command, epoch)
         require_vault_open(root, vault, epoch)

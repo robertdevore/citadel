@@ -1330,6 +1330,61 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual((slot / "backup-manifest.json").read_bytes(), manifest)
         self.assertEqual(self.call("backup-verify", source=str(source))["objects_verified"], 2)
 
+    def test_backup_retention_plans_only_verified_versions(self):
+        original = self.document()
+        first = self.location / "first"
+        latest = self.location / "latest"
+        first.mkdir(mode=0o700)
+        latest.mkdir(mode=0o700)
+        old_backup = self.call("backup-create", destination=str(first))
+        self.call("rewrap", new_passphrase=NEW_PASSWORD)
+        new_backup = self.call("backup-create", destination=str(latest), passphrase=NEW_PASSWORD,
+                               incremental_base=str(first), base_passphrase=PASSWORD)
+        snapshots = [{"source": str(latest)}, {"source": str(first), "passphrase": PASSWORD}]
+        policy = {"vault": self.vault, "passphrase": NEW_PASSWORD, "snapshots": snapshots,
+                  "keep_latest": 1, "older_than_ms": 1}
+        manifest_path = first / self.vault / "backup-manifest.json"
+        manifest = manifest_path.read_bytes()
+        original_path = latest / self.vault / "objects" / original["id"]
+        ciphertext = original_path.read_bytes()
+        command = [REPO / "citadel", "--json", "backup", "retention-plan", "--stdin"]
+        process = subprocess.run(command, input=json.dumps(policy) + "\n", text=True, capture_output=True,
+                                 timeout=120, env={**os.environ, "CITADEL_HOME": str(self.home)})
+        self.assertEqual(process.returncode, 0, (process.stdout, process.stderr))
+        result = json.loads(process.stdout)["result"]
+        self.assertEqual(result["eligible_count"], 1)
+        self.assertEqual(result["ciphertext_bytes"], old_backup["ciphertext_bytes"] + new_backup["ciphertext_bytes"])
+        self.assertEqual([(row["backup_id"], row["eligible"]) for row in result["snapshots"]],
+                         [(new_backup["snapshot_id"], False), (old_backup["snapshot_id"], True)])
+        self.assertNotIn(PASSWORD, process.stdout)
+        self.assertNotIn(NEW_PASSWORD, process.stdout)
+        for changes in ({"keep_latest": 2}, {"older_than_ms": 86400000}, {"snapshots": snapshots[:1]}):
+            with self.subTest(retain=changes):
+                plan = self.call("backup-retention-plan", **{**policy, **changes})
+                self.assertEqual(plan["eligible_count"], 0)
+        duplicate = self.location / "duplicate"
+        duplicate.mkdir(mode=0o700)
+        shutil.copytree(latest / self.vault, duplicate / self.vault)
+        legacy = self.location / "legacy"
+        legacy.mkdir(mode=0o700)
+        shutil.copytree(self.home / self.vault, legacy / self.vault)
+        for changes in ({"keep_latest": 0}, {"older_than_ms": 0}, {"snapshots": []},
+                        {"max_bytes": new_backup["ciphertext_bytes"]},
+                        {"snapshots": snapshots + [{"source": str(duplicate)}]},
+                        {"snapshots": snapshots + [{"source": str(legacy)}]},
+                        {"snapshots": [{"source": str(self.home)}]},
+                        {"snapshots": [{"source": str(first)}]}):
+            with self.subTest(reject=changes):
+                self.call("backup-retention-plan", **{**policy, **changes}, success=False)
+        try:
+            original_path.write_bytes(ciphertext[:-1])
+            self.call("backup-retention-plan", **policy, success=False)
+        finally:
+            original_path.write_bytes(ciphertext)
+        self.assertEqual(manifest_path.read_bytes(), manifest)
+        self.assertEqual(self.call("backup-verify", source=str(first))["objects_verified"], 1)
+        self.assertEqual(self.call("backup-verify", source=str(latest), passphrase=NEW_PASSWORD)["objects_verified"], 1)
+
     def test_vault_and_backup_files_exclude_plaintext_canaries(self):
         title = "Synthetic Orion citadel title canary"
         body = "orioncapture evidence body plaintext canary"

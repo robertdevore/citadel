@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.34.0",
+  "version": "1.35.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -22,6 +22,7 @@
     "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
     "python3 tests/integration.py CitadelTests.test_compartment_backup_rekeys_and_restores_only_the_selected_scope",
     "python3 tests/integration.py CitadelTests.test_selective_compartment_restore_authenticates_full_backup",
+    "python3 tests/integration.py CitadelTests.test_backup_retention_plans_only_verified_versions",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -152,6 +153,14 @@
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/integration.py CitadelTests.test_selective_compartment_restore_authenticates_full_backup"
+      },
+      "timeout_seconds": 120
+    },
+    {
+      "name": "Backup retention plans preserve the newest authenticated versions",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_backup_retention_plans_only_verified_versions"
       },
       "timeout_seconds": 120
     },
@@ -441,6 +450,7 @@
         "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
         "python3 tests/integration.py CitadelTests.test_compartment_backup_rekeys_and_restores_only_the_selected_scope",
         "python3 tests/integration.py CitadelTests.test_selective_compartment_restore_authenticates_full_backup",
+        "python3 tests/integration.py CitadelTests.test_backup_retention_plans_only_verified_versions",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -502,6 +512,7 @@
         "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
         "python3 tests/integration.py CitadelTests.test_compartment_backup_rekeys_and_restores_only_the_selected_scope",
         "python3 tests/integration.py CitadelTests.test_selective_compartment_restore_authenticates_full_backup",
+        "python3 tests/integration.py CitadelTests.test_backup_retention_plans_only_verified_versions",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
