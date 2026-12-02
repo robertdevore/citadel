@@ -78,5 +78,30 @@
     },
     "verified_eval_artifacts": 8,
     "receipt_bundle_sha256": "60f3bc7e60806e2d4cba427511acca431da416594f0f4d7b1383738b736f84fb"
+  },
+  "patched_workstation_diagnostic_history": {
+    "candidate_commit": "abe7f58e5aabdcb2591574f08f0d500c84e43b03",
+    "eval_runner_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "release_eval": {
+      "run_id": "eval-e1208d4c-8c16-42dc-9983-ff0fb2e9e841",
+      "suite_version": "1.59.0",
+      "active_policy_stage": "release",
+      "duration_ms": 23469,
+      "total": 60,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 59
+    },
+    "verified_eval_artifacts": 8,
+    "authenticated_preview": {
+      "candidate": "abe7f58e5aabdcb2591574f08f0d500c84e43b03",
+      "http_status": 200,
+      "synthetic_vaults": 2,
+      "backup_health": "verified",
+      "chromium": "158.0.8127.38",
+      "diagnostic_history_recorded_and_cleared": true
+    },
+    "receipt_bundle_sha256": "24c3a7de84e525ca0f5cd614418fac761cf025a311cc078242f5c9f047cc720a"
   }
 }
