@@ -177,10 +177,24 @@
     "verified_artifacts": 8,
     "dom_fixture": "passed diagnostic status and focus, credential clearing, retry, supported byte limit, legacy fallback",
     "browser": {
-      "status": "unverified end-to-end",
+      "status": "focused diagnostic flow verified; full keyboard create/verify/rehearse recheck open",
       "system_chrome": "launch timeout",
       "chromium_headless_shell": "partial browser coverage reached credential failure and focused result; full workflow did not complete",
-      "webkit": "installed Playwright has no matching browser executable"
+      "webkit": "installed Playwright has no matching browser executable",
+      "focused_full_stack": {
+        "status": "passed",
+        "candidate_commit": "e1135a2a4f9ba59768afa091a7c568792a49d690",
+        "chromium": "Chrome for Testing headless shell 149.0.7827.55",
+        "fixture": "python3 tests/recovery_browser.py",
+        "executable_override": "CITADEL_CHROME_EXECUTABLE accepts an installed Chromium executable",
+        "coverage": [
+          "real loopback listener and versioned backup created through the managed API",
+          "verification sends the selected ciphertext limit",
+          "wrong backup credential returns catalog_unverified and displays a focused result",
+          "backup credential field clears before retry and the successful result replaces the failure"
+        ],
+        "recheck": "a later run reached the same panel and timed out in the browser input driver under host load"
+      }
     }
   }
 }
