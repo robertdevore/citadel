@@ -130,6 +130,7 @@ def concurrent_benchmark(root, request, credentials, original, pid, seconds, cli
         "workload": {"readers": clients, "corpus_documents": documents, "separate_scope_documents": 1,
                      "write_interval_seconds": write_interval, "corpus_setup_seconds": round(catalogue_seconds, 3)},
         "latency": {name: millisecond_series(times) for name, times in sorted(totals.items()) if times},
+        "retry_policy": "Retry-After plus up to 99 ms of jitter, with a 10 second retry window",
         "retry_counts": dict(sorted(retry_counts.items())),
         "successful_operations_per_second": round(sum(len(items) for items in totals.values()) / elapsed, 3),
         "listener_tree_rss_mib": {"first": round(rss[0], 3), "peak": round(max(rss), 3),
@@ -171,16 +172,20 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
                 with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=15 if retry is not None else 5)) as connection:
                     connection.request("POST", "/api/v1/operations", data, headers)
                     response = connection.getresponse()
+                    retry_after = response.getheader("Retry-After")
                     reply = json.loads(response.read())
                 if response.status == 200 and reply["ok"]:
                     return time.monotonic() - started, reply["result"]
                 code = reply.get("code")
-                if (retry is None or response.status != 429 or code not in ("busy", "rate_limited") or
-                        time.monotonic() - started >= 10):
+                if retry is None or response.status != 429 or code not in ("busy", "rate_limited"):
                     raise RuntimeError(f"listener operation {operation} failed with HTTP {response.status} ({code})")
                 retry[code] += 1
-                # Stagger subsequent attempts without introducing a synchronized retry interval.
-                time.sleep(0.07 + (time.monotonic_ns() % 100) / 1000)
+                if retry_after is None or not retry_after.isascii() or not retry_after.isdecimal():
+                    raise RuntimeError(f"listener operation {operation} returned an invalid Retry-After header")
+                delay = int(retry_after) + (time.monotonic_ns() % 100) / 1000
+                if time.monotonic() + delay >= started + 10:
+                    raise RuntimeError(f"listener operation {operation} exhausted its retry budget ({code})")
+                time.sleep(delay)
 
         concurrent = clients > 1 or documents > 1 or write_interval > 0
         credentials["vault"] = request("vault-create", name="Synthetic listener benchmark")[1]["vault"]
