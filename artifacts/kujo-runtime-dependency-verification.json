@@ -109,5 +109,37 @@
     },
     "scope": "Target-filtered source lockfile checks. Runtime build, packaging and behavior require separate receipts.",
     "receipt_bundle_sha256": "e372cf4bf713b454c5a6b8d85d1b4840096889fc1de6e44c2ae9c1c1e7fb9965"
+  },
+  "patched_intel_build_and_offline_qualification": {
+    "source_commit": "a801346ed30da6273009c9073ba3726582909fda",
+    "cargo_lock_sha256": "067ef7cd0ffbb1dd48544301e67759606ce1d65f55354f86178ae80fc52d74bb",
+    "build_mode": "cargo build --release --locked --offline --bin kujo --jobs 2",
+    "compiler": "rustc 1.96.0 (ac68faa20 2026-05-25)",
+    "target": "x86_64-apple-darwin",
+    "build_duration": "37m 47s",
+    "url": "2.5.9",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "legacy_candidate": "00b2f62ea137398f4eb9d58bbebc2f6ad72db51d",
+    "legacy_v1_migration": {
+      "backup_format": "legacy-unmanifested",
+      "restored_vault_format": 1,
+      "rotated_vault_format": 2,
+      "previous_checkpoint_and_courier_identity_preserved": true,
+      "old_credential_rejected_for_rotated_copy": true,
+      "offline_source_and_full_text_search_verified_after_rotation": true,
+      "prior_catalog_unchanged": true
+    },
+    "offline_release_candidate": "c4638958cd828fcc074c8c85928a9a8ec5ad86d6",
+    "offline_release_eval": {
+      "run_id": "eval-565576e5-148c-4bd2-95f8-c4e78bf88c62",
+      "suite_version": "1.2.0",
+      "active_policy_stage": "release",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "eval_artifacts_verified": 8,
+    "offline_package_files_verified": 78,
+    "receipt_bundle_sha256": "c1eafe2b960af186e843b47f687b884b63e82687e11040b82a4a7e28f331ed21"
   }
 }
