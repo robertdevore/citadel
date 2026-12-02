@@ -21,5 +21,16 @@
     "65 MiB evidence exceeds interactive verification while full vault verification succeeds",
     "local API enforces bearer authentication, confirmation, and CLI-only provider probe",
     "support bundle contains only fixed labels and check states"
-  ]
+  ],
+  "backup_completion_diagnostics": {
+    "date": "2026-12-01",
+    "implementation_commit": "10431f2f7aedd07a5592f458cb421f4879154cda",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "browser": "Google Chrome 158.0.8127.38",
+    "cli": "python3 tests/integration.py CitadelTests.test_diagnostics_checks_are_scoped_and_support_is_redacted",
+    "workstation": "CITADEL_BROWSER_TEST=1 python3 tests/workstation.py WorkstationTests.test_browser_graph_progressive_pages",
+    "checks_passed": 2,
+    "coverage": ["unrecorded state", "recorded completion and exact wall-clock age", "same-compartment activity count", "exclusion of other-compartment events", "authenticated Chromium display", "unchanged support output fields"]
+  }
 }
