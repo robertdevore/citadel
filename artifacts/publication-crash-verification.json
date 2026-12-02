@@ -598,5 +598,168 @@
     },
     "raw_receipts_archive_sha256": "c69b7ea466d4e29599372b453c3bdda0403c52a2b87eb9aeda95496f7765d5b9",
     "scope": "Synthetic process termination at the macOS exclusive replica publication rename. Physical power loss remains unverified."
+  },
+  "credential_publication_recheck": {
+    "date": "2026-12-02",
+    "candidate": "1ccf0d2296e648d2c4b5decb40a846d7b953e350",
+    "runtime": "Kujo 1.10.0 VM, Intel build using url 2.5.9",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "focused_filesystems": {
+      "APFS": {
+        "command": "python3 scripts/verify-crash-boundaries.py --operation rewrap --operation recovery-reset --operation lockdown",
+        "receipt_sha256": "41ff01db3e0a18f1ae68dc593b4c351b15c0da3ab26c43482a2b9a16ceb6ca0e",
+        "result": {
+          "platform": "macOS-26.6.2-x86_64-i386-64bit",
+          "termination": "SIGKILL process group for crash cases",
+          "cases_passed": 6,
+          "cases": [
+            {
+              "operation": "rewrap",
+              "edge": "before",
+              "syscall": "renameat",
+              "replacement_credential_visible_after_crash": false,
+              "retry_committed": true,
+              "old_passphrase_retired": true,
+              "recovery_token_remained_usable": true,
+              "consumed_recovery_token_rejected": false,
+              "ledger_event_count": 1,
+              "previous_checkpoint_verified": true,
+              "key_generation_unchanged": true,
+              "original_ciphertext_unchanged": true
+            },
+            {
+              "operation": "rewrap",
+              "edge": "after",
+              "syscall": "renameat",
+              "replacement_credential_visible_after_crash": true,
+              "retry_committed": false,
+              "old_passphrase_retired": true,
+              "recovery_token_remained_usable": true,
+              "consumed_recovery_token_rejected": false,
+              "ledger_event_count": 1,
+              "previous_checkpoint_verified": true,
+              "key_generation_unchanged": true,
+              "original_ciphertext_unchanged": true
+            },
+            {
+              "operation": "recovery-reset",
+              "edge": "before",
+              "syscall": "renameat",
+              "replacement_credential_visible_after_crash": false,
+              "retry_committed": true,
+              "old_passphrase_retired": true,
+              "recovery_token_remained_usable": false,
+              "consumed_recovery_token_rejected": true,
+              "ledger_event_count": 1,
+              "previous_checkpoint_verified": true,
+              "key_generation_unchanged": true,
+              "original_ciphertext_unchanged": true
+            },
+            {
+              "operation": "recovery-reset",
+              "edge": "after",
+              "syscall": "renameat",
+              "replacement_credential_visible_after_crash": true,
+              "retry_committed": false,
+              "old_passphrase_retired": true,
+              "recovery_token_remained_usable": false,
+              "consumed_recovery_token_rejected": true,
+              "ledger_event_count": 1,
+              "previous_checkpoint_verified": true,
+              "key_generation_unchanged": true,
+              "original_ciphertext_unchanged": true
+            },
+            {
+              "operation": "lockdown",
+              "edge": "before",
+              "syscall": "renameat",
+              "lockdown_published": false,
+              "firewall_stays_offline": true,
+              "prior_listener_status_immediately_after_crash": 200,
+              "approval_rejected_after_unlock": true,
+              "original_verified_after_unlock": true
+            },
+            {
+              "operation": "lockdown",
+              "edge": "after",
+              "syscall": "renameat",
+              "lockdown_published": true,
+              "firewall_stays_offline": true,
+              "prior_listener_status_immediately_after_crash": 403,
+              "approval_rejected_after_unlock": true,
+              "original_verified_after_unlock": true
+            }
+          ]
+        }
+      },
+      "HFS+": {
+        "command": "python3 scripts/verify-crash-boundaries.py --operation rewrap --operation recovery-reset",
+        "receipt_sha256": "d821830dca2db0b9c6176b78bb9024a4815d30a91ac17ecebffff35cc0310d83",
+        "result": {
+          "platform": "macOS-26.6.2-x86_64-i386-64bit",
+          "termination": "SIGKILL process group for crash cases",
+          "cases_passed": 4,
+          "cases": [
+            {
+              "operation": "rewrap",
+              "edge": "before",
+              "syscall": "renameat",
+              "replacement_credential_visible_after_crash": false,
+              "retry_committed": true,
+              "old_passphrase_retired": true,
+              "recovery_token_remained_usable": true,
+              "consumed_recovery_token_rejected": false,
+              "ledger_event_count": 1,
+              "previous_checkpoint_verified": true,
+              "key_generation_unchanged": true,
+              "original_ciphertext_unchanged": true
+            },
+            {
+              "operation": "rewrap",
+              "edge": "after",
+              "syscall": "renameat",
+              "replacement_credential_visible_after_crash": true,
+              "retry_committed": false,
+              "old_passphrase_retired": true,
+              "recovery_token_remained_usable": true,
+              "consumed_recovery_token_rejected": false,
+              "ledger_event_count": 1,
+              "previous_checkpoint_verified": true,
+              "key_generation_unchanged": true,
+              "original_ciphertext_unchanged": true
+            },
+            {
+              "operation": "recovery-reset",
+              "edge": "before",
+              "syscall": "renameat",
+              "replacement_credential_visible_after_crash": false,
+              "retry_committed": true,
+              "old_passphrase_retired": true,
+              "recovery_token_remained_usable": false,
+              "consumed_recovery_token_rejected": true,
+              "ledger_event_count": 1,
+              "previous_checkpoint_verified": true,
+              "key_generation_unchanged": true,
+              "original_ciphertext_unchanged": true
+            },
+            {
+              "operation": "recovery-reset",
+              "edge": "after",
+              "syscall": "renameat",
+              "replacement_credential_visible_after_crash": true,
+              "retry_committed": false,
+              "old_passphrase_retired": true,
+              "recovery_token_remained_usable": false,
+              "consumed_recovery_token_rejected": true,
+              "ledger_event_count": 1,
+              "previous_checkpoint_verified": true,
+              "key_generation_unchanged": true,
+              "original_ciphertext_unchanged": true
+            }
+          ]
+        }
+      }
+    },
+    "scope": "Process-group SIGKILL immediately before or after catalog rename on local APFS and a disposable HFS+ disk image. Power-loss behavior requires separate verification."
   }
 }

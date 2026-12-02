@@ -81,5 +81,29 @@
   "remaining_coverage": [
     "Safari and embedded WKWebView keyboard task flow, including Recovery",
     "VoiceOver and full accessibility conformance"
-  ]
+  ],
+  "listener_access_keyboard_recheck": {
+    "date": "2026-12-02",
+    "candidate": "c71c8ded41ad1d2e2b7c929c98664aa258e2041e",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "platform": "Intel macOS 26.6.2 (25G83)",
+    "engines": [
+      "Google Chrome 158.0.8127.38",
+      "Playwright WebKit 18.2 build 2104"
+    ],
+    "viewport_px": {
+      "width": 320,
+      "height": 660
+    },
+    "command": "CITADEL_BROWSER_TEST=1 CITADEL_WEBKIT_TEST=1 python3 tests/workstation.py WorkstationTests.test_browser_keyboard_task_flow_and_accessibility_tree WorkstationTests.test_webkit_keyboard_task_flow",
+    "passed": 2,
+    "checks": [
+      "Tab to labeled listener access code",
+      "keyboard entry and connection submission",
+      "focus moves to vault passphrase",
+      "submitted listener code is cleared",
+      "existing unlock, navigation and lock controls"
+    ],
+    "receipt_sha256": "5ab53c7a8b82fe2d35287c748348036e035ff92c44eddcf339ab5445248ab772"
+  }
 }

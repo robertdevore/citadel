@@ -100,6 +100,17 @@
       "artifact_credential_scan": "passed",
       "command": "python3 scripts/verify-observability.py --lens PATH_TO_LENS",
       "result_sha256": "44f9e92020d9a247a49a60e0b9e084312e198f280c3f8ac13c2617f8b3fed609"
+    },
+    "focused_release_eval": {
+      "suite_version": "1.62.0",
+      "candidate": "c71c8ded41ad1d2e2b7c929c98664aa258e2041e",
+      "run_id": "eval-09522991-eaf1-4206-a21f-c95b7aaf4136",
+      "filter": "Persistent Chromium profile",
+      "passed": 1,
+      "excluded_by_filter": 60,
+      "verified_artifacts": 8,
+      "result_sha256": "108aedd6e55c1d1b43958821bea330d7f2b1534f5ed751c1f01f88a09d888f87",
+      "artifact_manifest_sha256": "9b179af676d69783317562e998d51aae71d3d34330abed7b4fa2251eedda688f"
     }
   }
 }
