@@ -30,7 +30,8 @@ static void stop_at(bool applicable, const char *boundary, const char *operation
 }
 
 static int intercepted_rename(const char *source, const char *target) {
-    bool matched = matches("vault.json", ".kujo-beneath-", source, target);
+    bool matched = matches("vault.json", ".kujo-beneath-", source, target) ||
+        matches("protection.json", ".kujo-beneath-", source, target);
     stop_at(matched, "before", "rename");
     int result = rename(source, target);
     stop_at(matched && result == 0, "after", "rename");
@@ -38,7 +39,8 @@ static int intercepted_rename(const char *source, const char *target) {
 }
 
 static int intercepted_renameat(int source_dir, const char *source, int target_dir, const char *target) {
-    bool matched = matches("vault.json", ".kujo-beneath-", source, target);
+    bool matched = matches("vault.json", ".kujo-beneath-", source, target) ||
+        matches("protection.json", ".kujo-beneath-", source, target);
     stop_at(matched, "before", "renameat");
     int result = renameat(source_dir, source, target_dir, target);
     stop_at(matched && result == 0, "after", "renameat");

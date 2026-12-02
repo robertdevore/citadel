@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Terminate disposable Citadel processes at real macOS publication calls."""
+import argparse
+import http.client
 import json
 import os
 from pathlib import Path
@@ -7,15 +9,18 @@ import platform
 import select
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import tempfile
+import time
 
 from benchmark import PASSWORD, REPO, invoke
 
 ORIGINAL = "Synthetic crash-check original xh7"
 INTERRUPTED = "Synthetic interrupted original qw5"
 BOUNDARY_MARKER = "citadel crash boundary reached "
+OPERATIONS = ("import", "rotation", "backup", "restore", "export", "lockdown")
 
 
 def crash_at(home, library, target, edge, operation, **fields):
@@ -41,6 +46,7 @@ def crash_at(home, library, target, edge, operation, **fields):
             syscalls = {
                 "import-text": {"rename", "renameat"},
                 "compartment-rotate-key": {"rename", "renameat"},
+                "lockdown": {"rename", "renameat"},
                 "backup-create": {"renameatx_np"},
                 "backup-restore": {"renameatx_np"},
                 "export-original-approve": {"renamex_np"},
@@ -192,18 +198,97 @@ def export_case(root, library, edge):
             "completion_receipt_missing": True, "private_plaintext_residue": bool(residue)}
 
 
+def lockdown_case(root, library, edge):
+    home, access, original = fixture(root)
+    invoke(home, "offline-set", offline=True, confirmed=True)
+    control = home / "protection.json"
+    previous = control.read_bytes()
+    _, ticket = invoke(home, "export-propose", **access, id=original, destination="local-stdout")
+
+    def rejected(operation, **fields):
+        try:
+            invoke(home, operation, **fields)
+        except subprocess.CalledProcessError as error:
+            assert json.loads(error.stdout)["ok"] is False
+        else:
+            raise AssertionError(f"{operation} unexpectedly succeeded")
+
+    with socket.socket() as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    env = {**os.environ, "CITADEL_HOME": str(home)}
+    with subprocess.Popen([REPO / "citadel", "--json", "start", str(port)], env=env,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as api:
+        try:
+            assert select.select([api.stdout], [], [], 15)[0], "listener did not announce startup"
+            url = json.loads(api.stdout.readline())["result"]["url"]
+            prefix = f"http://127.0.0.1:{port}/#"
+            assert url.startswith(prefix)
+
+            def authenticated_status():
+                client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+                try:
+                    client.request("GET", "/api/v1/capabilities", headers={"Authorization": "Bearer " + url[len(prefix):]})
+                    return client.getresponse().status
+                finally:
+                    client.close()
+
+            deadline = time.monotonic() + 5
+            while True:
+                try:
+                    assert authenticated_status() == 200
+                    break
+                except ConnectionRefusedError:
+                    assert time.monotonic() < deadline, "listener did not bind"
+                    time.sleep(0.05)
+
+            syscall = crash_at(home, library, control.name, edge, "lockdown", all=True, confirmed=True)
+            after = edge == "after"
+            current = control.read_bytes()
+            assert (current != previous) == after
+            _, status = invoke(home, "protection-status")
+            assert status == {"offline": True, "all_vaults_default_locked": after}
+            assert authenticated_status() == (403 if after else 200)
+            if after:
+                for field in ("session_epoch", "provider_epoch"):
+                    assert json.loads(current)[field] != json.loads(previous)[field]
+                rejected("vault-info", **access)
+            else:
+                verify_vault(home, access, 1)
+                invoke(home, "lockdown", all=True, confirmed=True)
+                assert authenticated_status() == 403
+
+            _, unlocked = invoke(home, "vault-unlock", **access, confirmed=True)
+            assert unlocked["locked"] is False
+            rejected("export-approve", **access, id=ticket["id"], sha256=ticket["sha256"], destination="local-stdout")
+            verify_vault(home, access, 1)
+            assert authenticated_status() == 403
+        finally:
+            if api.poll() is None:
+                api.terminate()
+            api.communicate(timeout=8)
+    return {"syscall": syscall, "lockdown_published": after, "firewall_stays_offline": True,
+            "prior_listener_status_immediately_after_crash": 403 if after else 200,
+            "approval_rejected_after_unlock": True, "original_verified_after_unlock": True}
+
+
 def main():
     if not __debug__:
         raise SystemExit("Run the crash matrix with Python assertions enabled.")
     if platform.system() != "Darwin":
         raise SystemExit("The process-crash matrix requires the macOS publication adapter.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--operation", choices=OPERATIONS, action="append", help="Verify only the named operation.")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="citadel-crash-") as workspace:
         work = Path(workspace).resolve()
         library = work / "crash-boundaries.dylib"
         subprocess.run(["cc", "-std=c11", "-D_DARWIN_C_SOURCE", "-dynamiclib", "-Wall", "-Wextra", "-Werror",
                         REPO / "tests/crash_boundaries.c", "-o", library], check=True, timeout=30)
         checks = []
-        for operation in ("import", "rotation", "backup", "restore", "export"):
+        for operation in OPERATIONS:
+            if args.operation and operation not in args.operation:
+                continue
             for edge in ("before", "after"):
                 root = work / (operation + "-" + edge)
                 root.mkdir(mode=0o700)
@@ -213,6 +298,8 @@ def main():
                     result = rotation_case(root, library, edge)
                 elif operation == "export":
                     result = export_case(root, library, edge)
+                elif operation == "lockdown":
+                    result = lockdown_case(root, library, edge)
                 else:
                     result = snapshot_case(root, library, edge, operation)
                 checks.append({"operation": operation, "edge": edge, **result})

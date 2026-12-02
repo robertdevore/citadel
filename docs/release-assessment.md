@@ -252,6 +252,8 @@ The Intel macOS APFS test terminates both Citadel processes immediately before a
 
 The earlier link-based export could leave two names for the same plaintext after the destination became visible. Exclusive rename removes the staging name at publication. A kill before publication can still leave a private plaintext staging file. The authorization remains consumed on either side, and the ledger may lack a completion event. The matrix passed on APFS and a disposable HFS+ RAM disk. Power loss, kernel panic, and other filesystems remain separate verification work. [Crash matrix](../scripts/verify-crash-boundaries.py), [observed results](../artifacts/publication-crash-verification.json)
 
+The lockdown fixture kills the command before or after publication of `protection.json` while a separate loopback listener remains live. Before publication, the previous state and listener authorization remain usable. After publication, the vault is locked and the existing listener bearer is revoked. Both cases preserve offline mode. Retrying a pre-publication interruption completes lockdown, and a fresh vault unlock in either case preserves the original and leaves the prior export approval and listener bearer revoked. The focused cases passed on both APFS and HFS+. [Crash matrix](../scripts/verify-crash-boundaries.py), [observed results](../artifacts/publication-crash-verification.json)
+
 ## Verification coverage and limits
 
 | Requested surface | Executed evidence in the development build | Remaining verification |
