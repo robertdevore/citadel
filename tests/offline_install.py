@@ -111,9 +111,16 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     pkg_config = shutil.which("pkg-config")
     if not runtime or not pkg_config:
         raise ValueError("stage Kujo 1.10.0 and pkg-config before running this fixture")
-    if runtime_sha256 is not None and digest(Path(runtime)) != runtime_sha256:
-        raise ValueError("The Kujo executable on PATH does not match the trusted SHA-256.")
-    tools = os.pathsep.join(dict.fromkeys([str(Path(runtime).parent), str(Path(pkg_config).parent),
+    runtime_path = Path(runtime).resolve(strict=True)
+    source_runtime = Path(runtime)
+    if runtime_sha256 is not None:
+        staging = root / "verified-runtime"
+        staging.mkdir(mode=0o700)
+        source_runtime = staging / "kujo"
+        shutil.copy2(runtime_path, source_runtime)
+        if digest(source_runtime) != runtime_sha256:
+            raise ValueError("The Kujo executable on PATH does not match the trusted SHA-256.")
+    tools = os.pathsep.join(dict.fromkeys([str(source_runtime.parent), str(Path(pkg_config).parent),
                                           "/usr/bin", "/bin", "/usr/sbin", "/sbin"]))
     source_data = archive(candidate)
     assert source_data == archive(candidate), "candidate archives differ"
@@ -186,6 +193,7 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         assert package_manifest["source_dependency_sha256"]["kujo"] == runtime_sha256
         runtime_pin = {"runtime_pin": {"expected_sha256": runtime_sha256,
                                       "source_runtime_verified_before_execution": True,
+                                      "source_runtime_staged_privately": True,
                                       "installed_runtime_verified": True,
                                       "mismatched_runtime_rejected_before_execution": True}}
     notice_records = package_manifest.get("third_party_notices", {})
@@ -224,7 +232,6 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         finally:
             executable.chmod(mode)
     assert verify_bundle(contents.parent, manifest_digest) == manifest_files
-    runtime_path = Path(runtime).resolve(strict=True)
     denied_roots = ("/usr/local", "/opt/homebrew", str(candidate_source), str(prior_source))
     supplied_prefixes = tuple(dict.fromkeys(
         prefix for prefix in (native_prefix, prior_native_prefix) if prefix is not None
@@ -234,14 +241,16 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         denied_roots += (str(notices.parent),)
     install_profile = NO_NETWORK + "".join(f"(deny file-read* (subpath {json.dumps(path)}))"
                                             for path in denied_roots)
-    install_profile += f"(deny file-read* (literal {json.dumps(str(runtime_path))}))"
+    denied_runtimes = dict.fromkeys((runtime_path, source_runtime.resolve(strict=True)))
+    install_profile += "".join(f"(deny file-read* (literal {json.dumps(str(path))}))" for path in denied_runtimes)
     assert_network_denied(installed_home, installed_env, install_profile)
     # An actual read may be denied even when a platform access check reports permission bits.
     probe = "import sys\ntry:\n open(sys.argv[1], 'rb').close()\nexcept OSError as e:\n print(e.errno)"
-    assert runtime_path.is_file()
-    denied = command([Path(sys.executable).resolve(), "-c", probe, runtime_path], installed_home, installed_env,
-                     profile=install_profile)
-    assert denied.stdout.strip() in {str(errno.EPERM), str(errno.EACCES)}, denied.stdout
+    for path in denied_runtimes:
+        assert path.is_file()
+        denied = command([Path(sys.executable).resolve(), "-c", probe, path], installed_home, installed_env,
+                         profile=install_profile)
+        assert denied.stdout.strip() in {str(errno.EPERM), str(errno.EACCES)}, denied.stdout
     denied_inputs = [prefix / "lib/pkgconfig/libarchive.pc" for prefix in supplied_prefixes]
     if notices is not None:
         denied_inputs.append(notices)

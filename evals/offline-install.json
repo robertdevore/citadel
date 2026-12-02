@@ -1,6 +1,6 @@
 {
   "name": "citadel-intel-offline-install",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Build an Intel candidate with network-denied processes and restore a prior-version backup from the installed bundle.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
