@@ -241,5 +241,33 @@
       }
     },
     "receipt_bundle_sha256": "aa6a0f747d34d9261dd760886b468a62f846dc8be4d290a8a571cf14f69885b9"
+  },
+  "arm64_relocation_signatures": {
+    "candidate_commit": "974531dd8b22295b7bf60402b368deb74bfe0d28",
+    "prior_behavior": "Strict codesign verification rejected relocated libarchive with an invalid arm64 signature.",
+    "signature_kind": "Local ad hoc signatures on the staged Mach-O files",
+    "verified_with": "/usr/bin/codesign --verify --strict on the Intel macOS build host",
+    "arm64_signatures_verified": 8,
+    "inputs_unchanged": true,
+    "source_library_hashes": {
+      "libsodium.26.dylib": "8b369f6d9eaba0d34dd1183b2c0bf4552b958013b4cc050348aca0ec4b00a941",
+      "libarchive.13.dylib": "e9ad99e0389a01aaade4de5a15d5c56d2bbf6dd3597852044a3cb0b820e8c6c3",
+      "liblzma.5.dylib": "ad642d1200dfbb5ab62d446ee54428660c8740790c14959217573b41c795911b",
+      "libzstd.1.dylib": "7b820861a0133b044b5d134ba0d6135662dc7522a0ac23a9d47f5d5fa2db5b74",
+      "liblz4.1.dylib": "d64691bb5be7c77073776050f211db23ecd444faf9b7c38023cbb9606e2923de",
+      "libb2.1.dylib": "072a7337dac674b46bf55ea70c05351722f0c3951b3eb0de915bf97857a466d1",
+      "libyaml-0.2.dylib": "d32b137d9d3e5de8e08a0e4308dea60e6e60a6bb1b4d6dfb1ca373223ac7872d"
+    },
+    "staged_file_hashes": {
+      "Contents/Resources/workstation/.build/citadel-host": "3ee756cb2e6407e168847bb90669b01ab7a2b8d667a31508ed989c7893d7be1f",
+      "Contents/Frameworks/libarchive.13.dylib": "059f780f1018222e162fbd95fbdbf17513288314744e4539a2f315e40ed12423",
+      "Contents/Frameworks/libb2.1.dylib": "c287756f3378ca74eac206ff36050896124f317305a5733ed802612436b39206",
+      "Contents/Frameworks/liblz4.1.dylib": "08a814a5f81654bdc2e0c2762572c2b31b32168578008bbeb4bd7852cfd5fbbc",
+      "Contents/Frameworks/liblzma.5.dylib": "652556c1a1af272715aabc978f0d9fce6c2378ba7c240c6d283e7ea059bafc43",
+      "Contents/Frameworks/libsodium.26.dylib": "2d48e521a44fe55aad3cb751d21979d2840355c83fad16ca2b02d74ce304f9bb",
+      "Contents/Frameworks/libyaml-0.2.dylib": "488a908cded58a1d34179fe1d8b16d9e3d860004f3c845942541a9434608ec55",
+      "Contents/Frameworks/libzstd.1.dylib": "7f560e52d5a52c085178da101e3270c2ff332a7911ee28625e1e171ddbec46d7"
+    },
+    "receipt_bundle_sha256": "278c37be36721ff687642874cf01dc714afc564b521e036fb2ac0af255c3a7f3"
   }
 }
