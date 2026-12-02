@@ -52,7 +52,8 @@
   "open": [
     "incremental snapshot chains",
     "record-level selective restoration",
-    "automated retention and remote backup transport"
+    "backup retention enforcement and scheduling",
+    "remote backup transport"
   ],
   "strict_manifest_compatibility": {
     "date": "2026-12-01",
@@ -133,6 +134,29 @@
       "fresh vault and Courier identity, ledger, and ciphertext",
       "sibling compartment, source schedules, and recovery token excluded",
       "locked selection, unmanifested or damaged source, path overlap, and both byte limits enforced"
+    ]
+  },
+  "backup_retention_plan": {
+    "date": "2026-12-01",
+    "implementation_commit": "3d196ab2eafd1b6001d6895eb9a7bcb92d021dae",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_backup_retention_plans_only_verified_versions",
+    "filtered_release_eval": {
+      "run_id": "eval-e543136d-d61f-41df-8d48-af538d5baaee",
+      "suite_version": "1.35.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "54d263f82bd6fc8a006577ae24b79548f27ec2ac364f8f8c5888c9873ba1af24",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 42
+    },
+    "manifest_sha256": "43abbe524cbc171ad38a55de360e6aabbaa646a6c3f8d6c05ec2b6cc3bd53aed",
+    "verified_artifacts": 8,
+    "coverage": [
+      "newest and recent versions preserved under the count and age policy",
+      "full and independent incremental backups with differing passphrases authenticated",
+      "duplicate snapshot identity, corrupt ciphertext, unmanifested sources, live root, and aggregate byte limit rejected",
+      "source manifests and ciphertext remain recoverable"
     ]
   }
 }
