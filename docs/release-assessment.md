@@ -290,6 +290,8 @@ The listener now allows one operation to wait for up to 400 ms while it executes
 
 The 15-minute follow-up completed 3,907 operations and verified 820 originals and 104 ledger entries. Six of the nine provisional targets passed. Exact search, full-text search, and lineage graph p95 reached 2.56, 2.85, and 2.82 seconds, each above the 2.5-second target. The test used four readers and a periodic writer on the 768-document synthetic corpus while other local verification ran. Sustained tail latency and production capacity remain open. [Sustained listener receipt](../artifacts/listener-load-verification.json)
 
+A separate three-minute comparison tested a wider, bounded admission queue on the same 768-document workload. Busy responses fell from 275 to 91, and import p95 fell from 4.65 to 2.61 seconds. The prototype still missed the targets for throughput and p95 exact search, full-text search, and lineage graph. It remains outside the release build. Both runs authenticated 779 originals and 63 ledger entries. [Queue comparison receipt](../artifacts/listener-load-verification.json)
+
 ## Diagnostics and support
 
 The workstation and CLI expose authenticated resource, workflow, policy, storage, and backup status. Explicit checks record scoped index and evidence health and authenticate the vault ledger. The optional CLI provider probe reports the approved models present on local Ollama without including vault data in its request. The support response keeps only fixed labels and check states. Tests cover tamper detection, scope isolation, interactive limits, authorization, and offline invalidation. [Diagnostics and recovery procedures](diagnostics.md), [verification receipt](../artifacts/graph-diagnostics-verification.json)
