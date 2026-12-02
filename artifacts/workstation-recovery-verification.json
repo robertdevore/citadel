@@ -219,6 +219,15 @@
     "eval_runner_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
     "verified_artifacts": 8,
     "manifest_sha256": "eeb1bd08662e21ca97be555baba169a42a14e9a6b7381ec7c02e9b032e64fd1a",
-    "receipt_bundle_sha256": "6a251b0a732f4b86cb8778a78c3b67c26e0f60aa7cafbee293d337006eebf811"
+    "receipt_bundle_sha256": "6a251b0a732f4b86cb8778a78c3b67c26e0f60aa7cafbee293d337006eebf811",
+    "webkit": {
+        "candidate_commit": "8e6f1a45f605a99221406043e891157a2989d887",
+        "engine": "Playwright WebKit 18.2 (build 2104, Playwright 1.49.0)",
+        "platform": "Intel macOS 26.6.2",
+        "fixture_filesystem": "APFS",
+        "elapsed_seconds": 40.069,
+        "exit_code": 0,
+        "receipt_bundle_sha256": "803fdfcbd2c92de8210a99cb6f669e2aabd64e874e9a66d5e46fd8af6d9b1a16"
+    }
   }
 }
