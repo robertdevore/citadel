@@ -14,6 +14,8 @@ The bearer expires after eight hours. Vault lockdown revokes the listener's prot
 
 `api-capabilities` through the operations route returns the same capability document as GET. Responses from these routes carry `X-Citadel-API-Version: 1`. Successful JSON responses use an `ok: true` and `result` envelope. POST accepts the exact media type `application/json` and a maximum body size of 524,288 bytes. The listener admits one concurrent state operation and limits authenticated operation traffic to a burst of 32 with a refill of eight requests per second. Protection status and emergency vault lockdown remain available outside the shared request bucket and state-operation gate.
 
+A request declined at admission returns HTTP 429 with `busy` or `rate_limited` and a one-second `Retry-After` header. The workstation repeats a scoped search once after the advertised wait. Cancel Search and session lock also cancel the pending retry.
+
 Supply `vault` and `passphrase` for operations on an existing vault. Add `compartment` for scoped operations. The capability document identifies operations that accept a bearer without existing vault credentials. Vault creation still takes a new passphrase. Keep both credentials outside shell history, process arguments, and logs.
 
 ## Operation families

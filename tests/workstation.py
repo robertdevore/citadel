@@ -3588,7 +3588,7 @@ class WorkstationTests(unittest.TestCase):
             expect(page.locator(".record-view h2")).to_be_focused()
             expect(page.get_by_role("button", name="Verify original")).to_be_visible()
             page.get_by_role("button", name="Verify original").click()
-            expect(page.get_by_role("status")).to_have_text("Original verified.")
+            expect(page.locator("#announcement")).to_have_text("Original verified.")
             page.get_by_role("button", name="Import file", exact=True).click()
             office = office_bundle("docx", [("word/document.xml", word_document("Extracted upload marker"))])
             page.locator("#document-file").set_input_files({
@@ -3621,11 +3621,47 @@ class WorkstationTests(unittest.TestCase):
             self.assertEqual(len(waiting), 1)
             waiting[0].abort("aborted")
             page.unroute("**/api/v1/operations", hold_search)
-            with page.expect_response(lambda response: response.url.endswith("/api/v1/operations") and
-                                      response.request.post_data_json["operation"] == "search") as search:
-                page.get_by_role("button", name="Search", exact=True).click()
-            self.assertEqual(search.value.status, 200, search.value.text())
-            expect(page.locator("mark").first).to_have_text("upload marker")
+            attempts = []
+            refuse_search = True
+
+            def busy_search(route):
+                if route.request.post_data_json["operation"] != "search":
+                    route.continue_()
+                    return
+                attempts.append(time.monotonic())
+                if refuse_search or len(attempts) == 1:
+                    route.fulfill(status=429, headers={"Retry-After": "1"},
+                                  json={"ok": False, "code": "busy", "error": "Synthetic busy response"})
+                else:
+                    route.continue_()
+
+            page.route("**/api/v1/operations", busy_search)
+            page.get_by_role("button", name="Search", exact=True).click()
+            expect(page.locator("#search-summary")).to_have_text("Workstation busy. Retrying search.")
+            cancel.click()
+            expect(cancel).to_be_hidden()
+            expect(page.locator("#search-summary")).to_have_text("Search canceled.")
+            page.wait_for_timeout(1100)
+            self.assertEqual(len(attempts), 1)
+
+            refuse_search = False
+            attempts.clear()
+            page.get_by_role("button", name="Search", exact=True).click()
+            expect(page.locator("mark").first).to_have_text("upload marker", timeout=BROWSER_ASSERTION_MS)
+            expect(cancel).to_be_hidden()
+            self.assertEqual(len(attempts), 2)
+            self.assertGreaterEqual(attempts[1] - attempts[0], 1)
+
+            refuse_search = True
+            attempts.clear()
+            page.get_by_role("button", name="Search", exact=True).click()
+            expect(page.locator("#announcement")).to_have_text("Synthetic busy response")
+            expect(cancel).to_be_hidden()
+            expect(page.locator("#search-summary")).to_have_text("")
+            self.assertEqual(len(attempts), 2)
+            page.unroute("**/api/v1/operations", busy_search)
+            page.get_by_role("button", name="Search", exact=True).click()
+            expect(page.locator("mark").first).to_have_text("upload marker", timeout=BROWSER_ASSERTION_MS)
             page.get_by_role("button", name="Terminal", exact=True).click()
             page.get_by_label("Command", exact=True).select_option("search")
             page.get_by_label("Proposal source").select_option("agent-proposal")
@@ -3650,9 +3686,19 @@ class WorkstationTests(unittest.TestCase):
             expect(page.locator(".terminal-review details pre")).to_contain_text("Terminal.docx")
             page.get_by_role("button", name="Run approved command").click()
             expect(page.locator(".terminal-result > pre")).to_contain_text("ooxml-docx/v1")
+            page.locator('nav button[data-view="search"]').click()
+            attempts.clear()
+            page.route("**/api/v1/operations", busy_search)
+            page.get_by_role("searchbox").fill("upload marker")
+            page.get_by_role("button", name="Search", exact=True).click()
+            expect(page.locator("#search-summary")).to_have_text("Workstation busy. Retrying search.")
             page.get_by_role("button", name="Lock", exact=True).click()
             expect(page.locator("#lock-state")).to_have_text("LOCKED")
+            expect(page.get_by_role("button", name="Cancel search")).to_be_hidden()
             expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_have_count(0)
+            page.wait_for_timeout(1100)
+            self.assertEqual(len(attempts), 1)
+            page.unroute("**/api/v1/operations", busy_search)
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill("browser fixture passphrase")
             page.get_by_role("button", name="Unlock vault", exact=True).click()
             expect(page.locator("#lock-state")).to_have_text("UNLOCKED")
@@ -3669,7 +3715,7 @@ class WorkstationTests(unittest.TestCase):
             expect(page.locator("#lock-state")).to_have_text("UNLOCKED")
             page.get_by_role("button", name="Lock down vault", exact=True).click()
             expect(page.locator("#lock-state")).to_have_text("LOCKED")
-            expect(page.get_by_role("status")).to_contain_text("Vault locked down")
+            expect(page.locator("#announcement")).to_contain_text("Vault locked down")
             expect(page.get_by_role("button", name="Unlock vault", exact=True)).to_be_disabled()
             self.assertNotIn("#", page.url)
             self.assertEqual(errors, [])

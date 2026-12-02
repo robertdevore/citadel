@@ -115,7 +115,9 @@ async function api(operation, fields = {}, access = session, signal) {
   });
   const envelope = await response.json();
   if (!response.ok || !envelope.ok) {
-    throw Object.assign(new Error(envelope.error ?? "Operation failed."), { status: response.status, code: envelope.code });
+    throw Object.assign(new Error(envelope.error ?? "Operation failed."), {
+      status: response.status, code: envelope.code, retryAfter: response.headers.get("Retry-After"),
+    });
   }
   return envelope.result;
 }
@@ -617,10 +619,29 @@ async function retrieveSearch(query, compartment, mode, offset) {
   const controller = new AbortController();
   activeSearch = controller;
   byId("cancel-search").hidden = false;
+  const { signal } = controller;
+  const access = session;
+  const fields = { compartment, query, mode, offset };
   try {
-    return await api("search", { compartment, query, mode, offset }, session, controller.signal);
+    try {
+      return await api("search", fields, access, signal);
+    } catch (error) {
+      if (signal.aborted) throw signal.reason;
+      if (error.status !== 429 || !["busy", "rate_limited"].includes(error.code) ||
+          !/^[1-3]$/.test(error.retryAfter)) throw error;
+      byId("search-summary").textContent = "Workstation busy. Retrying search.";
+      await new Promise((resolve, reject) => {
+        const cancel = () => { clearTimeout(timer); reject(signal.reason); };
+        const timer = setTimeout(() => {
+          signal.removeEventListener("abort", cancel);
+          resolve();
+        }, Number(error.retryAfter) * 1000);
+        signal.addEventListener("abort", cancel, { once: true });
+      });
+      return await api("search", fields, access, signal);
+    }
   } catch (error) {
-    if (error.name === "AbortError" && session) byId("search-summary").textContent = "Search canceled.";
+    if (session === access) byId("search-summary").textContent = error.name === "AbortError" ? "Search canceled." : "";
     throw error;
   } finally {
     activeSearch = undefined;
