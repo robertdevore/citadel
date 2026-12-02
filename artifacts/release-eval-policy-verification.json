@@ -1,5 +1,60 @@
 {
   "schema": "citadel-release-eval-policy-verification/v1",
+  "current_intel_intelligence_1_47_release": {
+    "date": "2026-12-02",
+    "application_candidate": "8048be080e4d1212959272f13e1c05aa0f988285",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0 VM",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "suite_version": "1.47.0",
+    "active_policy_stage": "release",
+    "definition_sha256": "5d6a01a705ffb6487a9728c4b9966618e03cefd0adcc2a648459742e77f1c948",
+    "browser": "Chromium checks enabled",
+    "relay_transport": "loopback",
+    "initial_full_run": {
+      "run_id": "eval-0a4885ec-2594-49c5-8880-e542f22a6f61",
+      "passed": 49,
+      "failed": 5,
+      "manifest_sha256": "190659d0183aba231002b16b6277907689555d3e0d597bf614f9b727ff742521",
+      "verified_artifacts": 8,
+      "observation": "One failed case reported no usable temporary directory. Another failed during synthetic compartment creation. Three had missing completion markers."
+    },
+    "failed_cases_recheck_on_scratch_volume": {
+      "run_id": "eval-41dc20be-354e-4641-9e55-3e2a27f788c9",
+      "passed": 4,
+      "failed": 1,
+      "skipped": 49,
+      "manifest_sha256": "5afaf1dfcadb6e94f6e5973cfdc128f75b3de3ba019e37c24964475a34f14831",
+      "verified_artifacts": 8,
+      "remaining_failure": "The demo fixture compared age_ms across separate verification calls."
+    },
+    "complete_scratch_volume_run": {
+      "candidate": "dc5518b301050e6b692229142a42cb7051f2eefb",
+      "run_id": "eval-119c2c6b-d5fe-4789-b730-bf346302dcdc",
+      "passed": 53,
+      "failed": 1,
+      "manifest_sha256": "7bac56ca4e5c0e9876e7101ee5f73cce73e0e7fb703e8a3de0442c73e386a81c",
+      "verified_artifacts": 8,
+      "remaining_failure": "The Courier browser test missed the import review heading during its default rendering wait."
+    },
+    "review_response_recheck": {
+      "candidate": "57fe961267d1c2ec7283aea7a3973769609ace46",
+      "run_id": "eval-32063af3-e4a1-4d3a-8c19-9d88ad28c3fc",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 53,
+      "manifest_sha256": "9610b7e25a77bcd2f80bc40d8fefc4a3107d0f8e30c54f903ac98663e86ea960",
+      "verified_artifacts": 8,
+      "separate_vm_and_native_fixtures": {
+        "pure_vm_passed": 6,
+        "native_scheduled_backup": "passed",
+        "native_scheduled_record_retention": "passed"
+      }
+    },
+    "distinct_cases_with_pass_evidence": 54,
+    "suite_cases": 54,
+    "single_full_run_passed": false
+  },
   "date": "2026-12-01",
   "host": "Intel macOS 26.6.2 (25G83)",
   "runtime": "kujo 1.10.0",
