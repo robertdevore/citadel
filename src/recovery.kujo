@@ -460,7 +460,7 @@ export func recover(root, request, command, epoch) {
     let identity := snapshot_source_identity(path)
     mut lock := null
     mut read_only := ""
-    if identity == "writable" { lock = file_lock(path + "/.lock", 10000) }
+    if starts_with(identity, "writable:") { lock = file_lock(path + "/.lock", 10000) }
     else { read_only = identity }
     try {
         let token := get_default(request, "recovery_token", "")
@@ -508,33 +508,51 @@ export func recover(root, request, command, epoch) {
     }
 }
 
-export func backup_retention_plan(root, request, epoch) {
+func retention_sources(root, vault, sources) {
+    mut locations := {}
+    mut order := []
+    for item in sources {
+        if !is_dict(item) { throw("invalid backup retention location") }
+        directory(item["source"], false)
+        let parent := decode_base64_utf8(rpc("snapshot-canonical-parent " + encode_base64(item["source"])))
+        rpc("snapshot-separate " + encode_base64(parent) + " " + encode_base64(root))
+        for other in keys(locations) {
+            rpc("snapshot-separate " + encode_base64(parent) + " " + encode_base64(other))
+        }
+        let path := parent + "/" + vault
+        directory(path, false)
+        directory(path + "/objects", false)
+        locations[parent] = {"parent": parent, "path": path, "credentials": item,
+            "identity": snapshot_source_identity(path)}
+        order = push(order, parent)
+    }
+    return {"locations": locations, "order": order}
+}
+
+func evaluate_retention(root, request, epoch, locations, order) {
     let vault := need_id(request["vault"])
-    let sources := request["snapshots"]
     let keep := request["keep_latest"]
     let age := request["older_than_ms"]
-    if !is_array(sources) || len(sources) < 1 || len(sources) > RETENTION_MAX_SNAPSHOTS {
-        throw("retention requires one to sixteen backup locations")
-    }
-    if !is_int(keep) || keep < 1 || keep > RETENTION_MAX_SNAPSHOTS ||
-        !is_int(age) || age < 1 || age > MAX_AGE_MS { throw("invalid backup retention policy") }
     let limit := bounded_bytes(request)
     let now := current_timestamp()
     mut seen := {}
     mut total := 0
     mut rows := []
     mut times := []
-    for item in sources {
-        if !is_dict(item) { throw("invalid backup retention location") }
-        let source := item["source"]
-        directory(source, false)
-        rpc("snapshot-separate " + encode_base64(source) + " " + encode_base64(root))
+    mut fingerprints := []
+    for parent in order {
+        let location := locations[parent]
+        let item := location["credentials"]
+        let path := location["path"]
+        let identity := location["identity"]
         mut remaining := limit - total
         if remaining == 0 { remaining = 1 }
-        let fields := {"source": source, "vault": vault, "require_manifest": true,
+        let fields := {"require_manifest": true,
             "passphrase": get_default(item, "passphrase", get_default(request, "passphrase", "")),
             "recovery_token": get_default(item, "recovery_token", ""), "max_bytes": remaining}
-        let backup := recover(root, fields, "backup-verify", epoch)
+        let session := merge(open_snapshot_source(path, vault, fields),
+            {"root": root, "epoch": epoch, "read_only_source": identity})
+        let backup := verify_snapshot(session, fields)
         let id := backup["backup_id"]
         let created := backup["created_ms"]
         if has_key(seen, id) == 1 { throw("duplicate backup in retention inventory") }
@@ -543,20 +561,80 @@ export func backup_retention_plan(root, request, epoch) {
         total += backup["ciphertext_bytes"]
         if total > limit { throw("backup retention inventory exceeds the byte limit") }
         times = push(times, created)
-        rows = push(rows, {"backup_id": id, "source": source, "created_ms": created,
+        rows = push(rows, {"backup_id": id, "source": location["parent"], "created_ms": created,
             "age_ms": now - created, "ciphertext_bytes": backup["ciphertext_bytes"]})
+        fingerprints = push(fingerprints, [location["parent"], identity, id,
+            sha256_file_beneath(path, "vault.json", 4000000)["sha256"],
+            sha256_file_beneath(path, MANIFEST, 4000000)["sha256"]])
     }
     let ranked := sort(times)
     mut cutoff_index := len(ranked) - keep
     if cutoff_index < 0 { cutoff_index = 0 }
     let keep_cutoff := ranked[cutoff_index]
-    mut eligible := 0
-    let inventory := map(rows, func(row) {
+    mut eligible := []
+    mut inventory := []
+    for row in rows {
         let expired := row["created_ms"] < keep_cutoff && row["age_ms"] > age
-        return merge(row, {"eligible": expired})
-    })
-    for row in inventory { if row["eligible"] { eligible += 1 } }
+        if expired { eligible = push(eligible, row["backup_id"]) }
+        inventory = push(inventory, merge(row, {"eligible": expired}))
+    }
     require_vault_open(root, vault, epoch)
+    let digest := sha256(to_json(["citadel-backup-retention/v1", root, vault, epoch, keep, age, limit, fingerprints, eligible]))
     return {"vault": vault, "observed_ms": now, "keep_latest": keep, "older_than_ms": age,
-        "eligible_count": eligible, "ciphertext_bytes": total, "snapshots": inventory}
+        "eligible_count": len(eligible), "ciphertext_bytes": total, "snapshots": inventory, "review_digest": digest}
+}
+
+func apply_retention(root, request, epoch, locations, plan) {
+    if plan["review_digest"] != request["review_digest"] { throw("backup inventory differs from its retention review") }
+    let id := need_id(request["backup_id"])
+    for row in plan["snapshots"] {
+        if row["backup_id"] == id && row["eligible"] {
+            let parent := row["source"]
+            let vault := plan["vault"]
+            let location := locations[parent]
+            if !starts_with(location["identity"], "writable:") { throw("retirement requires writable backup media") }
+            return with_protection_lock(root, func() {
+                require_vault_open(root, vault, epoch)
+                for source in values(locations) {
+                    if snapshot_source_identity(source["path"]) != source["identity"] {
+                        throw("backup location changed during retention")
+                    }
+                }
+                rpc("snapshot-retire " + encode_base64(parent) + " " + vault + " " + id + " " + location["identity"])
+                return {"vault": vault, "backup_id": id, "retired": true,
+                    "recovery_source": parent + "/.citadel-retired-" + id}
+            })
+        }
+    }
+    throw("backup is protected by the retention policy")
+}
+
+export func backup_retention(root, request, epoch, retire) {
+    let sources := request["snapshots"]
+    let keep := request["keep_latest"]
+    let age := request["older_than_ms"]
+    if retire && request["confirmed"] != true { throw("backup retirement requires explicit confirmation") }
+    if !is_array(sources) || len(sources) < 1 || len(sources) > RETENTION_MAX_SNAPSHOTS {
+        throw("retention requires one to sixteen backup locations")
+    }
+    if !is_int(keep) || keep < 1 || keep > RETENTION_MAX_SNAPSHOTS ||
+        !is_int(age) || age < 1 || age > MAX_AGE_MS { throw("invalid backup retention policy") }
+    let inventory := retention_sources(root, need_id(request["vault"]), sources)
+    let locations := inventory["locations"]
+    mut locks := []
+    try {
+        for parent in sort(keys(locations)) {
+            let location := locations[parent]
+            if starts_with(location["identity"], "writable:") {
+                locks = push(locks, file_lock(location["path"] + "/.lock", 10000))
+            }
+        }
+        mut result := evaluate_retention(root, request, epoch, locations, inventory["order"])
+        if retire { result = apply_retention(root, request, epoch, locations, result) }
+        for lock in reverse(locks) { file_unlock(lock) }
+        return result
+    } except err {
+        for lock in reverse(locks) { file_unlock(lock) }
+        throw(err)
+    }
 }

@@ -49,7 +49,9 @@ def main():
         _, original = invoke(live, "import-text", **access, title="Archive fixture", source="Synthetic field card.")
         _, recovery = invoke(live, "recovery-enable", vault=vault, confirmed=True)
         _, checkpoint = invoke(live, "ledger-checkpoint", vault=vault)
-        invoke(live, "backup-create", vault=vault, destination=str(backups))
+        _, old_backup = invoke(live, "backup-create", vault=vault, destination=str(backups))
+        latest = private(workspace, "latest")
+        invoke(live, "backup-create", vault=vault, destination=str(latest))
         corrupt = private(image_root, "corrupt")
         shutil.copytree(backups / vault, corrupt / vault)
         with (corrupt / vault / "backup-manifest.json").open("ab") as stream:
@@ -89,11 +91,18 @@ def main():
                                           compartment=scope["id"], id=original["id"], passphrase=replacement)
             assert selected_original["verified"]
             rejected(restored, "backup-restore", **source)
+            policy = {"vault": vault, "snapshots": [{"source": str(media)}, {"source": str(latest)}],
+                      "keep_latest": 1, "older_than_ms": 1}
+            _, plan = invoke(live, "backup-retention-plan", **policy)
+            assert plan["eligible_count"] == 1 and plan["snapshots"][0]["eligible"]
+            rejected(live, "backup-retire", **policy, backup_id=old_backup["snapshot_id"],
+                     review_digest=plan["review_digest"], confirmed=True)
+            assert (media / vault).is_dir()
             assert not lock.exists() and live_catalog.read_bytes() == before
         finally:
             image_command("detach", str(mount))
         assert hashlib.sha256(image.read_bytes()).digest() == digest
-        print("Read-only backup verified, rehearsed, restored, and selectively recovered without source writes")
+        print("Read-only backup verified, restored, selectively recovered, and protected from retirement without source writes")
 
 
 if __name__ == "__main__":

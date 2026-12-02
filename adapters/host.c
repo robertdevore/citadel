@@ -163,6 +163,25 @@ static int separate_snapshot_paths(const char *left, const char *right, FILE *re
     return ok;
 }
 
+static int canonical_snapshot_parent(const char *encoded, FILE *reply) {
+    char *path = decode_absolute_path(encoded);
+    char *canonical = path == NULL ? NULL : realpath(path, NULL);
+    free(path);
+    if (canonical == NULL) return 0;
+    struct stat status;
+    size_t size = strlen(canonical);
+    char encoded_path[sodium_base64_ENCODED_LEN(4096, sodium_base64_VARIANT_ORIGINAL)];
+    int ok = size <= 4096 && stat(canonical, &status) == 0 && private_stat(&status);
+    if (ok) fprintf(reply, "OK %s\n", sodium_bin2base64(encoded_path, sizeof encoded_path,
+        (const unsigned char *)canonical, size, sodium_base64_VARIANT_ORIGINAL));
+    free(canonical);
+    return ok;
+}
+
+static void writable_snapshot_identity(const struct stat *st, char *identity, size_t size) {
+    snprintf(identity, size, "writable:%" PRIuMAX ":%" PRIuMAX, (uintmax_t)st->st_dev, (uintmax_t)st->st_ino);
+}
+
 static int snapshot_source_identity(const char *encoded, FILE *reply) {
     char *path = decode_absolute_path(encoded);
     if (path == NULL) return 0;
@@ -173,7 +192,9 @@ static int snapshot_source_identity(const char *encoded, FILE *reply) {
     struct statfs volume;
     int ok = fstat(fd, &source) == 0 && private_stat(&source) && fstatfs(fd, &volume) == 0;
     if (ok && (volume.f_flags & MNT_RDONLY) == 0) {
-        fputs("OK writable\n", reply);
+        char identity[80];
+        writable_snapshot_identity(&source, identity, sizeof identity);
+        fprintf(reply, "OK %s\n", identity);
     } else if (ok) {
         int objects = openat(fd, "objects", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
         struct stat directory;
@@ -188,6 +209,36 @@ static int snapshot_source_identity(const char *encoded, FILE *reply) {
         }
     }
     close(fd);
+    return ok;
+}
+
+static int retire_snapshot(const char *parent, const char *vault, const char *backup, const char *identity, FILE *reply) {
+    if (!opaque_name(vault) || !opaque_name(backup)) return 0;
+    char quarantine[64];
+    snprintf(quarantine, sizeof quarantine, ".citadel-retired-%s", backup);
+    char *path = decode_absolute_path(parent);
+    if (path == NULL) return 0;
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    free(path);
+    if (fd < 0) return 0;
+    struct stat status;
+    char actual[80];
+    int ok = fstat(fd, &status) == 0 && private_stat(&status) &&
+        fstatat(fd, vault, &status, AT_SYMLINK_NOFOLLOW) == 0 && private_stat(&status);
+    if (ok) {
+        writable_snapshot_identity(&status, actual, sizeof actual);
+        ok = strcmp(actual, identity) == 0 && mkdirat(fd, quarantine, 0700) == 0;
+    }
+    if (ok) {
+        int target = openat(fd, quarantine, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        int moved = target >= 0 && fstat(target, &status) == 0 && private_stat(&status) &&
+            fsync(fd) == 0 && renameatx_np(fd, vault, target, vault, RENAME_EXCL) == 0;
+        if (!moved) unlinkat(fd, quarantine, AT_REMOVEDIR);
+        ok = moved && fsync(target) == 0 && fsync(fd) == 0;
+        if (target >= 0) close(target);
+    }
+    close(fd);
+    if (ok) fputs("OK retired\n", reply);
     return ok;
 }
 
@@ -457,7 +508,9 @@ static int rpc(char *line, FILE *reply) {
         return 1;
     }
     if (count == 3 && strcmp(op, "snapshot-separate") == 0) return separate_snapshot_paths(fields[1], fields[2], reply);
+    if (count == 2 && strcmp(op, "snapshot-canonical-parent") == 0) return canonical_snapshot_parent(fields[1], reply);
     if (count == 2 && strcmp(op, "snapshot-source-identity") == 0) return snapshot_source_identity(fields[1], reply);
+    if (count == 5 && strcmp(op, "snapshot-retire") == 0) return retire_snapshot(fields[1], fields[2], fields[3], fields[4], reply);
     if (count == 5 && strcmp(op, "snapshot-clone-object") == 0) {
         return clone_snapshot_object(fields[1], fields[2], fields[3], fields[4], reply);
     }

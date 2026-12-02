@@ -1385,6 +1385,71 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(self.call("backup-verify", source=str(first))["objects_verified"], 1)
         self.assertEqual(self.call("backup-verify", source=str(latest), passphrase=NEW_PASSWORD)["objects_verified"], 1)
 
+    def test_backup_retirement_rechecks_review_and_preserves_recoverability(self):
+        original = self.document()
+        first = self.location / "first"
+        latest = self.location / "latest"
+        first.mkdir(mode=0o700)
+        latest.mkdir(mode=0o700)
+        old = self.call("backup-create", destination=str(first))
+        new = self.call("backup-create", destination=str(latest), incremental_base=str(first))
+        policy = {"vault": self.vault, "passphrase": PASSWORD, "keep_latest": 1, "older_than_ms": 1,
+                  "snapshots": [{"source": str(first)}, {"source": str(latest)}]}
+        plan = self.call("backup-retention-plan", **policy)
+        newest = latest / self.vault / "objects" / original["id"]
+        ciphertext = newest.read_bytes()
+        candidate = first / self.vault
+        manifest = (candidate / "backup-manifest.json").read_bytes()
+        quarantine = first / f".citadel-retired-{old['snapshot_id']}"
+        approved = {**policy, "backup_id": old["snapshot_id"], "review_digest": plan["review_digest"], "confirmed": True}
+        for changes in ({"confirmed": False}, {"backup_id": new["snapshot_id"]}, {"review_digest": "0" * 64},
+                        {"snapshots": policy["snapshots"][:1]}, {"keep_latest": 2}, {"older_than_ms": 2}):
+            with self.subTest(changes=changes):
+                self.call("backup-retire", **{**approved, **changes}, success=False)
+                self.assertTrue(candidate.is_dir())
+                self.assertFalse(quarantine.exists())
+        try:
+            newest.write_bytes(ciphertext[:-1])
+            self.call("backup-retire", **approved, success=False)
+        finally:
+            newest.write_bytes(ciphertext)
+        self.assertTrue(candidate.is_dir())
+        self.assertFalse(quarantine.exists())
+        displaced = first / "original-slot"
+        candidate.rename(displaced)
+        shutil.copytree(displaced, candidate)
+        try:
+            self.call("backup-retire", **approved, success=False)
+            self.assertFalse(quarantine.exists())
+        finally:
+            shutil.rmtree(candidate)
+            displaced.rename(candidate)
+        quarantine.mkdir(mode=0o700)
+        self.call("backup-retire", **approved, success=False)
+        self.assertTrue(candidate.is_dir())
+        self.assertEqual(list(quarantine.iterdir()), [])
+        quarantine.rmdir()
+
+        command = [REPO / "citadel", "--json", "backup", "retire", "--stdin"]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+            def retire():
+                return subprocess.run(command, input=json.dumps(approved) + "\n", text=True, capture_output=True,
+                                      timeout=120, env={**os.environ, "CITADEL_HOME": str(self.home)})
+
+            outcomes = list(executor.map(lambda _: retire(), range(2)))
+        self.assertEqual(sorted(process.returncode for process in outcomes), [0, 1])
+        receipt = json.loads(next(process.stdout for process in outcomes if process.returncode == 0))["result"]
+        self.assertTrue(receipt["retired"])
+        self.assertEqual(Path(receipt["recovery_source"]), quarantine.resolve())
+        self.assertFalse(candidate.exists())
+        self.assertEqual((quarantine / self.vault / "backup-manifest.json").read_bytes(), manifest)
+        self.assertEqual(stat.S_IMODE(quarantine.stat().st_mode), 0o700)
+        self.call("backup-retire", **approved, success=False)
+        self.assertEqual(self.call("backup-verify", source=str(latest))["backup_id"], new["snapshot_id"])
+        restored = self.location / "restored-retired"
+        self.call("backup-restore", source=str(quarantine), home=restored, require_manifest=True)
+        self.assertTrue(self.call("evidence-verify", home=restored, id=original["id"])["verified"])
+
     def test_vault_and_backup_files_exclude_plaintext_canaries(self):
         title = "Synthetic Orion citadel title canary"
         body = "orioncapture evidence body plaintext canary"
