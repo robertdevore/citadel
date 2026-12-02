@@ -1333,5 +1333,25 @@
     "manifest_sha256": "279f17408fd056a67447faceec14850f3f1cb6cb190cc0c1c594f16b462b193d",
     "raw_receipts_archive_sha256": "f572bfdab73eba4b7285d8c02b8ce031527a048cda537275f984cee68cc2afc7",
     "scope": "One complete Intel development run with Chromium enabled, local synthetic vaults and Relay on loopback. Independent review, other target hardware, and live model quality remain open."
+  },
+  "current_intel_intelligence_1_53_release": {
+    "date": "2026-12-02",
+    "candidate": "8e176567671ce80e5c1402cfa729ffb6e36228df",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "browser": "Google Chrome 158.0.8127.38",
+    "eval_source": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "suite_version": "1.53.0",
+    "policy_stage": "release",
+    "run_id": "eval-0df98e58-2024-4908-8439-aee0ba53bb38",
+    "passed": 58,
+    "failed": 0,
+    "skipped": 0,
+    "definition_sha256": "58a8b40f4031ee537e990f427fc48ee07d494181680080ac4a24f41c13f40623",
+    "duration_ms": 1443948,
+    "manifest_items_verified": 8,
+    "manifest_sha256": "763b6417b134bbf105aa3ee8f202baf09ee95739d285edf932fd77065e060462",
+    "raw_receipts_archive_sha256": "af5093ffd3cd8ac63a307b3cba729a473c2a1c0a40cd04efb1aa747b42c42645",
+    "scope": "One complete Intel development run with Chromium, synthetic vaults and loopback Relay. The release run and subsequent artifact-manifest verification are recorded separately. Independent review, other target hardware, and live model quality remain open."
   }
 }

@@ -367,6 +367,8 @@ The Intel offline installation gate builds an archived candidate and an archived
 
 Candidate `27660b5` passed all 58 intelligence cases under the 1.51.0 release policy on Intel macOS with Chromium enabled. All eight Eval artifact digests verified. The run included scoped local redaction corroboration and loopback Relay. [Intel 1.51.0 receipt](../artifacts/release-eval-policy-verification.json)
 
+Integrated candidate `8e17656` passed all 58 deterministic intelligence cases in one 1.53.0 release-stage run on Intel macOS with Chromium enabled. A separate manifest check verified all eight Eval artifacts. The suite used synthetic vaults and loopback Relay. [Intel 1.53.0 receipt](../artifacts/release-eval-policy-verification.json)
+
 Build Citadel and install Python Playwright and Chrome before running the release-stage suite. From the Citadel root, supply the Kujo Eval entry file and use isolated imports so the two projects can resolve modules with the same names.
 
 For the optional TLS gateway check, set `CITADEL_MAILBOX_TEST_CADDY` to the absolute path to Caddy 2.11.9 and put OpenSSL on `PATH`. The mailbox fixture uses the gateway when that variable is set. It verifies plain loopback delivery by default.
