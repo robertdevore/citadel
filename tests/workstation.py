@@ -924,7 +924,12 @@ class WorkstationTests(unittest.TestCase):
             expect(workstation).not_to_have_attribute("inert", "")
             page.get_by_label("Encrypted package file").set_input_files(path)
             page.get_by_label("Incoming package passphrase", exact=True).fill(package_password)
-            page.get_by_role("button", name="Review import", exact=True).click()
+            with page.expect_response(lambda response: response.url.endswith("/api/v1/operations")
+                                      and response.request.method == "POST"
+                                      and response.request.post_data_json["operation"] == "courier-bundle-review",
+                                      timeout=15000) as review_response:
+                page.get_by_role("button", name="Review import", exact=True).click()
+            self.assertEqual(review_response.value.status, 200)
             expect(page.get_by_role("heading", name="Reviewed import into Review destination")).to_be_visible()
             self.assertEqual(call("records", compartment=target)["total"], 0)
             page.get_by_label("Confirm incoming package passphrase", exact=True).fill(package_password)

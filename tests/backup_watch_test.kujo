@@ -1,3 +1,4 @@
+# Inventory: skip; tests/backup_watch.py supplies the native host and a disposable vault root.
 from src.host import new_directory
 from src.service import execute
 

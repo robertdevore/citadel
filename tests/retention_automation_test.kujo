@@ -1,3 +1,4 @@
+# Inventory: skip; tests/retention_automation.py supplies the native host and a disposable vault root.
 from src.service import execute
 from src.storage import root_path, save, unlock
 from src.storage_maintenance import stage_retention
