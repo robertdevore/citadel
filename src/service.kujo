@@ -14,7 +14,7 @@ from worker_pool import with_network_worker, worker_status, configure_workers
 from diagnostics import diagnostics_operation, diagnostics_history, diagnostic_status, diagnostic_support, diagnostic_provider_probe, require_provider_probe, diagnostic_watchdog_batch
 from visualization import visualization
 from board import board_index, board_read, board_update, board_original
-from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal_bounded, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
+from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal_bounded, unlock, unlock_observed, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
 from storage_schema import check_growth, current_limits, live_usage, normalize_limits, retention_age, verify_catalog_schema
 from storage_maintenance import apply_deletion, deletion_review
 from policy import authorized, destination_allowed, effective, level, export_restrictions,
@@ -1701,6 +1701,10 @@ func authenticated(session, request, command, channel) {
 export func execute(request) { return execute_as(request, "cli", "local") }
 
 export func execute_as(request, surface, channel) {
+    return execute_as_observed(request, surface, channel, null)
+}
+
+export func execute_as_observed(request, surface, channel, observe_unlock) {
     if !is_dict(request) { throw("request must be an object") }
     let command := request["operation"]
     if workstation_backup_operation(command) && surface != "workstation" {
@@ -1800,7 +1804,8 @@ export func execute_as(request, surface, channel) {
             file_unlock(handle)
             return {"vault": vault, "rewrapped": true, "recovery_enabled": false}
         }
-        let session := merge(unlock(path, vault, request["passphrase"]), {"root": root, "epoch": epoch})
+        let session := merge(unlock_observed(path, vault, request["passphrase"], observe_unlock),
+            {"root": root, "epoch": epoch})
         if has_key(session["catalog"], "backup_manifest_id") == 1 { throw("use the backup verification or restore operation") }
         if command == "vault-unlock" {
             protection_transition(root, command, merge(request, {"session_epoch": epoch}))

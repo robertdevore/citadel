@@ -141,10 +141,20 @@ func open_catalog(path, vault, envelope, wrapped, wrap_key) {
 }
 
 export func unlock(path, vault, passphrase) {
+    return unlock_observed(path, vault, passphrase, null)
+}
+
+export func unlock_observed(path, vault, passphrase, observe) {
     validate_passphrase(passphrase)
+    if observe != null { observe(true) }
     let envelope := envelope_at(path)
     let wrap := envelope["credential"]
-    return open_catalog(path, vault, envelope, wrap["wrapped"], wrapping_key(vault, wrap["salt"], passphrase))
+    if observe != null { observe(true) }
+    let wrap_key := wrapping_key(vault, wrap["salt"], passphrase)
+    if observe != null { observe(true) }
+    let session := open_catalog(path, vault, envelope, wrap["wrapped"], wrap_key)
+    if observe != null { observe(true) }
+    return session
 }
 
 func recovery_key(vault, token) {

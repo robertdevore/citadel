@@ -1,5 +1,5 @@
 from host import rpc
-from service import execute_as
+from service import execute_as, execute_as_observed
 from storage import root_path, valid_id
 from api_contract import api_body_limit, api_needs_vault, api_allowed, api_capabilities, api_take_token
 from activity_feed import event_stream
@@ -171,11 +171,19 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
         return problem(429, "busy", "Citadel is processing another local request")
     }
     let admitted := benchmark_clock(policy)
+    mut observe_unlock := null
+    if policy["benchmark_timing"] {
+        mut marks := []
+        observe_unlock = func(record) {
+            if record { marks = push(marks, performance_now()) }
+            return marks
+        }
+    }
     mut result := null
     try {
         if !authorization_valid(policy) { throw("local API session revoked") }
-        result = execute_as(merge(request, {"required_session_epoch": policy["session_epoch"]}),
-            "workstation", token_digest)
+        result = execute_as_observed(merge(request, {"required_session_epoch": policy["session_epoch"]}),
+            "workstation", token_digest, observe_unlock)
     } except err {
         file_unlock(handle)
         if !authorization_valid(policy) { return revoked_response() }
@@ -195,6 +203,16 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
         let operation_ms := to_int(max(0, executed - admitted))
         response = set_header(response, "X-Citadel-Benchmark-Timing",
             to_string(admission_ms) + "," + to_string(operation_ms))
+        let unlock_marks := observe_unlock(false)
+        if len(unlock_marks) == 4 {
+            let envelope_ms := to_int(max(0, unlock_marks[1] - unlock_marks[0]))
+            let credential_ms := to_int(max(0, unlock_marks[2] - unlock_marks[1]))
+            let catalog_ms := to_int(max(0, unlock_marks[3] - unlock_marks[2]))
+            let remaining_ms := to_int(max(0, (unlock_marks[0] - admitted) + (executed - unlock_marks[3])))
+            response = set_header(response, "X-Citadel-Benchmark-Vault",
+                join([to_string(envelope_ms), to_string(credential_ms), to_string(catalog_ms),
+                    to_string(remaining_ms)], ","))
+        }
     }
     return api_response(response)
 }

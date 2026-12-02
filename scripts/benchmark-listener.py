@@ -28,6 +28,10 @@ class RequestTiming(NamedTuple):
     prior_attempts_and_backoff: float
     admission_lock: Optional[float] = None
     operation_execution: Optional[float] = None
+    envelope_read: Optional[float] = None
+    credential_derivation: Optional[float] = None
+    catalog_open: Optional[float] = None
+    remaining_execution: Optional[float] = None
 
 
 def resident_mib(pid):
@@ -160,6 +164,13 @@ def concurrent_benchmark(root, request, credentials, original, pid, seconds, cli
     if profile:
         output["admission_lock_latency"] = timing_series("admission_lock")
         output["operation_execution_latency"] = timing_series("operation_execution")
+        output["protected_execution_breakdown"] = {
+            field: timing_series(field)
+            for field in ("envelope_read", "credential_derivation", "catalog_open", "remaining_execution")
+        }
+        if any(series.keys() != output["operation_execution_latency"].keys()
+               for series in output["protected_execution_breakdown"].values()):
+            raise RuntimeError("missing protected execution timings")
     return output
 
 
@@ -199,6 +210,7 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0, profile=F
                     response = connection.getresponse()
                     retry_after = response.getheader("Retry-After")
                     server_timing = response.getheader("X-Citadel-Benchmark-Timing")
+                    vault_timing = response.getheader("X-Citadel-Benchmark-Vault")
                     reply = json.loads(response.read())
                 if response.status == 200 and reply["ok"]:
                     finished = time.monotonic()
@@ -208,8 +220,16 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0, profile=F
                         if len(fields) != 2 or not all(value.isascii() and value.isdecimal() for value in fields):
                             raise RuntimeError(f"listener operation {operation} returned invalid benchmark timing")
                         admission, execution = [int(value) / 1000 for value in fields]
+                    phases = ()
+                    if profile and vault_timing is not None:
+                        fields = vault_timing.split(",")
+                        if len(fields) != 4 or not all(value.isascii() and value.isdecimal() for value in fields):
+                            raise RuntimeError(f"listener operation {operation} returned invalid vault timing")
+                        phases = tuple(int(value) / 1000 for value in fields)
+                        if execution is None or not -0.001 <= execution - sum(phases) <= 0.004:
+                            raise RuntimeError(f"listener operation {operation} returned inconsistent vault timing")
                     return RequestTiming(finished - started, finished - attempt_started,
-                                         attempt_started - started, admission, execution), reply["result"]
+                                         attempt_started - started, admission, execution, *phases), reply["result"]
                 code = reply.get("code")
                 if retry is None or response.status != 429 or code not in ("busy", "rate_limited"):
                     raise RuntimeError(f"listener operation {operation} failed with HTTP {response.status} ({code})")

@@ -1311,10 +1311,22 @@ class WorkstationTests(unittest.TestCase):
     def test_benchmark_timing_is_opt_in_for_admitted_operations(self):
         request = {"operation": "vault-list"}
         timing = "x-citadel-benchmark-timing"
+        vault_timing = "x-citadel-benchmark-vault"
+        passphrase = "synthetic protected timing passphrase"
         bearer = {"Authorization": "Bearer " + self.token}
         status, headers, _ = self.post(request, **bearer)
         self.assertEqual(status, 200)
         self.assertIsNone(header(headers, timing))
+        status, _, body = self.post({
+            "operation": "vault-create", "name": "Benchmark fixture", "passphrase": passphrase,
+        }, **bearer)
+        self.assertEqual(status, 200)
+        vault = json.loads(body)["result"]["vault"]
+        protected = {"operation": "vault-info", "vault": vault, "passphrase": passphrase}
+        status, headers, _ = self.post(protected, **bearer)
+        self.assertEqual(status, 200)
+        self.assertIsNone(header(headers, vault_timing))
+
         self.stop()
         self.start_listener(benchmark_timing=True)
         bearer = {"Authorization": "Bearer " + self.token}
@@ -1325,17 +1337,35 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual(len(fields), 2)
         self.assertTrue(all(value.isascii() and value.isdecimal() for value in fields))
 
-        status, headers, _ = self.post(request)
+        self.assertIsNone(header(headers, vault_timing))
+
+        status, headers, _ = self.post(protected, **bearer)
+        self.assertEqual(status, 200)
+        phases = (header(headers, vault_timing) or "").split(",")
+        self.assertEqual(len(phases), 4)
+        self.assertTrue(all(value.isascii() and value.isdecimal() for value in phases))
+        reported_execution = int(header(headers, timing).split(",")[1])
+        self.assertIn(reported_execution - sum(map(int, phases)), range(5))
+
+        status, headers, _ = self.post({**protected, "passphrase": "incorrect fixture passphrase"}, **bearer)
+        self.assertEqual(status, 400)
+        self.assertIsNone(header(headers, timing))
+        self.assertIsNone(header(headers, vault_timing))
+
+        status, headers, _ = self.post(protected)
         self.assertEqual(status, 403)
+        self.assertIsNone(header(headers, vault_timing))
         self.assertIsNone(header(headers, timing))
         status, headers, _ = self.post({"operation": "protection-status"}, **bearer)
         self.assertEqual(status, 200)
         self.assertIsNone(header(headers, timing))
+        self.assertIsNone(header(headers, vault_timing))
         with (Path(self.tmp.name) / ".api-request.lock").open("r+b") as gate:
             fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
             status, headers, _ = self.post(request, **bearer)
         self.assertEqual(status, 429)
         self.assertIsNone(header(headers, timing))
+        self.assertIsNone(header(headers, vault_timing))
 
     def test_admission_waits_for_one_slot_and_preserves_protection(self):
         bearer = {"Authorization": "Bearer " + self.token}
