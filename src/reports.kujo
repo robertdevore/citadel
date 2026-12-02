@@ -154,10 +154,10 @@ func evidence_summary(scope, items) {
             let assessed := assess_claim(scope, item["id"])
             mut confidence := get_default(item["details"], "confidence", "unrecorded")
             if !contains(["low", "medium", "high"], confidence) { confidence = "unrecorded" }
+            let families := assessed["source_lineage_counts"]
             items_assessed = push(items_assessed, {"id": item["id"], "status": assessed["status"],
-                "supporting": len(keys(assessed["support_groups"])),
-                "contradicting": len(keys(assessed["contradiction_groups"])),
-                "overlap": len(assessed["shared_digests"]), "source_independence": "unverified", "confidence": confidence})
+                "supporting": families["supporting"], "contradicting": families["contradicting"],
+                "overlap": families["shared"], "source_independence": assessed["independence"], "confidence": confidence})
         }
         if kind == "finding" { findings = push(findings, title) }
         if kind == "gap" { gaps = push(gaps, title) }
@@ -244,7 +244,7 @@ func report_body(title, details, plain) {
     lines = concat(lines, ["", "## Significant findings"])
     for item in data["findings"] { lines = push(lines, "- " + inline(item)) }
     if len(data["findings"]) == 0 { lines = push(lines, "No finding records in the sample.") }
-    lines = concat(lines, ["", "## Supporting evidence and confidence", "Counts group identical original digests. Source independence remains unverified."])
+    lines = concat(lines, ["", "## Supporting evidence and confidence", "Counts group identical original digests and recorded local redaction lineage. Source independence remains unverified."])
     for item in data["assessments"] {
         lines = push(lines, "- " + item["id"] + " · " + to_string(item["supporting"]) + " supporting, " +
             to_string(item["contradicting"]) + " contradicting, " + to_string(item["overlap"]) + " shared · Recorded confidence: " +

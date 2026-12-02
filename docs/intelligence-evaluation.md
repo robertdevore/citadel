@@ -8,6 +8,8 @@ Run `python3 tests/intelligence_quality.py` from the checkout after building Cit
 
 The annotated case is part of the [deterministic Kujo Eval suite](../evals/intelligence.json). Its VM case also verifies that the processor rejects fabricated citation ordinals, changed excerpts, and responses containing an extra action field.
 
+A separate deterministic case verifies that two successive local redactions group with their original in claim assessment, corroboration charts, and reports. It verifies distinct object digests, shared lineage across both sides of a claim, and compartment scope. Syndication without recorded provenance and factual source independence remain open checks. [Integration fixture](../tests/integration.py)
+
 ## Local model checks
 
 Start a local-only Ollama as documented in [operator instructions](operations.md). Run the two tags separately after installing the approved models.

@@ -7,7 +7,7 @@ const visualizationDatasets = {
   versions: ["Version comparison", "Arrows connect immutable record and document versions to their recorded predecessors."],
   timeline: ["Event timeline", "Dates and references supplied on compartment event records."],
   sources: ["Source distribution", "Imported documents grouped by recorded acquisition method."],
-  corroboration: ["Claim corroboration", "Operator-labeled evidence grouped by original digest. Source independence is unverified."],
+  corroboration: ["Claim corroboration", "Operator-labeled evidence grouped by original digest and recorded redaction lineage. Source independence is unverified."],
   contradictions: ["Contradictions", "Claims and hypotheses with at least one cited contradiction. Counts use distinct original digests."],
   confidence: ["Confidence distribution", "Low, medium, or high labels recorded on claims, hypotheses, and findings."],
   documents: ["Document activity", "Originals by import day in UTC."],
@@ -230,7 +230,7 @@ function drawAssessment(output, data, matches, count) {
     output.append(row(item));
     const values = data.kind === "missions"
       ? [["Source references", item.sources], ["Generated briefings", item.briefings]]
-      : [["Supporting digests", item.supporting], ["Contradicting digests", item.contradicting], ["Shared digests", item.shared]];
+      : [["Supporting source groups", item.supporting], ["Contradicting source groups", item.contradicting], ["Shared source groups", item.shared]];
     const list = element("ul", undefined, "visualization-bars");
     for (const [label, value] of values) {
       const line = element("li");

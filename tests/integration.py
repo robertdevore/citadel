@@ -3453,6 +3453,43 @@ class CitadelTests(unittest.TestCase):
         self.assertEqual(self.call("inspect", id=claim["id"])["title"], "Instrument result")
         self.call("record-revise", id=first["id"], title="Attempt to replace original", success=False)
 
+    def test_corroboration_groups_local_redaction_lineage(self):
+        source = self.document(title="Calibration original", source="Calibration reached 42. Internal badge AA7. Local code BB8.")
+        unrelated = self.document(title="Different observation", source="Calibration reached 46.")
+
+        def redact(original, literal, title):
+            fields = {"id": original["id"], "literals": [literal], "title": title}
+            preview = self.call("document-redaction-preview", **fields)
+            saved = self.call("document-redaction-save", **fields, confirmed=True,
+                              review_sha256=preview["receipt"]["review_sha256"])
+            proof = self.call("document-redaction-verify", id=saved["id"])
+            self.assertTrue(proof["verified"] and proof["source_verified"])
+            return saved
+
+        first = redact(source, "AA7", "First reviewed copy")
+        second = redact(first, "BB8", "Second reviewed copy")
+        claim = self.call("record-add", kind="claim", title="Conflicting calibration evidence",
+                          details={"support": [source["id"], second["id"]],
+                                   "contradiction": [first["id"], unrelated["id"]]})
+
+        assessment = self.call("claim-assess", id=claim["id"])
+        self.assertEqual(assessment["status"], "conflicting-evidence")
+        self.assertEqual(len(assessment["support_groups"]), 2)
+        self.assertEqual(len(assessment["contradiction_groups"]), 2)
+        self.assertEqual(assessment["shared_digests"], [])
+        self.assertEqual(assessment["source_lineage_counts"], {"supporting": 1, "contradicting": 2, "shared": 1})
+        self.assertEqual(assessment["independence"], "unverified")
+        self.call("claim-assess", id=claim["id"], compartment=self.other, success=False)
+
+        view = self.call("visualization", dataset="corroboration", record=claim["id"])
+        row, = view["rows"]
+        self.assertEqual((row["supporting"], row["contradicting"], row["shared"]), (1, 2, 1))
+        report = self.call("report-create", type="corroboration", title="Corroboration review")
+        stored = self.call("inspect", id=report["id"])
+        row, = stored["details"]["report"]["assessment"]["assessments"]
+        self.assertEqual((row["supporting"], row["contradicting"], row["overlap"]), (1, 2, 1))
+        self.assertIn("recorded local redaction lineage", stored["body"])
+
     def test_signed_activity_checkpoint(self):
         self.document()
         data = self.call("ledger-checkpoint")

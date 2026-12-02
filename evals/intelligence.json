@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.50.0",
+  "version": "1.51.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -12,6 +12,7 @@
   "allowed_command_patterns": [
     "sh scripts/verify-vm-fixtures",
     "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
+    "python3 tests/integration.py CitadelTests.test_corroboration_groups_local_redaction_lineage",
     "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope",
     "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
     "python3 tests/integration.py CitadelTests.test_courier_bundle_redaction_structure_and_import_policy",
@@ -85,6 +86,14 @@
         "command": "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission"
       },
       "timeout_seconds": 30
+    },
+    {
+      "name": "Claim corroboration groups reviewed local redaction lineage",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_corroboration_groups_local_redaction_lineage"
+      },
+      "timeout_seconds": 40
     },
     {
       "name": "Current mission lifecycle and tasks preserve history, scoped workflow links and evidence",
@@ -567,6 +576,7 @@
       "allowed_command_patterns": [
         "sh scripts/verify-vm-fixtures",
         "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
+        "python3 tests/integration.py CitadelTests.test_corroboration_groups_local_redaction_lineage",
         "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope",
         "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
         "python3 tests/integration.py CitadelTests.test_courier_bundle_redaction_structure_and_import_policy",
@@ -643,6 +653,7 @@
       "allowed_command_patterns": [
         "sh scripts/verify-vm-fixtures",
         "python3 tests/integration.py CitadelTests.test_intelligence_graph_timeline_mission",
+        "python3 tests/integration.py CitadelTests.test_corroboration_groups_local_redaction_lineage",
         "python3 tests/integration.py CitadelTests.test_mission_lifecycle_tasks_history_and_scope",
         "python3 tests/workstation.py WorkstationTests.test_browser_updates_mission_and_task",
         "python3 tests/integration.py CitadelTests.test_courier_bundle_redaction_structure_and_import_policy",

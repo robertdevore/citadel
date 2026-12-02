@@ -171,13 +171,10 @@ func evidence(scope, dataset, selected) {
     for id in ordered {
         let item := records[id]
         if (selected == "" || id == selected) && contains(["claim", "hypothesis"], item["kind"]) {
-            let assessment := assess_claim(scope, id)
-            let supporting := len(keys(assessment["support_groups"]))
-            let contradicting := len(keys(assessment["contradiction_groups"]))
-            if dataset == "contradictions" && contradicting == 0 { continue }
+            let families := assess_claim(scope, id)["source_lineage_counts"]
+            if dataset == "contradictions" && families["contradicting"] == 0 { continue }
             if len(rows) >= WINDOW { return {"kind": "evidence", "rows": rows, "bounded": true} }
-            rows = push(rows, merge(summary(item), {"supporting": supporting, "contradicting": contradicting,
-                "shared": len(assessment["shared_digests"])}))
+            rows = push(rows, merge(summary(item), families))
         }
     }
     return {"kind": "evidence", "rows": rows, "bounded": false}

@@ -146,6 +146,57 @@ func evidence_groups(compartment, identifiers) {
     return groups
 }
 
+func source_root(parents, digest) {
+    mut root := digest
+    while has_key(parents, root) == 1 { root = parents[root] }
+    return root
+}
+
+func source_parent(records, entry) {
+    if get_default(entry, "information_origin", "") != "operator-redaction" { return null }
+    let receipt := get_default(entry["details"], "redaction", {})
+    if !is_dict(receipt) || !contains(["citadel-redaction/v1", "citadel-pdf-redaction/v1"],
+        get_default(receipt, "schema", "")) ||
+        get_default(receipt, "output_sha256", "") != entry["object"]["sha256"] { return null }
+    let source_id := get_default(receipt, "source_record", "")
+    if !is_string(source_id) { return null }
+    let source := get_default(records, source_id, null)
+    if source == null || source["kind"] != "document" ||
+        source["object"]["sha256"] != get_default(receipt, "source_sha256", "") { return null }
+    return source
+}
+
+func source_lineage_counts(compartment, support, disagreement) {
+    let records := compartment["records"]
+    mut parents := {}
+    for identifiers in concat(values(support), values(disagreement)) {
+        for id in identifiers {
+            mut child := records[id]
+            mut visited := {}
+            # Redactions are immutable descendants. Limit work for historical and imported catalogs.
+            for depth in range(0, 32) {
+                if has_key(visited, child["id"]) == 1 { break }
+                visited[child["id"]] = true
+                let source := source_parent(records, child)
+                if source == null { break }
+                let descendant := source_root(parents, child["object"]["sha256"])
+                let ancestor := source_root(parents, source["object"]["sha256"])
+                if descendant != ancestor { parents[descendant] = ancestor }
+                child = source
+            }
+        }
+    }
+    mut supporting := {}
+    for digest in keys(support) { supporting[source_root(parents, digest)] = true }
+    mut contradicting := {}
+    for digest in keys(disagreement) { contradicting[source_root(parents, digest)] = true }
+    mut shared := 0
+    for root in keys(supporting) {
+        if has_key(contradicting, root) == 1 { shared += 1 }
+    }
+    return {"supporting": len(supporting), "contradicting": len(contradicting), "shared": shared}
+}
+
 export func assess_claim(compartment, identifier) {
     let record := record_for(compartment, identifier)
     if !contains(["claim", "hypothesis"], record["kind"]) { throw("claim or hypothesis required") }
@@ -161,6 +212,7 @@ export func assess_claim(compartment, identifier) {
     else if len(disagreement) > 0 { status = "contradiction-reported" }
     return {"id": identifier, "classification": record["classification"], "status": status,
         "support_groups": support, "contradiction_groups": disagreement,
+        "source_lineage_counts": source_lineage_counts(compartment, support, disagreement),
         "shared_digests": shared, "method": "operator-labeled-originals-grouped-by-sha256",
         "independence": "unverified"}
 }
