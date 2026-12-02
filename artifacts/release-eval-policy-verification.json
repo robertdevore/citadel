@@ -1313,5 +1313,25 @@
     "manifest_sha256": "796b2f18f4b495544ae7dae96cd32e18f6054f10e396eff69e0159305edee1a9",
     "raw_receipts_archive_sha256": "3c18aabb8be5220be7712d166a4b3cb77ebce67126750c5dbad19091f58f7aa6",
     "scope": "Two local synthetic Relay peers. An authenticated unredacted text projection and a separately acquired binary original with distinct local digests count as one reported source group. Physical two-host operation and factual independence remain open."
+  },
+  "current_intel_intelligence_1_51_release": {
+    "date": "2026-12-02",
+    "candidate": "27660b5ed84c01a4df6d68bda8a9934ae2002f06",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "runtime": "Kujo 1.10.0",
+    "browser": "Google Chrome 158.0.8127.38",
+    "eval_source": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "suite_version": "1.51.0",
+    "policy_stage": "release",
+    "run_id": "eval-39c9396b-2ae8-48b1-aae0-43699eb89f62",
+    "passed": 58,
+    "failed": 0,
+    "skipped": 0,
+    "definition_sha256": "2f4443465d7ad7d01226af2ef6aee004ca94f7b37b62d9c4fd1eca5a00e3c4ea",
+    "duration_ms": 1513110,
+    "manifest_items_verified": 8,
+    "manifest_sha256": "279f17408fd056a67447faceec14850f3f1cb6cb190cc0c1c594f16b462b193d",
+    "raw_receipts_archive_sha256": "f572bfdab73eba4b7285d8c02b8ce031527a048cda537275f984cee68cc2afc7",
+    "scope": "One complete Intel development run with Chromium enabled, local synthetic vaults and Relay on loopback. Independent review, other target hardware, and live model quality remain open."
   }
 }
