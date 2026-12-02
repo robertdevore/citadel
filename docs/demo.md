@@ -23,4 +23,4 @@ The demo command returns its fictional passphrase, the two vault identifiers, an
 
 All records and measurements are fictional. The scripted conversation represents an operator-entered walkthrough.
 
-The Chromium release check verifies the two-vault seed, refuses a second seed in the same directory, and opens the fictional bulletin from its saved conversation. [Demonstration verification receipt](../artifacts/source-install-verification.json)
+The Chromium release check verifies the two-vault seed, refuses a second seed in the same directory, and opens the fictional bulletin from its saved conversation. The backup check confirms that the demo creates an encrypted snapshot, a separate CLI verification reproduces its receipt, and the workstation records the matching snapshot. [Demonstration verification receipt](../artifacts/source-install-verification.json)
