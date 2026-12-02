@@ -1,5 +1,33 @@
 {
   "schema": "citadel-release-eval-policy-verification/v1",
+  "compartment_automation_policy": {
+    "date": "2026-12-02",
+    "implementation_commit": "84ea29e396e7e4c81128f06fa77aef3eb86dfff1",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "filtered_release_eval": {
+      "run_id": "eval-8e3e99a9-f1f0-4c5a-9d35-007151203244",
+      "suite_version": "1.50.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "c8a84e4a8c72c8661cb0fe065d3ebadd3c6c71ec46ee860390601a6e47c3c66a",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 56
+    },
+    "manifest_sha256": "5df6ab03b90d858429b4305b35e9d97ffbd1ec650ffae281fcac88e6f4193c07",
+    "verified_artifacts": 8,
+    "pure_vm_fixtures_passed": 6,
+    "automation_cancellation_regression": "passed",
+    "configuration_and_compartment_backup_restore_regressions": "passed",
+    "coverage": [
+      "suspension requires a confirmed Boolean policy edit",
+      "saved schedules report disabled by policy and cannot be created, enabled, run, or dispatched",
+      "report scheduling, foreground intake reviews, and scheduled research are denied",
+      "manual evidence verification and research review remain available",
+      "a separate compartment can run its own workflow",
+      "restoring the policy requires a fresh workflow authorization and intake review",
+      "configuration and compartment backups preserve the suspended policy"
+    ]
+  },
   "compartment_export_restrictions": {
     "date": "2026-12-02",
     "implementation_commit": "dd1e50bc79013f1dfa791279279bef72e8586185",
