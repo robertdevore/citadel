@@ -966,5 +966,38 @@
       "passed": 2,
       "receipt_sha256": "bf30ac294ee0bbf4b056aca82a10fbcf8d77cf179c168955308c2388ac806a4f"
     }
+  },
+  "chromium_document_examination_recheck": {
+    "date": "2026-12-01",
+    "candidate": "a19d16130566e88e23913d39516aa3d25d6ae3a7",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime": "kujo 1.10.0",
+    "architecture": "x86_64",
+    "macos": "26.6.2",
+    "raster_fixture_sha256": "15929426a9a7deb5827d0c2c06ba3ba71f198ef9379157e401a2f8cdcc1a55fb",
+    "focused_gif_probe": {
+      "observed_repetitions": 1,
+      "complete_sequence_and_final_pixels": true,
+      "stop_at_first_frame": true,
+      "navigation_canceled_current_playback": true
+    },
+    "full_browser_fixture_passed_directly": true,
+    "release_eval": {
+      "run_id": "eval-a7bbb2f1-4462-46ee-b923-46f08d022317",
+      "suite_version": "1.30.0",
+      "definition_sha256": "ff0e5cfcd6fc1ffa7b5c2a9de00f70f6f863eece5ebce9bd667d269c27ba51c0",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 39,
+      "execution_errors": 0,
+      "duration_ms": 40403,
+      "strict_command_policy_enforced": true,
+      "path_allowlist_enforced": true,
+      "verified_artifacts": 8,
+      "manifest_sha256": "a465d384bfa476306391837411fc42ec647429998d92169ecd52169f7d0eca4f"
+    },
+    "distinct_cases_passing_across_archived_run_and_rechecks": 40,
+    "raw_archive_sha256": "fe577a3e719d4c62344d43fcf558ef61e367f095a67dd5a949133fd3298df3a0",
+    "scope": "The archived full run remains inconclusive. The remaining case passed on a test-fixture correction."
   }
 }
