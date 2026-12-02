@@ -2994,6 +2994,36 @@ class WorkstationTests(unittest.TestCase):
             browser.close()
         print("Chromium opened original-bound Markdown and source search citations")
 
+    @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("CITADEL_NATIVE_WEBKIT_TEST") == "1",
+                         "set CITADEL_NATIVE_WEBKIT_TEST=1 on macOS")
+    def test_embedded_webkit_tiff_and_gif_previews(self):
+        bearer = {"Authorization": "Bearer " + self.token}
+        access = {"passphrase": "synthetic embedded workstation passphrase"}
+
+        def call(operation, **fields):
+            status, _, body = self.post({"operation": operation, **access, **fields}, **bearer)
+            self.assertEqual(status, 200, body)
+            return json.loads(body)["result"]
+
+        access["vault"] = call("vault-create", name="Embedded image fixture")["vault"]
+        access["compartment"] = call("compartment-create", name="Verified images", classification=0)["id"]
+        for title, filename, original in (("TIFF pages", "pages.tif", tiff_fixture()),
+                                          ("GIF frames", "frames.gif", gif_fixture())):
+            call("import-selected-file", title=title, filename=filename, source=base64.b64encode(original).decode())
+
+        runner = Path(self.tmp.name) / "embedded-webkit"
+        subprocess.run(["cc", "-fobjc-arc", "-O2", "-Wall", "-Wextra", "-Werror", "-framework", "AppKit",
+                        "-framework", "WebKit", REPO / "tests/embedded_webkit.m", "-o", runner], check=True, timeout=30)
+        outcome = subprocess.run([runner, REPO / "tests/embedded_image_preview.js"], text=True,
+                                 input=json.dumps({**access, "url": self.url}), capture_output=True, timeout=65)
+        self.assertEqual(outcome.returncode, 0, outcome.stderr)
+        result = json.loads(outcome.stdout)
+        self.assertIn("AppleWebKit/", result.pop("user_agent"))
+        self.assertEqual(result, {"tiff_pages": 2, "gif_frames": 3,
+                                 "playback": ["Frame 1 of 3", "Frame 2 of 3", "Frame 3 of 3"],
+                                 "document_switch_cancels": True, "lock_cancels": True, "preview_focus": True})
+        print("Embedded macOS WebKit TIFF navigation and GIF playback verified")
+
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_document_examination_counts_and_inert_previews(self):
         from playwright.sync_api import expect, sync_playwright

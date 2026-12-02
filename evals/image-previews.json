@@ -1,6 +1,6 @@
 {
   "name": "citadel-image-previews",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Verify bounded original-bound image previews in the local API, inspector and board.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -9,7 +9,8 @@
   ],
   "allowed_command_patterns": [
     "python3 tests/workstation.py WorkstationTests.test_document_examination_annotations_and_raster_are_scoped",
-    "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews"
+    "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews",
+    "python3 tests/workstation.py WorkstationTests.test_embedded_webkit_tiff_and_gif_previews"
   ],
   "command_pattern_match_mode": "token",
   "allowed_paths": [
@@ -28,7 +29,8 @@
       ],
       "allowed_command_patterns": [
         "python3 tests/workstation.py WorkstationTests.test_document_examination_annotations_and_raster_are_scoped",
-        "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews"
+        "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews",
+        "python3 tests/workstation.py WorkstationTests.test_embedded_webkit_tiff_and_gif_previews"
       ],
       "command_pattern_match_mode": "token",
       "allowed_paths": [
@@ -55,6 +57,15 @@
       "params": {
         "command": "python3 tests/workstation.py WorkstationTests.test_browser_document_examination_counts_and_inert_previews",
         "expected": "Chromium rendered an authenticated JPEG preview in the inspector and on a board"
+      },
+      "timeout_seconds": 110
+    },
+    {
+      "name": "Embedded macOS WebKit verifies TIFF focus, GIF playback and lock cleanup",
+      "check": "output_contains",
+      "params": {
+        "command": "python3 tests/workstation.py WorkstationTests.test_embedded_webkit_tiff_and_gif_previews",
+        "expected": "Embedded macOS WebKit TIFF navigation and GIF playback verified"
       },
       "timeout_seconds": 110
     }
