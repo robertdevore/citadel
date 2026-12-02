@@ -61,7 +61,8 @@ async function showRecovery(target, marker) {
       locations.push(["Last recorded backup", new Date(listing.last_completed.completed_ms).toLocaleString()]);
     }
     const transferControls = element("div", undefined, "annotation-form");
-    const budgetLabel = element("label", "Backup and rehearsal ciphertext limit in MiB (optional)");
+    const budgetLabel = element("label", backupDiagnosticsAvailable ?
+      "Backup, verification, and rehearsal ciphertext limit in MiB (optional)" : "Backup and rehearsal ciphertext limit in MiB (optional)");
     const limit = element("input");
     limit.type = "number";
     limit.min = "1";
@@ -108,15 +109,21 @@ async function showRecovery(target, marker) {
         manifest.type = "checkbox";
         manifestLabel.prepend(manifest);
         controls.append(ageLabel, manifestLabel, action("Verify backup", () => {
-          if (!ageLimit.reportValidity()) return;
+          if (!ageLimit.reportValidity() || (backupDiagnosticsAvailable && !limit.reportValidity())) return;
           const max_age_ms = ageLimit.value ? ageLimit.valueAsNumber * backupDayMs : 0;
           return runRecovery(async () => {
             review.replaceChildren();
             outcome.replaceChildren();
-            const result = await api("workstation-backup-health", {slot: slot.id, max_age_ms,
-              require_manifest: manifest.checked, ...credentials(password)});
+            const operation = backupDiagnosticsAvailable ? "workstation-backup-diagnose" : "workstation-backup-health";
+            const budget = backupDiagnosticsAvailable && limit.value ? {max_bytes: limit.valueAsNumber * backupMiB} : {};
+            const result = await api(operation, {slot: slot.id, max_age_ms, require_manifest: manifest.checked,
+              ...budget, ...credentials(password)});
             if (marker !== generation) return;
             const heading = element("h3", "Backup verification");
+            if (result.verified === false) {
+              outcome.append(heading, facts([["Slot", slot.id], ["Health", "Verification failed"]]), element("p", result.message));
+              return heading;
+            }
             const receipt = [
               ["Slot", slot.id], ["Health", caption(result.health)], ["Backup format", result.backup_format],
               ["Verified originals", String(result.objects_verified)],

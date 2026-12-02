@@ -12,7 +12,7 @@ const API := {
     "missions": ["mission-list", "mission-read", "mission-update"],
     "courier": ["courier-bundle-candidates", "courier-bundle-propose", "courier-bundle-discard",
         "courier-bundle-export", "courier-bundle-review", "courier-bundle-import"],
-    "recovery": ["workstation-backup-list", "workstation-backup-health", "workstation-backup-review",
+    "recovery": ["workstation-backup-list", "workstation-backup-health", "workstation-backup-diagnose", "workstation-backup-review",
         "workstation-backup-run"],
     "activity": ["activity", "activity-feed"],
     "workflow": ["automation-list", "terminal-commands", "terminal-plan", "terminal-run"],

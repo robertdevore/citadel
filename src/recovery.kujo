@@ -663,6 +663,8 @@ export func recover(root, input, command, epoch) {
             result = {"verified": true, "code": "verified", "health": result["health"],
                 "backup_format": result["backup_format"], "vault_format": result["vault_format"],
                 "ciphertext_bytes": result["ciphertext_bytes"], "objects_verified": result["objects_verified"],
+                "created_ms": get_default(result, "created_ms", null), "age_ms": get_default(result, "age_ms", null),
+                "max_age_ms": options["max_age_ms"],
                 "checkpoint_verified": has_key(result, "anchor") == 1, "destination_checked": check_destination}
         }
         if kit_create {

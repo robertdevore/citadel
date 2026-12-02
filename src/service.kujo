@@ -1401,7 +1401,13 @@ func authenticated(session, request, command, channel) {
             throw("workstation backup limits and base slots apply to reviewed transfers")
         }
         if command == "workstation-backup-list" { return workstation_backup_list(session) }
-        if command == "workstation-backup-health" { return workstation_backup_health(session, request) }
+        if command == "workstation-backup-diagnose" &&
+            (has_key(request, "checkpoint") == 1 || has_key(request, "trusted_public_key") == 1 || has_key(request, "base_slot") == 1) {
+            throw("workstation diagnosis accepts only managed backup verification options")
+        }
+        if contains(["workstation-backup-health", "workstation-backup-diagnose"], command) {
+            return workstation_backup_health(session, request, command)
+        }
         let workspace := merge(session, {"channel": channel})
         if command == "workstation-backup-review" { return workstation_backup_review(workspace, request) }
         let plan := workstation_backup_authorize(workspace, request)

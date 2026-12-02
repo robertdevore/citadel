@@ -4,7 +4,7 @@ from recovery import backup_resume_limit, bounded_bytes, recover
 from protection import require_vault_open, with_protection_lock
 
 const OPERATIONS := ["workstation-backup-list", "workstation-backup-health",
-    "workstation-backup-review", "workstation-backup-run"]
+    "workstation-backup-diagnose", "workstation-backup-review", "workstation-backup-run"]
 const REVIEW_MS := 300000
 
 export func workstation_backup_operation(command) { return contains(OPERATIONS, command) }
@@ -75,11 +75,16 @@ func source_request(session, request, source) {
         "max_age_ms": get_default(request, "max_age_ms", 0)}
 }
 
-export func workstation_backup_health(session, request) {
+export func workstation_backup_health(session, request, command) {
     let source := source_parent(configured_roots(session), session["vault"], request["slot"])
-    if slot_state(source, session["vault"], "backup") != "complete" { throw("completed backup unavailable") }
     let fields := merge(source_request(session, request, source),
         {"require_manifest": get_default(request, "require_manifest", false)})
+    if command == "workstation-backup-diagnose" {
+        mut check := fields
+        if has_key(request, "max_bytes") == 1 { check = merge(fields, {"max_bytes": request["max_bytes"]}) }
+        return recover(session["root"], check, "backup-diagnose", session["epoch"])
+    }
+    if slot_state(source, session["vault"], "backup") != "complete" { throw("completed backup unavailable") }
     return recover(session["root"], fields, "backup-health", session["epoch"])
 }
 

@@ -25,6 +25,7 @@ let generation = 0;
 let editorMode = "record";
 let editorPrevious = "";
 let archiveIntakeAvailable = false;
+let backupDiagnosticsAvailable = false;
 let pending = false;
 let idle;
 let idleDeadline = 0;
@@ -1459,4 +1460,5 @@ run(async () => {
   await vaults();
   const capabilities = await api("api-capabilities", {}, null);
   archiveIntakeAvailable = capabilities.operations.retrieval.includes("import-selected-archive");
+  backupDiagnosticsAvailable = capabilities.operations.recovery?.includes("workstation-backup-diagnose") ?? false;
 });

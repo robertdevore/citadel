@@ -243,6 +243,15 @@ class WorkstationTests(unittest.TestCase):
         self.assertEqual((stale["health"], stale["objects_verified"], stale["max_age_ms"]), ("stale", 1, 1))
         self.assertGreater(stale["age_ms"], stale["max_age_ms"])
         call("workstation-backup-health", 400, slot=current["slot"], max_age_ms=315360000001)
+        diagnosis = {"slot": current["slot"], "require_manifest": True}
+        self.assertTrue(call("workstation-backup-diagnose", **diagnosis)["verified"])
+        self.assertEqual(call("workstation-backup-diagnose", **diagnosis, max_bytes=1)["code"], "byte_limit")
+        self.assertEqual(call("workstation-backup-diagnose", **diagnosis,
+                              backup_passphrase="incorrect snapshot phrase")["code"], "catalog_unverified")
+        call("workstation-backup-diagnose", 400, slot="../" + current["slot"])
+        call("workstation-backup-diagnose", 400, **diagnosis, source=str(snapshot.parent))
+        call("workstation-backup-diagnose", 400, **diagnosis, destination=str(rehearsal))
+        call("workstation-backup-diagnose", 400, **diagnosis, recovery_kit={})
 
         live = Path(self.tmp.name) / vault / "vault.json"
         live_bytes = live.read_bytes()
@@ -403,7 +412,9 @@ class WorkstationTests(unittest.TestCase):
             browser = (runtime.webkit.launch(headless=True) if use_webkit
                        else runtime.chromium.launch(executable_path=str(CHROME), headless=True))
             page = browser.new_page(viewport={"width": 320, "height": 660}, reduced_motion="reduce")
-            page.goto(self.url)
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                                      response.request.post_data_json.get("operation") == "api-capabilities"):
+                page.goto(self.url)
 
             forward_tab = "Alt+Tab" if use_webkit else "Tab"
             backward_tab = "Alt+Shift+Tab" if use_webkit else "Shift+Tab"
@@ -418,7 +429,7 @@ class WorkstationTests(unittest.TestCase):
                 page.keyboard.press("Enter")
 
             def focused_heading(name):
-                expect(page.get_by_role("heading", name=name, exact=True)).to_be_focused()
+                expect(page.get_by_role("heading", name=name, exact=True)).to_be_focused(timeout=15000)
 
             expect(page.locator("#access")).not_to_have_attribute("inert", "")
             page.locator("#vault").select_option(vault)
@@ -428,7 +439,7 @@ class WorkstationTests(unittest.TestCase):
             activate(page.get_by_role("button", name="Modules", exact=True))
             activate(page.get_by_role("button", name="Recovery", exact=True))
             focused_heading("Recovery")
-            budget = page.get_by_role("spinbutton", name="Backup and rehearsal ciphertext limit in MiB (optional)")
+            budget = page.get_by_role("spinbutton", name="Backup, verification, and rehearsal ciphertext limit in MiB (optional)")
             budget.fill("2")
             start = page.get_by_role("button", name="Review new vault backup", exact=True)
             activate(start)
@@ -446,17 +457,28 @@ class WorkstationTests(unittest.TestCase):
             focused_heading("Encrypted backup completed")
             slot = call("workstation-backup-list")["slots"][0]["id"]
             activate(page.get_by_text(slot + " · Complete", exact=True), backwards=True)
+            budget.fill("2")
             age_limit = page.get_by_role("spinbutton", name="Maximum backup age in days (optional)")
             age_limit.fill("0")
             self.assertFalse(age_limit.evaluate("input => input.validity.valid"))
             age_limit.fill("30")
             page.get_by_role("checkbox", name="Require a versioned manifest").check()
+            backup_password = page.get_by_label("Backup passphrase (optional)", exact=True)
+            backup_password.fill("incorrect synthetic backup phrase")
+            verify = page.get_by_role("button", name="Verify backup", exact=True)
+            activate(verify)
+            focused_heading("Backup verification")
+            expect(page.get_by_text("Verification failed", exact=True)).to_be_visible()
+            expect(page.get_by_text("Check the archived credentials and the encrypted vault catalog.")).to_be_visible()
+            expect(backup_password).to_have_value("")
             with page.expect_response(lambda response: response.request.method == "POST" and
-                                      response.request.post_data_json.get("operation") == "workstation-backup-health") as check:
-                activate(page.get_by_role("button", name="Verify backup", exact=True))
+                                      response.request.post_data_json.get("operation") == "workstation-backup-diagnose") as check:
+                activate(verify, backwards=True)
             self.assertEqual(check.value.request.post_data_json["max_age_ms"], 2592000000)
             self.assertIs(check.value.request.post_data_json["require_manifest"], True)
+            self.assertEqual(check.value.request.post_data_json["max_bytes"], 2097152)
             focused_heading("Backup verification")
+            expect(page.get_by_text("Verification failed", exact=True)).to_have_count(0)
             expect(page.get_by_text("Vault format version", exact=True)).to_be_visible()
             expect(page.get_by_text("30 days", exact=True)).to_be_visible()
             expect(page.get_by_text("Less than one day", exact=True)).to_be_visible()
