@@ -163,7 +163,7 @@ class WorkstationTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.start_listener()
 
-    def start_listener(self, backup_home="", rehearsal_home=""):
+    def start_listener(self, backup_home="", rehearsal_home="", admission_probe=0):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
@@ -173,6 +173,7 @@ class WorkstationTests(unittest.TestCase):
             stderr=subprocess.PIPE, env={
                 **os.environ, "CITADEL_HOME": self.tmp.name,
                 "CITADEL_IDLE_SECONDS": "300", "CITADEL_LOCK_ON_HIDDEN": "0",
+                "CITADEL_BENCHMARK_ADMISSION_WAIT_MS": str(admission_probe),
                 "CITADEL_WORKSTATION_BACKUP_HOME": str(backup_home),
                 "CITADEL_WORKSTATION_REHEARSAL_HOME": str(rehearsal_home),
             },
@@ -1307,6 +1308,43 @@ class WorkstationTests(unittest.TestCase):
         time.sleep(1)
         self.assertEqual(self.get(path, **bearer)[0], 200)
 
+    def test_admission_probe_distinguishes_wait_slot_and_gate(self):
+        request = {"operation": "vault-list"}
+        marker = "x-citadel-benchmark-admission"
+        gate = Path(self.tmp.name) / ".api-request.lock"
+        slot = gate.with_suffix(".lock.waiter")
+        bearer = {"Authorization": "Bearer " + self.token}
+        self.assertEqual(self.post(request, **bearer)[0], 200)
+        with slot.open("r+b") as locked:
+            fcntl.flock(locked, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            status, headers, _ = self.post(request, **bearer)
+        self.assertEqual(status, 429)
+        self.assertIsNone(header(headers, marker))
+
+        self.stop()
+        self.start_listener(admission_probe=650)
+        bearer = {"Authorization": "Bearer " + self.token}
+        with slot.open("r+b") as locked:
+            fcntl.flock(locked, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            status, headers, _ = self.post(request, **bearer)
+            self.assertEqual(header(headers, marker), "wait-slot-unavailable")
+            self.assertEqual(header(headers, "retry-after"), "1")
+            self.assertEqual(status, 429)
+            status, headers, _ = self.post(request)
+            self.assertEqual(status, 403)
+            self.assertIsNone(header(headers, marker))
+
+        with gate.open("r+b") as locked:
+            fcntl.flock(locked, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            started = time.monotonic()
+            status, headers, _ = self.post(request, **bearer)
+            self.assertGreaterEqual(time.monotonic() - started, 0.63)
+            self.assertEqual(status, 429)
+            self.assertEqual(header(headers, marker), "gate-wait-unsuccessful")
+        status, headers, _ = self.post(request, **bearer)
+        self.assertEqual(status, 200)
+        self.assertIsNone(header(headers, marker))
+
     def test_admission_waits_for_one_slot_and_preserves_protection(self):
         bearer = {"Authorization": "Bearer " + self.token}
         access = {"passphrase": "synthetic search admission passphrase"}
@@ -1328,9 +1366,17 @@ class WorkstationTests(unittest.TestCase):
                 fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 waiting = executor.submit(self.post, search, **bearer)
                 deadline = time.monotonic() + 2
-                while not waiter_path.exists() and not waiting.done() and time.monotonic() < deadline:
-                    time.sleep(0.005)
-                self.assertTrue(waiter_path.exists(), "search did not enter the protected wait slot")
+                slot_occupied = False
+                with waiter_path.open("r+b") as slot:
+                    while not waiting.done() and time.monotonic() < deadline:
+                        try:
+                            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            slot_occupied = True
+                            break
+                        fcntl.flock(slot, fcntl.LOCK_UN)
+                        time.sleep(0.005)
+                self.assertTrue(slot_occupied, "search did not enter the protected wait slot")
                 status, headers, body = self.post({"operation": "vault-list"}, **bearer)
                 self.assertEqual((status, json.loads(body)["code"]), (429, "busy"))
                 self.assertEqual(header(headers, "retry-after"), "1")

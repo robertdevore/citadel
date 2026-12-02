@@ -153,13 +153,14 @@ def concurrent_benchmark(root, request, credentials, original, pid, seconds, cli
     }
 
 
-def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
+def benchmark(root, seconds, clients=1, documents=1, write_interval=0, admission_wait=0):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     server = subprocess.Popen([REPO / "citadel", "--json", "start", str(port)], stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              env={**os.environ, "CITADEL_HOME": str(root)})
+                              env={**os.environ, "CITADEL_HOME": str(root),
+                                   "CITADEL_BENCHMARK_ADMISSION_WAIT_MS": str(admission_wait)})
     try:
         ready, _, _ = select.select([server.stdout], [], [], 15)
         if not ready:
@@ -187,6 +188,7 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
                     connection.request("POST", "/api/v1/operations", data, headers)
                     response = connection.getresponse()
                     retry_after = response.getheader("Retry-After")
+                    admission = response.getheader("X-Citadel-Benchmark-Admission")
                     reply = json.loads(response.read())
                 if response.status == 200 and reply["ok"]:
                     finished = time.monotonic()
@@ -196,6 +198,10 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
                 if retry is None or response.status != 429 or code not in ("busy", "rate_limited"):
                     raise RuntimeError(f"listener operation {operation} failed with HTTP {response.status} ({code})")
                 retry[code] += 1
+                if admission_wait and code == "busy":
+                    if admission not in ("wait-slot-unavailable", "gate-wait-unsuccessful", "admission-error"):
+                        raise RuntimeError("listener busy response is missing its admission measurement")
+                    retry["busy:" + admission] += 1
                 if retry_after is None or not retry_after.isascii() or not retry_after.isdecimal():
                     raise RuntimeError(f"listener operation {operation} returned an invalid Retry-After header")
                 delay = int(retry_after) + (time.monotonic_ns() % 100) / 1000
@@ -203,15 +209,18 @@ def benchmark(root, seconds, clients=1, documents=1, write_interval=0):
                     raise RuntimeError(f"listener operation {operation} exhausted its retry budget ({code})")
                 time.sleep(delay)
 
-        concurrent = clients > 1 or documents > 1 or write_interval > 0
+        concurrent = bool(admission_wait) or clients > 1 or documents > 1 or write_interval > 0
         credentials["vault"] = request("vault-create", name="Synthetic listener benchmark")[1]["vault"]
         credentials["compartment"] = request("compartment-create", name="Synthetic measurements", classification=0)[1]["id"]
         source = "A reference calibration station measured 42 units." if concurrent else "A lamp calibration measured 42 units."
         original = request("import-text", title="Synthetic calibration", source=source)[1]["id"]
         request("record-add", kind="note", title="Measurement reference", refs=[original])
         if concurrent:
-            return concurrent_benchmark(root, request, credentials, original, server.pid,
-                                        seconds, clients, documents, write_interval)
+            result = concurrent_benchmark(root, request, credentials, original, server.pid,
+                                          seconds, clients, documents, write_interval)
+            if admission_wait:
+                result["admission_wait_ms"] = admission_wait
+            return result
         initial_rss = resident_mib(server.pid)
         rss = [initial_rss]
         search, graph, health = [], [], []
@@ -259,8 +268,11 @@ if __name__ == "__main__":
     parser.add_argument("--clients", type=bounded_integer(1, 16), default=1)
     parser.add_argument("--documents", type=bounded_integer(1, 768), default=1)
     parser.add_argument("--write-interval", type=bounded_integer(0, 300), default=0)
+    parser.add_argument("--admission-wait", type=int, choices=(400, 650), default=0,
+                        help="measure busy response stages with one waiting slot")
     args = parser.parse_args()
     if args.write_interval and not 5 <= args.write_interval < args.seconds:
         parser.error("--write-interval must be zero or at least five seconds and shorter than --seconds")
     with tempfile.TemporaryDirectory(prefix="citadel-listener-benchmark-") as workspace:
-        print(json.dumps(benchmark(Path(workspace), args.seconds, args.clients, args.documents, args.write_interval), indent=2))
+        print(json.dumps(benchmark(Path(workspace), args.seconds, args.clients, args.documents,
+                                   args.write_interval, args.admission_wait), indent=2))

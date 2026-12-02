@@ -117,21 +117,23 @@ func prepared_request(req, events, take) {
     return {"request": request}
 }
 
-func lock_api_operation(gate) {
+func lock_api_operation(gate, wait_ms) {
     # Reserve the wait slot before checking the gate so new arrivals cannot bypass it.
-    let waiter := file_lock(gate + ".waiter", 0)
+    mut waiter := 0
+    try { waiter = file_lock(gate + ".waiter", 0) }
+    except err { return {"busy": "wait-slot-unavailable"} }
     mut handle := 0
-    try { handle = file_lock(gate, 400) }
+    try { handle = file_lock(gate, wait_ms) }
     except err {
         file_unlock(waiter)
-        throw(err)
+        return {"busy": "gate-wait-unsuccessful"}
     }
     try { file_unlock(waiter) }
     except err {
         file_unlock(handle)
         throw(err)
     }
-    return handle
+    return {"handle": handle}
 }
 
 func browser_operation(req, authority, token_digest, key, gate, policy, take, events) {
@@ -157,13 +159,18 @@ func browser_operation(req, authority, token_digest, key, gate, policy, take, ev
             return problem(400, "operation_failed", "Citadel rejected the request or could not verify the operation")
         }
     }
-    mut handle := 0
-    try {
-        handle = lock_api_operation(gate)
-    } except err {
+    mut admission := {"busy": "admission-error"}
+    try { admission = lock_api_operation(gate, policy["wait_ms"]) }
+    except err {}
+    if has_key(admission, "busy") == 1 {
         if !authorization_valid(policy) { return revoked_response() }
-        return problem(429, "busy", "Citadel is processing another local request")
+        let response := problem(429, "busy", "Citadel is processing another local request")
+        if policy["admission_probe"] {
+            return set_header(response, "X-Citadel-Benchmark-Admission", admission["busy"])
+        }
+        return response
     }
+    let handle := admission["handle"]
     mut result := null
     try {
         if !authorization_valid(policy) { throw("local API session revoked") }
@@ -200,8 +207,14 @@ export func serve(port, json, managed) {
     if idle < 5 || idle > 3600 { throw("workstation idle duration outside allowed range") }
     let hidden := env_or("CITADEL_LOCK_ON_HIDDEN", "0")
     if !contains(["0", "1"], hidden) { throw("invalid workstation visibility policy") }
+    let admission_config := env_or("CITADEL_BENCHMARK_ADMISSION_WAIT_MS", "0")
+    if !contains(["0", "400", "650"], admission_config) { throw("invalid benchmark admission wait") }
+    let admission_probe := admission_config != "0"
+    mut wait_ms := 400
+    if admission_probe { wait_ms = parse_int(admission_config) }
     let policy := {"root": root, "session_epoch": load_protection(root)["session_epoch"],
-        "expires": current_timestamp() + 28800000, "idle_seconds": idle, "lock_on_hidden": hidden == "1"}
+        "expires": current_timestamp() + 28800000, "idle_seconds": idle, "lock_on_hidden": hidden == "1",
+        "admission_probe": admission_probe, "wait_ms": wait_ms}
     let desktop_proof := env_or("CITADEL_DESKTOP_PROOF", "")
     if desktop_proof != "" && !regex_match(desktop_proof, "^[0-9a-f]{64}$") {
         throw("invalid desktop listener proof")
