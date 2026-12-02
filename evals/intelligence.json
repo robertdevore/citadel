@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.52.0",
+  "version": "1.53.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -466,7 +466,7 @@
       "timeout_seconds": 90
     },
     {
-      "name": "Reviewed Relay batches, reconciliation and encrypted deletion conflict handling",
+      "name": "Reviewed Relay batches, reconciliation, deletion and source corroboration",
       "check": "command_succeeds",
       "params": {
         "command": "python3 tests/relay_transfer.py"

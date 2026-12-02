@@ -26,7 +26,7 @@ The Analyst and Research workspaces compare up to six recent documents in the se
 
 ### Visualizations and intelligence boards
 
-Open Graph or Timeline and choose a dataset. Each panel names the source of its data and shows how it is measured. Filter the loaded data by text. Use Zoom to enlarge a relationship drawing or Entries shown to change the size of a chart or timeline window. The list beneath a drawing offers keyboard access to the same records and links. Distribution bars offer sample records. The views send up to 120 entries per dataset. Coverage counts and confidence labels come from stored records. Corroboration groups identical original digests, recorded local redaction lineage, and unredacted Courier copies from pinned senders. Source independence remains unverified.
+Open Graph or Timeline and choose a dataset. Each panel names the source of its data and shows how it is measured. Filter the loaded data by text. Use Zoom to enlarge a relationship drawing or Entries shown to change the size of a chart or timeline window. The list beneath a drawing offers keyboard access to the same records and links. Distribution bars offer sample records. The views send up to 120 entries per dataset. Coverage counts and confidence labels come from stored records. Corroboration groups identical original digests, recorded local redaction lineage, and unredacted copies from pinned Courier senders and authenticated Relay members. Source independence remains unverified.
 
 Use **Import text version** or **Import file version** from a document in the inspector. Each import preserves a new original and references the old version in the same compartment. It inherits the higher of the predecessor's classification and the classification for the new import. Open **Version comparison** under Graph to review an earlier and later version side by side.
 
@@ -42,7 +42,7 @@ PNG, JPEG, GIF and TIFF previews are available on request in the document inspec
 
 ### Intelligence reporting
 
-Open **Dossiers** and select a report template and a reporting period of 1 to 90 days. Reports cite up to 12 records from the selected compartment. Counts and classifications account for all qualifying records in the period. The Activity Ledger and Vault Integrity templates authenticate the vault ledger and report scoped data. Evidence and integrity reports verify sampled originals within a 16 MiB budget. Corroboration groups identical original digests, recorded local redaction lineage, and unredacted Courier copies from pinned senders. Confidence labels come from stored records and remain distinct from integrity and source independence.
+Open **Dossiers** and select a report template and a reporting period of 1 to 90 days. Reports cite up to 12 records from the selected compartment. Counts and classifications account for all qualifying records in the period. The Activity Ledger and Vault Integrity templates authenticate the vault ledger and report scoped data. Evidence and integrity reports verify sampled originals within a 16 MiB budget. Corroboration groups identical original digests, recorded local redaction lineage, and unredacted copies from pinned Courier senders and authenticated Relay members. Confidence labels come from stored records and remain distinct from integrity and source independence.
 
 New reports and revisions start in Draft. Move a revision through In Review to Approved or Changes Requested. Review decisions are recorded against the immutable version. Creating a revision preserves the previous record and its review history.
 

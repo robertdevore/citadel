@@ -7,7 +7,7 @@ const visualizationDatasets = {
   versions: ["Version comparison", "Arrows connect immutable record and document versions to their recorded predecessors."],
   timeline: ["Event timeline", "Dates and references supplied on compartment event records."],
   sources: ["Source distribution", "Imported documents grouped by recorded acquisition method."],
-  corroboration: ["Claim corroboration", "Operator-labeled evidence grouped by original digest and recorded redactions and unredacted Courier copies from pinned senders. Source independence is unverified."],
+  corroboration: ["Claim corroboration", "Operator-labeled evidence grouped by original digest and recorded redactions and unredacted copies from pinned Courier senders and authenticated Relay members. Source independence is unverified."],
   contradictions: ["Contradictions", "Claims and hypotheses with at least one cited contradiction. Counts use distinct original digests."],
   confidence: ["Confidence distribution", "Low, medium, or high labels recorded on claims, hypotheses, and findings."],
   documents: ["Document activity", "Originals by import day in UTC."],

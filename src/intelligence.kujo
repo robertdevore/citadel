@@ -166,9 +166,12 @@ func source_parent(records, entry) {
     return source
 }
 
-func signed_courier_source(entry) {
-    if get_default(entry, "information_origin", "") != "courier-import" { return "" }
-    let provenance := get_default(entry["details"], "courier", {})
+func signed_exchange_source(entry) {
+    let origin := get_default(entry, "information_origin", "")
+    if !contains(["courier-import", "relay-import"], origin) { return "" }
+    mut transport := "courier"
+    if origin == "relay-import" { transport = "relay" }
+    let provenance := get_default(entry["details"], transport, {})
     if !is_dict(provenance) || get_default(provenance, "redacted", true) != false { return "" }
     let signer := get_default(provenance, "sender_signing_key", "")
     let digest := get_default(provenance, "source_sha256", "")
@@ -197,8 +200,8 @@ func source_lineage_counts(compartment, support, disagreement) {
                 if has_key(visited, child["id"]) == 1 { break }
                 visited[child["id"]] = true
                 let digest := child["object"]["sha256"]
-                let courier_source := signed_courier_source(child)
-                if courier_source != "" { parents = link_source_digests(parents, digest, courier_source) }
+                let exchange_source := signed_exchange_source(child)
+                if exchange_source != "" { parents = link_source_digests(parents, digest, exchange_source) }
                 let source := source_parent(records, child)
                 if source == null { break }
                 parents = link_source_digests(parents, digest, source["object"]["sha256"])
