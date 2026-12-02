@@ -93,5 +93,32 @@
       "manifest_files_verified": 8,
       "manifest_sha256": "eb99809c84f685355ab5bdb8bf32abe1b872fdebbbc67b83025862725e1ffdf7"
     }
+  },
+  "embedded_system_webkit": {
+    "date": "2026-12-01",
+    "fixture_commit": "88d802b94e0d4e8700b069b57fd104f13fb195d2",
+    "host": "Intel macOS 26.6.2 (25G83)",
+    "system_webkit_bundle_version": "21624.5.1.11.3",
+    "native_host_sha256": "15b8bd2d101b155ce3e24349077f72baaede7735b7f8236a06064fa30ded1b63",
+    "fixture": "CITADEL_NATIVE_WEBKIT_TEST=1 python3 tests/workstation.py WorkstationTests.test_embedded_webkit_tiff_and_gif_previews",
+    "coverage": [
+      "Both authenticated TIFF pages rendered distinct expected pixels",
+      "TIFF moved forward and back with focus on the final position",
+      "Three manual GIF frames verified offset compositing and restore-to-previous disposal",
+      "GIF playback ran once in order with verified final pixels",
+      "Switching documents and locking cancelled playback and cleared its content"
+    ],
+    "scope": "Windowless WKWebView with the desktop app nonpersistent configuration and loopback workstation. Physical keyboard input and assistive technology were outside this fixture.",
+    "release_eval": {
+      "run_id": "eval-95cea018-2536-4fb6-be3f-487be86d1931",
+      "suite_version": "1.1.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "4c83876a1d097bf6a92047042f8bda705b0b3eedef6d34138c0a73ebb5ab4bb8",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "manifest_sha256": "db9550ecf0c3d4b921d8604b970550f24b05008b9063b49ff628fa642e8c3701",
+    "verified_artifacts": 8
   }
 }
