@@ -86,5 +86,47 @@
       "manifest_sha256": "1d4dbbb15899c2f9cc6657e7450b5d1cb2dfd67e0b862026fb8e6370829b3a67",
       "verified_artifacts": 8
     }
+  },
+  "report_draft_source_review": {
+    "date": "2026-12-01",
+    "candidate": "77a76956e3ceec63acb597f1e58702ad0e60e170",
+    "eval_checkout": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "runtime": "kujo 1.10.0",
+    "host_architecture": "x86_64",
+    "macos": "26.6.2",
+    "verified": [
+      "Review control enabled after selecting an evidence draft",
+      "Stored Public question, model tag, payload digest, and selected text visibly match the review",
+      "Cited original opens and receives heading focus",
+      "Saved report links back to the evidence draft",
+      "Initial heading focus failure reproduced and corrected"
+    ],
+    "direct_log_sha256": "1e1bb3de09cbd8d5b507458b20f91fb1fcfcb90abb6a287f8999194fc8740ace",
+    "initial_direct_log_sha256": "4d57c238d2512b4c886cd856f11df4550a42eac4ebc76b83a465d5cf5e859f35",
+    "release_eval": {
+      "suite_version": "1.30.0",
+      "definition_sha256": "ff0e5cfcd6fc1ffa7b5c2a9de00f70f6f863eece5ebce9bd667d269c27ba51c0",
+      "strict_command_policy_enforced": true,
+      "path_allowlist_enforced": true,
+      "cases": {
+        "draft": {
+          "name": "Workstation Analyst context reaches the local provider only after exact terminal approval",
+          "run_id": "eval-a3302a22-8d53-4875-88d9-572712c71c44",
+          "duration_ms": 40626,
+          "unselected_cases": 39,
+          "verified_artifacts": 8,
+          "manifest_sha256": "db5e62dff29455b1cbf6299d2c8113636f083f51b88afe66e361bfec0953ee02"
+        },
+        "keyboard": {
+          "name": "Keyboard task flow and browser accessibility tree",
+          "run_id": "eval-672e2f11-701a-4172-892d-6effc6d3c53b",
+          "duration_ms": 28107,
+          "unselected_cases": 39,
+          "verified_artifacts": 8,
+          "manifest_sha256": "3a19a65e5f47a1624c5b0720b4f69d26be06d6688ae6928add109d6aac49a906"
+        }
+      }
+    },
+    "raw_archive_sha256": "a5ff39e96e43445346e81085fadfc8d49dc617980ed8fa094fd08fe117567dda"
   }
 }
