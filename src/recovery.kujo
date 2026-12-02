@@ -1,7 +1,9 @@
 from host import directory, new_directory, rpc
-from ledger import verify_anchor, verify_ledger
+from ledger import append_event, verify_anchor, verify_ledger
 from documents import verify_derivation
-from storage import check_object, key_for, need_id, opaque_id, object_filename, rewrap, save, unlock, unlock_recovery
+from storage import active_compartment, check_object, key_for, need_id, new_vault_session, opaque_id,
+    object_filename, rewrap, save, transfer_object, unlock, unlock_recovery
+from storage_schema import verify_catalog_schema
 from protection import require_vault_open, with_protection_lock
 
 const MAX_FILE := 4294967296
@@ -85,14 +87,14 @@ func authority_check(session) {
 
 func snapshot_source_identity(path) { return rpc("snapshot-source-identity " + encode_base64(path)) }
 
-func inventory(session, limit) {
+func inventory(session, limit, authority) {
     mut objects := {}
     mut inventory_rows := {}
     mut total := 0
     for compartment in values(session["catalog"]["compartments"]) {
         for record in values(compartment["records"]) {
             if record["kind"] == "document" {
-                authority_check(session)
+                authority_check(authority)
                 verify_derivation(record)
                 let object := record["object"]
                 let id := object_filename(object)
@@ -219,6 +221,18 @@ func open_snapshot_source(path, vault, request) {
     return unlock(path, vault, request["passphrase"])
 }
 
+func write_versioned_backup(session, plan, contents, ledger) {
+    let catalog := merge(session["catalog"], {"backup_manifest_id": plan["id"]})
+    let path := session["path"]
+    save(session, catalog, session["wrap"], true)
+    let manifest := {"format": BACKUP_FORMAT, "id": plan["id"], "vault": session["vault"],
+        "created_ms": plan["created_ms"], "vault_format": catalog["version"],
+        "catalog": sha256_file_beneath(path, "vault.json", 4000000), "ledger": ledger,
+        "objects": contents["inventory"], "ciphertext_bytes": contents["ciphertext_bytes"]}
+    write_sealed(session, path, MANIFEST, "manifest", manifest, true)
+    return catalog
+}
+
 func restore_passphrase(request) {
     if get_default(request, "recovery_token", "") != "" { return request["new_passphrase"] }
     return request["passphrase"]
@@ -265,7 +279,7 @@ func publish(session, target_root, kind, request, wrap) {
         throw("snapshot source catalog changed")
     }
     let maximum := bounded_bytes(request)
-    let contents := inventory(session, maximum)
+    let contents := inventory(session, maximum, session)
     mut base := {}
     if kind == "backup" { base = incremental_base(session, request, target_root) }
     let transfer := stage(session, target_root, kind, envelope, maximum, resume)
@@ -278,13 +292,7 @@ func publish(session, target_root, kind, request, wrap) {
     }
     let staging_session := merge(session, {"path": path})
     if kind == "backup" {
-        let catalog := merge(session["catalog"], {"backup_manifest_id": plan["id"]})
-        save(staging_session, catalog, wrap, true)
-        let catalog_receipt := sha256_file_beneath(path, "vault.json", 4000000)
-        let manifest := {"format": BACKUP_FORMAT, "id": plan["id"], "vault": vault, "created_ms": plan["created_ms"],
-            "vault_format": catalog["version"], "catalog": catalog_receipt, "ledger": ledger,
-            "objects": contents["inventory"], "ciphertext_bytes": contents["ciphertext_bytes"]}
-        write_sealed(session, path, MANIFEST, "manifest", manifest, true)
+        write_versioned_backup(merge(staging_session, {"wrap": wrap}), plan, contents, ledger)
     } else {
         mut live := without_backup_marker(session["catalog"])
         let relay := get_default(live, "relay_membership", {})
@@ -331,6 +339,60 @@ export func backup(session, request) {
     return snapshot(session, request["destination"], "backup", request, session["wrap"])
 }
 
+export func backup_compartment(source, request) {
+    if request["confirmed"] != true { throw("compartment backup requires explicit confirmation") }
+    let current := active_compartment(source, request["compartment"])
+    let scope := current["id"]
+    let destination := request["destination"]
+    directory(destination, false)
+    rpc("snapshot-separate " + encode_base64(destination) + " " + encode_base64(source["root"]))
+    let vault := opaque_id()
+    let final := destination + "/" + vault
+    let path := destination + "/.citadel-backup-" + vault
+    let passphrase := request["new_passphrase"]
+    let initial := new_vault_session(vault, path, request["name"], passphrase)
+    let now := initial["catalog"]["created_ms"]
+    let maximum := bounded_bytes(request)
+    mut selected := {}
+    selected[scope] = current
+    let original := merge(source, {"catalog": {"compartments": selected}})
+    inventory(original, maximum, source)
+    rpc("destination-absent " + encode_base64(final))
+    new_directory(path)
+    new_directory(path + "/objects")
+    let projection := {"id": scope, "name": current["name"], "floor": current["floor"],
+        "locked": false, "policy_version": 1, "model_enabled": false, "approvals": {},
+        "key": reveal(secure_random_token(32)), "created_ms": get_default(current, "created_ms", now),
+        "modified_ms": now, "retention_age_ms": get_default(current, "retention_age_ms", 0)}
+    mut records := current["records"]
+    for id in sort(keys(records)) {
+        authority_check(source)
+        let record := records[id]
+        if record["kind"] == "document" {
+            let object := transfer_object(source, current, initial, projection, record["object"])
+            records[id] = merge(record, {"object": object})
+        }
+    }
+    sync_directory_beneath(path + "/objects", ".")
+    let projected := merge(projection, {"records": records})
+    selected[scope] = projected
+    let fresh := merge(initial["catalog"], {"compartments": selected})
+    let catalog := append_event(initial, fresh, "compartment.backup", scope, scope)
+    verify_catalog_schema(catalog, vault)
+    let target := merge(initial, {"catalog": catalog})
+    let contents := inventory(target, maximum, source)
+    let plan := {"id": opaque_id(), "created_ms": now}
+    let expected := write_versioned_backup(target, plan, contents, verify_ledger(target))
+    let opened := unlock(path, vault, passphrase)
+    if opened["catalog"] != expected || opened["wrap"] != target["wrap"] { throw("compartment backup catalog differs") }
+    with_protection_lock(source["root"], func() {
+        authority_check(source)
+        return rpc("snapshot-publish " + encode_base64(destination) + " backup " + vault)
+    })
+    return {"vault": vault, "compartment": scope, "snapshot_id": plan["id"], "path": final,
+        "ciphertext_bytes": contents["ciphertext_bytes"], "objects": len(keys(contents["objects"]))}
+}
+
 func verify_snapshot(session, request) {
     authority_check(session)
     let maximum_age := get_default(request, "max_age_ms", 0)
@@ -345,13 +407,13 @@ func verify_snapshot(session, request) {
         let entries := list_dir_page(path, "", 1000, ".json")
         if entries["truncated"] || contains(entries["entries"], MANIFEST) { throw("invalid snapshot format marker") }
         if require_manifest { throw("versioned backup manifest required") }
-        let contents := inventory(session, maximum)
+        let contents := inventory(session, maximum, session)
         return merge(verify_contents(session), {"backup_format": "legacy-unmanifested", "health": "unversioned",
             "vault_format": catalog["version"], "ciphertext_bytes": contents["ciphertext_bytes"]})
     }
     need_id(id)
     let manifest := read_sealed(session, path, MANIFEST, "manifest")
-    let contents := inventory(session, maximum)
+    let contents := inventory(session, maximum, session)
     let result := verify_contents(session)
     let catalog_receipt := sha256_file_beneath(path, "vault.json", 4000000)
     if !is_dict(manifest) || manifest["format"] != BACKUP_FORMAT || manifest["id"] != id ||

@@ -26,7 +26,7 @@ from reports import make_report, report_listing, report_review, change_report_re
 from rotation import rotate_compartment_objects, retire_ciphertext, vault_retirement_plan
 from ledger import append_event, verify_ledger, checkpoint, check_checkpoint, verify_anchor
 from activity_feed import activity_feed
-from recovery import verify_contents, backup, recover
+from recovery import verify_contents, backup, backup_compartment, recover
 from workstation_backup import workstation_backup_operation, workstation_backup_list, workstation_backup_review,
     workstation_backup_health, workstation_backup_authorize
 from analyst import plan, invoke_guarded, analyst_profile, citation_receipt
@@ -1458,6 +1458,18 @@ func authenticated(session, request, command, channel) {
     if command == "courier-identity" { return courier_identity(session) }
     if command == "activity-verify" { return merge(verify_ledger(session), {"verified": true}) }
     if command == "backup-create" { return backup_with_status(session, request) }
+    if command == "backup-compartment" {
+        let receipt := backup_compartment(session, request)
+        try {
+            with_protection_lock(session["root"], func() {
+                require_vault_open(session["root"], session["vault"], session["epoch"])
+                commit(session, session["catalog"], "backup.compartment", receipt["compartment"], receipt["vault"])
+            })
+            return merge(receipt, {"status_recorded": true})
+        } except err {
+            return merge(receipt, {"status_recorded": false})
+        }
+    }
     if command == "activity" {
         let receipt := verify_ledger(session)
         let entries := session["catalog"]["ledger"]
@@ -1555,6 +1567,7 @@ export func execute_as(request, surface, channel) {
         return check_checkpoint(request["checkpoint"], request["trusted_public_key"])
     }
     let root := root_path()
+    if command == "backup-compartment" && surface != "cli" { throw("compartment backup requires the local CLI") }
     if command == "protection-status" { return protection_status(root) }
     if command == "worker-status" || command == "worker-configure" {
         if surface != "cli" { throw("worker controls require the local CLI") }

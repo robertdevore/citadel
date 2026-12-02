@@ -133,6 +133,7 @@ func catalog() {
         command("research collect", "research-collect", record, "Collect an authorized public source when its schedule permits.", {}, ["confirm"]),
         command("research tick", "research-tick", scope, "Collect one due public source in the selected compartment.", {}, ["confirm"]),
         command("backup create", "backup-create", concat(vault, ["destination:path"]), "Create an encrypted backup.", {}, ["legacy-json"]),
+        command("backup compartment", "backup-compartment", [], "Back up one compartment under independent keys.", {}, ["stdin", "json", "confirm"]),
         command("backup verify", "backup-verify", concat(vault, ["source:path"]), "Verify a backup without restoring it.", {}, ["legacy-json"]),
         command("backup health", "backup-health", concat(vault, ["source:path"]), "Check backup health.", {}, ["legacy-json"]),
         command("backup restore", "backup-restore", concat(vault, ["source:path"]), "Restore a verified backup into the selected data root.", {}, ["legacy-json"]),

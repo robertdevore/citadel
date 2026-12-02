@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.32.0",
+  "version": "1.33.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -20,6 +20,7 @@
     "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
     "python3 tests/workstation.py WorkstationTests.test_workstation_recovery_reviews_bind_paths_and_session",
     "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
+    "python3 tests/integration.py CitadelTests.test_compartment_backup_rekeys_and_restores_only_the_selected_scope",
     "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
     "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
     "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -136,6 +137,14 @@
         "expected": "Chromium reviewed, verified and rehearsed a managed encrypted backup"
       },
       "timeout_seconds": 100
+    },
+    {
+      "name": "Compartment backup restores only selected evidence under independent keys",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/integration.py CitadelTests.test_compartment_backup_rekeys_and_restores_only_the_selected_scope"
+      },
+      "timeout_seconds": 120
     },
     {
       "name": "Duplicate-source handling and compartment isolation",
@@ -421,6 +430,7 @@
         "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
         "python3 tests/workstation.py WorkstationTests.test_workstation_recovery_reviews_bind_paths_and_session",
         "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
+        "python3 tests/integration.py CitadelTests.test_compartment_backup_rekeys_and_restores_only_the_selected_scope",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",
@@ -480,6 +490,7 @@
         "python3 tests/workstation.py WorkstationTests.test_browser_checks_pinned_courier_recipient_and_sender",
         "python3 tests/workstation.py WorkstationTests.test_workstation_recovery_reviews_bind_paths_and_session",
         "python3 tests/workstation.py WorkstationTests.test_browser_creates_verifies_and_rehearses_managed_backup",
+        "python3 tests/integration.py CitadelTests.test_compartment_backup_rekeys_and_restores_only_the_selected_scope",
         "python3 tests/integration.py CitadelTests.test_storage_isolation_and_classification",
         "python3 tests/integration.py CitadelTests.test_model_approval_and_source_guards",
         "python3 tests/integration.py CitadelTests.test_model_worker_honors_the_http_timeout",

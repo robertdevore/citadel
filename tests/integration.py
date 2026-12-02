@@ -1205,6 +1205,56 @@ class CitadelTests(unittest.TestCase):
         self.call("backup-restore", source=str(legacy), home=legacy_restore, passphrase=NEW_PASSWORD)
         self.assertEqual(self.call("verify", home=legacy_restore, passphrase=NEW_PASSWORD)["objects_verified"], 1)
 
+    def test_compartment_backup_rekeys_and_restores_only_the_selected_scope(self):
+        chosen = self.document(title="Selected original", source="Synthetic selected evidence.")
+        self.document(compartment=self.other, title="Excluded original", source="Synthetic excluded evidence.")
+        self.call("automation-create", workflow="index-verify", name="Source-only schedule",
+                  interval_ms=60000, confirmed=True)
+        original_identity = self.call("courier-identity")
+        destination = self.location / "compartment-backup"
+        destination.mkdir(mode=0o700)
+        access = {"vault": self.vault, "compartment": self.scope, "passphrase": PASSWORD,
+                  "new_passphrase": NEW_PASSWORD, "destination": str(destination), "name": "Scoped archive",
+                  "confirmed": True}
+        self.call("backup-compartment", **{**access, "confirmed": False}, success=False)
+        self.call("backup-compartment", **{**access, "max_bytes": 1}, success=False)
+        self.call("compartment-lock")
+        self.call("backup-compartment", **access, success=False)
+        self.call("compartment-unlock")
+        self.assertEqual(list(destination.iterdir()), [])
+        command = [REPO / "citadel", "--json", "backup", "compartment", "--stdin"]
+        process = subprocess.run(command, input=json.dumps(access) + "\n", text=True, capture_output=True,
+                                 check=True, timeout=120, env={**os.environ, "CITADEL_HOME": str(self.home)})
+        backup = json.loads(process.stdout)["result"]
+        vault = backup["vault"]
+        self.assertNotEqual(vault, self.vault)
+        self.assertEqual(backup["compartment"], self.scope)
+        self.assertEqual(backup["objects"], 1)
+        self.assertTrue(backup["status_recorded"])
+        self.assertEqual(list(destination.iterdir()), [destination / vault])
+        original = self.home / self.vault / "objects" / chosen["id"]
+        new_objects = list((destination / vault / "objects").iterdir())
+        self.assertEqual(len(new_objects), 1)
+        self.assertNotEqual(new_objects[0].read_bytes(), original.read_bytes())
+        self.call("backup-verify", vault=vault, source=str(destination), success=False)
+        copied = {"vault": vault, "source": str(destination), "passphrase": NEW_PASSWORD, "require_manifest": True}
+        verified = self.call("backup-verify", **copied)
+        self.assertEqual(verified["objects_verified"], 1)
+        restored = self.location / "compartment-restored"
+        self.call("backup-restore", **copied, home=restored)
+        selected = {"vault": vault, "compartment": self.scope, "passphrase": NEW_PASSWORD, "home": restored}
+        self.assertEqual(self.call("vault-info", **selected)["compartments"], 1)
+        recovered = self.call("inspect", **selected, id=chosen["id"])
+        self.assertEqual(recovered["body"], "Synthetic selected evidence.")
+        self.assertEqual(recovered["classification"], chosen["classification"])
+        self.assertTrue(self.call("evidence-verify", **selected, id=chosen["id"])["verified"])
+        self.assertEqual(self.call("automation-list", **selected)["automations"], [])
+        self.assertNotEqual(self.call("courier-identity", **selected), original_identity)
+        self.call("records", **{**selected, "compartment": self.other}, success=False)
+        self.assertEqual([event["action"] for event in self.call("activity", **selected)["entries"]], ["compartment.backup"])
+        self.assertTrue(any(event["action"] == "backup.compartment" for event in self.call("activity")["entries"]))
+        self.assertEqual(self.call("verify")["objects_verified"], 2)
+
     def test_vault_and_backup_files_exclude_plaintext_canaries(self):
         title = "Synthetic Orion citadel title canary"
         body = "orioncapture evidence body plaintext canary"

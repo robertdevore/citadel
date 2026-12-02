@@ -94,22 +94,26 @@ export func save(session, catalog, wrap, overwrite) {
     sync_directory_beneath(session["path"], ".")
 }
 
-export func create(root, name, passphrase) {
+export func new_vault_session(vault, path, name, passphrase) {
     validate_passphrase(passphrase)
     label(name)
-    let vault := opaque_id()
-    let path := root + "/" + vault
-    new_directory(path)
-    new_directory(path + "/objects")
-    sync_directory_beneath(root, ".")
-    sync_directory_beneath(path, ".")
     let session := {"vault": vault, "path": path, "key": reveal(secure_random_token(32))}
     let now := current_timestamp()
     let catalog := {"version": 2, "name": name, "vault": vault,
         "created_ms": now, "modified_ms": now, "compartments": {}, "ledger": [], "archived": false,
         "identity_keys": new_identities(), "key_generation": 1}
-    let wrap := rewrap(session, passphrase)
-    save(session, catalog, wrap, false)
+    return merge(session, {"catalog": catalog, "wrap": rewrap(session, passphrase)})
+}
+
+export func create(root, name, passphrase) {
+    let vault := opaque_id()
+    let path := root + "/" + vault
+    let session := new_vault_session(vault, path, name, passphrase)
+    new_directory(path)
+    new_directory(path + "/objects")
+    sync_directory_beneath(root, ".")
+    sync_directory_beneath(path, ".")
+    save(session, session["catalog"], session["wrap"], false)
     return vault
 }
 
@@ -243,11 +247,11 @@ export func export_object(session, compartment, object, destination) {
     return {"bytes": result["bytes"], "sha256": result["sha256"]}
 }
 
-export func rotate_object(session, current, replacement, object) {
-    let old := stream_binding(session, current, object)
+export func transfer_object(source, current, target, replacement, object) {
+    let old := stream_binding(source, current, object)
     let next := merge(object, {"storage_id": opaque_id()})
-    let new := stream_binding(session, replacement, next)
-    let temporary := session["path"] + "/objects/.stage-" + opaque_id()
+    let new := stream_binding(target, replacement, next)
+    let temporary := target["path"] + "/objects/.stage-" + opaque_id()
     let reply := rpc("reencrypt " + old["key"] + " " + old["context"] + " " + encode_base64(old["path"]) +
         " " + new["key"] + " " + new["context"] + " " + encode_base64(temporary))
     let receipt := stream_receipt(reply)
@@ -255,8 +259,12 @@ export func rotate_object(session, current, replacement, object) {
         throw("re-encrypted evidence digest mismatch")
     }
     publish_object(temporary, new["path"])
-    check_object(session, replacement, next, false)
+    check_object(target, replacement, next, false)
     return next
+}
+
+export func rotate_object(session, current, replacement, object) {
+    return transfer_object(session, current, session, replacement, object)
 }
 
 export func document_worker_receipt(session, compartment, object, format) {
