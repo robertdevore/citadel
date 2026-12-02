@@ -51,6 +51,47 @@
         "native_scheduled_record_retention": "passed"
       }
     },
+    "chromium_readiness_followup": {
+      "full_before_fixture_changes": {
+        "candidate": "cd40f7a23a756b163440cd296a8e3f0a533619f6",
+        "run_id": "eval-37760a34-c08f-4c4f-bdf3-2f48f4320d66",
+        "passed": 51,
+        "failed": 3,
+        "manifest_sha256": "5da20eea8462297449fdee558e3f110ffcd8e2cdc93a580541201e0a5a5a634d",
+        "verified_artifacts": 8
+      },
+      "focused_after_fixture_changes": {
+        "candidate": "83f4cc31da984d652ddbf06d588599e97455e324",
+        "run_id": "eval-386732a5-8e91-4dac-bfbd-b6ed112ea4fe",
+        "passed": 3,
+        "failed": 0,
+        "skipped": 51,
+        "manifest_sha256": "b9c3857e8a024b096699e14bf202a5bf2d3750ac0b9bd67afd34f0fcc26fcc48",
+        "verified_artifacts": 8,
+        "coverage": [
+          "pinned Courier",
+          "saved conversation",
+          "keyboard access and focus"
+        ]
+      },
+      "full_after_fixture_changes": {
+        "candidate": "83f4cc31da984d652ddbf06d588599e97455e324",
+        "run_id": "eval-ebadf216-ba0c-458d-8f0e-790059ddd653",
+        "passed": 51,
+        "failed": 3,
+        "manifest_sha256": "724ec9fee6e46e0d56f8aa66fe1a1bde5d06473478616662180c42fb099eadf8",
+        "verified_artifacts": 8,
+        "failed_cases": [
+          "mission editing",
+          "reviewed Analyst draft inspection",
+          "document examination"
+        ]
+      },
+      "host_storage_blocker": {
+        "observation": "Eval could not publish its output on the system volume. With Eval output and TMPDIR redirected to private scratch storage, Chromium still aborted at startup with crashpad ENOSPC and a ProcessSingleton socket-directory creation error.",
+        "affected_release_evidence": "A passing uninterrupted run at the current candidate remains open."
+      }
+    },
     "distinct_cases_with_pass_evidence": 54,
     "suite_cases": 54,
     "single_full_run_passed": false
