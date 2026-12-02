@@ -16,6 +16,16 @@
   "token_rehearsal_preserved_live_vault": "passed",
   "legacy_unmanifested_backup_compatibility": "passed",
   "prior_release_v1_backup_and_restore_roundtrip": "passed",
+  "read_only_media": {
+    "date": "2026-12-01",
+    "implementation_commit": "8b40ab6e7b1da4a696672fac7bcb167871b1e021",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "native_host_sha256": "57a10c7b9aff887a8b88a22544e7b029535a0e05aeeb53068ecf0a2ed3be9cc4",
+    "fixture": "python3 scripts/verify-readonly-recovery.py",
+    "filesystem": "HFS+ inside an ownership-enabled UDRO disk image mounted read-only",
+    "coverage": ["checkpoint-verified snapshot", "age-aware health verification", "wrong passphrase and damaged manifest rejected", "independent rehearsal and recovery-token restore", "original verification in both copies", "existing destination rejected", "source image and live vault unchanged", "no source-side lock file"],
+    "writable_source_regression_cases_passed": 2
+  },
   "open": [
     "incremental snapshot chains",
     "compartment and selective restoration",
