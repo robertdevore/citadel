@@ -17,7 +17,7 @@
   "restored_root_requires_reauthorization_including_same_path": "passed",
   "open": [
     "unattended scheduling and credential custody",
-    "scheduled backups, backup retirement, document intake and classification",
+    "scheduled backup creation, document intake and classification",
     "authorized external collection and isolated external workflow execution"
   ],
   "scheduled_record_retention": {

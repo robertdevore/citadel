@@ -51,7 +51,7 @@
   },
   "open": [
     "incremental snapshot chains",
-    "scheduled retirement and reclaiming quarantine space",
+    "unattended retirement and reclaiming quarantine space",
     "remote backup transport"
   ],
   "strict_manifest_compatibility": {
@@ -309,6 +309,29 @@
       "staged and finalized restore conflicts detected separately before transfer",
       "verified stale snapshot can preflight an empty destination without creating a slot",
       "bounded messages exclude paths and credentials"
+    ]
+  },
+  "foreground_backup_retention": {
+    "date": "2026-12-02",
+    "implementation_commit": "cd1b35916b3b77015b12e207784066e8bb425391",
+    "fixture": "python3 tests/integration.py CitadelTests.test_backup_retention_watch_respects_confirmed_inventory_and_floor",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "filtered_release_eval": {
+      "run_id": "eval-8d04bc45-f9d4-46e3-9d4a-e93fdab90dd1",
+      "suite_version": "1.44.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "98345f084ba1e47ad1eae43713687b1f0e417692427d40554eccb8c1d44970fd",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 50
+    },
+    "manifest_sha256": "e3fc360f2da60eb10b2a88c54a7ebd7049f951e0a0c317a01f8e3c4af26a7b15",
+    "verified_artifacts": 8,
+    "coverage": [
+      "confirmed inventory digest, age and version floor bound to the watch",
+      "missing confirmation, invalid timing, and changed floor rejected",
+      "oldest two eligible versions retired in order across scheduled scans",
+      "newest version and both quarantined copies verify independently"
     ]
   }
 }
