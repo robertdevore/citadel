@@ -58,5 +58,75 @@
     "OCR",
     "PDF raster previews",
     "Broader parser corpus"
-  ]
+  ],
+  "multilingual_embedded_truetype": {
+    "source_candidate": "e24d874193c39b6147160e1a69418a70fe20a01e",
+    "packaged_candidate": "b51a89a96fde4def7487fd3810ef569d6a236b5d",
+    "package_manifest_sha256": "6175f6ca8855a8b93a3004a51f258d964920521f49fea1cc72c6b5894f5010e1",
+    "runtime_sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14",
+    "generator_reportlab_version": "4.4.7",
+    "preview_decoder_pillow_version": "12.3.0",
+    "source_and_package_receipts_match": true,
+    "embedded_font": "Arial TrueType subset with ToUnicode mapping",
+    "fixture_license_scope": "Synthetic text and a local font embedded for this test. The PDF and font are kept local.",
+    "receipt_bundle_sha256": "5a3f975139d48a49dcdae9bd025f46dfca24620df6f6cc2a1e238988ec586e8c",
+    "generator": "ReportLab",
+    "font_file_sha256": "525979822591a3447cfc49d943d6f7683508e25543407871c0ed8fed05fd2bd9",
+    "original_sha256": "b901230a048aa5f82b14ffaa8a2e7513ce1be29bc9562ad4e44de84cd2568f9c",
+    "processor": "pdfkit-text/v1",
+    "status": "extracted",
+    "rows": [
+      {
+        "script": "latin",
+        "expected": "Caf\u00e9 r\u00e9serv\u00e9 \u00e0 la calibration.",
+        "extracted": "Caf\u00e9 r\u00e9serv\u00e9 \u00e0 la calibration.",
+        "span": [
+          0,
+          30
+        ],
+        "page": 1,
+        "exact_text": true,
+        "page_citation": true,
+        "other_scope_excluded": true,
+        "pixels_below_64": 1921,
+        "rendered_page": 1,
+        "pages": 3,
+        "png_sha256": "cd36077ac231fb76d265aa646eeaeb6b6d5cf3b9458b71020b9d05920e6b838c"
+      },
+      {
+        "script": "greek",
+        "expected": "\u03a3\u03ae\u03bc\u03b1 \u03b2\u03b1\u03b8\u03bc\u03bf\u03bd\u03cc\u03bc\u03b7\u03c3\u03b7\u03c2 \u03c3\u03c4\u03bf \u03b5\u03c1\u03b3\u03b1\u03c3\u03c4\u03ae\u03c1\u03b9\u03bf.",
+        "extracted": "\u03a3\u03ae\u03bc\u03b1 \u03b2\u03b1\u03b8\u03bc\u03bf\u03bd\u03cc\u03bc\u03b7\u03c3\u03b7\u03c2 \u03c3\u03c4\u03bf \u03b5\u03c1\u03b3\u03b1\u03c3\u03c4\u03ae\u03c1\u03b9\u03bf.",
+        "span": [
+          32,
+          65
+        ],
+        "page": 2,
+        "exact_text": true,
+        "page_citation": true,
+        "other_scope_excluded": true,
+        "pixels_below_64": 2494,
+        "rendered_page": 2,
+        "pages": 3,
+        "png_sha256": "0aa1f498cbf19a73a64cf09a90859cfdef4799cdd33daabed82468064ce9a431"
+      },
+      {
+        "script": "cyrillic",
+        "expected": "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0434\u0430\u0442\u0447\u0438\u043a\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0430.",
+        "extracted": "\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0434\u0430\u0442\u0447\u0438\u043a\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0430.",
+        "span": [
+          67,
+          94
+        ],
+        "page": 3,
+        "exact_text": true,
+        "page_citation": true,
+        "other_scope_excluded": true,
+        "pixels_below_64": 2213,
+        "rendered_page": 3,
+        "pages": 3,
+        "png_sha256": "3d7b79ebcc1f52526c5d315b43fe3186188cd27bf0177de4480fdeee0995d392"
+      }
+    ]
+  }
 }
