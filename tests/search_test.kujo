@@ -9,6 +9,12 @@ assert(verify_index(legacy, deadline)["scan_only"] == 1)
 assert(verify_index(indexed, deadline)["indexed"] == 1)
 assert(query_records(legacy, {"mode": "full-text", "query": "beta alpha"}, 10, 0, deadline) ==
     query_records(indexed, {"mode": "full-text", "query": "beta alpha"}, 10, 0, deadline))
+for scope in [legacy, indexed] {
+    let missing := query_records(scope, {"mode": "full-text", "query": "alpha unavailable"}, 10, 0, deadline)
+    assert(missing["total"] == 0 && missing["hits"] == [])
+    let repeated := query_records(scope, {"mode": "full-text", "query": "alpha beta alpha"}, 10, 0, deadline)
+    assert(repeated["total"] == 1 && repeated["hits"][0]["score"] == 3)
+}
 
 let changed := merge(indexed, {"records": {"fixture": merge(record, {"body": "Changed data"})}})
 mut wrong_source_rejected := false

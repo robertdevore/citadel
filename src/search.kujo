@@ -292,9 +292,10 @@ func score_record(record, index, query, requested) {
         return 0
     }
     let counts := record_counts(index, record, requested)
-    if !contains_all(counts, query["all"]) ||
+    let full_text := query["mode"] == "full-text"
+    if !full_text && (!contains_all(counts, query["all"]) ||
         (len(query["any"]) > 0 && !contains_any(counts, query["any"])) ||
-        contains_any(counts, query["exclude"]) { return 0 }
+        contains_any(counts, query["exclude"])) { return 0 }
     if query["mode"] == "phrase" {
         if !is_null(word_span(record["title"], query["sequence"], requested)) { return 10 }
         if !is_null(word_span(record["body"], query["sequence"], requested)) { return 1 }
@@ -305,7 +306,9 @@ func score_record(record, index, query, requested) {
     for term in query["terms"] {
         let title := get_default(counts["title"], term, 0)
         let body := get_default(counts["body"], term, 0)
-        if title + body > 0 { matched += 1 }
+        let frequency := title + body
+        if full_text && frequency == 0 { return 0 }
+        if frequency > 0 { matched += 1 }
         score += to_int(5 * min(8, title) + min(8, body))
     }
     if query["mode"] == "hybrid" {
