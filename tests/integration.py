@@ -471,9 +471,16 @@ class CitadelTests(unittest.TestCase):
                 server.terminate()
                 server.communicate(timeout=5)
 
+    def managed_listener_directory(self):
+        parent = Path(tempfile.gettempdir()).resolve()
+        # macOS reserves 104 bytes including the path's terminating NUL.
+        if len(os.fsencode(parent / "cs-12345678/.listener.sock")) >= 104:
+            parent = Path("/tmp")
+        return tempfile.TemporaryDirectory(prefix="cs-", dir=parent)
+
     def test_managed_listener_stops_from_another_process(self):
         executable = str(REPO / "citadel")
-        with tempfile.TemporaryDirectory(prefix="citadel-svc-", dir="/tmp") as temporary:
+        with self.managed_listener_directory() as temporary:
             root = Path(temporary)
             env = {**os.environ, "CITADEL_HOME": str(root)}
 
@@ -502,7 +509,7 @@ class CitadelTests(unittest.TestCase):
                     self.assertEqual(stat.S_IMODE(endpoint.lstat().st_mode) & 0o077, 0)
                     self.assertEqual(run("start", "--managed", str(port), expected=1)["code"], "operation_failed")
                     self.assertEqual(run("stop", "unexpected", expected=2)["code"], "usage")
-                    with tempfile.TemporaryDirectory(prefix="citadel-svc-", dir="/tmp") as other:
+                    with self.managed_listener_directory() as other:
                         self.assertEqual(run("stop", home={**env, "CITADEL_HOME": other})["result"], {"stopped": False})
                     with socket.create_connection(("127.0.0.1", port), timeout=2):
                         self.assertIsNone(server.poll())
@@ -525,7 +532,7 @@ class CitadelTests(unittest.TestCase):
 
     def test_background_listener_returns_after_its_own_loopback_bind(self):
         executable = str(REPO / "citadel")
-        with tempfile.TemporaryDirectory(prefix="citadel-svc-", dir="/tmp") as temporary:
+        with self.managed_listener_directory() as temporary:
             env = {**os.environ, "CITADEL_HOME": temporary}
 
             def run(*args, expected=0):
