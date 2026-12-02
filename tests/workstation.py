@@ -1,9 +1,11 @@
 """Local API tests and an optional interactive Chrome workstation smoke test."""
 import base64
+from contextlib import redirect_stdout
 import fcntl
 import hashlib
 import http.client
 import http.server
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -11,6 +13,7 @@ import select
 import socket
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -3461,5 +3464,19 @@ class http_connection(http.client.HTTPConnection):
 
 
 
+class WorkstationTestRunner(unittest.TextTestRunner):
+    def __init__(self, **kwargs):
+        # Eval's output checks retain stdout, including the unittest failure report.
+        super().__init__(stream=sys.stdout, **kwargs)
+
+    def run(self, test):
+        with redirect_stdout(StringIO()) as output:
+            result = super().run(test)
+        # Publish completion markers only after the fixture and its cleanup have succeeded.
+        stream = sys.stdout if result.wasSuccessful() else sys.stderr
+        stream.write(output.getvalue())
+        return result
+
+
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    unittest.main(testRunner=WorkstationTestRunner, verbosity=2)
