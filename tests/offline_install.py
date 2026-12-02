@@ -266,6 +266,7 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     assert installed("storage-validate", vault=vault)["objects_verified"] == 1
     assert installed("activity-verify", vault=vault)["verified"]
     assert installed("protection-status")["offline"]
+    active_auth = {"vault": vault}
     legacy = {}
     if legacy_v1:
         envelope = installed_home / ".citadel" / vault / "vault.json"
@@ -277,6 +278,7 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         assert json.loads(envelope.read_bytes())["version"] == 2
         installed("vault-info", vault=vault, success=False)
         new_auth = {"vault": vault, "passphrase": replacement}
+        active_auth = new_auth
         check = installed("verify", **new_auth, **trust)
         assert check["objects_verified"] == 1 and check["anchor"]["verified"]
         assert installed("courier-identity", **new_auth) == identity
@@ -293,6 +295,27 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
                                          "offline_source_and_full_text_search_verified_after_rotation": True,
                                          "prior_catalog_unchanged": True}}
     assert prior("inspect", vault=vault, compartment=scope, id=document["id"])["body"] == MARKER
+
+    vault_home = installed_home / ".citadel"
+
+    def vault_inventory():
+        return {path.relative_to(vault_home): hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in vault_home.rglob("*") if path.is_file()}
+
+    before_removal = vault_inventory()
+    discarded = installed_home / ".Trash" / contents.parent.name
+    discarded.parent.mkdir(mode=0o700)
+    contents.parent.rename(discarded)
+    assert not contents.parent.exists() and vault_inventory() == before_removal
+    shutil.copytree(staged_app, contents.parent)
+    assert verify_bundle(contents.parent, manifest_digest) == manifest_files
+    assert vault_inventory() == before_removal
+    reinstalled = operations(contents / "Resources/workstation/citadel", installed_home, installed_env,
+                             install_profile, initialize=False)
+    recovered = reinstalled("inspect", **active_auth, compartment=scope, id=document["id"])
+    assert recovered["body"] == MARKER and recovered["object"]["sha256"] == document["object"]["sha256"]
+    assert reinstalled("activity-verify", **active_auth)["verified"]
+    assert reinstalled("protection-status")["offline"]
     return {
         "schema": "citadel-offline-installer-verification/v1",
         "candidate_commit": candidate,
@@ -319,6 +342,9 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         "existing_restore_destination_rejected": True,
         "restored_ledger_search_and_offline_verified": True,
         "prior_vault_preserved": True,
+        "desktop_removal_rehearsal": {"vault_files_preserved": len(before_removal),
+                                      "reinstalled_bundle_verified": True,
+                                      "original_ledger_and_offline_verified": True},
         **legacy,
         **runtime_pin,
         "limits": ["Same Intel macOS host with preinstalled staging dependencies.",
