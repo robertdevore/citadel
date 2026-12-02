@@ -8,18 +8,18 @@ The implemented workflow uses Kujo Spec for acceptance contracts, Eval for deter
 
 ## Measured application source
 
-Counts include all physical lines, including comments and blanks. Scope is the Git-tracked runtime source and assets under `src`, `adapters`, `ui`, and `desktop`, plus the `citadel` launcher. The measured revision is `5fff8b11e9d4a4db06d8098a04e43f1546e49653`. Documentation, tests, build tooling, generated artifacts, and bundled dependencies are outside this measurement.
+Counts include all physical lines, including comments and blanks. Scope is the Git-tracked runtime source and assets under `src`, `adapters`, `ui`, and `desktop`, plus the `citadel` launcher. The measured revision is `4a464db2551a026aa62a9a842ceb3a48dfdebd8c`. Documentation, tests, build tooling, generated artifacts, and bundled dependencies are outside this measurement.
 
 | Language | Files | Lines |
 |---|---:|---:|
-| Kujo | 53 | 12,488 |
+| Kujo | 53 | 12,536 |
 | C and C headers | 26 | 4,924 |
 | Objective-C | 5 | 1,053 |
 | JavaScript | 9 | 4,252 |
 | CSS | 1 | 374 |
 | HTML | 1 | 195 |
 | POSIX shell | 1 | 31 |
-| **Total** | 96 | 23,317 |
+| **Total** | 96 | 23,365 |
 
 To reproduce the per-file counts from a checkout of the measured revision, run `git ls-files -z src adapters ui desktop citadel | xargs -0 wc -l`.
 

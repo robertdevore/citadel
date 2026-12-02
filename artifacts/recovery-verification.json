@@ -260,5 +260,31 @@
       "new keys and identity; source data, schedules, model permission, and recovery wrapper excluded",
       "corrupt source original and independent source byte bound enforced before configuration publication"
     ]
+  },
+  "verified_backup_replication": {
+    "date": "2026-12-01",
+    "implementation_commit": "4a464db2551a026aa62a9a842ceb3a48dfdebd8c",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_backup_replication_resumes_and_preserves_recovery_kit",
+    "filtered_release_eval": {
+      "run_id": "eval-f47250ab-b1eb-4ad1-af13-7e0b3162a51a",
+      "suite_version": "1.40.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "ad34f2ecde56382802ffd2617f5096312b5f46dfd2b800608b187ac90ceb65eb",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 47
+    },
+    "manifest_sha256": "7aa359574c20351c2b5f7c7f42776796e04f34b1886eeef8d352c1c6e0aa743f",
+    "verified_artifacts": 8,
+    "ordinary_resume_and_portable_kit_regressions_passed": 2,
+    "cross_filesystem_read_only_hfs_fixture": "verified replica and identical authenticated manifest, no source changes",
+    "coverage": [
+      "explicit confirmation, separate destination, versioned source, and byte bound enforced",
+      "interrupted publication leaves authenticated staging and retry reuses verified ciphertext",
+      "modified staged manifest, changed byte bound, and finalized-slot replacement rejected",
+      "byte-for-byte catalog, manifest, and ciphertext copy preserves backup identity",
+      "original portable recovery kit restored the replica into a new live root"
+    ]
   }
 }
