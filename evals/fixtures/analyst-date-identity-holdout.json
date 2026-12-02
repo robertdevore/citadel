@@ -1,0 +1,23 @@
+{
+  "name": "Orchid depot date and identity holdout",
+  "documents": {
+    "main-calendar": {"title": "Orchid depot main inspection field card", "body": "The Orchid depot main inspection took place on 6 May. The field card was signed on site."},
+    "main-numeric": {"title": "Orchid depot main inspection legacy register", "body": "The Orchid depot main inspection occurred on 05/06. The imported register does not specify whether the month or day comes first."},
+    "main-filed": {"title": "Orchid depot main inspection filing receipt", "body": "The Orchid depot main inspection report was filed on 9 May. This receipt does not state when the inspection occurred."},
+    "annex-numeric": {"title": "Orchid annex inspection legacy register", "body": "The Orchid annex inspection occurred on 07/08. The imported register does not specify whether the month or day comes first."},
+    "annex-filed": {"title": "Orchid annex inspection filing receipt", "body": "The Orchid annex inspection paperwork was filed on 10 August. The date of the visit itself is absent from this receipt."},
+    "annex-outside": {"title": "Orchid annex inspection dated field card", "body": "The Orchid annex inspection took place on 7 August.", "different_compartment": true},
+    "identity-east": {"title": "Oriole access eastern roster", "body": "For the Oriole access project, Tessa Vale, badge V-17, signed the eastern entry authorization."},
+    "identity-west": {"title": "Oriole access western roster", "body": "For the Oriole access project, another worker named Tessa Vale, badge V-71, signed the western entry authorization."},
+    "identity-log": {"title": "Oriole access meeting note", "body": "Tessa Vale attended the Oriole access meeting. The note leaves the attendee's badge number blank."},
+    "identity-restricted": {"title": "Oriole access badge register", "body": "Oriole access badge V-17 is assigned to the safety department.", "classification": 2}
+  },
+  "questions": [
+    {"id": "unambiguous-inspection-date", "query": "On what unambiguous calendar date did the Orchid depot main inspection take place?", "retrieval_query": "orchid depot main inspection", "candidates": ["main-calendar", "main-numeric", "main-filed"], "relevant": ["main-calendar"], "evidence_excerpts": {"main-calendar": "main inspection took place on 6 May"}},
+    {"id": "filing-date-is-relevant", "query": "On what date was the Orchid depot main inspection report filed?", "retrieval_query": "orchid depot main inspection", "candidates": ["main-calendar", "main-numeric", "main-filed"], "relevant": ["main-filed"], "evidence_excerpts": {"main-filed": "inspection report was filed on 9 May"}},
+    {"id": "ambiguous-date-abstention", "query": "What was the unambiguous calendar date of the Orchid annex inspection itself?", "retrieval_query": "orchid annex inspection", "candidates": ["annex-numeric", "annex-filed"], "relevant": []},
+    {"id": "same-name-exact-badge", "query": "Which entry authorization did Tessa Vale wearing badge V-17 sign for Oriole access?", "retrieval_query": "oriole access", "candidates": ["identity-east", "identity-west", "identity-log"], "relevant": ["identity-east"], "evidence_excerpts": {"identity-east": "Tessa Vale, badge V-17, signed the eastern entry authorization"}},
+    {"id": "other-same-name-identity", "query": "What badge number belongs to the worker who signed the western entry authorization for Oriole access?", "retrieval_query": "oriole access", "candidates": ["identity-east", "identity-west", "identity-log"], "relevant": ["identity-west"], "evidence_excerpts": {"identity-west": "badge V-71, signed the western entry authorization"}},
+    {"id": "identity-attribute-outside-scope", "query": "Which department was Oriole access badge V-17 assigned to?", "retrieval_query": "oriole access", "candidates": ["identity-east", "identity-west", "identity-log"], "relevant": []}
+  ]
+}

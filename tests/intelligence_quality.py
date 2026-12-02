@@ -17,6 +17,7 @@ DATASETS = {
     "event-holdout": REPO / "evals/fixtures/analyst-event-holdout.json",
     "direction-holdout": REPO / "evals/fixtures/analyst-direction-holdout.json",
     "attribution-holdout": REPO / "evals/fixtures/analyst-attribution-holdout.json",
+    "date-identity-holdout": REPO / "evals/fixtures/analyst-date-identity-holdout.json",
 }
 MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
 

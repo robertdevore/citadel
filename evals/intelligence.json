@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.29.0",
+  "version": "1.30.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -32,6 +32,7 @@
     "python3 tests/intelligence_quality.py --dataset evidence-selection",
     "python3 tests/intelligence_quality.py --dataset event-holdout",
     "python3 tests/intelligence_quality.py --dataset direction-holdout",
+    "python3 tests/intelligence_quality.py --dataset date-identity-holdout",
     "python3 tests/intelligence_quality.py --dataset attribution-holdout",
     "python3 tests/relay_membership.py",
     "python3 tests/relay_keys.py",
@@ -358,6 +359,14 @@
       "timeout_seconds": 75
     },
     {
+      "name": "Orchid date and identity holdout verifies unambiguous Public evidence and exact approval",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/intelligence_quality.py --dataset date-identity-holdout"
+      },
+      "timeout_seconds": 90
+    },
+    {
       "name": "Reviewed Analyst worker honors the HTTP timeout for a slow local provider",
       "check": "output_contains",
       "params": {
@@ -424,6 +433,7 @@
         "python3 tests/intelligence_quality.py --dataset evidence-selection",
         "python3 tests/intelligence_quality.py --dataset event-holdout",
         "python3 tests/intelligence_quality.py --dataset direction-holdout",
+        "python3 tests/intelligence_quality.py --dataset date-identity-holdout",
         "python3 tests/relay_membership.py",
         "python3 tests/relay_keys.py",
         "python3 tests/relay_transfer.py",
@@ -482,6 +492,7 @@
         "python3 tests/intelligence_quality.py --dataset evidence-selection",
         "python3 tests/intelligence_quality.py --dataset event-holdout",
         "python3 tests/intelligence_quality.py --dataset direction-holdout",
+        "python3 tests/intelligence_quality.py --dataset date-identity-holdout",
         "python3 tests/relay_membership.py",
         "python3 tests/relay_keys.py",
         "python3 tests/relay_transfer.py",
