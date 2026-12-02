@@ -483,5 +483,61 @@
     "eval_manifest_sha256": "1d02e617b7c9fe990f03886c64efaf1bb318cd40c0d77eeebd3c8c48a0365fec",
     "raw_receipts_archive_sha256": "3c968a5edb9605c0dc0968961c18f23c5375c27fb0a599606efc419cdf5080bb",
     "scope": "Deterministic Intel development test with short author-annotated synthetic English originals. It checks candidate scope and exact review payloads. Model selection and abstention require a separate live run."
+  },
+  "combined_deterministic_lane": {
+    "date": "2026-12-02",
+    "candidate": "89e154e1b08d29ec4dc5a656fb7f89950475ad58",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "command": "python3 tests/intelligence_quality.py --all-datasets",
+    "summary": {
+      "datasets": 9,
+      "datasets_passed": 9,
+      "questions": 56,
+      "verified_contexts": 56
+    },
+    "fixtures": {
+      "north-pier": "8ba39f10cbb52cda3f8296d55865167281fd368eae20eba62842ecd481286525",
+      "holdout": "c98ce4b4047e2af58ea931aee4c99c1154b56f95b18bbcb4bca2133c75b71f39",
+      "excerpt-window": "3c565c756534d20d3dc4da841605f6645a0c2dba73c6c94416793f9c1b20f999",
+      "evidence-selection": "e69805a979c04c864024b09d883ea298a168e213e544691c4d40230d8e64bc9d",
+      "event-holdout": "2fc37ea99692e8b608ccbc8a49446992af5dfc3693501b23b633cb52897eb040",
+      "direction-holdout": "72cbc0c4745bae5d2b9d9fb53ab9295c60fb7dc34928f7a9a0d9b02fffb3683a",
+      "attribution-holdout": "8caf955c27b802fb7780413da48a88f84cffa112e5d69acff83cced086edbd2c",
+      "date-identity-holdout": "e5140559a251d57334a53b6561798f4b996c6c65c86a3099980dd9bf39f2302c",
+      "decision-holdout": "a8fdb6294cb714d232c979a2d20de9478f76821e0223027e6f575d64239554a9"
+    },
+    "receipt_sha256": "c84d27374eefa187143c33884a99fecb876f72ad3ae62e750a792dec76ab9acb",
+    "scope": "All nine synthetic annotated datasets through the ordinary CLI deterministic lane."
+  },
+  "provider_fixture_serial_recheck": {
+    "date": "2026-12-02",
+    "prior_contended_release_eval": {
+      "candidate": "b44a5e91d7900f44fe25e0011464244814a322b6",
+      "run_id": "eval-c66019cc-2588-40bf-b2f3-e78acf49123b",
+      "suite_version": "1.61.0",
+      "passed": 57,
+      "failed": 3,
+      "skipped": 0,
+      "gate_verdict": "fail",
+      "failed_cases": [
+        "Compartment network policy denies provider and public research access",
+        "Worker capacity, queue refusal, timeout and offline cancellation",
+        "Workstation Analyst context reaches the local provider only after exact terminal approval"
+      ],
+      "verified_artifacts": 8,
+      "receipt_sha256": "bc1db40992afdaccd9f1ed5bba426aafbd4dcc613bc1100e3c1eccea71733ff1",
+      "cause": "The local experimental Ollama trial held the fixed provider endpoint used by the synthetic fixtures."
+    },
+    "uncontested_direct": {
+      "candidate": "89e154e1b08d29ec4dc5a656fb7f89950475ad58",
+      "passed": 4,
+      "checks": [
+        "worker admission, waiting timeout and offline cancellation",
+        "diagnostics provider inventory and network policy",
+        "reviewed HTTP deadline",
+        "controller cancellation and consent invalidation"
+      ],
+      "receipt_sha256": "145c516896fa6167b2e93226789187265fc5d8cbd39b04fbd6371bc00b748459"
+    }
   }
 }
