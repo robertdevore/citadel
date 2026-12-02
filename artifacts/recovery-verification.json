@@ -51,7 +51,7 @@
   },
   "open": [
     "incremental snapshot chains",
-    "selective restoration from full-vault backups",
+    "record-level selective restoration",
     "automated retention and remote backup transport"
   ],
   "strict_manifest_compatibility": {
@@ -106,6 +106,33 @@
       "other scope and source automation excluded",
       "independent versioned verification and restore",
       "locked scope and over-budget creation rejected"
+    ]
+  },
+  "selective_compartment_restore": {
+    "date": "2026-12-01",
+    "implementation_commit": "ac93fea8341b9a4cf03c33709ebbdab537425c0b",
+    "host": "Intel macOS 26.6.2 (25G83), Kujo 1.10.0",
+    "fixture": "python3 tests/integration.py CitadelTests.test_selective_compartment_restore_authenticates_full_backup",
+    "filtered_release_eval": {
+      "run_id": "eval-47378a1c-1774-4c5a-9550-24e34d68c1e4",
+      "suite_version": "1.34.0",
+      "active_policy_stage": "release",
+      "definition_sha256": "11cbfa297e1edb8b3d02b7928ac11c380e1d08ea2249885ecbe65daeee91e8cd",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 41
+    },
+    "manifest_sha256": "720b708a5d8da681034c80599edec288abb0d4d51587b96b8f607fe20ec79082",
+    "verified_artifacts": 8,
+    "ordinary_recovery_regressions_passed": 2,
+    "read_only_hfs_fixture": "verified selected original, no source-side lock, unchanged disk image and live catalog",
+    "coverage": [
+      "complete source authenticated before destination staging, including the excluded original",
+      "optional trusted checkpoint verified on the source",
+      "archived recovery token accepted and fresh target passphrase enforced",
+      "fresh vault and Courier identity, ledger, and ciphertext",
+      "sibling compartment, source schedules, and recovery token excluded",
+      "locked selection, unmanifested or damaged source, path overlap, and both byte limits enforced"
     ]
   }
 }
