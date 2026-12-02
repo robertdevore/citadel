@@ -1328,9 +1328,18 @@ class WorkstationTests(unittest.TestCase):
                 fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 waiting = executor.submit(self.post, search, **bearer)
                 deadline = time.monotonic() + 2
-                while not waiter_path.exists() and not waiting.done() and time.monotonic() < deadline:
-                    time.sleep(0.005)
-                self.assertTrue(waiter_path.exists(), "search did not enter the protected wait slot")
+                # Previous operations already created the file. Check who holds its lock.
+                slot_occupied = False
+                with waiter_path.open("r+b") as slot:
+                    while not waiting.done() and time.monotonic() < deadline:
+                        try:
+                            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        except BlockingIOError:
+                            slot_occupied = True
+                            break
+                        fcntl.flock(slot, fcntl.LOCK_UN)
+                        time.sleep(0.005)
+                self.assertTrue(slot_occupied, "search did not enter the protected wait slot")
                 status, headers, body = self.post({"operation": "vault-list"}, **bearer)
                 self.assertEqual((status, json.loads(body)["code"]), (429, "busy"))
                 self.assertEqual(header(headers, "retry-after"), "1")
