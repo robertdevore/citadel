@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import platform
+import re
+import shlex
 import shutil
 import socket
 import stat
@@ -110,7 +112,7 @@ def verify_bundle(contents):
 
 
 def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=None, notices=None,
-             *, legacy_v1=False):
+             *, legacy_v1=False, runtime_sha256=None):
     runtime = shutil.which("kujo")
     pkg_config = shutil.which("pkg-config")
     if not runtime or not pkg_config:
@@ -150,7 +152,23 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     assert all(MARKER.encode() not in path.read_bytes() for path in backup.rglob("*") if path.is_file())
 
     staged_app = root / "Citadel.app"
-    package_args = [sys.executable, candidate_source / "scripts/package-macos.py", "--output", staged_app]
+    packager = [sys.executable, candidate_source / "scripts/package-macos.py"]
+    package_args = [*packager, "--output", staged_app]
+    if runtime_sha256 is not None:
+        sentinel = root / "unapproved-runtime"
+        marker = root / "unapproved-runtime-executed"
+        sentinel.write_text(f"#!/bin/sh\nprintf executed > {shlex.quote(str(marker))}\n")
+        sentinel.chmod(0o700)
+        rejected_app = root / "Rejected.app"
+        try:
+            command([*packager, "--output", rejected_app, "--runtime", sentinel,
+                     "--runtime-sha256", runtime_sha256], candidate_source, candidate_env)
+        except subprocess.CalledProcessError as error:
+            assert "does not match the expected SHA-256" in error.stderr, error.stderr
+        else:
+            raise AssertionError("packager accepted a runtime with a different digest")
+        assert not marker.exists() and not rejected_app.exists()
+        package_args.extend(("--runtime-sha256", runtime_sha256))
     if notices is not None:
         package_args.extend(("--notices", notices))
     command(package_args, candidate_source, candidate_env)
@@ -162,6 +180,15 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
     shutil.copytree(staged_app, contents.parent)
     manifest_digest, manifest_files = verify_bundle(contents)
     package_manifest = json.loads((contents / "Resources/manifest.json").read_text())
+    runtime_pin = {}
+    if runtime_sha256 is not None:
+        runtime_file = contents / "Resources/bin/kujo"
+        assert hashlib.sha256(runtime_file.read_bytes()).hexdigest() == runtime_sha256
+        assert package_manifest["sha256"]["Resources/bin/kujo"] == runtime_sha256
+        assert package_manifest["source_dependency_sha256"]["kujo"] == runtime_sha256
+        runtime_pin = {"runtime_pin": {"expected_sha256": runtime_sha256,
+                                      "installed_runtime_verified": True,
+                                      "mismatched_runtime_rejected_before_execution": True}}
     notice_records = package_manifest.get("third_party_notices", {})
     if notices is not None:
         assert set(notice_records) == set(package_manifest["libraries"]) | {"kujo"}
@@ -274,6 +301,7 @@ def rehearse(candidate, previous, root, native_prefix=None, prior_native_prefix=
         "restored_ledger_search_and_offline_verified": True,
         "prior_vault_preserved": True,
         **legacy,
+        **runtime_pin,
         "limits": ["Same Intel macOS host with preinstalled staging dependencies.",
                    "Process network denial on the headless path. Physical isolation, signing and notarization remain unverified."]
     }
@@ -290,11 +318,16 @@ def main():
     parser.add_argument("--previous-native-prefix", type=Path,
                         default=os.environ.get("CITADEL_OFFLINE_PREVIOUS_NATIVE_PREFIX") or None,
                         help="Use a separate prefix for the previous build.")
+    parser.add_argument("--runtime-sha256", type=str.lower,
+                        default=os.environ.get("CITADEL_OFFLINE_RUNTIME_SHA256") or None,
+                        help="Verify the packaged Kujo executable against this independently obtained digest.")
     parser.add_argument("--legacy-v1", action="store_true",
                         help="Restore a v1 unmanifested backup and verify migration during packaged root rotation.")
     parser.add_argument("--notices", type=Path, default=os.environ.get("CITADEL_OFFLINE_NOTICES") or None,
                         help="Embed this notice manifest in the candidate package.")
     args = parser.parse_args()
+    if args.runtime_sha256 is not None and not re.fullmatch(r"[0-9a-f]{64}", args.runtime_sha256):
+        parser.error("--runtime-sha256 requires 64 hexadecimal digits")
     candidate = git("rev-parse", "--verify", "--end-of-options", args.candidate + "^{commit}").decode().strip()
     previous = git("rev-parse", "--verify", "--end-of-options", args.previous + "^{commit}").decode().strip()
     if previous == candidate:
@@ -311,7 +344,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="citadel-install-") as root:
             notices = args.notices.resolve(strict=True) if args.notices else None
             print(json.dumps(rehearse(candidate, previous, Path(root).resolve(), native_prefix, prior_native_prefix,
-                                      notices, legacy_v1=args.legacy_v1),
+                                      notices, legacy_v1=args.legacy_v1, runtime_sha256=args.runtime_sha256),
                              indent=2))
     except subprocess.CalledProcessError as error:
         raise SystemExit(f"Offline fixture command failed ({error.returncode}): {error.stderr}") from None

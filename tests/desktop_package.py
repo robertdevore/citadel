@@ -74,6 +74,7 @@ def main():
         raise SystemExit("Run desktop verification with Python assertions enabled.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app", type=Path)
+    parser.add_argument("--expect-runtime-sha256", type=str.lower, metavar="SHA256")
     parser.add_argument("--expect-ocr", action="store_true")
     parser.add_argument("--expect-notices", action="store_true")
     parser.add_argument("--expect-lock-events", action="store_true")
@@ -85,6 +86,8 @@ def main():
                 for path in contents.rglob("*") if path.is_file() and path != resources / "manifest.json"}
     if observed != manifest["sha256"]:
         raise SystemExit("Package file manifest did not verify")
+    if args.expect_runtime_sha256 is not None and observed.get("Resources/bin/kujo") != args.expect_runtime_sha256:
+        raise SystemExit("Packaged Kujo executable did not match the expected SHA-256")
     if "workstation_inventory_sha256" in manifest:
         inventory = (REPO / "scripts/workstation-files.txt").read_bytes()
         prefix = "Resources/workstation/"

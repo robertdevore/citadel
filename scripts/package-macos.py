@@ -103,7 +103,7 @@ def copy_workstation_sources(destination):
     return hashlib.sha256(inventory).hexdigest()
 
 
-def package(destination, runtime, with_ocr, notices=None):
+def package(destination, runtime, with_ocr, notices=None, *, runtime_sha256=None):
     host = REPO / ".build/citadel-host"
     if not host.is_file():
         raise ValueError("Run ./scripts/build before packaging Citadel.")
@@ -115,12 +115,8 @@ def package(destination, runtime, with_ocr, notices=None):
         if local_worker.parent.parent == ocr.parent.resolve() and local_worker.parent.name.startswith("ocr."):
             ocr = local_worker.parent / "raw/citadel-ocr-worker"
     native = [host, ocr] if with_ocr else [host]
-    if command(runtime, "--version") != "kujo 1.10.0":
-        raise ValueError("Citadel requires the Kujo 1.10.0 runtime.")
-    if any(not name.startswith(SYSTEM_PREFIXES) for name in install_names(runtime)):
-        raise ValueError("The selected Kujo executable depends on libraries outside macOS.")
     architecture = platform.machine()
-    for binary in [*native, runtime]:
+    for binary in native:
         if architecture not in command("/usr/bin/lipo", "-archs", binary).split():
             raise ValueError(f"{binary.name} does not support the current build architecture.")
     version = re.search(r'const VERSION := "([0-9.]+)(?:-[^"]+)?"', (REPO / "src/main.kujo").read_text())
@@ -137,12 +133,23 @@ def package(destination, runtime, with_ocr, notices=None):
         workstation = resources / "workstation"
         for path in (macos, frameworks, bin_dir, workstation / ".build"):
             path.mkdir(parents=True)
+        bundled_runtime = bin_dir / "kujo"
+        command("/bin/cp", "-c", "-p", runtime, bundled_runtime)
+        runtime_digest = digest(bundled_runtime)
+        if runtime_sha256 is not None and runtime_digest != runtime_sha256:
+            raise ValueError("The staged Kujo executable does not match the expected SHA-256.")
+        if architecture not in command("/usr/bin/lipo", "-archs", bundled_runtime).split():
+            raise ValueError("The staged Kujo executable does not support the current build architecture.")
+        if any(not name.startswith(SYSTEM_PREFIXES) for name in install_names(bundled_runtime)):
+            raise ValueError("The staged Kujo executable depends on libraries outside macOS.")
+        if command(bundled_runtime, "--version") != "kujo 1.10.0":
+            raise ValueError("Citadel requires the Kujo 1.10.0 runtime.")
+
         workstation_inventory = copy_workstation_sources(workstation)
         bundled_native = [Path(shutil.copy2(binary, workstation / ".build" / binary.name)) for binary in native]
-        command("/bin/cp", "-c", "-p", runtime, bin_dir / "kujo")
         libraries, ocr_reused = bundle_dependencies(zip(native, bundled_native), frameworks)
         native_versions = verify_native_versions(libraries, frameworks)
-        notice_hashes = {"kujo": digest(bin_dir / "kujo"), **libraries}
+        notice_hashes = {"kujo": runtime_digest, **libraries}
         if with_ocr:
             notice_hashes["eng.traineddata"] = embedded_ocr_model_sha256(bundled_native[1], architecture)
         third_party_notices = bundle_notices(notices, notice_hashes, resources)
@@ -179,16 +186,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=REPO / ".build/Citadel.app")
     parser.add_argument("--runtime", type=Path, default=shutil.which("kujo"))
+    parser.add_argument("--runtime-sha256", type=str.lower, metavar="SHA256",
+                        help="Require the supplied SHA-256 of the Kujo executable before running it.")
     parser.add_argument("--with-ocr", action="store_true", help="Include the locally built optional OCR worker.")
     parser.add_argument("--notices", type=Path, help="Embed a binary-bound third-party notice manifest and its files.")
     args = parser.parse_args()
+    if args.runtime_sha256 is not None and not re.fullmatch(r"[0-9a-f]{64}", args.runtime_sha256):
+        parser.error("--runtime-sha256 requires 64 hexadecimal digits")
     destination = args.output.expanduser().absolute()
     if platform.system() != "Darwin" or destination.suffix != ".app":
         parser.error("provide a macOS .app output path")
     if not args.runtime or not destination.parent.is_dir() or destination.exists() or destination.is_symlink():
         parser.error("provide an installed Kujo runtime and a new .app path inside an existing directory")
     try:
-        print(package(destination, Path(args.runtime).resolve(strict=True), args.with_ocr, args.notices))
+        print(package(destination, Path(args.runtime).resolve(strict=True), args.with_ocr, args.notices,
+                      runtime_sha256=args.runtime_sha256))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, str(error) + "\n")
 
