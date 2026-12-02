@@ -51,5 +51,110 @@
   "limits": [
     "Local verification covers English printed text in synthetic PDF, PNG and JPEG samples.",
     "Recognition accuracy across real corpora, other languages and handwriting remains unverified."
-  ]
+  ],
+  "intel_rebuild_and_printed_scan_recheck": {
+    "candidate_commit": "79e29660a1b9cba215eff0151205860b37a83e68",
+    "eval_runner_commit": "aadd932ed46a6a78eb4d5ee51bddc46ebe0ed9d2",
+    "native_versions": {
+      "tesseract": "5.5.2",
+      "leptonica": "1.87.0",
+      "libsodium": "1.0.22"
+    },
+    "package": {
+      "verified_files": 89,
+      "manifest_sha256": "15cceebbc635f17fd7a13372c404bea2591a6548d3d7b73fed6d25527a5ad5af"
+    },
+    "runtime_sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14",
+    "release_eval": {
+      "run_id": "eval-1db1cca3-419b-4540-8e5b-49e3bacaf154",
+      "suite_version": "1.0.0",
+      "active_policy_stage": "release",
+      "duration_ms": 89185,
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "verified_eval_artifacts": 8,
+    "printed_scans": {
+      "pillow": "12.3.0",
+      "font_sha256": "525979822591a3447cfc49d943d6f7683508e25543407871c0ed8fed05fd2bd9",
+      "width": 800,
+      "height": 200,
+      "rows": [
+        {
+          "case": "clean",
+          "expected": "MERIDIAN COOLANT 72.4",
+          "recognized": "MERIDIAN COOLANT 72.4",
+          "format": "PNG",
+          "sha256": "6ab2e2f25bb9af022952ed69895f2ceb488a1950b5716eea00fd1f1521d613a1",
+          "character_edits": 0,
+          "ocr_status": "extracted",
+          "cited_part": "Image"
+        },
+        {
+          "case": "jpeg",
+          "expected": "HARBOR TRANSFER 184",
+          "recognized": "HARBOR TRANSFER 184",
+          "format": "JPEG",
+          "sha256": "1e2a80bcacdc4d8c25e0a661c989ad2ceee52073766569502ad06c472c4831d2",
+          "character_edits": 0,
+          "ocr_status": "extracted",
+          "cited_part": "Image"
+        },
+        {
+          "case": "clockwise-three-degrees",
+          "expected": "COMPASS BEARING 305",
+          "recognized": "COMPASS BEARING 305",
+          "format": "PNG",
+          "sha256": "e4013f7597e6ee2ad0b7d70d4ea809e9f0b51e45ed5ad535106f1a8bc91b7945",
+          "character_edits": 0,
+          "ocr_status": "extracted",
+          "cited_part": "Image"
+        },
+        {
+          "case": "counterclockwise-three-degrees",
+          "expected": "DELTA TANK 26.7",
+          "recognized": "DELTA TANK 26.7",
+          "format": "PNG",
+          "sha256": "97959e170f14b6b553524506caa8221d78728de266e737dc14e3c0d4a3908675",
+          "character_edits": 0,
+          "ocr_status": "extracted",
+          "cited_part": "Image"
+        },
+        {
+          "case": "lower-contrast",
+          "expected": "SOUTH GATE SEAL 960",
+          "recognized": "SOUTH GATE SEAL 960",
+          "format": "PNG",
+          "sha256": "0bee7bf3e3a31272e72fab552b45e5559770be648bbc37eea4f95d2e399b0827",
+          "character_edits": 0,
+          "ocr_status": "extracted",
+          "cited_part": "Image"
+        },
+        {
+          "case": "synthetic-speckle",
+          "expected": "NORTH QUAY PRESSURE 104",
+          "recognized": "NORTH QUAY PRESSURE 104",
+          "format": "PNG",
+          "sha256": "bafe7943961fa38d438600b50fd24ad0ca182cc9b17c22950e71fcecf83f47e1",
+          "character_edits": 0,
+          "ocr_status": "extracted",
+          "cited_part": "Image"
+        },
+        {
+          "case": "blank-control",
+          "expected": "",
+          "recognized": "",
+          "format": "PNG",
+          "sha256": "36e102a981c9498995ac93b56dc4963c3136698d35e6c4ff6db210b76e1cc48b",
+          "character_edits": 0,
+          "ocr_status": "no-text",
+          "cited_part": null
+        }
+      ]
+    },
+    "scope": "Synthetic short English printed scans, one local font, no human or handwriting samples.",
+    "receipt_bundle_sha256": "3148210a42bc11f1da2f46860c224a243cc78777aa5425ebd321b2e25eab90d5"
+  }
 }
