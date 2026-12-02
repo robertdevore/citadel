@@ -4094,6 +4094,30 @@ class CitadelTests(unittest.TestCase):
         self.call("import-text", source="fictional content", title="OCR does not apply", ocr=True, success=False)
         print("Scoped optional OCR and original evidence verified")
 
+    @unittest.skipUnless(os.environ.get("CITADEL_OCR_TEST") == "1", "set CITADEL_OCR_TEST=1 with the optional worker installed")
+    def test_optional_ocr_respects_jpeg_exif_orientation(self):
+        for name in ("calibration-right-top.jpg", "calibration-right-bottom.jpg"):
+            with self.subTest(name=name):
+                source = REPO / "fixtures/ocr" / name
+                ordinary = self.call("import-file", source=str(source), title="Synthetic camera original " + name)
+                self.assertNotIn("ocr", ordinary["details"]["processing"])
+                recognized = self.call("import-file", source=str(source), title="Synthetic reviewed scan " + name,
+                                       ocr=True)
+                receipt = recognized["details"]["processing"]
+                self.assertEqual((receipt["processor"], receipt["ocr"]), ("tesseract-eng/v1", "extracted"))
+                self.assertEqual(receipt["source_sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+                self.assertEqual([(item["part"], item["method"]) for item in receipt["segments"]],
+                                 [("Image", "ocr")])
+                inspection = self.call("inspect", id=recognized["id"])
+                self.assertEqual(inspection["body"].strip(), "MERIDIAN CALIBRATION 42")
+                self.assertTrue(self.call("evidence-verify", id=recognized["id"])["verified"])
+                hits = self.call("search", query="MERIDIAN CALIBRATION 42")["hits"]
+                evidence = next(item for item in hits if item["id"] == recognized["id"])
+                self.assertEqual((evidence["source"]["part"], evidence["source"]["method"]), ("Image", "ocr"))
+                self.assertNotIn(ordinary["id"], {item["id"] for item in hits})
+        self.assertEqual(self.call("search", compartment=self.other, query="MERIDIAN CALIBRATION 42")["hits"], [])
+        print("JPEG orientation verified through optional OCR and scoped source citations")
+
     def test_scheduled_semantic_refresh_is_local_scoped_and_explicit(self):
         self.document(title="Emergency medicine", source="Doctors perform surgery and nurses monitor recovery.")
         self.document(title="Assembly inventory", source="The warehouse stores fasteners and replacement parts.")

@@ -262,6 +262,14 @@ def main():
         if args.expect_ocr:
             scanned = call("inspect", compartment=scope, id=imported_scan["id"])
             assert "MERIDIAN CALIBRATION 42" in scanned["body"]
+            oriented = (REPO / "fixtures/ocr/calibration-right-bottom.jpg").read_bytes()
+            camera_scan = call("import-selected-file", compartment=scope, title="Packaged oriented camera scan",
+                               filename="camera.jpg", source=base64.b64encode(oriented).decode(), ocr=True)
+            camera_receipt = camera_scan["details"]["processing"]
+            assert camera_receipt["ocr"] == "extracted"
+            assert camera_receipt["source_sha256"] == hashlib.sha256(oriented).hexdigest()
+            assert call("inspect", compartment=scope, id=camera_scan["id"])["body"].strip() == "MERIDIAN CALIBRATION 42"
+            assert call("evidence-verify", compartment=scope, id=camera_scan["id"])["verified"]
         assert call("evidence-verify", compartment=scope, id=imported_scan["id"])["verified"]
         desktop_events = ("sleep", "session", "screen") if args.expect_lock_events else ()
         for event in (None, *desktop_events):
@@ -355,6 +363,7 @@ def main():
                       "packaged_movie_preview_verified": True,
                       "packaged_semantic_search_verified": True,
                       "packaged_ocr_status": ocr_status,
+                      "packaged_jpeg_orientation_verified": args.expect_ocr,
                       "webview_loaded": True,
                       "isolated_listener_group": True, "listener_port_closed": True,
                       "listener_closed_after_abrupt_parent_exit": True,

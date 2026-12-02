@@ -2,6 +2,7 @@
 #include "office.h"
 #include "pdf.h"
 
+#include <ImageIO/ImageIO.h>
 #include <allheaders.h>
 #include <mach-o/getsect.h>
 #include <mach-o/ldsyms.h>
@@ -76,6 +77,43 @@ static int recognize_pdf(TessBaseAPI *engine, const unsigned char *data, size_t 
     return ok;
 }
 
+static int jpeg_orientation(const unsigned char *data, size_t length) {
+    int orientation = 1;
+    CFDataRef bytes = CFDataCreateWithBytesNoCopy(NULL, data, (CFIndex)length, kCFAllocatorNull);
+    if (!bytes) return orientation;
+    CGImageSourceRef source = CGImageSourceCreateWithData(bytes, NULL);
+    CFRelease(bytes);
+    if (!source) return orientation;
+    CFDictionaryRef properties = CGImageSourceCopyPropertiesAtIndex(source, 0, NULL);
+    CFRelease(source);
+    if (properties) {
+        CFTypeRef value = CFDictionaryGetValue(properties, kCGImagePropertyOrientation);
+        int tagged;
+        if (value && CFGetTypeID(value) == CFNumberGetTypeID() &&
+            CFNumberGetValue((CFNumberRef)value, kCFNumberIntType, &tagged) && tagged >= 1 && tagged <= 8)
+            orientation = tagged;
+        CFRelease(properties);
+    }
+    return orientation;
+}
+
+static int orient_jpeg(PIX **image, int orientation) {
+    int clockwise_quarters = 0;
+    if (orientation == 3) clockwise_quarters = 2;
+    else if (orientation == 8) clockwise_quarters = 3;
+    else if (orientation >= 5) clockwise_quarters = 1;
+    if (clockwise_quarters) {
+        PIX *rotated = pixRotateOrth(*image, clockwise_quarters);
+        if (!rotated) return 0;
+        pixDestroy(image);
+        *image = rotated;
+    }
+    // The two diagonal reflections are a quarter-turn followed by one flip.
+    if (orientation == 2 || orientation == 5) return pixFlipLR(*image, *image) != NULL;
+    if (orientation == 4 || orientation == 7) return pixFlipTB(*image, *image) != NULL;
+    return 1;
+}
+
 static int recognize_image(TessBaseAPI *engine, const unsigned char *data, size_t length, int expected) {
     int format = 0, width = 0, height = 0;
     if (length < 12 || pixReadHeaderMem(data, length, &format, &width, &height, NULL, NULL, NULL) != 0 ||
@@ -89,10 +127,12 @@ static int recognize_image(TessBaseAPI *engine, const unsigned char *data, size_
         int edge = width > height ? width : height;
         PIX *image = edge > OCR_EDGE ? pixScale(source, (float)OCR_EDGE / edge, (float)OCR_EDGE / edge) : pixClone(source);
         if (image) {
-            size_t used = 0;
-            TessBaseAPISetImage2(engine, image);
-            TessBaseAPISetSourceResolution(engine, 150);
-            ok = emit_text(engine, "Image", &used);
+            if (format != IFF_JFIF_JPEG || orient_jpeg(&image, jpeg_orientation(data, length))) {
+                size_t used = 0;
+                TessBaseAPISetImage2(engine, image);
+                TessBaseAPISetSourceResolution(engine, 150);
+                ok = emit_text(engine, "Image", &used);
+            }
             pixDestroy(&image);
         }
     }
@@ -110,7 +150,7 @@ int main(int argc, char **argv) {
     if (!pdf && image_format == IFF_UNKNOWN) return 2;
     signal(SIGALRM, SIG_DFL);
     alarm(7);
-    if (!sandbox_document_worker(pdf)) return 2;
+    if (!sandbox_document_worker(pdf || image_format == IFF_JFIF_JPEG)) return 2;
     unsigned long model_bytes = 0;
     const unsigned char *model = getsectiondata(&_mh_execute_header, "__DATA_CONST", "__citadel_ocr", &model_bytes);
     if (!model || model_bytes == 0 || model_bytes > INPUT_LIMIT) return 2;
