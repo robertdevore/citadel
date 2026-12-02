@@ -79,5 +79,16 @@
     ],
     "vm_fixtures_passed": 6,
     "scope": "In-memory query execution excludes vault access, admission, and retries. Control runs use the same baseline revision as the baseline runs, in a separate alternating comparison. The single-pass change improved both corpus shapes. The cache variant remains on its experiment branch."
+  },
+  "full_text_workstation_verification": {
+    "date": "2026-12-02",
+    "source_base": "768e6cd09fbf680d7ce829706742ef18b008198e",
+    "workstation_fixture_sha256": "fabeed97a8980f82ae2d49f26741d7462460e1fa23abe8178f38b47fe8605800",
+    "browser": "Google Chrome 158.0.8127.38 on Intel macOS",
+    "browser_test": "WorkstationTests.test_browser_create_import_search_and_lock",
+    "native_fixture": "CitadelTests.test_encrypted_index_inserts_rebuilds_and_drops_without_erasing_originals",
+    "tests_passed": 2,
+    "raw_receipts_archive_sha256": "67e62eb0286dbfe6ec02fe31c9c598334394e55f76ffb7408b970c326064c77f",
+    "verified": "The workstation rejected a query missing a required word and found the synthetic source when terms were out of phrase order. The encrypted native fixture preserved full-text results across scan fallback and index rebuild, and rejected locked-compartment access."
   }
 }

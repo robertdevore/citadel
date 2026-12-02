@@ -3632,6 +3632,18 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_role("button", name="Search", exact=True).click()
             expect(page.get_by_text("The synthetic instrument measured 42 units.")).to_be_visible()
             expect(page.locator("mark").first).to_have_text("42 units")
+            page.get_by_label("Search mode").select_option("full-text")
+            search_query = page.get_by_role("searchbox")
+            search_button = page.get_by_role("button", name="Search", exact=True)
+            search_query.fill("instrument unavailable")
+            with operation_response(page, "search"):
+                search_button.click()
+            expect(page.locator("#search-summary")).to_have_text("No records matched your search.")
+            search_query.fill("units instrument")
+            with operation_response(page, "search"):
+                search_button.click()
+            expect(page.locator("#search-summary")).to_have_text("Showing records 1 to 1 of 1.")
+            expect(page.locator("#results").get_by_text("The synthetic instrument measured 42 units.")).to_be_visible()
             page.get_by_role("button", name="Meridian calibration").click()
             expect(page.locator(".record-model")).to_contain_text("Operator import")
             expect(page.locator(".record-view h2")).to_be_focused()
