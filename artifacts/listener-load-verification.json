@@ -671,5 +671,365 @@
         }
       }
     ]
+  },
+  "bounded_admission_wait_recheck": {
+    "date": "2026-12-02",
+    "listener_source_commit": "e45d1f31569112aa5cd99db342dab45d4f6e0a57",
+    "benchmark_harness_commit": "de7ea022bf5ac7f8a4d2ad4dabfab04e9a03f531",
+    "command": "python3 scripts/benchmark-listener.py --seconds 75 --clients 4 --documents 768 --write-interval 15",
+    "comparison_baseline": "The four-reader run in fixed_corpus_admission_timing on listener commit 39a9e1e.",
+    "prototypes": [
+      {
+        "configuration": "Search-only 300 ms wait in one slot",
+        "result": "Visualization exhausted its 10-second retry budget with a busy response. The run did not complete.",
+        "stderr_sha256": "5dc6fb0cd13f4ef63fd6e04cc9a2f7361012169ed970e1040e6bcf28ac3699e7"
+      },
+      {
+        "configuration": "Shared 400 ms wait in one slot, with direct gate acquisition before reserving the slot",
+        "api_source_sha256": "cc13e43282c9bb50fa814e0a7750926b29ebd4e2c6838bb18b3faf7bbee568b2",
+        "raw_sha256": "89b28ea99a1ca19d4665fb8e9a27da3f073be099d0a488bffc7ee7ff82efad02",
+        "result": {
+          "target_seconds": 75,
+          "elapsed_seconds": 75.945,
+          "workload": {
+            "readers": 4,
+            "corpus_documents": 768,
+            "separate_scope_documents": 1,
+            "write_interval_seconds": 15,
+            "corpus_setup_seconds": 12.068
+          },
+          "latency": {
+            "evidence_verify": {
+              "iterations": 12,
+              "p50_ms": 166.133,
+              "p95_ms": 535.707,
+              "max_ms": 535.707
+            },
+            "graph": {
+              "iterations": 143,
+              "p50_ms": 178.927,
+              "p95_ms": 577.143,
+              "max_ms": 3249.678
+            },
+            "import_text": {
+              "iterations": 4,
+              "p50_ms": 292.516,
+              "p95_ms": 339.253,
+              "max_ms": 339.253
+            },
+            "protection_status": {
+              "iterations": 143,
+              "p50_ms": 2.211,
+              "p95_ms": 2.563,
+              "max_ms": 2.779
+            },
+            "read_after_write": {
+              "iterations": 4,
+              "p50_ms": 343.824,
+              "p95_ms": 1693.095,
+              "max_ms": 1693.095
+            },
+            "search_exact": {
+              "iterations": 72,
+              "p50_ms": 422.607,
+              "p95_ms": 2327.027,
+              "max_ms": 5133.318
+            },
+            "search_full_text": {
+              "iterations": 71,
+              "p50_ms": 548.064,
+              "p95_ms": 2457.994,
+              "max_ms": 6578.427
+            }
+          },
+          "successful_attempt_latency": {
+            "evidence_verify": {
+              "iterations": 12,
+              "p50_ms": 166.132,
+              "p95_ms": 535.706,
+              "max_ms": 535.706
+            },
+            "graph": {
+              "iterations": 143,
+              "p50_ms": 178.927,
+              "p95_ms": 496.628,
+              "max_ms": 590.936
+            },
+            "import_text": {
+              "iterations": 4,
+              "p50_ms": 292.516,
+              "p95_ms": 339.253,
+              "max_ms": 339.253
+            },
+            "protection_status": {
+              "iterations": 143,
+              "p50_ms": 2.21,
+              "p95_ms": 2.563,
+              "max_ms": 2.779
+            },
+            "read_after_write": {
+              "iterations": 4,
+              "p50_ms": 207.555,
+              "p95_ms": 496.394,
+              "max_ms": 496.394
+            },
+            "search_exact": {
+              "iterations": 72,
+              "p50_ms": 229.323,
+              "p95_ms": 516.947,
+              "max_ms": 570.024
+            },
+            "search_full_text": {
+              "iterations": 71,
+              "p50_ms": 392.925,
+              "p95_ms": 673.769,
+              "max_ms": 691.679
+            }
+          },
+          "prior_attempts_and_backoff_latency": {
+            "evidence_verify": {
+              "iterations": 12,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "graph": {
+              "iterations": 143,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 2884.71
+            },
+            "import_text": {
+              "iterations": 4,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "protection_status": {
+              "iterations": 143,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0,
+              "max_ms": 0.0
+            },
+            "read_after_write": {
+              "iterations": 4,
+              "p50_ms": 0.0,
+              "p95_ms": 1469.24,
+              "max_ms": 1469.24
+            },
+            "search_exact": {
+              "iterations": 72,
+              "p50_ms": 0.0,
+              "p95_ms": 2141.21,
+              "max_ms": 4746.042
+            },
+            "search_full_text": {
+              "iterations": 71,
+              "p50_ms": 0.0,
+              "p95_ms": 2129.006,
+              "max_ms": 6183.227
+            }
+          },
+          "retry_policy": "Retry-After plus up to 99 ms of jitter, with a 10 second retry window",
+          "retry_counts": {
+            "busy": 66
+          },
+          "successful_operations_per_second": 5.912,
+          "listener_tree_rss_mib": {
+            "first": 73.051,
+            "peak": 148.836,
+            "end": 103.289,
+            "samples": 9
+          },
+          "final_objects_verified": 773,
+          "final_ledger_entries_verified": 57,
+          "writes_verified": 4
+        }
+      }
+    ],
+    "candidate": {
+      "configuration": "Reserve one shared wait slot before acquiring the single active-operation gate, with a 400 ms wait budget.",
+      "api_source_sha256": "3b190ae46a7452a935c23bab4c9dfbb75418af7d24b3aed51bc51357d5b38a94",
+      "raw_sha256": "4e4efe7befd1a531bf276d72f9c72d7aeaf7a442242d16be8c0c4357ab447f92",
+      "result": {
+        "target_seconds": 75,
+        "elapsed_seconds": 75.995,
+        "workload": {
+          "readers": 4,
+          "corpus_documents": 768,
+          "separate_scope_documents": 1,
+          "write_interval_seconds": 15,
+          "corpus_setup_seconds": 12.824
+        },
+        "latency": {
+          "evidence_verify": {
+            "iterations": 12,
+            "p50_ms": 346.889,
+            "p95_ms": 1233.803,
+            "max_ms": 1233.803
+          },
+          "graph": {
+            "iterations": 145,
+            "p50_ms": 187.412,
+            "p95_ms": 1411.54,
+            "max_ms": 2596.441
+          },
+          "import_text": {
+            "iterations": 4,
+            "p50_ms": 369.018,
+            "p95_ms": 1444.332,
+            "max_ms": 1444.332
+          },
+          "protection_status": {
+            "iterations": 145,
+            "p50_ms": 2.214,
+            "p95_ms": 2.56,
+            "max_ms": 3.148
+          },
+          "read_after_write": {
+            "iterations": 4,
+            "p50_ms": 1964.483,
+            "p95_ms": 3628.468,
+            "max_ms": 3628.468
+          },
+          "search_exact": {
+            "iterations": 74,
+            "p50_ms": 284.051,
+            "p95_ms": 1265.219,
+            "max_ms": 1541.119
+          },
+          "search_full_text": {
+            "iterations": 71,
+            "p50_ms": 358.561,
+            "p95_ms": 1379.382,
+            "max_ms": 1501.176
+          }
+        },
+        "successful_attempt_latency": {
+          "evidence_verify": {
+            "iterations": 12,
+            "p50_ms": 174.341,
+            "p95_ms": 479.476,
+            "max_ms": 479.476
+          },
+          "graph": {
+            "iterations": 145,
+            "p50_ms": 181.583,
+            "p95_ms": 372.011,
+            "max_ms": 491.921
+          },
+          "import_text": {
+            "iterations": 4,
+            "p50_ms": 359.421,
+            "p95_ms": 402.473,
+            "max_ms": 402.473
+          },
+          "protection_status": {
+            "iterations": 145,
+            "p50_ms": 2.214,
+            "p95_ms": 2.56,
+            "max_ms": 3.148
+          },
+          "read_after_write": {
+            "iterations": 4,
+            "p50_ms": 402.752,
+            "p95_ms": 502.954,
+            "max_ms": 502.954
+          },
+          "search_exact": {
+            "iterations": 74,
+            "p50_ms": 266.529,
+            "p95_ms": 403.643,
+            "max_ms": 495.791
+          },
+          "search_full_text": {
+            "iterations": 71,
+            "p50_ms": 353.568,
+            "p95_ms": 481.617,
+            "max_ms": 550.804
+          }
+        },
+        "prior_attempts_and_backoff_latency": {
+          "evidence_verify": {
+            "iterations": 12,
+            "p50_ms": 0.0,
+            "p95_ms": 1062.433,
+            "max_ms": 1062.433
+          },
+          "graph": {
+            "iterations": 145,
+            "p50_ms": 0.0,
+            "p95_ms": 1095.737,
+            "max_ms": 2166.075
+          },
+          "import_text": {
+            "iterations": 4,
+            "p50_ms": 0.0,
+            "p95_ms": 1061.051,
+            "max_ms": 1061.051
+          },
+          "protection_status": {
+            "iterations": 145,
+            "p50_ms": 0.0,
+            "p95_ms": 0.0,
+            "max_ms": 0.0
+          },
+          "read_after_write": {
+            "iterations": 4,
+            "p50_ms": 1609.136,
+            "p95_ms": 3256.734,
+            "max_ms": 3256.734
+          },
+          "search_exact": {
+            "iterations": 74,
+            "p50_ms": 0.0,
+            "p95_ms": 1045.328,
+            "max_ms": 1076.646
+          },
+          "search_full_text": {
+            "iterations": 71,
+            "p50_ms": 0.0,
+            "p95_ms": 1033.691,
+            "max_ms": 1086.051
+          }
+        },
+        "retry_policy": "Retry-After plus up to 99 ms of jitter, with a 10 second retry window",
+        "retry_counts": {
+          "busy": 77
+        },
+        "successful_operations_per_second": 5.987,
+        "listener_tree_rss_mib": {
+          "first": 79.031,
+          "peak": 156.551,
+          "end": 98.18,
+          "samples": 9
+        },
+        "final_objects_verified": 773,
+        "final_ledger_entries_verified": 57,
+        "writes_verified": 4
+      }
+    },
+    "protected_api_checks": {
+      "one_waiter_and_gate_handoff": "passed",
+      "overflow_refusal_and_timeout_release": "passed",
+      "protection_status_and_lockdown_bypass": "passed",
+      "authorization_revocation_and_rate_limit": "passed",
+      "scoped_activity_event_replay": "passed"
+    },
+    "scope": "Single Intel development host on a private APFS disk image. Sequential short runs with the same corpus generator. This checks the provisional latency targets for this workload and leaves sustained mixed workloads and production performance open.",
+    "additional_checks": {
+      "chromium_search_retry_cancel_and_lockdown": "passed",
+      "unsigned_intel_desktop_smoke": {
+        "package_manifest_sha256": "84ded36aed394506f955fe8ddc58c17e8f3e652bf8e7a55fefc9c514d0a3dc70",
+        "smoke_sha256": "314b26ddaa435985370a67318023e1d955b15d5772cfd4ac3f2508f3a0b958a3",
+        "manifest_files_verified": 78,
+        "simulated_lock_events": [
+          "sleep",
+          "session",
+          "screen"
+        ],
+        "webview_and_listener_shutdown": "passed"
+      }
+    }
   }
 }
