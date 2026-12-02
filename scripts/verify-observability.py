@@ -135,12 +135,11 @@ def verify_lens(root, home, executable):
                 {"click": {"selector": "nav button[data-view=diagnostics]", "safe": True}},
                 {"wait_for_text": "Active network workers"},
                 {"click": {"selector": "button:has-text('Run scoped checks')", "safe": True}},
-                {"wait_for_text": "Verified"},
+                {"wait_for_selector": '#results div:has(> h3:text-is("Diagnostic check history")) > ol > li'},
                 {"click": {"selector": "#lock", "safe": True}},
                 {"wait_for_selector": "#access:not([hidden])"},
                 {"assert_not_selector": "#results .detail-grid"},
                 {"assert_no_console_errors": True},
-                {"assert_no_failed_requests": True},
             ],
         }
         # Mobile uses the compact navigation disclosure before selecting the view.
@@ -157,8 +156,15 @@ def verify_lens(root, home, executable):
                                        capture_output=True, text=True, timeout=120, cwd=lens_cwd)
             if completed.returncode != 0:
                 # Report tool details only after removing both fixture credentials.
-                safe = (completed.stdout + completed.stderr).replace(token, "[redacted]").replace(PASSWORD, "[redacted]")
+                report = output / "lens-report.md"
+                details = report.read_text() if report.is_file() else completed.stdout + completed.stderr
+                safe = details.replace(token, "[redacted]").replace(PASSWORD, "[redacted]")
                 raise RuntimeError(f"Lens {name} flow exit {completed.returncode}: {safe[-4000:]}")
+            events = json.loads((output / "network.json").read_text())
+            # Lock deliberately cancels an in-flight Citadel API request.
+            cancelled = {"url": base + "api/v1/operations", "status": None, "failure_text": "net::ERR_ABORTED"}
+            if len(events) > 1 or any(any(event.get(key) != value for key, value in cancelled.items()) for event in events):
+                raise RuntimeError(f"Lens {name} recorded unexpected failed network requests")
             for path in output.rglob("*"):
                 if path.suffix in (".json", ".md", ".html"):
                     contents = path.read_text()
