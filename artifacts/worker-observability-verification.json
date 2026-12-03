@@ -161,5 +161,31 @@
     },
     "verified_eval_artifacts": 8,
     "receipt_bundle_sha256": "3360bc092de92c6a4700a7d60f8c7305156190386534d5e2d857150268c3228a"
+  },
+  "snapshot_disk_pressure_recheck": {
+    "date": "2026-12-03",
+    "candidate": "7c9565299981cdd9a38bb17e69faddd5b2b72fb2",
+    "platform": "Intel macOS",
+    "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+    "command": "python3 scripts/verify-disk-pressure.py",
+    "scope": "Disposable HFS+ RAM disk. Measured available space below the synthetic original size before each operation.",
+    "result": {
+      "volume_bytes": 16777216,
+      "available_bytes_before_import": 524288,
+      "attempted_input_bytes": 2097152,
+      "failed_import_preserved_catalog": true,
+      "previous_and_retried_originals_verified": 2,
+      "filesystem": "HFS+",
+      "backup_restore": {
+        "available_bytes_before_backup": 524288,
+        "available_bytes_before_restore": 524288,
+        "unfinished_stages_remained_unpublished": true,
+        "explicit_resumes_completed": true,
+        "archive_and_restored_originals_verified": 2,
+        "historical_checkpoint_verified": true,
+        "source_catalog_and_backup_unchanged_by_restore": true
+      }
+    },
+    "receipt_sha256": "d479b2e7a898a1c061430d940c8ddead951a3200602c8c9aee291fb4ef048293"
   }
 }
