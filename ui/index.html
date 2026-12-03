@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Citadel</title>
   <link rel="stylesheet" href="/app.css">
+  <script defer src="/icons.js"></script>
   <script defer src="/app.js"></script>
   <script defer src="/dashboard.js"></script>
   <script defer src="/visualization.js"></script>
@@ -18,12 +19,12 @@
 <body>
   <a class="skip-link" href="#view-title" id="skip-workspace" hidden>Skip to workspace</a>
   <header class="topbar">
-    <a href="/" class="brand"><span class="mark" aria-hidden="true"></span>CITADEL</a>
+    <a href="/" class="brand" data-icon="shield-lock">CITADEL</a>
     <div class="status"><span id="network">LOCAL</span><span id="lock-state">LOCKED</span></div>
     <div class="top-actions">
-      <button id="cancel-search" class="quiet" type="button" hidden>Cancel search</button>
-      <button id="lock" class="quiet" type="button" disabled>Lock</button>
-      <button id="lockdown" class="emergency" type="button" disabled>Lock down vault</button>
+      <button id="cancel-search" data-icon="x" class="quiet" type="button" hidden>Cancel search</button>
+      <button id="lock" data-icon="lock" class="quiet" type="button" disabled>Lock</button>
+      <button id="lockdown" data-icon="shield-exclamation" class="emergency" type="button" disabled>Lock down vault</button>
     </div>
   </header>
   <main>
@@ -37,7 +38,7 @@
           <h2>Connect to Citadel</h2>
           <label for="access-code">Listener access code</label>
           <input id="access-code" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false">
-          <button type="submit">Connect</button>
+          <button type="submit" data-icon="plug">Connect</button>
           <p>Use the access code printed in the terminal that started Citadel.</p>
         </form>
         <div id="vault-access" hidden>
@@ -47,7 +48,7 @@
             <select id="vault" required></select>
             <label for="passphrase">Passphrase</label>
             <input id="passphrase" type="password" required autocomplete="off">
-            <button type="submit">Unlock vault</button>
+            <button type="submit" data-icon="lock-open">Unlock vault</button>
           </form>
           <details>
             <summary>Create vault</summary>
@@ -84,39 +85,39 @@
           </form>
         </details>
         </div>
-        <button id="nav-toggle" class="nav-toggle quiet" type="button"
+        <button id="nav-toggle" data-icon="menu-2" class="nav-toggle quiet" type="button"
           aria-controls="workstation-nav" aria-expanded="false">Modules</button>
         <nav id="workstation-nav" aria-label="Workstation">
           <div class="nav-group">
             <p>Workspace</p>
-            <button type="button" data-view="overview" aria-current="page"><span aria-hidden="true">◈</span>Command Center</button>
-            <button type="button" data-view="vaults"><span aria-hidden="true">□</span>Vaults</button>
-            <button type="button" data-view="compartments"><span aria-hidden="true">▤</span>Compartments</button>
-            <button type="button" data-view="documents"><span aria-hidden="true">▧</span>Documents</button>
-            <button type="button" data-view="search" aria-label="Open search"><span aria-hidden="true">⌕</span>Search</button>
+            <button type="button" data-view="overview" aria-current="page" data-icon="layout-dashboard">Command Center</button>
+            <button type="button" data-view="vaults" data-icon="lock-square-rounded">Vaults</button>
+            <button type="button" data-view="compartments" data-icon="folders">Compartments</button>
+            <button type="button" data-view="documents" data-icon="files">Documents</button>
+            <button type="button" data-view="search" aria-label="Open search" data-icon="search">Search</button>
           </div>
           <div class="nav-group">
             <p>Analysis</p>
-            <button type="button" data-view="analyst"><span aria-hidden="true">◇</span>Analyst</button>
-            <button type="button" data-view="intelligence"><span aria-hidden="true">▦</span>Intelligence</button>
-            <button type="button" data-view="evidence"><span aria-hidden="true">□</span>Evidence</button>
-            <button type="button" data-view="graph"><span aria-hidden="true">⋈</span>Graph</button>
-            <button type="button" data-view="board"><span aria-hidden="true">▥</span>Intelligence Board</button>
-            <button type="button" data-view="timeline"><span aria-hidden="true">≡</span>Timeline</button>
-            <button type="button" data-view="dossiers"><span aria-hidden="true">▤</span>Dossiers</button>
-            <button type="button" data-view="notebook"><span aria-hidden="true">▧</span>Notebook</button>
-            <button type="button" data-view="missions"><span aria-hidden="true">◈</span>Missions</button>
+            <button type="button" data-view="analyst" data-icon="sparkles">Analyst</button>
+            <button type="button" data-view="intelligence" data-icon="bulb">Intelligence</button>
+            <button type="button" data-view="evidence" data-icon="fingerprint">Evidence</button>
+            <button type="button" data-view="graph" data-icon="topology-star">Graph</button>
+            <button type="button" data-view="board" data-icon="layout-board">Intelligence Board</button>
+            <button type="button" data-view="timeline" data-icon="timeline">Timeline</button>
+            <button type="button" data-view="dossiers" data-icon="file-description">Dossiers</button>
+            <button type="button" data-view="notebook" data-icon="notebook">Notebook</button>
+            <button type="button" data-view="missions" data-icon="target">Missions</button>
           </div>
           <div class="nav-group">
             <p>Operations</p>
-            <button type="button" data-view="firewall"><span aria-hidden="true">▣</span>Firewall</button>
-            <button type="button" data-view="activity"><span aria-hidden="true">≡</span>Activity</button>
-            <button type="button" data-view="automation"><span aria-hidden="true">⋈</span>Automation</button>
-            <button type="button" data-view="terminal"><span aria-hidden="true">›_</span>Terminal</button>
-            <button type="button" data-view="courier"><span aria-hidden="true">↗</span>Courier</button>
-            <button type="button" data-view="recovery"><span aria-hidden="true">□</span>Recovery</button>
-            <button type="button" data-view="diagnostics"><span aria-hidden="true">◇</span>Diagnostics</button>
-            <button type="button" data-view="settings"><span aria-hidden="true">▤</span>Settings</button>
+            <button type="button" data-view="firewall" data-icon="shield-check">Firewall</button>
+            <button type="button" data-view="activity" data-icon="activity">Activity</button>
+            <button type="button" data-view="automation" data-icon="calendar-clock">Automation</button>
+            <button type="button" data-view="terminal" data-icon="terminal">Terminal</button>
+            <button type="button" data-view="courier" data-icon="package">Courier</button>
+            <button type="button" data-view="recovery" data-icon="archive">Recovery</button>
+            <button type="button" data-view="diagnostics" data-icon="stethoscope">Diagnostics</button>
+            <button type="button" data-view="settings" data-icon="settings">Settings</button>
           </div>
         </nav>
       </aside>
@@ -131,11 +132,11 @@
           <div><dt>Original storage</dt><dd id="context-storage"></dd></div>
         </dl>
         <header class="workspace-header">
-          <div><h1 id="view-title" tabindex="-1">Command Center</h1></div>
+          <div><h1 id="view-title" tabindex="-1" data-icon="layout-dashboard">Command Center</h1></div>
           <div id="write-controls" class="actions">
-            <button id="add-record" type="button" class="quiet">New record</button>
-            <button id="add-document" type="button">Import text</button>
-            <button id="add-file" type="button">Import file</button>
+            <button id="add-record" data-icon="plus" type="button" class="quiet">New record</button>
+            <button id="add-document" data-icon="file-text" type="button">Import text</button>
+            <button id="add-file" data-icon="upload" type="button">Import file</button>
           </div>
         </header>
         <form id="search" class="search">
@@ -149,7 +150,7 @@
             <option value="semantic">Semantic</option>
             <option value="hybrid">Hybrid</option>
           </select>
-          <button type="submit">Search</button>
+          <button type="submit" data-icon="search">Search</button>
         </form>
         <div id="results"></div>
       </div>

@@ -120,7 +120,7 @@ function panelFor(configuration, data, marker) {
   const vault = data.vault;
   const source = scope.dashboard;
   const name = source.layout.panel_names[id];
-  const pane = id === "metrics" ? dashboardMetrics(scope) : section(name);
+  const pane = id === "metrics" ? dashboardMetrics(scope) : section(name, dashboardIcons.get(id));
   pane.dataset.panel = id;
   pane.dataset.width = configuration.width;
   if (id === "metrics") {

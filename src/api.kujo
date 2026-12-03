@@ -227,6 +227,9 @@ export func serve(port, json, managed) {
     server = server.route("GET", "/app.js", func(request) {
         return static_asset(request, authority, install, "app.js", "text/javascript; charset=utf-8")
     })
+    server = server.route("GET", "/icons.js", func(request) {
+        return static_asset(request, authority, install, "icons.js", "text/javascript; charset=utf-8")
+    })
     server = server.route("GET", "/dashboard.js", func(request) {
         return static_asset(request, authority, install, "dashboard.js", "text/javascript; charset=utf-8")
     })

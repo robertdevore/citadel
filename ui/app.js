@@ -565,6 +565,7 @@ async function inspect(id, initial, source) {
   if (marker !== generation) return;
   const article = element("article", undefined, "record-view");
   const heading = element("h2", item.title);
+  decorateWithIcon(heading, recordIcons.get(item.kind));
   heading.tabIndex = -1;
   article.append(heading);
   if (item.model) {
@@ -576,6 +577,7 @@ async function inspect(id, initial, source) {
   }
   if (item.examination) {
     const verify = element("button", "Verify original", "quiet");
+    decorateWithIcon(verify, "fingerprint");
     verify.type = "button";
     verify.addEventListener("click", () => run(async () => {
       await api("evidence-verify", { compartment, id });
@@ -849,9 +851,11 @@ function showContext(data) {
   else delete byId("scope").dataset.level;
 }
 
-function section(title) {
+function section(title, icon) {
   const pane = element("section", undefined, "panel section-panel");
-  pane.append(element("h2", title));
+  const heading = element("h2", title);
+  decorateWithIcon(heading, icon);
+  pane.append(heading);
   return pane;
 }
 
@@ -863,6 +867,7 @@ function facts(entries) {
 
 function action(text, callback) {
   const button = element("button", text, "quiet");
+  decorateWithIcon(button, actionIcons.get(text));
   button.type = "button";
   button.addEventListener("click", callback);
   return button;
@@ -1255,7 +1260,9 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   const marker = ++generation;
   const current = byId("compartment");
   const compartment = current.value;
-  byId("view-title").textContent = query ? "Search results" : viewTitles[view];
+  const heading = byId("view-title");
+  heading.textContent = query ? "Search results" : viewTitles[view];
+  decorateWithIcon(heading, document.querySelector(`nav button[data-view="${query ? "search" : view}"]`)?.dataset.icon);
   const quick = ["overview", "documents", "search"].includes(view);
   byId("write-controls").hidden = !compartment || !(quick || ["notebook", "intelligence", "missions", "dossiers"].includes(view));
   byId("search").hidden = !quick || !compartment;

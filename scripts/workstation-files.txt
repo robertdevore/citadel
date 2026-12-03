@@ -61,7 +61,9 @@ ui/conversations.js
 ui/courier.js
 ui/dashboard.js
 ui/examination.js
+ui/icons.js
 ui/index.html
 ui/recovery.js
 ui/reports.js
+ui/tabler-icons.LICENSE
 ui/visualization.js
