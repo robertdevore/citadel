@@ -4,6 +4,8 @@ The current Intel macOS build is a synthetic-data development milestone. Use the
 
 Record the candidate commit, host and runtime versions, command, evidence digest or reviewer receipt, and result for each gate. Treat a skipped check, unsupported target, missing receipt, or unresolved release-blocking finding as open. Preserve failures alongside later retests.
 
+The patched Intel runtime passed all 61 deterministic release cases on candidate `89e154e`. The two approved local-model runs used the same source candidate and the nine annotated datasets. The 1.5B and 3B models matched 29 and 39 of 56 expected evidence sets, respectively. Each abstained correctly on 7 of 17 questions requiring model abstention. The live quality gate remains open. [Release and model receipts](../artifacts/intelligence-quality-verification.json)
+
 Citadel's Eval suites set command-policy validation explicitly in each custom release overlay. Use `policy-explain --policy-stage release` to check the effective command and path policies. The policy audit covers all 15 suites. Behavioral reruns covered reporting, image previews, batch intake, email, source citations, offline installation, media, and redaction. [Eval policy verification](../artifacts/release-eval-policy-verification.json)
 
 All 12 cases across structured data, XML and YAML, saved web pages, ZIP intake, optional OCR, and desktop packaging passed on Intel macOS across the initial runs and targeted rechecks. The receipt preserves the initial failures and timeout. The Chromium rechecks selected only the browser cases, and the standard desktop recheck used a fresh bundle from the same build. [Eval policy verification](../artifacts/release-eval-policy-verification.json)
