@@ -1,5 +1,6 @@
 citadel
 deploy/relay.Caddyfile
+fixtures/demo/calibration-plate.png.base64
 scripts/relay-mailbox-client.py
 src/activity_feed.kujo
 src/analyst.kujo

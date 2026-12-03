@@ -1,9 +1,82 @@
 from service import execute
 from host import directory, rpc
-from storage import root_path
+from storage import opaque_id, root_path
 
 const PASSWORD := "fictional Citadel Meridian demo"
 const RAW := "Fictional field note. On 2026-11-13 the Meridian instrument measured 42 units."
+
+func step(scope, operation, fields) {
+    return execute(merge(scope, merge(fields, {"operation": operation})))
+}
+
+func seed_lab_documents(scope, original) {
+    let protocol := step(scope, "import-selected-file", {"title": "Calibration procedure and acceptance criteria",
+        "filename": "procedure.md", "source": encode_base64("# Calibration procedure\n\n## Acceptance\nTake three reference measurements. Values must remain between 40 and 45 units.\n\n## Escalation\nKeep conflicting originals and request the signed printout.")})
+    let readings := step(scope, "import-selected-file", {"title": "Reference readings by station",
+        "filename": "readings.csv", "source": encode_base64("station,date,reading,units,review\nNorth,2026-11-11,41,units,accepted\nSouth,2026-11-12,44,units,accepted\nMeridian,2026-11-13,42,units,disputed\nMeridian,2026-11-13,51,units,disputed\nWest,2026-11-14,43,units,accepted\n")})
+    let plate := step(scope, "import-selected-file", {"title": "Instrument calibration plate",
+        "filename": "calibration-plate.png", "source": trim(read_file_beneath(env("CITADEL_INSTALL"),
+            "fixtures/demo/calibration-plate.png.base64", 20000))})
+    let revision := step(scope, "import-text", {"title": "Calibration log · reviewer annotation",
+        "source": RAW + "\nRevision note: the signed instrument printout is still pending.",
+        "previous_revision": original})
+    return {"protocol": protocol["id"], "readings": readings["id"], "plate": plate["id"], "revision": revision["id"]}
+}
+
+func seed_lab_workflows(scope, mission, original, conflict, claim, gap, evidence) {
+    let index_check := step(scope, "automation-create", {"workflow": "index-verify", "name": "Check the evidence index",
+        "description": "Verify the encrypted search index before a reviewer opens the evidence board.",
+        "interval_ms": 86400000, "enabled": true, "confirmed": true})
+    step(scope, "automation-run", {"id": index_check["id"], "confirmed": true})
+    step(scope, "automation-create", {"workflow": "duplicate-detection", "name": "Find repeated evidence",
+        "description": "Compare original digests in this compartment.", "interval_ms": 86400000,
+        "enabled": true, "confirmed": true})
+    mut current := step(scope, "mission-update", {"id": mission, "action": "plan",
+        "plan": {"scope": "Explain the 42- and 51-unit readings without discarding either source.",
+            "acceptance_criteria": "Recover the printout or record the disagreement and the remaining evidence gap."},
+        "references": [original, conflict, evidence["readings"]], "workflow_ids": [index_check["id"]]})
+    for task in [{"title": "Verify the field log and dispatch sheet", "assignee": "Maya Chen"},
+                 {"title": "Request the signed instrument printout", "assignee": "Sam Rivera"},
+                 {"title": "Review the draft intelligence report", "assignee": "Jules Morgan"}] {
+        current = step(scope, "mission-update", {"id": current["id"], "action": "task-add", "task": task})
+    }
+    for status in ["ready", "awaiting-authorization", "active"] {
+        current = step(scope, "mission-update", {"id": current["id"], "action": "transition", "status": status})
+    }
+    let tasks := step(scope, "mission-read", {"id": current["id"]})["tasks"]
+    current = step(scope, "mission-update", {"id": current["id"], "action": "task-update",
+        "task": {"id": tasks[0]["id"], "status": "in-progress"}})
+    step(scope, "mission-brief", {"id": current["id"], "title": "Calibration evidence review"})
+    let claim_card := opaque_id()
+    let source_card := opaque_id()
+    let dispatch_card := opaque_id()
+    let board := step(scope, "board-save", {"action": "save", "expected_revision": 0,
+        "name": "Meridian calibration evidence board",
+        "cards": [
+            {"id": claim_card, "kind": "claim", "record": claim, "label": "42-unit claim", "x": 39, "y": 9},
+            {"id": source_card, "kind": "evidence", "record": original, "label": "Field log", "x": 5, "y": 35},
+            {"id": dispatch_card, "kind": "evidence", "record": conflict, "label": "Dispatch sheet", "x": 67, "y": 35},
+            {"id": opaque_id(), "kind": "image", "record": evidence["plate"], "label": "Calibration plate", "x": 7, "y": 67},
+            {"id": opaque_id(), "kind": "research-question", "record": gap, "label": "Missing signed printout", "x": 58, "y": 67}],
+        "links": [{"from": source_card, "to": dispatch_card, "label": "Compare the two readings"}]})
+    step(scope, "diagnostics-check", {"confirmed": true})
+    return {"mission": current["id"], "board": board["id"]}
+}
+
+func seed_archive(secondary, public_scope, record) {
+    let access := {"vault": secondary, "passphrase": PASSWORD}
+    let received := step(access, "compartment-create", {"name": "Received evidence", "classification": 1})
+    let scope := merge(access, {"compartment": received["id"]})
+    let ticket := step(public_scope, "courier-propose", {"id": record, "destination": "local-stdout"})
+    let package := step(public_scope, "courier-create", {"id": ticket["id"], "sha256": ticket["sha256"],
+        "destination": "local-stdout", "package_passphrase": PASSWORD})
+    step(scope, "courier-import", {"package": package["package"], "package_passphrase": PASSWORD})
+    step(scope, "import-text", {"title": "Receipt desk handoff",
+        "source": "Synthetic archive note. Verify the provenance of the imported Meridian training bulletin before sending a copy onward."})
+    step(scope, "record-add", {"kind": "note", "title": "Archive review checklist",
+        "body": "Confirm sender, compare the original digest, and keep this receipt in the Received evidence compartment."})
+    return received["id"]
+}
 
 export func demo(backup_directory) {
     if !is_string(env("CITADEL_HOME")) || env("CITADEL_HOME") == "" {
@@ -26,6 +99,10 @@ export func demo(backup_directory) {
     let public_original := execute(merge(public_scope, {"operation": "import-text", "title": "Meridian public bulletin · synthetic",
         "source": "Fictional Meridian training bulletin: the November 13 calibration exercise used a reference valve.",
         "classification": 0}))
+    step(public_scope, "import-text", {"title": "Meridian public FAQ",
+        "source": "Fictional public training material. The November 13 reference valve exercise demonstrated instrument handling. It did not publish calibration readings."})
+    step(public_scope, "import-text", {"title": "Meridian public training calendar",
+        "source": "Fictional schedule. November 11: briefing. November 13: reference valve exercise. November 16: public debrief."})
     let walkthrough := execute(merge(public_scope, {"operation": "conversation-create",
         "title": "Citation walkthrough · scripted example", "subject": public_original["id"]}))
     execute(merge(public_scope, {"operation": "conversation-append", "id": walkthrough["id"],
@@ -35,12 +112,17 @@ export func demo(backup_directory) {
     let original := execute(merge(scope, {"operation": "import-text", "title": "Calibration log · synthetic", "source": RAW}))
     let conflict := execute(merge(scope, {"operation": "import-text", "title": "Dispatch sheet · synthetic",
         "source": "Fictional dispatch sheet recorded 51 units for the same calibration."}))
+    let evidence := seed_lab_documents(scope, original["id"])
     let lab := execute(merge(scope, {"operation": "record-add", "kind": "entity", "title": "Meridian Lab", "refs": [original["id"]]}))
     let project := execute(merge(scope, {"operation": "record-add", "kind": "entity", "title": "Calibration project", "refs": [original["id"]]}))
     execute(merge(scope, {"operation": "record-add", "kind": "relationship", "title": "Lab manages the calibration project",
         "refs": [lab["id"], project["id"], original["id"]], "details": {"from": lab["id"], "to": project["id"], "relation": "manages"}}))
     execute(merge(scope, {"operation": "record-add", "kind": "event", "title": "Instrument calibrated",
         "refs": [original["id"]], "details": {"date": "2026-11-13"}}))
+    step(scope, "record-add", {"kind": "event", "title": "Reference protocol approved",
+        "refs": [evidence["protocol"]], "details": {"date": "2026-11-11"}})
+    step(scope, "record-add", {"kind": "event", "title": "Dispatch discrepancy flagged",
+        "refs": [conflict["id"], evidence["readings"]], "details": {"date": "2026-11-14"}})
     let claim := execute(merge(scope, {"operation": "record-add", "kind": "claim", "title": "Calibration measured 42 units",
         "details": {"support": [original["id"]], "contradiction": [conflict["id"]]}}))
     let finding := execute(merge(scope, {"operation": "record-add", "kind": "finding",
@@ -53,7 +135,7 @@ export func demo(backup_directory) {
     let mission := execute(merge(scope, {"operation": "record-add", "kind": "mission", "title": "Reconcile conflicting readings",
         "body": "Compare source material and record gaps.",
         "refs": [original["id"], conflict["id"], claim["id"], finding["id"], gap["id"]]}))
-    execute(merge(scope, {"operation": "mission-brief", "id": mission["id"], "title": "Calibration evidence review"}))
+    let workflows := seed_lab_workflows(scope, mission["id"], original["id"], conflict["id"], claim["id"], gap["id"], evidence)
     execute(merge(scope, {"operation": "record-add", "kind": "note", "title": "Research note",
         "body": "Request the original instrument printout.", "refs": [claim["id"]]}))
     let measurements := to_json({"source": "synthetic", "measurements": [
@@ -63,10 +145,14 @@ export func demo(backup_directory) {
         "digest_algorithm": "sha256", "digest": digest, "payload_json": measurements})
     execute(merge(access, {"compartment": restricted["id"], "operation": "overwatch-import", "authorized": true,
         "title": "Fictional Overwatch infrastructure summary", "source": bundle, "expected_digest": digest}))
-    execute(merge(scope, {"operation": "report-create", "type": "daily", "title": "Meridian daily intelligence · synthetic"}))
+    let report := step(scope, "report-create", {"type": "daily", "title": "Meridian daily intelligence · synthetic"})
+    step(scope, "report-review", {"id": report["id"], "state": "in-review", "expected_revision": 0, "confirmed": true})
+    let archive_scope := seed_archive(secondary["vault"], public_scope, public_original["id"])
     let authorization := execute(merge(scope, {"operation": "export-propose", "id": original["id"], "destination": "local-stdout"}))
     mut result := {"mode": "synthetic", "vaults": [primary["vault"], secondary["vault"]],
-        "demo_passphrase": PASSWORD, "review_authorization": authorization["id"]}
+        "demo_passphrase": PASSWORD, "review_authorization": authorization["id"],
+        "tour": merge(workflows, {"lab": research["id"], "public_training": training["id"],
+            "restricted_review": restricted["id"], "received_evidence": archive_scope, "report": report["id"]})}
     if backup_directory != "" {
         let backup := execute(merge(access, {"operation": "backup-create", "destination": backup_directory}))
         let verified := execute(merge(access, {"operation": "backup-verify", "source": backup_directory}))

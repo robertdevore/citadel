@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The workstation uses bundled Tabler icons across navigation, record views, dashboard panels, and common actions.
+- The synthetic demo now includes versioned evidence, an illustrated evidence board, active mission tasks, workflow and diagnostics history, a report review, and a Courier delivery into the archive vault. [Demo walkthrough](docs/demo.md)
 - Browser workstation URLs no longer contain the listener credential. Enter the separate access code in the workstation. JSON startup clients read `result.access_code` for the Authorization header. [Local API contract](docs/local-api.md), [privacy verification](docs/privacy-audit.md)
 
 - Claim assessments, corroboration charts, and reports group originals with their recorded local redaction copies. [Verification](artifacts/release-eval-policy-verification.json)

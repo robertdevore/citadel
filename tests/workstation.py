@@ -1174,6 +1174,24 @@ class WorkstationTests(unittest.TestCase):
         completed = json.loads(body)["result"]["last_completed"]
         self.assertEqual(completed["snapshot_id"], backup["backup_id"])
         self.assertEqual(completed["ciphertext_bytes"], backup["ciphertext_bytes"])
+
+        def demo_result(operation, scope, vault_id=vault, **fields):
+            code, _, body = self.post({"operation": operation, **access, "vault": vault_id,
+                                      "compartment": scope, **fields}, **bearer)
+            self.assertEqual(code, 200, body)
+            return json.loads(body)["result"]
+
+        tour = demo["tour"]
+        board = demo_result("board-read", tour["lab"], id=tour["board"])
+        self.assertEqual(board["name"], "Meridian calibration evidence board")
+        self.assertTrue(any(card["kind"] == "image" for card in board["cards"]))
+        mission = demo_result("mission-read", tour["lab"], id=tour["mission"])
+        self.assertEqual(mission["status"], "active")
+        self.assertEqual(len(mission["tasks"]), 3)
+        self.assertEqual(len(demo_result("automation-list", tour["lab"])["automations"]), 2)
+        self.assertTrue(demo_result("diagnostics-history", tour["lab"])["history"])
+        archived_records = demo_result("records", tour["received_evidence"], vault_id=archive)
+        self.assertIn("Receipt desk handoff", {record["title"] for record in archived_records["records"]})
         print("The synthetic demo published an encrypted backup and independently verified its receipt")
 
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
@@ -1201,11 +1219,20 @@ class WorkstationTests(unittest.TestCase):
         with sync_playwright() as runtime:
             browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
             page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
             self.open_workstation(page)
             expect(page.locator("#vault option")).to_have_count(2)
             page.locator("#vault").select_option(access["vault"])
             page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
             page.get_by_role("button", name="Unlock vault").click()
+            nav_icons = page.locator('#workstation-nav button[data-view] > svg.tabler-icon[aria-hidden="true"]')
+            expect(nav_icons).to_have_count(22)
+            page.locator("#compartment").select_option(demo["tour"]["lab"])
+            page.get_by_role("button", name="Intelligence Board", exact=True).click()
+            expect(page.locator("#view-title > svg.tabler-icon")).to_be_visible()
+            page.get_by_label("Saved boards", exact=True).select_option(demo["tour"]["board"])
+            expect(page.get_by_role("button", name="Move Calibration plate", exact=True)).to_be_visible()
             page.locator("#compartment").select_option(public["id"])
             page.locator('nav button[data-view="analyst"]').click()
             page.get_by_role("button", name="Citation walkthrough · scripted example", exact=True).click()
@@ -1217,6 +1244,7 @@ class WorkstationTests(unittest.TestCase):
             expect(inspector.get_by_role("button", name="Review model turn", exact=True)).to_have_count(0)
             history.get_by_role("button", name="Open source").click()
             expect(inspector.get_by_role("heading", name="Meridian public bulletin · synthetic", exact=True)).to_be_visible()
+            self.assertEqual(errors, [])
             browser.close()
         print("Chromium opened the scripted demo evidence from its saved conversation")
 
