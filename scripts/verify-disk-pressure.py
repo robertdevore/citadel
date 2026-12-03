@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Verify interrupted import recovery on a newly created 16 MiB macOS RAM disk."""
+"""Verify import, backup and restore recovery on a disposable 16 MiB macOS RAM disk."""
+from contextlib import contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,6 +14,7 @@ import tempfile
 from benchmark import invoke, write_fixture
 
 VOLUME_BYTES = 16 * (1 << 20)
+PRESSURE_HEADROOM = 512 * 1024
 DISKUTIL = "/usr/sbin/diskutil"
 HDIUTIL = "/usr/bin/hdiutil"
 
@@ -36,26 +39,36 @@ def fill(path, amount):
         os.fsync(stream.fileno())
 
 
-def verify(mount, source):
+@contextmanager
+def disk_pressure(mount, input_bytes):
+    pad = mount / "disposable-pad"
+    try:
+        fill(pad, available_bytes(mount) - PRESSURE_HEADROOM)
+        available = available_bytes(mount)
+        assert available < input_bytes
+        yield available
+    finally:
+        pad.unlink(missing_ok=True)
+
+
+def require_rejected(home, operation, **fields):
+    try:
+        invoke(home, operation, **fields)
+    except subprocess.CalledProcessError as error:
+        assert json.loads(error.stdout)["ok"] is False, operation
+    else:
+        raise AssertionError(f"{operation} unexpectedly succeeded")
+
+
+def verify_import(mount, source):
     home = mount / "vaults"
     _, vault = invoke(home, "vault-create", name="Synthetic pressure vault")
     _, scope = invoke(home, "compartment-create", **vault, name="Recovery fixture", classification=0)
     access = {**vault, "compartment": scope["id"]}
     _, first = invoke(home, "import-text", **access, title="Verified earlier original", source="Synthetic known source")
     _, before = invoke(home, "verify", **vault)
-    floater = mount / "disposable-pad"
-    try:
-        fill(floater, available_bytes(mount) - 512 * 1024)
-        available = available_bytes(mount)
-        assert available < source.stat().st_size
-        try:
-            invoke(home, "import-file", **access, title="Pressure import", source=str(source))
-        except subprocess.CalledProcessError as error:
-            assert json.loads(error.stdout)["ok"] is False
-        else:
-            raise AssertionError("import unexpectedly published under disk pressure")
-    finally:
-        floater.unlink(missing_ok=True)
+    with disk_pressure(mount, source.stat().st_size) as available:
+        require_rejected(home, "import-file", **access, title="Pressure import", source=str(source))
     _, after = invoke(home, "verify", **vault)
     assert after == before and after["objects_verified"] == 1
     assert not after["unreferenced_ciphertext"]
@@ -69,7 +82,68 @@ def verify(mount, source):
             "previous_and_retried_originals_verified": recovered["objects_verified"]}
 
 
+def staged_snapshot_under_pressure(mount, home, target, source_catalog, operation, kind, minimum_bytes, **fields):
+    vault = fields["vault"]
+    staged = target / f".citadel-{kind}-{vault}"
+    published = target / vault
+    previous_catalog = source_catalog.read_bytes()
+    with disk_pressure(mount, minimum_bytes) as available:
+        require_rejected(home, operation, **fields)
+        assert not published.exists()
+        assert (staged / ".snapshot-plan.json").is_file() and (staged / "objects").is_dir()
+    assert source_catalog.read_bytes() == previous_catalog
+    # An explicit resume should be required even when space is available again.
+    require_rejected(home, operation, **fields)
+    invoke(home, operation, **fields, resume=True)
+    assert published.is_dir() and not staged.exists()
+    return available
+
+
+def verify_snapshot_recovery(mount, source):
+    home = source.parent / "source-vaults"
+    backup = mount / "backups"
+    restore = mount / "restored"
+    for directory in (backup, restore):
+        directory.mkdir(mode=0o700)
+    _, vault = invoke(home, "vault-create", name="Synthetic snapshot pressure vault")
+    _, scope = invoke(home, "compartment-create", **vault, name="Snapshot originals", classification=0)
+    access = {**vault, "compartment": scope["id"]}
+    _, earlier = invoke(home, "import-text", **access, title="Prior original", source="Synthetic verified reading")
+    _, large = invoke(home, "import-file", **access, title="Snapshot stream", source=str(source))
+    _, checkpoint = invoke(home, "ledger-checkpoint", **vault)
+    trust = {"checkpoint": checkpoint, "trusted_public_key": checkpoint["public_key"]}
+    size = source.stat().st_size
+    live_catalog = home / vault["vault"] / "vault.json"
+    backup_space = staged_snapshot_under_pressure(
+        mount, home, backup, live_catalog, "backup-create", "backup", size, **vault, destination=str(backup))
+    _, archive = invoke(home, "backup-verify", **vault, **trust, source=str(backup))
+    assert archive["health"] == "verified" and archive["objects_verified"] == 2 and archive["anchor"]["verified"]
+
+    stored = backup / vault["vault"]
+    before_restore = {item.relative_to(stored): hashlib.sha256(item.read_bytes()).hexdigest()
+                      for item in stored.rglob("*") if item.is_file()}
+    original_catalog = live_catalog.read_bytes()
+    restore_space = staged_snapshot_under_pressure(
+        mount, restore, restore, stored / "vault.json", "backup-restore", "restore", size,
+        **vault, **trust, source=str(backup))
+    _, restored = invoke(restore, "verify", **vault, **trust)
+    assert restored["objects_verified"] == 2 and restored["anchor"]["verified"]
+    for record in (earlier, large):
+        _, proof = invoke(restore, "evidence-verify", **access, id=record["id"])
+        assert proof["verified"] and proof["evidence"]["sha256"] == record["object"]["sha256"]
+    assert live_catalog.read_bytes() == original_catalog
+    after_restore = {item.relative_to(stored): hashlib.sha256(item.read_bytes()).hexdigest()
+                     for item in stored.rglob("*") if item.is_file()}
+    assert after_restore == before_restore
+    return {"available_bytes_before_backup": backup_space, "available_bytes_before_restore": restore_space,
+            "unfinished_stages_remained_unpublished": True, "explicit_resumes_completed": True,
+            "archive_and_restored_originals_verified": restored["objects_verified"],
+            "historical_checkpoint_verified": True, "source_catalog_and_backup_unchanged_by_restore": True}
+
+
 def main():
+    if not __debug__:
+        raise SystemExit("Run the disk-pressure fixture with Python assertions enabled.")
     with tempfile.TemporaryDirectory(prefix="citadel-pressure-input-") as work:
         source = Path(work) / "synthetic.bin"
         write_fixture(source, 2)
@@ -88,7 +162,9 @@ def main():
             mount = Path(info["MountPoint"])
             if mount != Path("/Volumes") / name:
                 raise RuntimeError("unexpected mount path for synthetic volume")
-            print(json.dumps(verify(mount, source), indent=2))
+            imported = verify_import(mount, source)
+            print(json.dumps({**imported, "filesystem": info["FilesystemName"],
+                              "backup_restore": verify_snapshot_recovery(mount, source)}, indent=2))
         finally:
             subprocess.run([HDIUTIL, "detach", device], check=True, capture_output=True, timeout=20)
 
