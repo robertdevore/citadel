@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import os
+import plistlib
 import select
 import signal
 from pathlib import Path
@@ -133,6 +134,13 @@ def main():
         credentials = {"passphrase": "synthetic packaged vault passphrase"}
         environment = {"HOME": os.environ["HOME"], "TMPDIR": private,
                        "CITADEL_HOME": str(home), "PATH": str(resources / "bin") + ":/usr/bin:/bin"}
+
+        version = json.loads(subprocess.check_output(
+            [workstation / "citadel", "--json", "version"], env=environment, timeout=30
+        ))["result"]["application_version"]
+        assert manifest["version"] == version
+        info = plistlib.loads((contents / "Info.plist").read_bytes())
+        assert info["CFBundleShortVersionString"] == version.split("-", 1)[0]
 
         def call(operation, **fields):
             payload = {"operation": operation, **credentials, **fields}

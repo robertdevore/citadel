@@ -120,7 +120,7 @@ def package(destination, runtime, with_ocr, notices=None, *, runtime_sha256=None
     for binary in native:
         if architecture not in command("/usr/bin/lipo", "-archs", binary).split():
             raise ValueError(f"{binary.name} does not support the current build architecture.")
-    version = re.search(r'const VERSION := "([0-9.]+)(?:-[^"]+)?"', (REPO / "src/main.kujo").read_text())
+    version = re.search(r'const VERSION := "([0-9.]+)(-[a-z0-9.]+)?"', (REPO / "src/main.kujo").read_text())
     if not version:
         raise ValueError("Missing Citadel application version.")
 
@@ -167,7 +167,7 @@ def package(destination, runtime, with_ocr, notices=None, *, runtime_sha256=None
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
         files = [path for path in sorted(contents.rglob("*")) if path.is_file()]
         manifest = {
-            "version": version.group(1), "architecture": architecture, "runtime": "kujo 1.10.0",
+            "version": version.group(1) + (version.group(2) or ""), "architecture": architecture, "runtime": "kujo 1.10.0",
             "libraries": sorted(libraries),
             "native_versions": native_versions,
             "source_dependency_sha256": notice_hashes,

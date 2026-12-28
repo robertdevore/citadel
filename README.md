@@ -2,6 +2,8 @@
 
 **Intelligence without exposure.** A Kujo-powered, local-first research workstation whose vaults, records, evidence, and analysis remain under the operator’s control.
 
+[0.1.0-alpha.1 private Intel Mac testing instructions](docs/alpha-1.md)
+
 This is a **development milestone for synthetic data**. The release assessment records verified behavior and open gates. The changelog records the features available in the current build. [Release assessment](docs/release-assessment.md), [changelog](CHANGELOG.md)
 
 ## Run on the verified Intel Mac

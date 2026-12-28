@@ -8,7 +8,7 @@ from protection import load_protection
 from storage import root_path
 from cli import cli_catalog, cli_entry, cli_group, cli_input_fields, cli_protected_request, cli_prompt
 
-const VERSION := "0.1.0-dev"
+const VERSION := "0.1.0-alpha.1"
 const RUNTIME := "Kujo 1.10.0"
 
 func output(value) { print(to_json(value)) }

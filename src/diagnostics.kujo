@@ -204,7 +204,7 @@ export func diagnostic_watchdog_batch(scope) {
         "references": [], "attributes": fields, "usage": null, "costs": [], "error": null, "content": [],
         "privacy": {"content_mode": "off", "policy_version": "watchdog.privacy.v1", "transformations": []}}
     return {"schema_version": "watchdog.telemetry.v2", "batch_id": "citadel:" + trace, "sent_at": now,
-        "producer": {"name": "citadel", "version": "0.1.0-dev", "adapter_id": "citadel.diagnostics",
+        "producer": {"name": "citadel", "version": "0.1.0-alpha.1", "adapter_id": "citadel.diagnostics",
             "adapter_version": "watchdog.ingestion-adapter.v1", "original_schema": "citadel-support/v1"},
         "records": [record]}
 }

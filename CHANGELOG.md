@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.1
+
+Private Intel macOS preview for synthetic data. See [tester instructions](docs/alpha-1.md).
 
 - The workstation uses bundled Tabler icons across navigation, record views, dashboard panels, and common actions.
 - The synthetic demo now includes versioned evidence, an illustrated evidence board, active mission tasks, workflow and diagnostics history, a report review, and a Courier delivery into the archive vault. [Demo walkthrough](docs/demo.md)
