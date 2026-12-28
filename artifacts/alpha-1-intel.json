@@ -1,0 +1,494 @@
+{
+  "version": "0.1.0-alpha.1",
+  "date": "2026-12-28",
+  "platform": "Intel macOS 26.6.2 (25G83)",
+  "package_commit": "ca286cd1924cc73f11063fc66201073e4b85bc5d",
+  "runtime": "patched Kujo 1.10.0",
+  "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+  "eval_commit": "4e4e93dfcf770dd5c4359b089c660ebd555bfed3",
+  "scope": "Private synthetic testing only. Multiple runs including targeted retries. No production approval.",
+  "packages": {
+    "standard": {
+      "zip": "Citadel-0.1.0-alpha.1-macos-x86_64-standard.zip",
+      "sha256": "9053b5d0b14fa832458295fcbd157e221e6cf4d4353b209e9bd41f7faad5d62b",
+      "verified_files": 94,
+      "manifest_sha256": "114b5225951c763a126dc1953973df89b02abd8e1d700a8250d4c84b1002941e",
+      "notice_components": 8
+    },
+    "ocr": {
+      "zip": "Citadel-0.1.0-alpha.1-macos-x86_64-ocr.zip",
+      "sha256": "17324c53c42a97e0a08e6ec0f7f1012ad8e3269e57e2a256a94d66f45899be2f",
+      "verified_files": 117,
+      "manifest_sha256": "f825d55a66979cf207e58466c22bcc1f102c2182b1454b6f8eba91da31220fc0",
+      "notice_components": 19
+    }
+  },
+  "suites": [
+    {
+      "id": "desktop",
+      "definition_sha256": "c487ca8975529673fa40b3586fa32f976dc35fad58ecc60ca9b15e173a8be631",
+      "cases": 1,
+      "passed_across_runs": 1,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-d2ad054e-9e3b-40c7-9cb9-0b57a7e870f7",
+          "report_sha256": "28326bc98a3058a9ae29e930dd0b7a2c468984a7a33a1ff8060bf96259161035",
+          "verified_artifacts": 9,
+          "passed": 1,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "image-previews",
+      "definition_sha256": "4c83876a1d097bf6a92047042f8bda705b0b3eedef6d34138c0a73ebb5ab4bb8",
+      "cases": 3,
+      "passed_across_runs": 3,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-efc01139-c6e3-4bd4-a773-d8b3ca8aa026",
+          "report_sha256": "5311c1cdc922d33e7bc8cf09f3cd023a1af1f6d167881c014f3b431c8471eefc",
+          "verified_artifacts": 9,
+          "passed": 3,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "intake",
+      "definition_sha256": "73426f089ec40fe39ee8999eae7be88d717d641ea8ff6f9c466e2670ac5bb266",
+      "cases": 2,
+      "passed_across_runs": 2,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-7eec06b4-93d9-4765-96d0-5b97b7c6d64e",
+          "report_sha256": "a3b049d0ad680df2423c9beb768b071be28fccf37972be91c668f76e4d58f1f8",
+          "verified_artifacts": 9,
+          "passed": 2,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "intelligence",
+      "definition_sha256": "377d4d980b286608e15a2a7b44caa91df3de3c2bd6ddd630053681b97ba17af5",
+      "cases": 61,
+      "passed_across_runs": 61,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-7766b89f-58ba-4d39-a88c-4e9f1ef35d9d",
+          "report_sha256": "22525e4e35be5dc26f5725f2d6c3261fff73724cf1f289a1b3547711a96e19d7",
+          "verified_artifacts": 9,
+          "passed": 56,
+          "exceptions": [
+            {
+              "name": "Courier selection, discard, redaction and scoped import review",
+              "outcome": "timed_out"
+            },
+            {
+              "name": "Workstation displays and discards exact Public Analyst context",
+              "outcome": "failed"
+            },
+            {
+              "name": "Process death at catalog, credential, snapshot, original-export and lockdown publication boundaries, and staged restore integrity",
+              "outcome": "timed_out"
+            },
+            {
+              "name": "Reviewed Relay batches, reconciliation, deletion and source corroboration",
+              "outcome": "timed_out"
+            },
+            {
+              "name": "Signed opaque Relay mailbox delivery across a listener restart",
+              "outcome": "timed_out"
+            }
+          ]
+        },
+        {
+          "run": "eval-bff6b960-ef76-4be8-b719-093661f2e5fa",
+          "report_sha256": "b3afa53e9536c3695bdabbe6c722f66d7cd41a9422fb62fa7604ebc6c7408aae",
+          "verified_artifacts": 9,
+          "passed": 1,
+          "exceptions": []
+        },
+        {
+          "run": "eval-02cfc742-f88f-4a40-8662-6629c1466a14",
+          "report_sha256": "53aae0966fe14a1b4c2b1c615d83f78a6c38b884c942cffab59b59262f700e95",
+          "verified_artifacts": 9,
+          "passed": 1,
+          "exceptions": []
+        },
+        {
+          "run": "eval-fa58fcff-5554-4007-b7d5-e2417ed1dfb2",
+          "report_sha256": "719a674c02a499951d6a85100300eb6acbb45f0b7e1218750540d0fc3bf91d50",
+          "verified_artifacts": 9,
+          "passed": 1,
+          "exceptions": []
+        },
+        {
+          "run": "eval-d697b54a-d44b-4d77-b8fc-c6369ea8b0ac",
+          "report_sha256": "c8f8a93b409748994b5ea645062785eeca86d53084faa5d9758132d4661c96eb",
+          "verified_artifacts": 9,
+          "passed": 1,
+          "exceptions": []
+        },
+        {
+          "run": "eval-aeb8121f-65f1-451d-bc86-4e9e40239508",
+          "report_sha256": "689d54fea794d90856aca8fa1cd28d679a23608d3f15a89af3ae724ad3890e41",
+          "verified_artifacts": 9,
+          "passed": 1,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "mail",
+      "definition_sha256": "b658a07da59cd4fe1ba7f3906a95e4ddbb25df98607187c50bb4d32629c46246",
+      "cases": 2,
+      "passed_across_runs": 2,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-f5cfc99e-b2c4-4260-b671-880783103764",
+          "report_sha256": "df43ef5d2b255ec91ea42dfd3703dd442cd58ae797f9deda3058216b2da48630",
+          "verified_artifacts": 9,
+          "passed": 2,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "definition_sha256": "42de1a805a470f61429694d8c7474bd598a00d9183f2152ea1f6e2165c2bc456",
+      "cases": 5,
+      "passed_across_runs": 5,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-b700ac4b-f5b6-448c-af32-3074f75a925f",
+          "report_sha256": "048d624581ce2b46a2d1b9353453da02d8c6169dc9304bfae7b2ba60e33a2b31",
+          "verified_artifacts": 9,
+          "passed": 5,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "ocr",
+      "definition_sha256": "b0f87af8c329874e7bc5788dbc0f8d644b5350ced32b32b9aa1371e04c5cbe6b",
+      "cases": 4,
+      "passed_across_runs": 4,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-b4ef8a63-24b3-4e73-8710-0aafdb99b904",
+          "report_sha256": "8f23364eb4e0ef785c8075eefab379ad37ea098cd01d1097132a9996ab0a8123",
+          "verified_artifacts": 9,
+          "passed": 3,
+          "exceptions": [
+            {
+              "name": "Optional development bundle recognizes a synthetic image and verifies its original",
+              "outcome": "timed_out"
+            }
+          ]
+        },
+        {
+          "run": "eval-1b02a1a5-7eea-4430-8d06-aa1ce81ff0c9",
+          "report_sha256": "c44755ec73bf215725624dfcf8208d87b705766fc14584234541dcebf221ba52",
+          "verified_artifacts": 9,
+          "passed": 0,
+          "exceptions": [
+            {
+              "name": "Optional development bundle recognizes a synthetic image and verifies its original",
+              "outcome": "failed"
+            }
+          ]
+        },
+        {
+          "run": "eval-b45e4b0f-8c56-4406-8e95-315a88ac4f65",
+          "report_sha256": "dc72adad1381cb1f4158a1a504ce46f668468c00f0ab0c6261a7409bd054424d",
+          "verified_artifacts": 9,
+          "passed": 1,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "offline-install",
+      "definition_sha256": "b28c6e0ddfe84059d0259c6a520fa8ec87531ce96122d5d9027ad2097046be00",
+      "cases": 1,
+      "passed_across_runs": 1,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-47c5a611-17cf-40c7-ae59-669a4ac7771a",
+          "report_sha256": "7f6fee4cf904812147a819037d3a1e7af4208cb60eff13702aef9e2d1ecf8e5b",
+          "verified_artifacts": 9,
+          "passed": 1,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "redaction",
+      "definition_sha256": "767567d6a60926c7cbef92e00c5f3bd744bf35d18fd182cc86994f290b30f07d",
+      "cases": 8,
+      "passed_across_runs": 8,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-3c2b3358-b6fd-44e9-8489-e6a7b638fe81",
+          "report_sha256": "09d7970cb568918b8891d2c98dec79c2b3035ad4356f409c4b7ab6eae1a48a1c",
+          "verified_artifacts": 9,
+          "passed": 8,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "reporting",
+      "definition_sha256": "63b821fe8e0d0efe4edf8caf89c3c50f8e870fed777f52e688d356c67ec8f622",
+      "cases": 2,
+      "passed_across_runs": 2,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-e7c9c095-11a4-4efd-8636-361a1989784f",
+          "report_sha256": "324c3d3fa61132039c584b29e4ba71fabdcb951cf41fecac09d78ff985a81ee6",
+          "verified_artifacts": 9,
+          "passed": 2,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "source-citations",
+      "definition_sha256": "7a19dd90c2f3f00bc0a04094e2f55d30faddd98c0446cf4b93ee6012de295ffc",
+      "cases": 2,
+      "passed_across_runs": 2,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-3710c6b1-87bc-4669-81d9-bb7b95d7c79f",
+          "report_sha256": "5ea988ff015d394546dce4c2da283eff31079e825a1c7b0b8df7738ce3dc3325",
+          "verified_artifacts": 9,
+          "passed": 2,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "structured",
+      "definition_sha256": "70b79b4f69705c2951c3c44f20800f89cfa61e722ce109dc1915f08cdb5ee526",
+      "cases": 2,
+      "passed_across_runs": 2,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-0f43fb1d-084a-4924-a7fb-32a84b7c3953",
+          "report_sha256": "f5a47460cd5e10ad2bbe0c3fa5b614f13662c9c4d7c9ea383823c3ee8973a8e4",
+          "verified_artifacts": 9,
+          "passed": 2,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "web-pages",
+      "definition_sha256": "6f6b06ea3a59a3890cbe90de302df3315bf365c9555e7e64ff08c8ac649e9030",
+      "cases": 2,
+      "passed_across_runs": 2,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-cd6fe008-4c17-424b-aa6e-b5408c2b1a81",
+          "report_sha256": "36933be82d0cebf8347fb36c53f7af04a7c9a15d4408f9aa12861f7c96f8a704",
+          "verified_artifacts": 9,
+          "passed": 2,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "xml-yaml",
+      "definition_sha256": "5d3bd884bab4241a7ef35a229360d68922220c50ce6a2bbe7079d3ab0db13abc",
+      "cases": 2,
+      "passed_across_runs": 2,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-b455eafe-3732-4b9a-8deb-e90b8b10c6f0",
+          "report_sha256": "8391330688bba0dac0ca4ee6dad57adaeb95fab7d3bab54b4138eafa9a4e617b",
+          "verified_artifacts": 9,
+          "passed": 2,
+          "exceptions": []
+        }
+      ]
+    },
+    {
+      "id": "zip-intake",
+      "definition_sha256": "27237ed4d0732afd91526af9d6745ce009c1d944ee99e0e7d5a39a2333e03644",
+      "cases": 2,
+      "passed_across_runs": 2,
+      "missing": [],
+      "runs": [
+        {
+          "run": "eval-950425ec-967a-41b9-82a3-13b5b406715f",
+          "report_sha256": "88513bd0c3372665a9026289b04a96200b0763f75a50f4029df78e92fbda8dff",
+          "verified_artifacts": 9,
+          "passed": 2,
+          "exceptions": []
+        }
+      ]
+    }
+  ],
+  "initial_attempts": [
+    {
+      "stage": "first",
+      "suite": "offline-install",
+      "run": "eval-5c02cf9b-4856-4049-84bd-384e20f2e141",
+      "report_sha256": "2fe0eddde92c4cbbd877bf6e27ff75e098d14064a93f870b3a9820becc3cf73e",
+      "verified_artifacts": 9,
+      "passed": 0,
+      "exceptions": [
+        {
+          "name": "Network-denied Intel build and restore with a localhost-only installed desktop check",
+          "outcome": "timed_out"
+        }
+      ]
+    },
+    {
+      "stage": "pre-fix",
+      "suite": "desktop",
+      "run": "eval-2777d84b-37e5-4c26-8254-87fac20aae34",
+      "report_sha256": "643dbad5f07b13656165179491f96db152a419abf8e8ee5346b0c5e12301d804",
+      "verified_artifacts": 9,
+      "passed": 0,
+      "exceptions": [
+        {
+          "name": "Packaged CLI, document workers, redaction, WebKit and listener shutdown",
+          "outcome": "failed"
+        }
+      ]
+    },
+    {
+      "stage": "pre-fix",
+      "suite": "image-previews",
+      "run": "eval-4098f2d8-897c-4880-bfb6-e0c00f81f189",
+      "report_sha256": "1ed3404a79c5d2a6a50ccdf58b2a93c418a1da896d29c3af2dfeb475b638ce74",
+      "verified_artifacts": 9,
+      "passed": 0,
+      "exceptions": [
+        {
+          "name": "Raster previews authenticate originals, enforce scope and reject invalid or oversized images",
+          "outcome": "failed"
+        },
+        {
+          "name": "Chromium previews an authenticated JPEG in the inspector and on a board",
+          "outcome": "failed"
+        },
+        {
+          "name": "Embedded macOS WebKit verifies TIFF focus, GIF playback and lock cleanup",
+          "outcome": "failed"
+        }
+      ]
+    },
+    {
+      "stage": "pre-fix",
+      "suite": "ocr",
+      "run": "eval-9d653095-8ffa-4c0e-b7e7-83d42e1f1e00",
+      "report_sha256": "cbb493b69bf93fafa2d31b26ed56069b582d403270971a7b69dbeb34aec03125",
+      "verified_artifacts": 9,
+      "passed": 3,
+      "exceptions": [
+        {
+          "name": "Optional development bundle recognizes a synthetic image and verifies its original",
+          "outcome": "failed"
+        }
+      ]
+    },
+    {
+      "stage": "pre-fix",
+      "suite": "offline-install",
+      "run": "eval-36dd8554-23ba-4b2c-a534-292668e08a9d",
+      "report_sha256": "5b14c64a463d09cdcf37b6a3641c5f7ec04564e9dc940cc4a06d78dcfb129744",
+      "verified_artifacts": 9,
+      "passed": 0,
+      "exceptions": [
+        {
+          "name": "Network-denied Intel build and restore with a localhost-only installed desktop check",
+          "outcome": "failed"
+        }
+      ]
+    },
+    {
+      "stage": "retry1",
+      "suite": "desktop",
+      "run": "eval-6ddfc523-c2aa-4a1f-b5d9-5fba727e2489",
+      "report_sha256": "6c56a6f63c8c5cc36a388cc4fb63807d9523726998e47d4798e415e01653c5ce",
+      "verified_artifacts": 9,
+      "passed": 0,
+      "exceptions": [
+        {
+          "name": "Packaged CLI, document workers, redaction, WebKit and listener shutdown",
+          "outcome": "timed_out"
+        }
+      ]
+    },
+    {
+      "stage": "retry1",
+      "suite": "ocr",
+      "run": "eval-62f51e02-5246-4785-8267-b66c91f60c3b",
+      "report_sha256": "c8049f04c5d55c68b77c2c956aa7e5781271b98b6db7c40f0a0a1fa7f19d582a",
+      "verified_artifacts": 9,
+      "passed": 3,
+      "exceptions": [
+        {
+          "name": "Optional development bundle recognizes a synthetic image and verifies its original",
+          "outcome": "timed_out"
+        }
+      ]
+    },
+    {
+      "stage": "retry2",
+      "suite": "image-previews",
+      "run": "eval-5cbc3142-4595-453f-b6f0-a79ea205e560",
+      "report_sha256": "5755d13c939b509966b0ded50d3c70e3afdb13fc58af5936d532dd79629e6b8d",
+      "verified_artifacts": 9,
+      "passed": 1,
+      "exceptions": [
+        {
+          "name": "Raster previews authenticate originals, enforce scope and reject invalid or oversized images",
+          "outcome": "failed"
+        },
+        {
+          "name": "Embedded macOS WebKit verifies TIFF focus, GIF playback and lock cleanup",
+          "outcome": "failed"
+        }
+      ]
+    },
+    {
+      "stage": "retry2",
+      "suite": "ocr",
+      "run": "eval-d466d9e3-d7f9-4577-8754-5e75d9432f42",
+      "report_sha256": "95a0e02b560d85d0db2afbcd5cddf5dce5d63521756a007585a67334d2a9920b",
+      "verified_artifacts": 9,
+      "passed": 3,
+      "exceptions": [
+        {
+          "name": "Optional development bundle recognizes a synthetic image and verifies its original",
+          "outcome": "timed_out"
+        }
+      ]
+    }
+  ],
+  "ocr_lock_checks": [
+    "sleep",
+    "session",
+    "screen"
+  ],
+  "demo_loaded": true
+}

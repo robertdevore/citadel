@@ -1,5 +1,15 @@
 # Release acceptance gates
 
+## 0.1.0-alpha.1 private Intel preview, December 28, 2026
+
+The [alpha verification receipt](../artifacts/alpha-1-intel.json) records 99 distinct passing cases across 15 release-stage Eval suites including targeted reruns. Initial attempts include timeouts and failed assertions. This is cumulative evidence. The 61-case intelligence suite passed 56 initially and five on individual reruns. The OCR package case passed on a filtered retry with the original 100-second limit. The separate extracted OCR run also exercised sleep, session and screen-lock handling.
+
+The CLI and workstation source for these runs match the alpha packages. The first runs preceded the desktop startup fix. WebKit took 10.9 seconds to load during a diagnostic run, exceeding the old eight-second limit. Both ZIPs use the 20-second window from `ca286cd`. The embedded preview test matched that window in `16b390a`. The standard and OCR packages verified 94 and 117 files after extraction. The network-denied build and prior-vault restore used the same Intel host.
+
+Use the [tester guide](alpha-1.md) with synthetic data only. Live model quality remains open. The local pass does not qualify a clean physical offline machine, Apple Silicon, signing, notarization or independent review. The production requirements below still apply.
+
+## Acceptance criteria
+
 The current Intel macOS build is a synthetic-data development milestone. Use the table to assess a specific candidate commit. A development pass is evidence for the tested configuration. Release approval requires a passing result for every applicable gate, including the independent reviews.
 
 Record the candidate commit, host and runtime versions, command, evidence digest or reviewer receipt, and result for each gate. Treat a skipped check, unsupported target, missing receipt, or unresolved release-blocking finding as open. Preserve failures alongside later retests.
