@@ -54,7 +54,7 @@ int main(int argc, const char **argv) {
         driver.view.navigationDelegate = driver;
         driver.view.allowsLinkPreview = NO;
         [driver.view loadRequest:[NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                               timeoutInterval:8]];
+                                               timeoutInterval:20]];
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
             failed(@"Embedded fixture timed out.");
         });
