@@ -283,7 +283,7 @@ def main():
         for event in (None, *desktop_events):
             flags = ["--verify-lock", event] if event else ["--verify"]
             result = subprocess.run([contents / "MacOS/Citadel", *flags], text=True, capture_output=True,
-                                    env=environment, timeout=30)
+                                    env=environment, timeout=40)
             if result.returncode:
                 reason = next((line for line in result.stderr.splitlines()
                                if line.startswith("Citadel desktop verification failed")), "No desktop receipt")

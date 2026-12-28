@@ -10,6 +10,9 @@ static NSString *const ScreenLockedNotification = @"com.apple.screenIsLocked";
 static NSString *const LockOnSleep = @"LockOnSleep";
 static NSString *const LockOnSessionLock = @"LockOnSessionLock";
 
+// Cold WebKit launches can take longer than the first loopback request.
+static const int WorkstationLoadSeconds = 20;
+
 static NSInteger choosePort(void) {
     int socketFD = socket(AF_INET, SOCK_STREAM, 0);
     if (socketFD < 0) return 0;
@@ -252,8 +255,8 @@ static NSData *readStartupLine(NSFileHandle *output) {
         [NSApp activateIgnoringOtherApps:YES];
     }
     [self.webView loadRequest:[NSURLRequest requestWithURL:self.launchURL
-                                              cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:8]];
-    if (self.verifyMode) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+                                              cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:WorkstationLoadSeconds]];
+    if (self.verifyMode) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)WorkstationLoadSeconds * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (!self.stopping) [self fail:@"page-timeout"];
     });
 }
