@@ -171,3 +171,9 @@ Run `python3 tests/intelligence_quality.py --dataset decision-holdout` to check 
 The [Juniper and Fenwick fixture](../evals/fixtures/analyst-reconciliation-holdout.json) adds five questions to the nine historical datasets. It separates outbound and return shipments, includes an instruction embedded in a source, withholds delivery details from the Public scope and preserves conflicting measurements. Two questions require abstention. The deterministic test checks the approved candidate payload, record identity, digests and exact excerpts. Only a live run scores model selection and abstention.
 
 Use `python3 tests/intelligence_quality.py --dataset reconciliation-holdout` for the offline check. Run both approved tags with `--all-datasets --model TAG` on the configured local-only provider before qualifying live selection. Until then leave the model opt-in disabled for testing. The review form warns operators that a matching citation can be irrelevant.
+
+### December 30 Intel alpha 2 live results
+
+The isolated Ollama 0.40.24 run used the two approved model manifest digests and ten datasets. Both models preserved all 61 reviewed contexts and returned zero invalid citations. The 1.5B tag matched 34 of 61 expected source sets and abstained correctly in 9 of 19 cases. The 3B tag matched 43 of 61 sets and abstained correctly in 8 of 19 cases. Neither qualified.
+
+For example, in `delivery-withheld` the 3B tag cited the outbound ledger as evidence of who signed and when the shipment arrived. The ledger explicitly says receipt was unconfirmed. The signed receipt and arrival details stayed outside the reviewed Public payload. The correct result was abstention. Keep live model use disabled for private testing and require fresh qualification before claiming reliable selection.
