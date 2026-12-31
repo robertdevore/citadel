@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.2 (private testing)
+
+- The local Analyst review now warns about relevance errors. Five additional evaluation questions cover conflicting readings, shipment direction and withheld evidence.
 
 - Approved original exports now use a separate cleanup process to remove unpublished plaintext when the exporting process group dies. Power loss or a simultaneous cleanup failure can still leave a private staging file.
 
