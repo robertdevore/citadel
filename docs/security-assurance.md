@@ -29,3 +29,14 @@ cargo audit --no-fetch --db /absolute/path/to/advisory-db \
 ```
 
 Join the two trees to metadata by package name and version. Use the normal tree for the runtime dependency scope. Use the combined tree to identify additional build and procedural-macro inputs. Record which audit matches appear in the target's normal tree. Treat declared licenses as source inventory for the independent redistribution review. [Measured inventory](../artifacts/kujo-runtime-dependencies-intel.csv)
+
+### Intel alpha 2 runtime inventory
+
+The alpha 2 Intel DMGs use the patched runtime in the [build receipt](../artifacts/kujo-runtime-dependency-verification.json), built from Kujo `a801346ed30da6273009c9073ba3726582909fda`. Repeating the target tree and metadata comparison against the [published runtime inventory](../artifacts/kujo-runtime-dependencies-intel.csv) produced 422 normal dependencies and 64 additional build or procedural macro inputs. Two inventory rows changed. Both retain the declared license expression `MIT OR Apache-2.0`.
+
+| Normal dependency | Published 1.10.0 | Patched Intel build |
+| --- | --- | --- |
+| form_urlencoded | 1.2.2 | 1.2.3 |
+| url | 2.5.8 | 2.5.9 |
+
+The initial notice kits included the published lockfile. Both corrected images require the patched lockfile with SHA-256 `067ef7cd0ffbb1dd48544301e67759606ce1d65f55354f86178ae80fc52d74bb` and the matching license and notices from the same commit. This inventory records source declarations. Independent review of redistribution terms and current dependency status remains open.
