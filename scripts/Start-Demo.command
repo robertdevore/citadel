@@ -4,7 +4,7 @@ umask 077
 cd "$(dirname "$0")"
 contents="$PWD/Citadel.app/Contents"
 export PATH="$contents/Resources/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-demo=$(mktemp -d "$HOME/Citadel-Alpha.XXXXXXXX")
+demo=$(mktemp -d "$HOME/Citadel-Demo.XXXXXXXX")
 export CITADEL_HOME="$demo/vaults"
 mkdir "$demo/backup"
 printf 'Synthetic test directory: %s\n' "$demo"

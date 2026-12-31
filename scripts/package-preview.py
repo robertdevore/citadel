@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and recheck a private Intel preview disk image from a pinned app."""
+"""Build and recheck a unsigned Intel disk image from a pinned app."""
 import argparse
 import json
 import os
@@ -11,8 +11,8 @@ import tempfile
 from native_macos import INTEL_RUNTIME, digest, verify_bundle, verify_runtime_notices
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.1.0-alpha.2"
-GUIDE = ROOT / "docs/alpha-2.md"
+VERSION = "0.1.0"
+GUIDE = ROOT / "docs/release-0.1.0.md"
 LAUNCH = ROOT / "scripts/Start-Demo.command"
 
 
@@ -21,7 +21,7 @@ def validate(app, pin):
     resources = app / "Contents/Resources"
     manifest = json.loads((resources / "manifest.json").read_bytes())
     if manifest["version"] != VERSION or manifest["architecture"] != "x86_64":
-        raise ValueError("Expected the Intel alpha 2 build.")
+        raise ValueError("Expected the Intel 0.1.0 build.")
     if digest(resources / "bin/kujo") != INTEL_RUNTIME:
         raise ValueError("Unexpected runtime digest.")
     verify_runtime_notices(resources, INTEL_RUNTIME)
@@ -54,13 +54,13 @@ def package(app, pin, output):
         raise FileExistsError(destination)
     with tempfile.TemporaryDirectory(dir=output) as temporary:
         work = Path(temporary)
-        folder = work / "source/Citadel Test"
+        folder = work / "source/Citadel"
         folder.mkdir(parents=True)
         shutil.copy2(GUIDE, folder / "README.md")
         shutil.copy2(LAUNCH, folder / LAUNCH.name)
         subprocess.run(["/usr/bin/ditto", "--norsrc", app, folder / "Citadel.app"], check=True)
         dmg = work / name
-        image("create", "-fs", "HFS+", "-format", "UDZO", "-volname", "Citadel Preview",
+        image("create", "-fs", "HFS+", "-format", "UDZO", "-volname", "Citadel 0.1.0",
               "-srcfolder", folder.parent, dmg)
         image("verify", dmg)
         mount = work / "mount"
@@ -72,7 +72,7 @@ def package(app, pin, output):
                     or digest(installed / "README.md") != digest(GUIDE)
                     or digest(installed / LAUNCH.name) != digest(LAUNCH)
                     or not os.access(installed / LAUNCH.name, os.X_OK)):
-                raise ValueError("Mounted preview did not match the staging inputs.")
+                raise ValueError("Mounted image did not match the staging inputs.")
         finally:
             image("detach", mount)
         report.update(image=name, sha256=digest(dmg), mounted_read_only=True)

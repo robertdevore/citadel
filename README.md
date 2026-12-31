@@ -2,9 +2,9 @@
 
 **Intelligence without exposure.** A Kujo-powered, local-first research workstation whose vaults, records, evidence, and analysis remain under the operator’s control.
 
-[0.1.0-alpha.2 private Intel Mac testing instructions](docs/alpha-2.md)
+[Download Citadel 0.1.0 for Intel Mac](https://github.com/robertdevore/citadel/releases/tag/v0.1.0) · [Installation and demo](docs/release-0.1.0.md)
 
-This is a **development milestone for synthetic data**. The release assessment records verified behavior and open gates. The changelog records the features available in the current build. [Release assessment](docs/release-assessment.md), [changelog](CHANGELOG.md)
+This unsigned release supports local evaluation with synthetic data. Choose Standard or OCR with English image recognition. Live Analyst is excluded. Apple Silicon, signing, notarization and independent review remain pending. [Release assessment](docs/release-assessment.md) · [Changelog](CHANGELOG.md)
 
 ## Run on the verified Intel Mac
 

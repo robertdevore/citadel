@@ -1,5 +1,7 @@
 # Release assessment
 
+**December 31, 2026.** [Citadel 0.1.0](release-0.1.0.md) is an unsigned Intel evaluation release. Live Analyst is excluded. Earlier receipts describe their respective development builds. Production assurance and platform qualification remain separate from this release.
+
 Current maturity is a development milestone on Intel macOS. Production release gates remain open. [Release acceptance gates](release-gates.md) No outside security review, code signing, notarization, or platform certification has taken place. [Remaining work](roadmap.md)
 
 ## Verified scope

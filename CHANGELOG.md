@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0 (2026-12-31)
+
+- Ship unsigned Intel Mac disk images with a synthetic demo and optional English OCR.
+- Remove live Analyst commands, API operations, provider probes and workers. Keep saved conversations, scripted examples, manual notes and existing citation history.
+- Use `source-excerpts` for local exact retrieval. The API no longer advertises Analyst operations. Compartment policy rejects attempts to enable models.
+
 ## 0.1.0-alpha.2 (private testing)
 
 - The local Analyst review now warns about relevance errors. Five additional evaluation questions cover conflicting readings, shipment direction and withheld evidence.
