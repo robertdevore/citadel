@@ -166,7 +166,6 @@ function panelFor(configuration, data, marker) {
       ["Policy revision", scope.policy_version]]));
   } else if (id === "model") {
     pane.append(facts([["Provider policy", providerCaption(scope)], ["Transport", transportOffline ? "Offline" : "Local only"]]));
-    pane.append(action("Open Analyst", () => navigate("analyst")));
   } else if (id === "storage") {
     const limits = vault.storage_limits;
     pane.append(facts([["Selected original bytes", sizeLabel(scope.original_bytes)],

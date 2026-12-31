@@ -109,7 +109,7 @@ function renderConversation(data, compartment, marker) {
 
   async function openChangedConversation(changed) {
     if (marker !== generation || !pane.isConnected) return;
-    if (view === "analyst") await render();
+    if (view === "conversations") await render();
     if (session && byId("compartment").value === compartment) await inspect(changed.id, true);
   }
 
@@ -136,14 +136,6 @@ function renderConversation(data, compartment, marker) {
       const changed = await api("conversation-reset", {compartment, id: item.id});
       await openChangedConversation(changed);
     })));
-    if (item.classification === 0 && displayedScope?.analyst === "local-provider-permitted") {
-      pane.append(action("Review model turn", () => run(async () => {
-        const profile = await api("analyst-profile", {}, null);
-        if (marker === generation && pane.isConnected && !pane.querySelector(".analyst-review")) {
-          showAnalystReview(pane, {id: compartment}, profile, marker, item);
-        }
-      })));
-    }
   }
 
   const branch = element("details");

@@ -120,7 +120,7 @@ func describe_scope(session, scope, dashboard) {
         cursor -= 1
     }
     let state := load_protection(session["root"])
-    let enabled := get_default(scope, "model_enabled", false)
+    let enabled := false
     let pending := pending_authorizations(session, scope, state, now)
     let jobs := operate_automation(session, scope, {}, "automation-list")["automations"]
     mut workflows := []
@@ -135,7 +135,6 @@ func describe_scope(session, scope, dashboard) {
     }
     mut analyst := "disabled-by-policy"
     if state["offline"] { analyst = "offline" }
-    else if enabled && scope_network_allowed(scope) { analyst = "local-provider-permitted" }
     let result := {"id": scope["id"], "name": scope["name"], "classification": scope["floor"],
         "policy_version": scope["policy_version"], "analyst": analyst, "model_enabled": enabled, "total": len(keys(records)),
         "key_generation": get_default(scope, "key_generation", 1),

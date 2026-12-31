@@ -4,7 +4,7 @@ const byId = id => document.getElementById(id);
 const classifications = ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED", "CITADEL"];
 const viewTitles = {
   overview: "Command Center", vaults: "Vaults", compartments: "Compartments", documents: "Documents",
-  search: "Search", analyst: "Analyst", intelligence: "Intelligence", evidence: "Evidence", graph: "Graph",
+  search: "Search", conversations: "Conversations", intelligence: "Intelligence", evidence: "Evidence", graph: "Graph",
   timeline: "Timeline", board: "Intelligence Board", dossiers: "Dossiers", notebook: "Notebook", missions: "Missions", firewall: "Firewall",
   activity: "Activity", automation: "Automation", terminal: "Terminal", courier: "Courier",
   recovery: "Recovery", diagnostics: "Diagnostics", settings: "Settings",
@@ -891,23 +891,6 @@ function modelPerformanceFacts(run) {
   return facts(rows);
 }
 
-function showModelPerformance(target, scope, marker) {
-  const pane = section("Recent model performance");
-  const output = element("div");
-  pane.append(action("Show model runs", () => run(async () => {
-    const report = await api("analyst-performance", {compartment: scope.id});
-    if (marker !== generation || !pane.isConnected) return;
-    output.replaceChildren();
-    populateRows(output, report.runs.map(item => {
-      const run = element("details");
-      run.append(element("summary", new Date(item.timestamp_ms).toLocaleString() + " · " + caption(item.status)),
-        modelPerformanceFacts(item));
-      return run;
-    }), "No completed model runs in this compartment.");
-  })), output);
-  target.append(pane);
-}
-
 async function showScopedActivity(target, compartment, marker) {
   const initial = await api("activity-feed", { compartment, tail: true, limit: 30 });
   if (marker !== generation) return;
@@ -1002,126 +985,6 @@ function showSettings(target) {
   target.append(pane);
 }
 
-function showAnalystReview(target, scope, profile, marker, conversation = null) {
-  const pane = section(conversation ? "Review a conversation turn" : "Review a local model request");
-  const caution = element("p", "Experimental model selection can miss evidence or cite an unrelated source. Check each excerpt against the original before using it.");
-  caution.id = conversation ? "conversation-model-caution" : "analyst-model-caution";
-  pane.append(caution);
-  const form = element("form", undefined, "analyst-review");
-  const fields = element("fieldset");
-  const query = element("textarea");
-  query.id = conversation ? "conversation-review-query" : "analyst-review-query";
-  query.required = true;
-  query.maxLength = 500;
-  const retrieval = element("input");
-  retrieval.id = conversation ? "conversation-review-retrieval" : "analyst-review-retrieval";
-  retrieval.required = true;
-  retrieval.maxLength = 300;
-  const model = element("select");
-  model.id = conversation ? "conversation-review-model" : "analyst-review-model";
-  model.setAttribute("aria-describedby", caution.id);
-  const draft = element("input");
-  draft.id = conversation ? "conversation-review-draft" : "analyst-review-draft";
-  draft.maxLength = 160;
-  for (const id of profile.models) model.append(new Option(id, id));
-  for (const [control, title] of [[query, "Public question"], [retrieval, "Source search phrase"],
-    [model, "Local model"], [draft, "Draft note title (optional)"]]) {
-    const label = element("label", title);
-    label.htmlFor = control.id;
-    fields.append(label, control);
-  }
-  const prepare = element("button", "Prepare approval review");
-  prepare.type = "submit";
-  fields.append(prepare);
-  form.append(fields);
-  const output = element("div");
-  const status = element("p");
-  status.setAttribute("role", "status");
-  status.tabIndex = -1;
-  pane.append(form, output, status);
-  target.append(pane);
-
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    run(async () => {
-      const proposed = await api("analyst-review", {compartment: scope.id, query: query.value.trim(),
-        retrieval_query: retrieval.value.trim(), model: model.value, report_draft_title: draft.value.trim(),
-        conversation: conversation?.id});
-      if (marker !== generation || !pane.isConnected) return;
-      fields.disabled = true;
-      const count = proposed.sources.length;
-      status.textContent = count ? `${count} Public source excerpts prepared for review.` : "No Public source excerpts matched.";
-      const payload = element("details");
-      payload.open = true;
-      const payloadText = element("pre", proposed.payload, "document-text");
-      payloadText.tabIndex = 0;
-      payloadText.setAttribute("aria-label", "Exact provider payload text");
-      payload.append(element("summary", "Exact provider payload"), payloadText);
-      const command = `./citadel --json analyst run-reviewed ${session.vault} ${scope.id} ${proposed.id} --confirm`;
-      const handoff = element("pre", command, "document-text");
-      handoff.tabIndex = 0;
-      handoff.setAttribute("aria-label", "Terminal approval command");
-      const metadata = [["Destination", proposed.destination], ["Payload SHA-256", proposed.sha256],
-        ["Expires", new Date(proposed.expires_ms).toLocaleTimeString()]];
-      if (conversation) metadata.push(["Save turn to", conversation.title]);
-      if (proposed.report_draft_title) metadata.push(["Draft note", proposed.report_draft_title]);
-      output.replaceChildren(facts(metadata), payload);
-      if (count) output.append(element("h3", "Public source originals"),
-        ...proposed.sources.map(hit => row(hit, hit.excerpt)));
-      function clearReview(message) {
-        output.replaceChildren();
-        fields.disabled = false;
-        status.textContent = message;
-      }
-      output.append(element("h3", "Approve from the terminal"),
-        element("p", "Review the payload and confirm that the question is Public before running this command. Citadel will prompt for the vault passphrase."),
-        handoff, action("Close preview", () => clearReview("Preview closed.")), action("Discard review", () => run(async () => {
-          await api("analyst-discard-review", {compartment: scope.id, id: proposed.id});
-          if (marker !== generation || !pane.isConnected) return;
-          clearReview("Review discarded.");
-        })));
-    }).then(() => { if (fields.disabled && status.isConnected) status.focus(); });
-  });
-}
-
-async function showAnalyst(target, scope, marker) {
-  const pane = section("Local source lookup");
-  pane.append(element("p", "Provider policy · " + providerCaption(scope), "muted"));
-  const form = element("form", undefined, "search");
-  const input = element("input");
-  input.type = "search";
-  input.id = "source-query";
-  input.required = true;
-  input.maxLength = 300;
-  input.placeholder = "Find source excerpts";
-  const label = element("label", "Source query", "visually-hidden");
-  label.htmlFor = input.id;
-  const submit = element("button", "Find sources");
-  submit.type = "submit";
-  const output = element("div");
-  form.append(label, input, submit);
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    run(async () => {
-      const lookup = await api("analyst-sources", { compartment: scope.id, query: input.value.trim(), limit: 12 });
-      if (marker !== generation) return;
-      output.replaceChildren();
-      populateRows(output, lookup.sources.map(hit => row(hit, hit.excerpt)), "No matching source excerpts.");
-      const count = lookup.sources.length;
-      byId("search-summary").textContent = count === 1 ? "One source excerpt found." :
-        (count ? `${count} source excerpts found.` : "No matching source excerpts.");
-    });
-  });
-  pane.append(form, output);
-  target.append(pane);
-  await showConversationList(target, scope, marker);
-  if (marker !== generation || !pane.isConnected) return;
-  showModelPerformance(target, scope, marker);
-  if (scope.analyst === "local-provider-permitted") {
-    const profile = await api("analyst-profile", {}, null);
-    if (marker === generation && pane.isConnected) showAnalystReview(target, scope, profile, marker);
-  }
-}
 
 async function administration(target, data, marker) {
   const scope = data.compartment;
@@ -1291,7 +1154,7 @@ async function render(query, offset = 0, mode = byId("search-mode").value) {
   }
   const scope = data.compartment;
   if (view === "overview") { showDashboard(results, data, marker); return; }
-  if (view === "analyst") { await showAnalyst(results, scope, marker); return; }
+  if (view === "conversations") { await showConversationList(results, scope, marker); return; }
   if (view === "firewall") {
     const pane = section("Pending authorization reviews");
     populateRows(pane, scope.pending.map(item => row({ title: caption(item.operation), kind: item.id },

@@ -26,7 +26,7 @@ func presets() {
     return [
         preset("operations", "Operations", ["metrics:full", "recent", "activity", "missions", "automation"]),
         preset("research", "Research", ["documents", "notes", "evidence", "findings", "comparison:full"]),
-        preset("analyst", "Analyst", ["conversations", "evidence", "model", "comparison:full"]),
+        preset("analyst", "Review", ["conversations", "evidence", "model", "comparison:full"]),
         preset("intelligence-board", "Intelligence Board", ["graph", "timeline", "claims", "gaps", "briefing"]),
         preset("vault-management", "Vault Management", ["vault", "compartment", "storage", "keys", "backup"]),
         preset("security", "Security", ["authorizations", "activity", "keys", "compartment", "model"]),

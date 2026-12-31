@@ -8,7 +8,7 @@ func platform_capabilities(architecture) {
         "credential_stores": {"vault": "passphrase", "os_integration": "unavailable", "hardware_backed_keys": "unavailable"},
         "document_processors": ["office", "pdf", "image", "email", "media-metadata", "saved-web-pages", "structured-text"],
         "ocr_worker": ocr_worker,
-        "local_providers": {"analyst": "ollama-loopback", "semantic_index": "macos-natural-language"}}
+        "local_providers": {"semantic_index": "macos-natural-language"}}
 }
 
 export func capabilities() {
@@ -30,7 +30,6 @@ export func capabilities() {
             {"name": "Private semantic and hybrid search", "contract": 1, "state": "explicit per-compartment indexing", "mandatory": false},
             {"name": "Vault storage validation and maintenance", "contract": 1, "state": "credentialed CLI", "mandatory": true},
             {"name": "Unified information model", "contract": 1, "state": "credentialed CLI", "mandatory": true},
-            {"name": "Local analyst", "contract": 1, "state": "per-compartment opt-in", "mandatory": false},
             {"name": "Intelligence, graph and timeline", "contract": 1, "state": "active", "mandatory": false},
             {"name": "Notebook, dossiers and mission brief", "contract": 1, "state": "active", "mandatory": false},
             {"name": "Intelligence reporting", "contract": 1, "state": "scoped drafts and reviewed export", "mandatory": false},

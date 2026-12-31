@@ -1,4 +1,3 @@
-from analyst import analyst_profile
 from automation import operate_automation
 from documents import verify_derivation
 from host import rpc
@@ -10,7 +9,7 @@ from storage import check_object
 from storage_schema import current_limits, live_usage
 from worker_pool import worker_status
 
-const OPERATIONS := ["diagnostics-status", "diagnostics-check", "diagnostics-history", "diagnostics-support", "diagnostics-provider-probe", "diagnostics-watchdog"]
+const OPERATIONS := ["diagnostics-status", "diagnostics-check", "diagnostics-history", "diagnostics-support", "diagnostics-watchdog"]
 
 export func diagnostics_operation(command) { return contains(OPERATIONS, command) }
 
@@ -26,34 +25,6 @@ func resources() {
         }
     } except err {}
     return {"available": false}
-}
-
-export func require_provider_probe(scope, state) {
-    if state["offline"] || scope["floor"] != 0 || !scope_network_allowed(scope) ||
-        !get_default(scope, "model_enabled", false) {
-        throw("local provider diagnostic is disabled by policy")
-    }
-}
-
-export func diagnostic_provider_probe(session, scope, state) {
-    let script := env("CITADEL_INSTALL") + "/src/model_probe.kujo"
-    let reply := rpc("model-job " + encode_base64(script) + " " + encode_base64(protection_path(session["root"])) +
-        " " + state["digest"] + " " + encode_base64("probe"))
-    if !starts_with(reply, "result:") { throw("local provider diagnostic was interrupted") }
-    let result := parse_json(decode_base64_utf8(substring(reply, 7, len(reply))))
-    if !is_dict(result) || !contains(["reachable", "unreachable", "response-unverified"],
-        get_default(result, "endpoint_status", "")) || !is_array(get_default(result, "available_models", null)) {
-        throw("invalid local provider diagnostic")
-    }
-    let approved := analyst_profile()["models"]
-    let names := filter(approved, func(name) { return contains(result["available_models"], name) })
-    mut model_status := "unchecked"
-    if result["endpoint_status"] == "reachable" {
-        model_status = "unavailable"
-        if len(names) > 0 { model_status = "available" }
-    } else if len(names) > 0 { throw("unexpected local provider model inventory") }
-    return {"endpoint_status": result["endpoint_status"], "model_status": model_status, "available_models": names,
-        "observed_ms": current_timestamp()}
 }
 
 func check_index(scope, deadline) {
@@ -155,7 +126,7 @@ export func diagnostic_status(session, scope, check) {
         checks["evidence"] = check_evidence(session, scope, deadline)
         checks["ledger"] = check_ledger(session)
     }
-    let permitted := scope_network_allowed(scope) && get_default(scope, "model_enabled", false)
+    let permitted := false
     mut provider := {"policy_enabled": permitted, "offline": state["offline"],
         "endpoint_status": "unchecked", "model_status": "unchecked"}
     let observed := get_default(scope, "diagnostics_provider", {})
@@ -204,7 +175,7 @@ export func diagnostic_watchdog_batch(scope) {
         "references": [], "attributes": fields, "usage": null, "costs": [], "error": null, "content": [],
         "privacy": {"content_mode": "off", "policy_version": "watchdog.privacy.v1", "transformations": []}}
     return {"schema_version": "watchdog.telemetry.v2", "batch_id": "citadel:" + trace, "sent_at": now,
-        "producer": {"name": "citadel", "version": "0.1.0-alpha.2", "adapter_id": "citadel.diagnostics",
+        "producer": {"name": "citadel", "version": "0.1.0", "adapter_id": "citadel.diagnostics",
             "adapter_version": "watchdog.ingestion-adapter.v1", "original_schema": "citadel-support/v1"},
         "records": [record]}
 }

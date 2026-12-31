@@ -1,4 +1,0 @@
-from analyst import invoke
-
-let proposal := parse_json(read_stdin(65536))
-print(to_json(invoke(proposal)))

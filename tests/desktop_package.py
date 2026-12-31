@@ -323,10 +323,20 @@ def main():
         evidence = synthetic_pdf(["", excerpt])
         original = call("import-selected-file", compartment=report_scope, title="Packaged survey notes",
                         filename="survey.pdf", classification=0, source=base64.b64encode(evidence).decode())
-        call("compartment-policy", compartment=report_scope, model_enabled=True)
-        profile = call("analyst-profile")
-        planned = call("analyst-propose", compartment=report_scope, model=profile["models"][0],
-                       query="What water level did the Meridian survey record?", retrieval_query="Meridian")
+        for name in ("analyst", "model_worker", "model_probe"):
+            assert not (workstation / "src" / (name + ".kujo")).exists()
+        assert "analyst" not in (workstation / "src/api_contract.kujo").read_text()
+        for op, fields in [("compartment-policy", {"model_enabled": True}),
+                           ("analyst-profile", {}), ("analyst-propose", {}),
+                           ("analyst-review", {}), ("analyst-approve", {}),
+                           ("diagnostics-provider-probe", {"confirmed": True})]:
+            try:
+                call(op, compartment=report_scope, **fields)
+            except RuntimeError:
+                continue
+            raise AssertionError(f"Unexpected live provider operation: {op}")
+        planned = call("source-excerpts", compartment=report_scope, query=excerpt)
+
         citation, = planned["sources"]
         assert citation["id"] == original["id"] and citation["excerpt"] == excerpt
         source = citation["source"]
@@ -362,7 +372,7 @@ def main():
                       "packaged_structured_processing_verified": True,
                       "packaged_xml_yaml_processing_verified": True,
                       "packaged_source_citations_verified": True,
-                      "packaged_analyst_citation_span_verified": True,
+                      "packaged_local_citation_span_verified": True, "live_analyst_excluded": True,
                       "packaged_demo_backup_verified": True,
                       "packaged_report_pdf_verified": True,
                       "packaged_image_preview_verified": True,

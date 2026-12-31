@@ -8,7 +8,7 @@ from protection import load_protection
 from storage import root_path
 from cli import cli_catalog, cli_entry, cli_group, cli_input_fields, cli_protected_request, cli_prompt
 
-const VERSION := "0.1.0-alpha.2"
+const VERSION := "0.1.0"
 const RUNTIME := "Kujo 1.10.0"
 
 func output(value) { print(to_json(value)) }
@@ -34,7 +34,7 @@ func legacy_help() {
         "citadel storage-status VAULT", "citadel storage-validate VAULT", "citadel request < storage-maintenance-json",
         "citadel model-schema", "citadel request < information-model-json",
         "citadel request < intelligence-report-operation-json",
-        "citadel analyst-request < one-line-json", "citadel doctor"],
+        "citadel doctor"],
         "commands": cli_catalog()}
 }
 
@@ -78,8 +78,6 @@ func named_message(path, result) {
         return "Destination policy denies the proposal."
     }
     if path == "activity verify" { return "The authenticated activity chain is valid." }
-    if path == "analyst providers" { return "Local Ollama is the approved provider. Model execution requires a reviewed request." }
-    if path == "analyst models" { return "Approved local models are " + join(result["models"], ", ") + "." }
     return "Operation completed. Use --json for its result."
 }
 
@@ -111,12 +109,8 @@ func run_named(entry, argv, json) {
 
 func request_for(argv) {
     let command := argv[0]
-    if contains(["request", "analyst-request"], command) && len(argv) == 1 {
+    if contains(["request"], command) && len(argv) == 1 {
         let request := parse_json(rpc("request"))
-        if (command == "analyst-request" && request["operation"] != "analyst-approve") ||
-            (command == "request" && request["operation"] == "analyst-approve") {
-            throw("local model requires its explicit CLI entry point")
-        }
         return request
     }
     if contains(["vault-list", "protection-status", "automation-workflows", "model-schema"], command) &&
@@ -317,10 +311,10 @@ if contains(["init", "status", "version", "doctor"], command) {
 if !contains(["automation-watch", "research-watch", "vault-list", "vault-create", "vault-info", "verify", "compartments",
     "compartment-create", "import-file", "search", "lockdown", "vault-unlock", "offline", "protection-status",
     "automation-workflows", "automation-list", "automation-tick", "automation-cancel", "terminal-commands",
-    "courier-identity", "storage-status", "storage-validate", "model-schema", "request", "analyst-request"], command) {
+    "courier-identity", "storage-status", "storage-validate", "model-schema", "request"], command) {
     failure(2, "usage", "Unknown command. See citadel --help.", named_json)
 }
-if contains(["request", "analyst-request"], command) {
+if contains(["request"], command) {
     if len(argv) != 1 { failure(2, "usage", "Supply the request on protected standard input.", legacy_json) }
     mut payload := {}
     try { payload = request_for(argv) }

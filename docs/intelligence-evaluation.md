@@ -1,5 +1,7 @@
 # Intelligence evaluation
 
+**Historical alpha evaluation.** Live Analyst is excluded from 0.1.0. The instructions below refer to the experimental implementation at `d37c1db`. Use that revision to reproduce its model tests.
+
 The North Pier dataset contains eight fictional text documents and three questions. Each question identifies the expected lexical candidates and the records that answer it. Line annotations identify expected entity and claim candidates. The original and its relay have identical source bytes, so retrieval scores document IDs while corroboration groups original digests. [Fixture](../evals/fixtures/intelligence-quality.json), [acceptance spec](../specs/intelligence-evaluation.spec.yml)
 
 ## Deterministic checks

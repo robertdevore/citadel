@@ -5,8 +5,7 @@ const API := {
     "records": ["records", "inspect", "record-add", "record-revise", "document-preview", "document-annotate"],
     "redaction": ["document-redaction-preview", "document-redaction-save", "document-redaction-history", "document-redaction-verify"],
     "information": ["model-schema", "model-read", "model-list", "claim-assess", "graph", "timeline"],
-    "retrieval": ["search", "semantic-status", "analyst-sources", "import-text", "import-selected-file", "import-selected-files", "import-selected-archive", "evidence-verify"],
-    "analyst": ["analyst-profile", "analyst-review", "analyst-discard-review", "analyst-performance"],
+    "retrieval": ["search", "semantic-status", "source-excerpts", "import-text", "import-selected-file", "import-selected-files", "import-selected-archive", "evidence-verify"],
     "conversations": ["conversation-create", "conversation-list", "conversation-read", "conversation-append",
         "conversation-branch", "conversation-reset", "conversation-delete-plan", "conversation-delete"],
     "missions": ["mission-list", "mission-read", "mission-update"],
@@ -21,7 +20,7 @@ const API := {
     "diagnostics": ["diagnostics-status", "diagnostics-check", "diagnostics-history", "diagnostics-support"],
     "reporting": ["reports", "report-create", "report-review", "report-schedule"]
 }
-const GLOBAL := ["api-capabilities", "protection-status", "model-schema", "vault-list", "vault-create", "analyst-profile"]
+const GLOBAL := ["api-capabilities", "protection-status", "model-schema", "vault-list", "vault-create"]
 const BODY_LIMIT := 524288
 const CAPACITY := 32
 const REFILL := 8

@@ -2,13 +2,12 @@
 
 Open **Diagnostics** with an unlocked compartment to view catalog access, backup status, due workflows, process memory, and the recorded check count. Select **Run scoped checks** to verify the search index, check the selected compartment's original evidence, and authenticate the vault ledger. Citadel records the result in the encrypted compartment catalog and adds an activity event. The latest 16 check receipts remain available.
 
-Use the CLI for machine-readable reports and the explicit provider probe.
+Use the CLI for machine-readable reports.
 
 ```sh
 ./citadel --json diagnostics status VAULT COMPARTMENT
 ./citadel --json diagnostics check VAULT COMPARTMENT --confirm
 ./citadel --json diagnostics history VAULT COMPARTMENT
-./citadel --json diagnostics provider VAULT COMPARTMENT --confirm
 ./citadel --json diagnostics support VAULT COMPARTMENT
 ```
 
@@ -16,7 +15,6 @@ The status reports process footprint and cumulative CPU time from the local host
 
 The interactive evidence check covers up to 64 originals and 64 MiB in the selected compartment. The index and evidence checks share a four-second deadline checked between work units. Use the CLI for whole-vault validation or larger evidence selections. In a receipt, `unchecked` identifies work that was not verified. An `attention` result carries a stable code and may suggest a separate reviewed recovery operation. Diagnosing a failed check leaves the affected evidence and settings available for independent inspection.
 
-The provider probe requires a Public compartment with the model policy enabled, an online Information Firewall, and explicit CLI confirmation. It asks only the configured local Ollama service for its model inventory. It sends no query, excerpt, record metadata, or credential to that service. The latest observation per compartment reports only the approved models it saw. A policy or protection change invalidates the previous observation. Diagnostics status and browser checks never start a model. [Ollama inventory endpoint](https://docs.ollama.com/api/tags)
 
 Use the support command to generate a small shareable JSON summary. Its fields are limited to the schema, fixed runtime and transport labels, and the latest check states. It excludes raw exceptions, paths, credentials, titles, contents, IDs, timestamps, storage metrics, and provider model names. Review it before sharing and keep the full status and history in the private workspace. [Plaintext exposure audit](privacy-audit.md)
 
@@ -33,7 +31,7 @@ External process telemetry, unattended health monitoring, and larger installatio
 
 ## Worker admission and health
 
-The installation admits one network worker by default and holds up to two waiting requests for 2,500 ms. Analyst execution, public research collection, and the optional provider probe share these limits across vaults and CLI processes in the same private data root. Workers perform the existing scope and Firewall checks after admission. Waiting is foreground and bounded. The queue holds no durable payload or credential.
+The installation admits one network worker by default and holds up to two waiting requests for 2,500 ms. Public research requests share these limits across vaults and CLI processes in the same private data root. Workers perform the existing scope and Firewall checks after admission. Waiting is foreground and bounded. The queue holds no durable payload or credential.
 
 Use `citadel --json workers status` to inspect counts of running and waiting leases. Use `citadel workers configure --stdin` with a protected request containing `confirmed: true` and a `limits` object. Its required fields are `concurrency` from 1 to 4, `queue_capacity` from 0 to 8, and `wait_ms` from 100 to 5,000. Changes require an idle worker pool and apply to subsequent admissions. File locks release when their owning process exits. Child transports have their own timeout and supervised cancellation. A sudden supervisor failure can leave an already launched transport alive until its timeout.
 

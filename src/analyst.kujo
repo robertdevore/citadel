@@ -150,28 +150,3 @@ export func verified_worker_selection(result, candidates) {
     if verified != result { throw("model worker selection differs from approved context") }
     return verified
 }
-
-export func invoke(plan) {
-    let candidates := plan["sources"]
-    if len(candidates) == 0 { return validate_selection({"choices": []}, candidates) }
-    let result := http_request(DESTINATION, {"method": "POST", "_headers": {"Content-Type": "application/json"},
-        "_body": plan["payload"], "timeout": 120, "redirects": "none", "pin_dns": true,
-        "max_response_bytes": 65536})
-    match result {
-        case Ok(response): {
-            if response["_status"] != 200 { throw("local model rejected request") }
-            return provider_selection(response["_body"], candidates)
-        }
-        case Err(reason): { throw("cannot reach the configured local model service") }
-    }
-}
-
-export func invoke_guarded(proposal, root, digest) {
-    let script := env("CITADEL_INSTALL") + "/src/model_worker.kujo"
-    let reply := rpc("model-job " + encode_base64(script) + " " + encode_base64(protection_path(root)) +
-        " " + digest + " " + encode_base64(to_json(proposal)))
-    if reply == "canceled" { return {"canceled": true} }
-    if !starts_with(reply, "result:") { throw("invalid local model worker response") }
-    let content := parse_json(decode_base64_utf8(substring(reply, 7, len(reply))))
-    return {"canceled": false, "result": verified_worker_selection(content, proposal["sources"])}
-}

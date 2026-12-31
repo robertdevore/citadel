@@ -3,11 +3,11 @@ deploy/relay.Caddyfile
 fixtures/demo/calibration-plate.png.base64
 scripts/relay-mailbox-client.py
 src/activity_feed.kujo
-src/analyst.kujo
 src/api.kujo
 src/api_contract.kujo
 src/automation.kujo
 src/board.kujo
+src/citation.kujo
 src/cli.kujo
 src/conversations.kujo
 src/courier.kujo
@@ -24,8 +24,6 @@ src/intelligence.kujo
 src/ledger.kujo
 src/main.kujo
 src/missions.kujo
-src/model_probe.kujo
-src/model_worker.kujo
 src/original_export.kujo
 src/overwatch.kujo
 src/policy.kujo

@@ -1,5 +1,5 @@
 from intelligence import intelligence_record, record_for, summary
-from analyst import citation_receipt
+from citation import citation_receipt
 
 const ORIGIN := "analyst-conversation"
 const HISTORY_LIMIT := 128

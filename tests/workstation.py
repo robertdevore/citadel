@@ -632,282 +632,12 @@ class WorkstationTests(unittest.TestCase):
         self.assertIn("frame-ancestors 'none'", header(headers, "content-security-policy"))
         self.assertIsNone(header(headers, "access-control-allow-origin"))
 
-    def test_analyst_workstation_review_is_bound_to_confirmed_cli_execution(self):
+    def test_analyst_unavailable_over_api(self):
         bearer = {"Authorization": "Bearer " + self.token}
-        access = {"passphrase": "synthetic local analyst review passphrase"}
-        captured = []
-
-        class Provider(http.server.BaseHTTPRequestHandler):
-            def log_message(self, *_):
-                pass
-
-            def do_POST(self):
-                body = self.rfile.read(int(self.headers["Content-Length"]))
-                captured.append((self.path, body))
-                public = json.loads(json.loads(body)["messages"][1]["content"])
-                choices = [] if public["query"] == "Where is the Meridian permit number?" else [1]
-                response = json.dumps({"done": True, "message": {"content": json.dumps({"choices": choices})},
-                    "prompt_eval_count": 153, "prompt_eval_cached_count": 12, "eval_count": 8,
-                    "total_duration": 327350023, "load_duration": 1000000,
-                    "prompt_eval_duration": 7000000, "eval_duration": 4000000,
-                    "debug": "provider-only diagnostic fixture"}).encode()
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(response)))
-                self.end_headers()
-                self.wfile.write(response)
-
-        provider = http.server.ThreadingHTTPServer(("127.0.0.1", 11435), Provider)
-        thread = threading.Thread(target=provider.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(provider.server_close)
-        self.addCleanup(thread.join, 3)
-        self.addCleanup(provider.shutdown)
-
-        def call(operation, expected=200, **fields):
-            status, headers, body = self.post({"operation": operation, **access, **fields}, **bearer)
-            self.assertEqual(status, expected, body)
-            self.assertEqual(header(headers, "cache-control"), "no-store")
-            return json.loads(body).get("result")
-
-        def cli(arguments, fields):
-            process = subprocess.run([REPO / "citadel", "--json", *arguments], input=json.dumps({
-                **access, **fields,
-            }) + "\n", capture_output=True, text=True, timeout=25,
-                env={**os.environ, "CITADEL_HOME": self.tmp.name})
-            return json.loads(process.stdout)
-
-        profile = call("analyst-profile")
-        access["vault"] = call("vault-create", name="Analyst handoff fixture")["vault"]
-        scope = call("compartment-create", name="Public review", classification=0)["id"]
-        other = call("compartment-create", name="Different review", classification=0)["id"]
-        excerpt = "Meridian water level 47."
-        original = synthetic_pdf(["", excerpt])
-        public = call("import-selected-file", compartment=scope, title="Survey notes", classification=0,
-                      filename="survey.pdf", source=base64.b64encode(original).decode("ascii"))
-        call("import-text", compartment=scope, title="Private measurement", classification=1,
-             source="Meridian private review canary.")
-        question = {"compartment": scope, "query": "What did the Meridian survey record?",
-                    "retrieval_query": "Meridian", "model": profile["models"][0]}
-        call("analyst-review", expected=400, **question)
-        self.assertTrue(cli(["request"], {"operation": "compartment-policy", "compartment": scope,
-                                       "model_enabled": True})["ok"])
-        self.assertEqual(self.post({"operation": "analyst-review", **access, **question})[0], 403)
-        thread = call("conversation-create", compartment=scope, title="Reservoir question", subject=public["id"])
-        saved = call("conversation-append", compartment=scope, id=thread["id"], body="Meridian transcript-history fixture.")
-        call("import-text", compartment=scope, title="Unrelated public Meridian copy", classification=0,
-             source="Meridian unrelated public text.")
-        reviewed = call("analyst-review", **question, report_draft_title="Reviewed public excerpts", conversation=saved["id"])
-        self.assertEqual(reviewed["sha256"], hashlib.sha256(reviewed["payload"].encode()).hexdigest())
-        self.assertEqual([hit["id"] for hit in reviewed["sources"]], [public["id"]])
-        self.assertEqual(reviewed["sources"][0]["excerpt"], excerpt)
-        source = reviewed["sources"][0]["source"]
-        self.assertEqual(source["original_sha256"], hashlib.sha256(original).hexdigest())
-        self.assertEqual(source["part"], "Page 2")
-        self.assertEqual((source["part_start"], source["part_end"]), (0, len(excerpt)))
-        self.assertNotIn("private review canary", reviewed["payload"])
-        self.assertNotIn("transcript-history fixture", reviewed["payload"])
-        self.assertNotIn("unrelated public text", reviewed["payload"])
-        handoff = {"compartment": scope, "id": reviewed["id"]}
-        call("analyst-approve", expected=403, **handoff)
-        call("analyst-discard-review", expected=400, compartment=other, id=reviewed["id"])
-        self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], handoff)["ok"])
-        self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {**handoff, "confirmed": True,
-                          "compartment": other})["ok"])
-        self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {**handoff, "confirmed": True,
-                          "report_draft_title": "Unapproved draft destination"})["ok"])
-        self.assertEqual(captured, [])
-
-        approved = cli(["analyst", "run-reviewed", "--stdin"], {**handoff, "confirmed": True})
-        self.assertTrue(approved["ok"], approved)
-        self.assertEqual(approved["result"]["sources"], reviewed["sources"])
-        selected_assessment = {"state": "model-selected-candidates", "candidate_count": 1}
-        self.assertEqual(approved["result"]["evidence_assessment"], selected_assessment)
-        measured = approved["result"]["performance"]
-        self.assertTrue(measured["provider_contacted"])
-        self.assertGreaterEqual(measured["elapsed_ms"], 0)
-        self.assertEqual(measured["usage"], {"input_tokens": 153, "cached_input_tokens": 12, "output_tokens": 8,
-            "provider_total_ns": 327350023, "model_load_ns": 1000000, "prompt_eval_ns": 7000000, "token_eval_ns": 4000000})
-        draft = call("inspect", compartment=scope, id=approved["result"]["report_draft"])
-        self.assertEqual(draft["title"], reviewed["report_draft_title"])
-        self.assertEqual(draft["details"]["approved_payload_sha256"], reviewed["sha256"])
-        self.assertEqual(draft["details"]["evidence_assessment"], selected_assessment)
-        conversation = call("conversation-read", compartment=scope, id=approved["result"]["conversation"])
-        self.assertEqual([turn["event"] for turn in conversation["turns"]], ["operator", "model"])
-        evidence = conversation["turns"][1]["model_receipt"]
-        self.assertEqual(evidence["approved_payload_sha256"], reviewed["sha256"])
-        self.assertEqual(evidence["citations"][0]["id"], public["id"])
-        self.assertEqual(draft["details"]["citations"], evidence["citations"])
-        self.assertEqual(draft["details"]["citations"][0]["source"], source)
-        self.assertEqual(evidence["performance"], measured)
-        self.assertEqual(evidence["evidence_assessment"], selected_assessment)
-        self.assertEqual(captured, [("/api/chat", reviewed["payload"].encode())])
-        self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {**handoff, "confirmed": True})["ok"])
-        new_head = approved["result"]["conversation"]
-        stale_thread = call("analyst-review", **question, conversation=new_head)
-        reset = call("conversation-reset", compartment=scope, id=new_head)
-        self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {"id": stale_thread["id"],
-                            "compartment": scope, "confirmed": True})["ok"])
-        absent = call("analyst-review", **{**question, "retrieval_query": "absent-fixture"},
-                      conversation=reset["id"])
-        abstained = cli(["analyst", "run-reviewed", "--stdin"], {"id": absent["id"], "compartment": scope,
-                         "confirmed": True})["result"]
-        self.assertEqual(abstained["status"], "insufficient-evidence")
-        self.assertEqual(abstained["evidence_assessment"], {"state": "no-public-candidates", "candidate_count": 0})
-        state = call("conversation-read", compartment=scope, id=abstained["conversation"])
-        self.assertEqual(state["context_after"], reset["id"])
-        self.assertEqual(state["turns"][-1]["model_receipt"]["status"], "insufficient-evidence")
-        self.assertEqual(state["turns"][-1]["model_receipt"]["evidence_assessment"], abstained["evidence_assessment"])
-        self.assertIn("No matching Public excerpts were available", state["turns"][-1]["body"])
-        empty_performance = state["turns"][-1]["model_receipt"]["performance"]
-        self.assertFalse(empty_performance["provider_contacted"])
-        self.assertEqual(empty_performance["usage"], {})
-        performance = call("analyst-performance", compartment=scope)["runs"]
-        self.assertEqual(performance, [empty_performance, measured])
-        self.assertEqual(call("analyst-performance", compartment=other)["runs"], [])
-        self.assertNotIn("provider-only", json.dumps(performance))
-        self.assertNotIn(question["query"], json.dumps(performance))
-        discarded = call("analyst-review", **question)
-        self.assertTrue(call("analyst-discard-review", compartment=scope, id=discarded["id"])["discarded"])
-        self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {"id": discarded["id"],
-                            "compartment": scope, "confirmed": True})["ok"])
-        stale = call("analyst-review", **question)
-        call("import-text", compartment=scope, title="Meridian new source", classification=0,
-             source="Meridian revised reading changes the proposed context.")
-        self.assertFalse(cli(["analyst", "run-reviewed", "--stdin"], {"id": stale["id"],
-                            "compartment": scope, "confirmed": True})["ok"])
-        self.assertEqual(len(captured), 1)
-        irrelevant = call("analyst-review", **{**question, "query": "Where is the Meridian permit number?"},
-                          conversation=abstained["conversation"], report_draft_title="No draft from abstention")
-        outcome = cli(["analyst", "run-reviewed", "--stdin"], {
-            "id": irrelevant["id"], "compartment": scope, "confirmed": True,
-        })["result"]
-        self.assertEqual(outcome["status"], "insufficient-evidence")
-        self.assertEqual(outcome["evidence_assessment"], {"state": "model-abstained", "candidate_count": 1})
-        self.assertEqual(outcome["sources"], [])
-        self.assertTrue(outcome["performance"]["provider_contacted"])
-        self.assertNotIn("report_draft", outcome)
-        saved = call("conversation-read", compartment=scope, id=outcome["conversation"])["turns"][-1]
-        self.assertIn("The local model selected none of the reviewed excerpts.", saved["body"])
-        self.assertEqual(saved["model_receipt"]["evidence_assessment"], outcome["evidence_assessment"])
-        self.assertEqual(captured[-1], ("/api/chat", irrelevant["payload"].encode()))
-        self.assertEqual(len(captured), 2)
-
-        if os.environ.get("CITADEL_BROWSER_TEST") == "1":
-            from playwright.sync_api import expect, sync_playwright
-
-            with sync_playwright() as runtime:
-                browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
-                page = browser.new_page()
-                self.open_workstation(page)
-                page.locator("#vault").select_option(access["vault"])
-                page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
-                page.get_by_role("button", name="Unlock vault").click()
-                page.locator("#compartment").select_option(scope)
-                page.locator('nav button[data-view="analyst"]').click()
-                page.get_by_role("button", name="Reservoir question", exact=True).click()
-                history = page.locator(".conversation-turns")
-                prompt = "Compare the cited originals with the question before relying on this selection."
-                expect(history.get_by_text(prompt, exact=True)).to_have_count(1)
-                selected = history.get_by_role("listitem").filter(has=page.get_by_text(prompt, exact=True))
-                expect(selected.get_by_text("Model evidence selection", exact=True)).to_be_visible()
-                expect(history.get_by_text("No matching Public excerpts were available", exact=False)).to_be_visible()
-                expect(history.get_by_text("The local model selected none of the reviewed excerpts.", exact=False)).to_be_visible()
-                selected.get_by_role("button", name="Open cited source " + public["id"], exact=True).click()
-                expect(page.locator(".record-view").get_by_role("heading", name="Survey notes", exact=True)).to_be_visible()
-                page.locator('nav button[data-view="dossiers"]').click()
-                review_evidence = page.get_by_role("button", name="Review selected excerpts", exact=True)
-                expect(review_evidence).to_be_disabled()
-                page.get_by_label("AI-selected evidence", exact=True).select_option(draft["id"])
-                review_evidence.click()
-                inspector = page.locator(".record-view")
-                expect(inspector.get_by_role("heading", name=draft["title"], exact=True)).to_be_focused()
-                for value in (question["query"], question["model"], reviewed["sha256"]):
-                    expect(inspector.get_by_text(value, exact=True)).to_be_visible()
-                expect(inspector.get_by_role("region", name="Model-selected excerpts")).to_contain_text(excerpt)
-                expect(inspector.get_by_text("Page 2", exact=True)).to_be_visible()
-                inspector.get_by_role("button", name="Open cited source " + public["id"], exact=True).click()
-                expect(inspector.get_by_role("heading", name="Survey notes", exact=True)).to_be_focused()
-                expect(inspector.get_by_role("heading", name="Page 2", exact=True)).to_be_visible()
-                expect(inspector.get_by_role("region", name="Extracted document text").locator("mark")).to_have_text(excerpt)
-                page.get_by_label("Report title", exact=True).fill("Reviewed survey findings")
-                page.get_by_role("button", name="Create report", exact=True).click()
-                expect(inspector.get_by_role("heading", name="Reviewed survey findings", exact=True)).to_be_visible()
-                inspector.get_by_role("button", name="Open AI-selected drafting evidence", exact=True).click()
-                expect(inspector.get_by_role("heading", name=draft["title"], exact=True)).to_be_focused()
-                browser.close()
-            print("Chromium verified the source-review prompt and opened the cited original")
-            print("Chromium reviewed Analyst drafting evidence before attachment and from the saved report")
-            print("Chromium opened the exact approved PDF passage from the Analyst report draft")
-        print("Workstation review authorized exactly one byte-matched local CLI payload")
-
-    @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
-    def test_browser_reviews_and_discards_analyst_payload(self):
-        from playwright.sync_api import expect, sync_playwright
-
-        authorization = {"Authorization": "Bearer " + self.token}
-        access = {"passphrase": "synthetic analyst browser passphrase"}
-
-        def call(operation, **fields):
-            status, _, body = self.post({"operation": operation, **access, **fields}, **authorization)
-            self.assertEqual(status, 200, body)
-            return json.loads(body)["result"]
-
-        access["vault"] = call("vault-create", name="Browser Analyst review fixture")["vault"]
-        scope = call("compartment-create", name="Public Analyst review", classification=0)["id"]
-        disabled = call("compartment-create", name="Provider disabled", classification=0)["id"]
-        subprocess.run([REPO / "citadel", "request"], input=json.dumps({
-            "operation": "compartment-policy", **access, "compartment": scope, "model_enabled": True,
-        }) + "\n", text=True, capture_output=True, timeout=30, check=True,
-            env={**os.environ, "CITADEL_HOME": self.tmp.name})
-        call("import-text", compartment=scope, title="Public water log", classification=0,
-             source="The Meridian water level was 47 units.")
-        call("import-text", compartment=scope, title="Restricted source", classification=2,
-             source="Meridian restricted browser canary.")
-
-        with sync_playwright() as runtime:
-            browser = runtime.chromium.launch(executable_path=str(CHROME), headless=True)
-            page = browser.new_page()
-            requests = []
-            page.on("request", lambda request: requests.append(request.url))
-            self.open_workstation(page)
-            page.locator("#vault").select_option(access["vault"])
-            page.locator("#unlock").get_by_label("Passphrase", exact=True).fill(access["passphrase"])
-            page.get_by_role("button", name="Unlock vault").click()
-            workstation = page.locator("#workstation")
-            expect(workstation).to_be_visible()
-            expect(workstation).not_to_have_attribute("inert", "")
-            page.locator("#compartment").select_option(disabled)
-            expect(workstation).not_to_have_attribute("inert", "")
-            page.locator('nav button[data-view="analyst"]').click()
-            expect(page.get_by_role("heading", name="Local source lookup")).to_be_visible()
-            expect(workstation).not_to_have_attribute("inert", "")
-            expect(page.get_by_role("heading", name="Review a local model request")).to_have_count(0)
-            page.locator("#compartment").select_option(scope)
-            page.get_by_label("Public question").fill("What was the Meridian water level?")
-            expect(page.locator("#analyst-model-caution")).to_be_visible()
-            expect(page.locator("#analyst-review-model")).to_have_attribute("aria-describedby", "analyst-model-caution")
-            page.get_by_label("Source search phrase").fill("Meridian")
-            page.get_by_label("Draft note title (optional)").fill("Water level evidence draft")
-            page.get_by_role("button", name="Prepare approval review").click()
-            payload = page.get_by_label("Exact provider payload text", exact=True)
-            expect(payload).to_contain_text("47 units")
-            expect(payload).not_to_contain_text("restricted browser canary")
-            expect(page.get_by_text("Water level evidence draft", exact=True)).to_be_visible()
-            command = page.get_by_label("Terminal approval command").text_content()
-            self.assertTrue(command.startswith(f"./citadel --json analyst run-reviewed {access['vault']} {scope} "))
-            self.assertTrue(command.endswith(" --confirm"))
-            self.assertNotIn(access["passphrase"], command)
-            self.assertEqual(json.loads(payload.text_content())["model"], "qwen2.5-coder:1.5b-instruct")
-            page.get_by_role("button", name="Discard review").click()
-            expect(payload).to_have_count(0)
-            expect(page.get_by_text("Review discarded.", exact=True)).to_be_visible()
-            self.assertTrue(all(url.startswith(f"http://{self.authority}/") for url in requests))
-            page.locator("#lock").click()
-            expect(page.get_by_label("Public question")).to_have_count(0)
-            browser.close()
-        print("Chromium reviewed and discarded an exact Public model payload without provider traffic")
-
+        caps = json.loads(self.get("/api/v1/capabilities", **bearer)[2])["result"]
+        self.assertNotIn("analyst", json.dumps(caps))
+        for op in ("analyst-profile", "analyst-review", "analyst-approve", "diagnostics-provider-probe"):
+            self.assertEqual(self.post({"operation": op}, **bearer)[0], 403)
     @unittest.skipUnless(os.environ.get("CITADEL_BROWSER_TEST") == "1", "set CITADEL_BROWSER_TEST=1")
     def test_browser_reviews_and_transfers_courier_bundle(self):
         from playwright.sync_api import expect, sync_playwright
@@ -1236,7 +966,7 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_label("Saved boards", exact=True).select_option(demo["tour"]["board"])
             expect(page.get_by_role("button", name="Move Calibration plate", exact=True)).to_be_visible()
             page.locator("#compartment").select_option(public["id"])
-            page.locator('nav button[data-view="analyst"]').click()
+            page.locator('nav button[data-view="conversations"]').click()
             page.get_by_role("button", name="Citation walkthrough · scripted example", exact=True).click()
             inspector = page.locator(".record-view")
             history = inspector.locator(".conversation-turns")
@@ -1298,7 +1028,7 @@ class WorkstationTests(unittest.TestCase):
             update_conversation("conversation-branch", "Create branch")
             expect(inspector.get_by_role("heading", name="Separate reservoir review")).to_be_visible()
             expect(inspector.get_by_role("button", name="Open branch source")).to_be_visible()
-            page.locator('nav button[data-view="analyst"]').click()
+            page.locator('nav button[data-view="conversations"]').click()
             page.get_by_label("Search conversations").fill("blue marker")
             with operation_response(page, "conversation-list") as search:
                 page.get_by_role("button", name="Find conversations").click()
@@ -2471,16 +2201,11 @@ class WorkstationTests(unittest.TestCase):
 
             tab_to(toggle)
             page.keyboard.press("Enter")
-            tab_to(page.get_by_role("button", name="Analyst", exact=True))
+            tab_to(page.get_by_role("button", name="Conversations", exact=True))
             page.keyboard.press("Enter")
-            expect(heading).to_have_text("Analyst")
+            expect(heading).to_have_text("Conversations")
             expect(heading).to_be_focused()
-            lookup = page.get_by_role("searchbox", name="Source query")
-            tab_to(lookup)
-            page.keyboard.type("Unique reference reading")
-            page.keyboard.press("Enter")
-            expect(summary).to_have_text("One source excerpt found.")
-            expect(lookup).to_be_focused()
+            expect(page.get_by_label("Search conversations")).to_be_visible()
 
             tab_to(page.get_by_role("button", name="Lock", exact=True))
             page.keyboard.press("Space")
@@ -2607,7 +2332,7 @@ class WorkstationTests(unittest.TestCase):
             page.get_by_role("link", name="Skip to workspace").focus()
             page.keyboard.press("Enter")
             expect(page.locator("#view-title")).to_be_focused()
-            for view in ("vaults", "compartments", "documents", "search", "analyst", "intelligence", "evidence",
+            for view in ("vaults", "compartments", "documents", "search", "conversations", "intelligence", "evidence",
                          "graph", "board", "timeline", "dossiers", "notebook", "missions", "firewall", "activity",
                          "automation", "terminal", "courier", "recovery", "diagnostics", "settings"):
                 nav = page.locator(f'nav button[data-view="{view}"]')

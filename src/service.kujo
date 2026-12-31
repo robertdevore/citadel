@@ -11,7 +11,7 @@ from information import information_contract, information_vault, information_sco
 from workstation import workstation_overview, firewall_pending
 from dashboard import dashboard_state, dashboard_update
 from worker_pool import with_network_worker, worker_status, configure_workers
-from diagnostics import diagnostics_operation, diagnostics_history, diagnostic_status, diagnostic_support, diagnostic_provider_probe, require_provider_probe, diagnostic_watchdog_batch
+from diagnostics import diagnostics_operation, diagnostics_history, diagnostic_status, diagnostic_support, diagnostic_watchdog_batch
 from visualization import visualization
 from board import board_index, board_read, board_update, board_original
 from storage import active_compartment, check_object, create, key_for, label, need_id, opaque_id, rewrap, root_path, save, seal_bounded, unlock, unlock_recovery, recovery_wrap, freeze_identities, validate_passphrase
@@ -32,9 +32,8 @@ from recovery import verify_contents, backup_projection, recover, backup_retenti
     backup_watch_review, backup_watch, backup_with_status
 from workstation_backup import workstation_backup_operation, workstation_backup_list, workstation_backup_review,
     workstation_backup_health, workstation_backup_authorize
-from analyst import plan, invoke_guarded, analyst_profile, citation_receipt
 from conversations import managed_conversation, require_conversation_head, new_conversation, branch_conversation,
-    operator_turn, conversation_read, conversation_export, list_conversations, conversation_owned_ids, conversation_model_scope, model_turn
+    operator_turn, conversation_read, conversation_export, list_conversations, conversation_owned_ids
 from courier import courier_payload, courier_seal, courier_open, courier_identity, recipient_seal, recipient_open, seal_bundle, open_bundle
 from courier_bundle import bundle_operation, bundle_candidates, make_bundle, validate_bundle, bundle_review,
     prepare_bundle_import, materialize_bundle_record
@@ -792,177 +791,6 @@ func original_operation(session, compartment, request, command) {
     }
 }
 
-func prune_model_reviews(approvals, now, discarded) {
-    mut active := {}
-    for id in keys(approvals) {
-        let ticket := approvals[id]
-        if id != discarded && (is_null(get_default(ticket, "review", null)) || ticket["expires_ms"] > now) {
-            active[id] = ticket
-        }
-    }
-    return active
-}
-
-func discard_model_review(session, compartment, request) {
-    let id := need_id(request["id"])
-    let ticket := get_default(compartment["approvals"], id, {})
-    if get_default(ticket, "scope", "") != compartment["id"] ||
-        get_default(ticket, "state", "") != "pending" ||
-        is_null(get_default(ticket, "review", null)) {
-        throw("workstation review unavailable")
-    }
-    let approvals := prune_model_reviews(compartment["approvals"], current_timestamp(), id)
-    let updated := with_compartment(session, merge(compartment, {"approvals": approvals}))
-    commit(session, updated, "analyst.review.discard", compartment["id"], id)
-    return {"id": id, "discarded": true}
-}
-
-func model_operation(session, compartment, request, command) {
-    if command == "analyst-discard-review" { return discard_model_review(session, compartment, request) }
-    let state := load_protection(session["root"])
-    if state["offline"] { throw("model processing disabled by offline mode") }
-    if !scope_network_allowed(compartment) || !get_default(compartment, "model_enabled", false) {
-        throw("model processing disabled by policy")
-    }
-    mut approval := {}
-    mut fields := request
-    if command == "analyst-approve" {
-        approval = get_default(compartment["approvals"], need_id(request["id"]), {})
-        let review := get_default(approval, "review", null)
-        let reviewed := get_default(request, "reviewed_ticket", false) == true
-        if reviewed != !is_null(review) || (reviewed && get_default(request, "confirmed", false) != true) {
-            throw("workstation approval requires its reviewed ticket and confirmation")
-        }
-        if reviewed {
-            for key in ["query", "retrieval_query", "model", "destination", "sha256", "report_draft_title", "conversation"] {
-                if has_key(request, key) == 1 { throw("reviewed context is fixed by its ticket") }
-            }
-            fields = merge(merge(request, review), {"destination": approval["destination"], "sha256": approval["sha256"],
-                "report_draft_title": approval["report_draft_title"], "conversation": get_default(approval, "conversation", "")})
-        }
-    }
-    let retrieval := get_default(fields, "retrieval_query", fields["query"])
-    let conversation := get_default(fields, "conversation", "")
-    if conversation != "" && command == "analyst-propose" { throw("prepare a conversation turn from the workstation") }
-    mut context_scope := compartment
-    if conversation != "" { context_scope = conversation_model_scope(compartment, conversation) }
-    let proposal := plan(context_scope, fields["query"], retrieval, fields["model"])
-    let draft := get_default(fields, "report_draft_title", "")
-    if draft != "" { label(draft) }
-    if command != "analyst-approve" {
-        let id := opaque_id()
-        let now := current_timestamp()
-        mut ticket := {"id": id, "operation": "analyst", "state": "pending", "scope": compartment["id"],
-            "destination": proposal["destination"], "sha256": proposal["sha256"],
-            "expires_ms": now + 300000, "policy_version": compartment["policy_version"],
-            "provider_epoch": state["provider_epoch"], "report_draft_title": draft}
-        mut approvals := compartment["approvals"]
-        mut event := "analyst.propose"
-        if command == "analyst-review" {
-            approvals = prune_model_reviews(approvals, now, "")
-            ticket["review"] = {"query": fields["query"], "retrieval_query": retrieval, "model": fields["model"]}
-            ticket["sources_sha256"] = sha256(to_json(proposal["sources"]))
-            ticket["conversation"] = conversation
-            event = "analyst.review"
-        }
-        approvals[id] = ticket
-        commit(session, with_compartment(session, merge(compartment, {"approvals": approvals})), event, compartment["id"], id)
-        let result := merge(proposal, {"id": id, "expires_ms": ticket["expires_ms"]})
-        if command == "analyst-review" { return merge(result, {"report_draft_title": draft, "conversation": conversation}) }
-        return result
-    }
-    let ticket := approval
-    if get_default(ticket, "operation", "") != "analyst" || ticket["state"] != "pending" ||
-        ticket["scope"] != compartment["id"] || ticket["policy_version"] != compartment["policy_version"] ||
-        get_default(ticket, "provider_epoch", "initial") != state["provider_epoch"] ||
-        get_default(ticket, "report_draft_title", "") != draft ||
-        get_default(ticket, "conversation", "") != conversation ||
-        current_timestamp() >= ticket["expires_ms"] || fields["destination"] != ticket["destination"] ||
-        fields["sha256"] != ticket["sha256"] || proposal["sha256"] != ticket["sha256"] ||
-        (!is_null(get_default(ticket, "review", null)) && sha256(to_json(proposal["sources"])) != ticket["sources_sha256"]) ||
-        get_default(fields, "public_query_confirmed", false) != true {
-        throw("local model consent does not match the payload")
-    }
-    let id := ticket["id"]
-    let result := with_network_worker(session["root"], state, func() {
-        if current_timestamp() >= ticket["expires_ms"] { throw("local model consent expired while waiting") }
-        let draft_context := {"title": draft, "question": fields["query"], "model": fields["model"], "conversation": conversation}
-        return run_approved_model(session, compartment, proposal, draft_context, id, ticket, state)
-    })
-    if result["status"] == "canceled" && has_key(result, "sources") == 0 {
-        return merge(result, {"sources": []})
-    }
-    return result
-}
-
-func run_approved_model(session, compartment, proposal, draft, id, ticket, state) {
-    mut approvals := compartment["approvals"]
-    approvals[id] = merge(ticket, {"review": null, "state": "consumed"})
-    let catalog := with_compartment(session, merge(compartment, {"approvals": approvals}))
-    let started := append_event(session, catalog, "analyst.approve", compartment["id"], id)
-    save(session, started, session["wrap"], true)
-    try {
-        let clock := performance_now()
-        let job := invoke_guarded(proposal, session["root"], state["digest"])
-        let elapsed := to_int(max(0, performance_now() - clock))
-        let current := load_protection(session["root"])
-        if job["canceled"] || current["digest"] != state["digest"] {
-            commit(session, started, "analyst.canceled", compartment["id"], id)
-            return {"status": "canceled", "sources": []}
-        }
-        let usage := get_default(job["result"], "usage", {})
-        let count := len(proposal["sources"])
-        let selected := job["result"]["sources"]
-        mut outcome := "model-selected-candidates"
-        if len(selected) == 0 {
-            outcome = "model-abstained"
-            if count == 0 { outcome = "no-public-candidates" }
-        }
-        let assessment := {"state": outcome, "candidate_count": count}
-        let performance := {"approval_id": id, "model": draft["model"], "timestamp_ms": current_timestamp(),
-            "status": job["result"]["status"], "elapsed_ms": elapsed, "provider_contacted": count > 0,
-            "usage": usage}
-        let result := {"method": job["result"]["method"], "status": job["result"]["status"],
-            "sources": selected, "performance": performance, "evidence_assessment": assessment}
-        mut generated := []
-        mut receipt := result
-        if draft["conversation"] != "" {
-            let turn := model_turn(compartment, draft["conversation"], result, draft["question"], draft["model"], proposal["sha256"], id)
-            generated = push(generated, turn)
-            receipt = merge(receipt, {"conversation": turn["id"]})
-        }
-        if draft["title"] != "" && result["status"] == "sources-selected" {
-            let hits := result["sources"]
-            let refs := map(hits, func(hit) { return hit["id"] })
-            let excerpts := map(hits, func(hit) { return hit["title"] + "\n" + hit["excerpt"] })
-            let record := intelligence_record(compartment, {"kind": "note", "title": draft["title"],
-                "classification": 0, "refs": refs, "body": join(excerpts, "\n\n"),
-                "details": {"method": result["method"], "approval_id": id, "question": draft["question"],
-                    "model": draft["model"], "approved_payload_sha256": proposal["sha256"],
-                    "evidence_assessment": assessment, "citations": map(hits, citation_receipt)}})
-            generated = push(generated, merge(record, {"information_origin": "analyst-report-draft"}))
-            receipt = merge(receipt, {"report_draft": record["id"]})
-        }
-        return with_protection_lock(session["root"], func() {
-            require_vault_open(session["root"], session["vault"], session["epoch"])
-            if load_protection(session["root"])["digest"] != state["digest"] { throw("model consent changed") }
-            mut audit := append_event(session, started, "analyst.complete", compartment["id"], id)
-            for record in generated {
-                audit = append_event(session, audit, "record.add", compartment["id"], record["id"])
-            }
-            let history := push(get_default(compartment, "analyst_performance", []), performance)
-            let updated := merge(compartment, {"approvals": approvals,
-                "analyst_performance": slice(history, max(0, len(history) - 24), len(history))})
-            let stored := stage_records(merge(session, {"catalog": audit}), updated, generated)
-            save(session, stored, session["wrap"], true)
-            return receipt
-        })
-    } except err {
-        commit(session, started, "analyst.failed", compartment["id"], id)
-        throw("local model operation failed")
-    }
-}
-
 func compartment_rotation(session, compartment, request, command) {
     if request["confirmed"] != true { throw("key rotation and retirement require explicit confirmation") }
     let id := compartment["id"]
@@ -1057,23 +885,6 @@ func operate_diagnostics(session, scope, request, command) {
     if command == "diagnostics-status" { return diagnostic_status(session, scope, false) }
     if get_default(request, "confirmed", false) != true { throw("diagnostic check requires confirmation") }
     if command == "diagnostics-watchdog" { return diagnostic_watchdog_batch(scope) }
-    if command == "diagnostics-provider-probe" {
-        let root := session["root"]
-        let state := load_protection(root)
-        require_provider_probe(scope, state)
-        let result := with_network_worker(root, state, func() {
-            return diagnostic_provider_probe(session, scope, state)
-        })
-        if has_key(result, "endpoint_status") == 0 { return result }
-        let updated := merge(scope, {"diagnostics_provider": {"epoch": state["provider_epoch"],
-            "policy_version": scope["policy_version"], "result": result}})
-        with_protection_lock(root, func() {
-            require_vault_open(root, session["vault"], session["epoch"])
-            if load_protection(root)["digest"] != state["digest"] { throw("local provider diagnostic was interrupted") }
-            commit(session, with_compartment(session, updated), "diagnostic.provider", scope["id"], scope["id"])
-        })
-        return result
-    }
     let receipt := diagnostic_status(session, scope, true)
     let history := push(diagnostics_history(scope), {"timestamp_ms": receipt["timestamp_ms"],
         "checks": receipt["checks"], "recommendations": receipt["recommendations"]})
@@ -1092,10 +903,10 @@ func scoped(session, request, command) {
     if command == "compartment-policy" {
         let current := active_compartment(session, id)
         let floor := level(get_default(request, "classification", current["floor"]))
-        let model := get_default(request, "model_enabled", get_default(current, "model_enabled", false))
+        let model := get_default(request, "model_enabled", false)
         let requested_automation := has_key(request, "automation_enabled") == 1
         let automation := get_default(request, "automation_enabled", scope_automation_allowed(current))
-        if floor < current["floor"] || !is_bool(model) || (model && floor != 0) || !is_bool(automation) {
+        if floor < current["floor"] || !is_bool(model) || model || !is_bool(automation) {
             throw("compartment policy change denied")
         }
         let restrict := has_key(request, "export_restrictions") == 1
@@ -1333,14 +1144,11 @@ func scoped(session, request, command) {
             return result
         })
     }
-    if command == "analyst-sources" {
+    if command == "source-excerpts" {
         let hits := search_records(compartment, request["query"], bounded_integer(request, "limit", 20, 1, 40))
         mut status := "sources-available"
         if len(hits) == 0 { status = "insufficient-evidence" }
         return {"status": status, "method": "local-exact-retrieval", "sources": hits}
-    }
-    if command == "analyst-performance" {
-        return {"compartment": id, "runs": reverse(get_default(compartment, "analyst_performance", []))}
     }
     if command == "index-verify" { return verify_index(compartment, performance_now() + 10000) }
     if command == "index-rebuild" || command == "index-drop" {
@@ -1407,9 +1215,6 @@ func scoped(session, request, command) {
     }
     if command == "mission-brief" {
         return add_record(session, compartment, mission_brief_record(compartment, request["id"], request["title"]))
-    }
-    if contains(["analyst-propose", "analyst-approve", "analyst-review", "analyst-discard-review"], command) {
-        return model_operation(session, compartment, request, command)
     }
     if command == "evidence-verify" {
         let record := record_for(compartment, request["id"])
@@ -1653,7 +1458,7 @@ func authenticated(session, request, command, channel) {
                 "locked": item["locked"], "policy_version": item["policy_version"],
                 "key_generation": get_default(item, "key_generation", 1),
                 "retirement_pending": len(get_default(item, "retired_objects", [])) > 0,
-                "model_enabled": get_default(item, "model_enabled", false)})
+                "model_enabled": false})
         }
         return {"compartments": output}
     }
@@ -1709,7 +1514,6 @@ export func execute_as(request, surface, channel) {
     if (relay_operation(command) || relay_transfer_operation(command)) && surface != "cli" {
         throw("Relay requires the local CLI")
     }
-    if command == "analyst-review" && surface != "workstation" { throw("review requires the workstation") }
     if contains(["document-declassification-preview", "document-declassification-save"], command) && surface != "cli" {
         throw("declassification requires the local CLI")
     }
@@ -1718,7 +1522,6 @@ export func execute_as(request, surface, channel) {
         surface != "cli" { throw("local paths require the CLI") }
     if command == "model-schema" { return information_contract() }
     if command == "automation-workflows" { return automation_workflows() }
-    if command == "analyst-profile" { return analyst_profile() }
     if command == "terminal-receipt-verify" { return verify_terminal_receipt(request) }
     if command == "ledger-checkpoint-verify" {
         return check_checkpoint(request["checkpoint"], request["trusted_public_key"])

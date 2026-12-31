@@ -1,0 +1,4 @@
+export func citation_receipt(hit) {
+    return {"id": hit["id"], "field": hit["field"], "offset": hit["offset"],
+        "length": len(hit["excerpt"]), "source": hit["source"]}
+}

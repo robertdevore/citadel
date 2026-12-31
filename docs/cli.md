@@ -1,6 +1,6 @@
 # Citadel CLI
 
-Use `citadel --help` for available groups and `citadel help GROUP` for command arguments. `citadel --json help GROUP` returns the same command descriptors in JSON. Named commands cover vaults, compartments, documents, search, the notebook, evidence, Analyst, intelligence, the graph and timeline, dossiers, missions, policy, the firewall, activity, workflows, Courier, public research, backups, and keys.
+Use `citadel --help` for available groups and `citadel help GROUP` for command arguments. `citadel --json help GROUP` returns the same command descriptors in JSON. Named commands cover vaults, compartments, documents, search, the notebook, evidence, conversations, intelligence, the graph and timeline, dossiers, missions, policy, the firewall, activity, workflows, Courier, public research, backups, and keys.
 
 ## Lifecycle
 
@@ -11,11 +11,11 @@ Use `citadel --help` for available groups and `citadel help GROUP` for command a
 - `citadel start --managed [PORT]` also lets you run `citadel stop` from a second terminal with the same `CITADEL_HOME`. Each data directory supports one managed listener and must fit the macOS Unix socket path limit. `citadel --json stop` reports whether it stopped a listener in `result.stopped`.
 - `citadel start --background [PORT]` detaches a managed listener and returns its workstation URL and access code after loopback startup succeeds. Keep the access code private. Run `citadel stop` with the same `CITADEL_HOME` to stop it.
 
-The JSON doctor report includes `platform_capabilities`. It lists the native binary architecture, built-in security facilities and document processors, Citadel's credential storage support, and configured provider types. It checks whether the optional OCR worker is executable. Provider and model readiness use separate diagnostics. The architecture value identifies the app binary, and the compatibility matrix tracks platform verification. [Platform compatibility](compatibility.md)
+The JSON doctor report includes `platform_capabilities`. It lists the native binary architecture, built-in security facilities and document processors, Citadel's credential storage support, and configured provider types. It checks whether the optional OCR worker is executable. The architecture value identifies the app binary, and the compatibility matrix tracks platform verification. [Platform compatibility](compatibility.md)
 
 ## Commands and output
 
-Named commands default to concise human output. For protected record contents, identifiers, source metadata, and receipts, explicitly prefix the command with `--json`. Some commands require that flag because their results are needed for the next approved operation. Legacy flat commands, `citadel request`, `citadel analyst-request`, and the existing backup commands retain their JSON defaults. Prefix those with `--human` to suppress operation data. The unflagged `citadel help` retains its JSON usage list.
+Named commands default to concise human output. For protected record contents, identifiers, source metadata, and receipts, explicitly prefix the command with `--json`. Some commands require that flag because their results are needed for the next approved operation. Legacy flat commands, `citadel request`, and the existing backup commands retain their JSON defaults. Prefix those with `--human` to suppress operation data. The unflagged `citadel help` retains its JSON usage list.
 
 Interactive commands accept the required IDs or arguments and read the vault passphrase through the native terminal prompt with echo disabled. New vault creation prompts twice. Here are several read and management forms using placeholder IDs.
 
@@ -29,13 +29,8 @@ citadel compartment lock VAULT_ID COMPARTMENT_ID --confirm
 
 For noninteractive use, supply `--stdin` in place of all positional arguments and send a single JSON object through a protected input producer. Close stdin after the request. The command provides its operation and fixed fields. An explicit conflicting operation or fixed field is rejected. For example, the `documents list` command always lists documents. Supported operation fields such as `offset` and `limit` remain available on stdin. Choose `--json` for scripts consuming the result. Keep passphrases away from process arguments, environment variables, shell history and logs.
 
-Commands listed with `--confirm` require explicit confirmation before an interactive prompt. In protected input mode, use `"confirmed": true` in the object. Commands marked `--stdin` in help require that input path. Key rotation, reviewed deletion, Courier and report export, report review, and model execution preserve the underlying policy and approval requirements.
+Commands listed with `--confirm` require explicit confirmation before an interactive prompt. In protected input mode, use `"confirmed": true` in the object. Commands marked `--stdin` in help require that input path. Key rotation, reviewed deletion, Courier and report export and report review preserve the underlying policy and approval requirements.
 
-Analyst providers and models show the configured allowlist without contacting the provider. Use `citadel --json analyst propose --stdin` to review a request and `citadel --json analyst query --stdin` for the matching approval. `citadel request` keeps the existing separate `analyst-request` approval entry point. Policy simulation evaluates the classification floor and destination rules without issuing an authorization. Use the existing firewall and Courier workflows for approved external transfers.
-
-For a workstation review, run `citadel --json analyst run-reviewed VAULT COMPARTMENT ID --confirm`. Use the vault root that served the workstation. The command reads the passphrase from the terminal, verifies the stored reviewed context, and returns the selected citations or abstention as JSON.
-
-`citadel --json analyst performance VAULT COMPARTMENT` lists completed runs for that compartment. Approval results also carry `performance`, with elapsed milliseconds plus any available provider counts and nanosecond timing stages.
 
 `citadel help conversations` lists the named conversation commands. Use `conversations export-plan --stdin` with the saved version `id` and destination `local-stdout` to review the JSON transcript. Complete it through `conversations export --stdin` using the approval ID, matching destination and digest, and `confirmed: true`. The approved snapshot includes ordered turns, source references, and the reset marker.
 
