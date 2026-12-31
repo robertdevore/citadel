@@ -1,0 +1,30 @@
+/// One pose per frame. Every cut and camera move uses the same 24 fps clock.
+namespace bloodshot.citadel
+
+priv fn shot(frame: u64, count: u64, id: u64) needs { std.sys.Stdio } {
+    let t = frame * 1000000000u64 / 24u64
+    let end = count * 1000000000u64 / 24u64
+    let reveal = bloodshot.ease_window(t, 0u64, bloodshot.ms(530))
+    let detail = bloodshot.ease_window(t, bloodshot.ms(230), bloodshot.ms(580))
+    let camera = bloodshot.ease_window(t, bloodshot.ms(300), end - bloodshot.ms(510))
+    let focus = bloodshot.ease_window(t, bloodshot.ms(1150), bloodshot.ms(740))
+    let sweep = bloodshot.ramp(t, 0u64, end)
+    let cover = bloodshot.ease_window(t, end - bloodshot.ms(250), bloodshot.ms(250))
+    std.sys.Stdio.eprintln("pose $id $reveal $detail $camera $focus $sweep $cover")
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        for f in 0..648 {
+            if f < 84 { shot(f, 84, 0) }
+            else if f < 156 { shot(f - 84, 72, 1) }
+            else if f < 240 { shot(f - 156, 84, 2) }
+            else if f < 324 { shot(f - 240, 84, 3) }
+            else if f < 420 { shot(f - 324, 96, 4) }
+            else if f < 492 { shot(f - 420, 72, 5) }
+            else if f < 564 { shot(f - 492, 72, 6) }
+            else { shot(f - 564, 84, 7) }
+        }
+        0u8
+    }
+}
