@@ -186,3 +186,16 @@ PATH="$contents/Resources/bin:/usr/bin:/bin" "$contents/Resources/workstation/ci
 The development bundle uses AppKit and WebKit, which are provided by macOS. Tauri remains a distribution option for further supported platforms. Independent review, Apple Silicon and clean-host execution, signing, and notarization remain open. [Tauri sidecars](https://v2.tauri.app/develop/sidecar/), [macOS application bundles](https://v2.tauri.app/distribute/macos-application-bundle/)
 
 Kennel handles Kujo project dependencies with a manifest and lockfile. Citadel currently has no separately installed Kujo project dependencies. Native adapter compilation and deployment require a platform-specific build and dependency inventory. If a future Citadel component is published through Kennel, validate its exact package digest and source policy in the release build. [Kujo package workflows](https://docs.kujolang.ai/learn/packages/)
+
+## Private alpha 2 disk images
+
+Build the Intel app with a trusted runtime digest and matching notices as described above. Check the manifest digest from the trusted staging run before building a disk image. Use a separate output directory for each build. The packager validates the alpha version, patched runtime, permissions, dependency notices and file hashes, then mounts the compressed image read-only and repeats the checks before publishing it without replacement.
+
+```sh
+mkdir -p .build/0.1.0-alpha.2
+python3 tests/preview_package.py .build/Citadel.app
+python3 scripts/package-preview.py .build/Citadel.app \
+  --manifest-sha256 "$TRUSTED_MANIFEST_SHA256" --output-dir .build/0.1.0-alpha.2
+```
+
+Repeat with the OCR app and its own manifest digest. The [private tester guide](alpha-2.md) is included. These images are unsigned. Only share them within the authorized test group. They require separate production signing, notarization and verification on a clean disconnected machine.
