@@ -1,0 +1,466 @@
+{
+  "version": "0.1.0-alpha.2",
+  "date_local": "2026-12-30",
+  "host": "Intel macOS 26.6.2 (25G83)",
+  "package_commit": "48955ba3adb8c65206a12b4574f7e455a4988e78",
+  "scope": "Private synthetic testing only. Unsigned. Independent review, real clean-host installation, platform and live quality qualification remain open.",
+  "runtime_sha256": "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c",
+  "lock_sha256": "067ef7cd0ffbb1dd48544301e67759606ce1d65f55354f86178ae80fc52d74bb",
+  "builds": [
+    {
+      "variant": "standard",
+      "manifest_sha256": "20d3237df69582174e71f565d9cf0ad5912a1cc6e4e55f85045424afbf48a2d1",
+      "files": 94,
+      "notices": 8,
+      "version": "0.1.0-alpha.2",
+      "image": "Citadel-0.1.0-alpha.2-macos-x86_64-standard.dmg",
+      "sha256": "67f7849b5972916e77c74a45cdce0e98779c30345803b3b6ed9a6049b1219948",
+      "mounted_read_only": true,
+      "lock_events": [
+        "sleep",
+        "session",
+        "screen"
+      ],
+      "listener_closed": true,
+      "ocr": "unavailable"
+    },
+    {
+      "variant": "ocr",
+      "manifest_sha256": "772ef4263dd44b585d9b4e73b0a632d9d49250af120d4eed9fca278503eb452e",
+      "files": 117,
+      "notices": 19,
+      "version": "0.1.0-alpha.2",
+      "image": "Citadel-0.1.0-alpha.2-macos-x86_64-ocr.dmg",
+      "sha256": "4146874244cffd066e6d9d47368fdbd96d891c1cd5df6137dc9148e25f440dba",
+      "mounted_read_only": true,
+      "lock_events": [
+        "sleep",
+        "session",
+        "screen"
+      ],
+      "listener_closed": true,
+      "ocr": "extracted"
+    }
+  ],
+  "offline_install": {
+    "previous_commit": "7f48604ba2a38dc8ee29b82e5b038b46495c04ca",
+    "network_denied_build": true,
+    "restored_originals": 1,
+    "prior_vault_preserved": true,
+    "listener_closed": true
+  },
+  "arm64": {
+    "objects_compiled": 18,
+    "launcher_linked": true,
+    "workers_linked_in_this_run": false,
+    "executed": false
+  },
+  "recovery": {
+    "disk_pressure": {
+      "volume_bytes": 16777216,
+      "available_bytes_before_import": 524288,
+      "attempted_input_bytes": 2097152,
+      "failed_import_preserved_catalog": true,
+      "previous_and_retried_originals_verified": 2,
+      "filesystem": "HFS+",
+      "backup_restore": {
+        "available_bytes_before_backup": 524288,
+        "available_bytes_before_restore": 524288,
+        "unfinished_stages_remained_unpublished": true,
+        "explicit_resumes_completed": true,
+        "archive_and_restored_originals_verified": 2,
+        "historical_checkpoint_verified": true,
+        "source_catalog_and_backup_unchanged_by_restore": true
+      }
+    },
+    "incremental": {
+      "cloned_objects": 1,
+      "verified_originals": 2,
+      "independent_restore": true,
+      "base_credential_enforced": true,
+      "damaged_clone_rejected_and_resumed": true
+    },
+    "read_only": "Read-only backup verified, restored, selectively recovered, replicated, and protected from retirement without source writes",
+    "crash_cases": 22,
+    "export": [
+      {
+        "operation": "export",
+        "edge": "before",
+        "syscall": "renameatx_np",
+        "published": false,
+        "single_use_ticket_consumed": true,
+        "completion_receipt_missing": true,
+        "private_plaintext_residue": false
+      },
+      {
+        "operation": "export",
+        "edge": "after",
+        "syscall": "renameatx_np",
+        "published": true,
+        "single_use_ticket_consumed": true,
+        "completion_receipt_missing": true,
+        "private_plaintext_residue": false
+      }
+    ]
+  },
+  "benchmark": {
+    "command": "python3 scripts/benchmark.py --binary-mib 32 --documents 128 --repetitions 10 --soak-rounds 120",
+    "host": "x86_64",
+    "platform": "26.6.2",
+    "binary_fixture_mib": 32,
+    "text_records": 128,
+    "samples": {
+      "startup_ms": 518.021,
+      "vault_create_seconds": 1.292,
+      "unlock_ms": 944.466,
+      "incremental_text_import_records_per_second": 0.797,
+      "index_rebuild_seconds": 0.891,
+      "index_rebuild_text_records_per_second": 143.582,
+      "binary_import_mib_per_second": 14.929,
+      "search_ms": 812.241,
+      "verify_seconds": 2.806,
+      "backup_seconds": 8.884,
+      "restore_seconds": 8.832,
+      "backup_binary_mib_per_second": 3.602,
+      "restore_binary_mib_per_second": 3.623
+    },
+    "latency": {
+      "startup": {
+        "iterations": 10,
+        "p50_ms": 518.021,
+        "p95_ms": 654.065,
+        "max_ms": 654.065
+      },
+      "unlock": {
+        "iterations": 10,
+        "p50_ms": 944.466,
+        "p95_ms": 1046.548,
+        "max_ms": 1046.548
+      },
+      "search": {
+        "iterations": 10,
+        "p50_ms": 812.241,
+        "p95_ms": 1178.56,
+        "max_ms": 1178.56
+      }
+    },
+    "repeated_restore_reads": {
+      "iterations": 120,
+      "p50_ms": 1065.647,
+      "p95_ms": 1461.87,
+      "max_ms": 2278.541,
+      "duration_seconds": 187.256,
+      "integrity_checks": 30
+    },
+    "resources": {
+      "wall_seconds": 398.193,
+      "child_user_seconds": 220.323,
+      "child_system_seconds": 90.368,
+      "child_peak_rss_mib": 67.594,
+      "aggregate_child_cpu_percent_of_one_core": 78.025
+    }
+  },
+  "keyboard": "Chromium and Playwright WebKit 18.2 keyboard and managed recovery checks passed. WebKit required the existing local browser cache. No assistive technology signoff.",
+  "notice_correction": "Earlier test images used the published 1.10.0 lockfile. Only the corrected images below match the patched runtime source documents.",
+  "eval_commit": "4e4e93dfcf770dd5c4359b089c660ebd555bfed3",
+  "eval_scope": "Desktop, OCR, offline install and final intelligence run use the package commit. Other suites used 533880b with the same application, adapters, UI and suite definitions.",
+  "evaluations": {
+    "all_suites_passed": true,
+    "suites": [
+      {
+        "cases": 1,
+        "definition_sha256": "c487ca8975529673fa40b3586fa32f976dc35fad58ecc60ca9b15e173a8be631",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "eda0bab2dad0b9543e74aea4dfeb040b0d56c092f9e7837fcd56e459a0369291",
+        "run_id": "eval-b7c9c2cb-ca92-4857-941b-a8187855f9c4",
+        "suite": "desktop",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 3,
+        "definition_sha256": "4c83876a1d097bf6a92047042f8bda705b0b3eedef6d34138c0a73ebb5ab4bb8",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "1cbc2992c19cb341aea172db5fe3c437ce41af075e1c084c189b8b854a413ee2",
+        "run_id": "eval-4bfb54e9-afa9-4eb2-b8c9-b755c690ed0d",
+        "suite": "image-previews",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 2,
+        "definition_sha256": "73426f089ec40fe39ee8999eae7be88d717d641ea8ff6f9c466e2670ac5bb266",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "935d6f4ef9b7216cfe531b8965a1a7ab5a23412ba66f21b3b405053aca90926e",
+        "run_id": "eval-b9325aa9-5fd4-4724-b22b-c782a87f2780",
+        "suite": "intake",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 62,
+        "definition_sha256": "9c15987d46e44d99c1fae5fc15ef63688f9bea4b105aa64cd76edb013cddc19e",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "49d385c3fb61497e96beae9328ab34081082a205bb64dfc002c01519437662ae",
+        "run_id": "eval-679ec4d9-ee09-4cad-aa7f-7a5e463ad205",
+        "suite": "intelligence",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 2,
+        "definition_sha256": "b658a07da59cd4fe1ba7f3906a95e4ddbb25df98607187c50bb4d32629c46246",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "9c4d1fd8ae4de81c38801a94421b6d374b1562e1bfdcb6e8a958cc3b76875492",
+        "run_id": "eval-f0425be3-f061-4934-8f9c-33017f4d64e9",
+        "suite": "mail",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 5,
+        "definition_sha256": "42de1a805a470f61429694d8c7474bd598a00d9183f2152ea1f6e2165c2bc456",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "056e05dc19fbc71a1d1f470b5ec5d09d6b76bf985eb7713e7659299b4a9f8fc9",
+        "run_id": "eval-00d9436b-f4a5-47c2-90d7-d8c501fa6bfb",
+        "suite": "media",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 4,
+        "definition_sha256": "b0f87af8c329874e7bc5788dbc0f8d644b5350ced32b32b9aa1371e04c5cbe6b",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "708b7f1cdd05eb91c7aef2892734c357c8c238648e81e529a30ee5e46a315b0d",
+        "run_id": "eval-3c831a82-0877-48c8-9180-db2ea760e725",
+        "suite": "ocr",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 1,
+        "definition_sha256": "b28c6e0ddfe84059d0259c6a520fa8ec87531ce96122d5d9027ad2097046be00",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "7905322f8025d5c6fdb155f27d16db856fb4c8589d8a931322f881a18cb3ae85",
+        "run_id": "eval-f47a2834-5b49-4a60-809a-b147f311ee31",
+        "suite": "offline-install",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 8,
+        "definition_sha256": "767567d6a60926c7cbef92e00c5f3bd744bf35d18fd182cc86994f290b30f07d",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "f5ed093a8cbcc0989c8793253bea8a6ba9895342dbc7ca2738561d615b08ad95",
+        "run_id": "eval-7296f6c3-c008-4353-99d6-0500f7282e2a",
+        "suite": "redaction",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 2,
+        "definition_sha256": "63b821fe8e0d0efe4edf8caf89c3c50f8e870fed777f52e688d356c67ec8f622",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "9250a98ced5f98cfb941856b39249ed04e35795576cc81f7b8b7ff11730c9e72",
+        "run_id": "eval-c99b716d-c698-4013-8d91-a7d379df6da7",
+        "suite": "reporting",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 2,
+        "definition_sha256": "7a19dd90c2f3f00bc0a04094e2f55d30faddd98c0446cf4b93ee6012de295ffc",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "b4bec34b9ee4ef04f079db3e3a0f2505c0f104d210e34f8fba80dedf0de8c672",
+        "run_id": "eval-969a2b42-4936-4a77-b8b4-d76cdb29c4c7",
+        "suite": "source-citations",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 2,
+        "definition_sha256": "70b79b4f69705c2951c3c44f20800f89cfa61e722ce109dc1915f08cdb5ee526",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "749b0ffc3900b4fc0d74ef1badf4160f61dc1973f92728155645afe492ffa5df",
+        "run_id": "eval-f211b07a-6ba0-4d93-86f8-9abc22b0d1b7",
+        "suite": "structured",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 2,
+        "definition_sha256": "6f6b06ea3a59a3890cbe90de302df3315bf365c9555e7e64ff08c8ac649e9030",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "43d5a03c3d302e58f64d323090e4d40345d694f874fb8ec608db3555cc4daf61",
+        "run_id": "eval-dc92b923-2f1b-400e-b776-58c73e847f1c",
+        "suite": "web-pages",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 2,
+        "definition_sha256": "5d3bd884bab4241a7ef35a229360d68922220c50ce6a2bbe7079d3ab0db13abc",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "7af2f69bc5d14923703a97d469b35c8d206bdf4c50081a75d9d9f1d6c22943d2",
+        "run_id": "eval-59a9652a-e687-41fe-863e-8340aa8b993f",
+        "suite": "xml-yaml",
+        "verified_artifacts": 9
+      },
+      {
+        "cases": 2,
+        "definition_sha256": "27237ed4d0732afd91526af9d6745ce009c1d944ee99e0e7d5a39a2333e03644",
+        "incomplete": [],
+        "passed": true,
+        "result_sha256": "bd889c3682c5f491d49d09c99eb84f97e5196dda1fc1b2fb3b0222123839acd8",
+        "run_id": "eval-75b86518-c2d6-4b1f-aacd-38913b3387ed",
+        "suite": "zip-intake",
+        "verified_artifacts": 9
+      }
+    ]
+  },
+  "prior_runs": [
+    {
+      "suite": "citadel-macos-desktop",
+      "run": "eval-f92cbfe8-bbc7-4ff3-95bf-b6a8fbaff991",
+      "passed": 0,
+      "exceptions": [
+        [
+          "Packaged CLI, document workers, redaction, WebKit and listener shutdown",
+          "timed_out"
+        ]
+      ]
+    },
+    {
+      "suite": "citadel-intelligence-deterministic",
+      "run": "eval-25aa0eba-08cc-4695-8bf4-cc992ff2d280",
+      "passed": 57,
+      "exceptions": [
+        [
+          "Recovery reviews bind storage slots, listener, source, and live vault state",
+          "failed"
+        ],
+        [
+          "Process death at catalog, credential, snapshot, original-export and lockdown publication boundaries, and staged restore integrity",
+          "failed"
+        ],
+        [
+          "Chromium diagnostic history is limited to the selected compartment",
+          "failed"
+        ],
+        [
+          "Persistent Chromium profile excludes workstation credentials and protected canaries",
+          "failed"
+        ],
+        [
+          "Reviewed Analyst worker honors the HTTP timeout for a slow local provider",
+          "failed"
+        ]
+      ]
+    },
+    {
+      "suite": "citadel-macos-optional-ocr",
+      "run": "eval-98cb7e19-82fd-4818-bdfd-7f646b75ce1b",
+      "passed": 3,
+      "exceptions": [
+        [
+          "Optional development bundle recognizes a synthetic image and verifies its original",
+          "timed_out"
+        ]
+      ]
+    },
+    {
+      "suite": "citadel-intel-offline-install",
+      "run": "eval-6635ebfc-9745-4b5a-922c-b31742f09c2d",
+      "passed": 0,
+      "exceptions": [
+        [
+          "Network-denied Intel build and restore with a localhost-only installed desktop check",
+          "failed"
+        ]
+      ]
+    },
+    {
+      "suite": "citadel-macos-desktop",
+      "run": "eval-b2fa41e0-4634-42be-943f-8f7dea90b0b7",
+      "passed": 0,
+      "exceptions": [
+        [
+          "Packaged CLI, document workers, redaction, WebKit and listener shutdown",
+          "timed_out"
+        ]
+      ]
+    },
+    {
+      "suite": "citadel-macos-optional-ocr",
+      "run": "eval-4e292574-2f6c-4132-afde-3bd79bafc1e1",
+      "passed": 3,
+      "exceptions": [
+        [
+          "Optional development bundle recognizes a synthetic image and verifies its original",
+          "timed_out"
+        ]
+      ]
+    },
+    {
+      "suite": "citadel-macos-desktop",
+      "run": "eval-dee06074-9f96-4de3-919e-8e2f9de09bca",
+      "passed": 0,
+      "exceptions": [
+        [
+          "Packaged CLI, document workers, redaction, WebKit and listener shutdown",
+          "timed_out"
+        ]
+      ]
+    },
+    {
+      "suite": "citadel-macos-optional-ocr",
+      "run": "eval-12dc81ae-4ecc-49f7-b246-5834eee9747f",
+      "passed": 3,
+      "exceptions": [
+        [
+          "Optional development bundle recognizes a synthetic image and verifies its original",
+          "timed_out"
+        ]
+      ]
+    },
+    {
+      "suite": "citadel-intel-offline-install",
+      "run": "eval-fdf15f66-2a2b-44cd-8f58-348c1325d164",
+      "passed": 1,
+      "exceptions": []
+    }
+  ],
+  "live": [
+    {
+      "model": "qwen2.5-coder:1.5b-instruct",
+      "provider": "0.40.24",
+      "manifest_sha256": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+      "passed": false,
+      "datasets": 10,
+      "datasets_passed": 1,
+      "exact_model_results": 34,
+      "invalid_citations": 0,
+      "model_abstentions_expected": 19,
+      "model_abstentions_verified": 9,
+      "provider_errors": 0,
+      "questions": 61,
+      "verified_contexts": 61
+    },
+    {
+      "model": "qwen2.5-coder:3b-instruct-q4_K_M",
+      "provider": "0.40.24",
+      "manifest_sha256": "f72c60cabf6237b07f6e632b2c48d533cef25eda2efbd34bed21c5e9c01e6225",
+      "passed": false,
+      "datasets": 10,
+      "datasets_passed": 2,
+      "exact_model_results": 43,
+      "invalid_citations": 0,
+      "model_abstentions_expected": 19,
+      "model_abstentions_verified": 8,
+      "provider_errors": 0,
+      "questions": 61,
+      "verified_contexts": 61
+    }
+  ]
+}

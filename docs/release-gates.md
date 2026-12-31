@@ -1,5 +1,13 @@
 # Release acceptance gates
 
+## 0.1.0-alpha.2 private Intel preview, December 30, 2026
+
+Use the [alpha 2 guide](alpha-2.md) and [verified image hashes and test results](../artifacts/alpha-2-intel.json). Retire alpha 1 and earlier test images. The corrected images from `48955ba` bundle the lockfile for the patched runtime. Both images passed copied-app tests, including automatic locks and listener shutdown.
+
+All 100 deterministic cases passed across 15 complete suites. Eleven suites used `533880b` with identical application and suite sources. Desktop, OCR, offline installation and intelligence used `48955ba`. The receipt retains earlier attempts, including timeouts. The final 62-case intelligence run passed with the slow-provider fixture port free. The separate crash matrix passed 22 cases. Repeat all suites against a single final signed candidate.
+
+Both [live models](intelligence-evaluation.md) failed relevance and abstention checks. Keep live Analyst off. Exclude it from the public build or qualify it before release. Apple Silicon compilation covers adapter objects and the launcher only. Clean disconnected installation, upgrade and recovery, assistive technology testing, independent reviews, signing and notarization remain open.
+
 ## 0.1.0-alpha.1 private Intel preview, December 28, 2026
 
 The [alpha verification receipt](../artifacts/alpha-1-intel.json) records 99 distinct passing cases across 15 release-stage Eval suites including targeted reruns. Initial attempts include timeouts and failed assertions. This is cumulative evidence. The 61-case intelligence suite passed 56 initially and five on individual reruns. The OCR package case passed on a filtered retry with the original 100-second limit. The separate extracted OCR run also exercised sleep, session and screen-lock handling.
