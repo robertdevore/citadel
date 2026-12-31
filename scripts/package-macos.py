@@ -14,7 +14,7 @@ import stat
 import subprocess
 import tempfile
 
-from native_macos import SYSTEM_PREFIXES, bundle_dependencies, command, digest, install_names, verify_native_versions
+from native_macos import SYSTEM_PREFIXES, bundle_dependencies, command, digest, install_names, verify_native_versions, verify_runtime_notices
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -83,6 +83,7 @@ def bundle_notices(manifest_path, source_hashes, resources):
             (target / file).write_bytes(data)
             paths.append(f"Resources/Notices/{name}/{file}")
         records[name] = {"source": origin, "source_sha256": sha256, "files": paths}
+    verify_runtime_notices(resources, source_hashes["kujo"])
     return records
 
 

@@ -17,6 +17,24 @@ NATIVE_VERSION_FLOORS = {
 }
 OCR_SHARED_LIBRARIES = {"libarchive.13.dylib", "liblzma.5.dylib"}
 
+# Verified Intel build from kujolang/kujo a801346e. Bind the source documents
+# to that executable even when the staging kit declares the correct binary.
+INTEL_RUNTIME = "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c"
+INTEL_NOTICES = {
+    "Cargo.lock": "067ef7cd0ffbb1dd48544301e67759606ce1d65f55354f86178ae80fc52d74bb",
+    "LICENSE": "4b6449939f8dce26dc5fb87756740a5977da9085517af127d9e634e6a6492506",
+    "THIRD_PARTY_NOTICES.md": "2b349935c65d1427fb1f7ade10be3245237b319039e742feaa315de322cb23fd",
+}
+
+
+def verify_runtime_notices(resources, runtime_digest):
+    if runtime_digest != INTEL_RUNTIME:
+        return
+    for name, expected in INTEL_NOTICES.items():
+        file = resources / "Notices/kujo" / name
+        if not file.is_file() or file.is_symlink() or digest(file) != expected:
+            raise ValueError(f"Kujo notice differs from the patched Intel build source: {name}")
+
 
 
 def command(*args):

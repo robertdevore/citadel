@@ -199,3 +199,7 @@ python3 scripts/package-preview.py .build/Citadel.app \
 ```
 
 Repeat with the OCR app and its own manifest digest. The [private tester guide](alpha-2.md) is included. These images are unsigned. Only share them within the authorized test group. They require separate production signing, notarization and verification on a clean disconnected machine.
+
+### Patched runtime notice check
+
+The Intel runtime with SHA-256 beginning `2ec51904` uses Kujo commit `a801346ed30da6273009c9073ba3726582909fda`. Stage `Cargo.lock`, `LICENSE` and `THIRD_PARTY_NOTICES.md` from that exact commit. The original published 1.10.0 lockfile records url 2.5.8 while this executable uses 2.5.9. The app packager checks all three source file digests when embedding these notices. The disk image packager checks them again. Prior alpha 1 notice kits need their lockfile replaced before reuse. Preserve historical receipts with their original digests.

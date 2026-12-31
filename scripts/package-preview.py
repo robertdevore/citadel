@@ -8,10 +8,9 @@ import shutil
 import subprocess
 import tempfile
 
-from native_macos import digest, verify_bundle
+from native_macos import INTEL_RUNTIME, digest, verify_bundle, verify_runtime_notices
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = "2ec51904924f716a2c5acd84fa73496f1797ecbfc56570be34fffe6b9aacb17c"
 VERSION = "0.1.0-alpha.2"
 GUIDE = ROOT / "docs/alpha-2.md"
 LAUNCH = ROOT / "scripts/Start-Demo.command"
@@ -23,8 +22,9 @@ def validate(app, pin):
     manifest = json.loads((resources / "manifest.json").read_bytes())
     if manifest["version"] != VERSION or manifest["architecture"] != "x86_64":
         raise ValueError("Expected the Intel alpha 2 build.")
-    if digest(resources / "bin/kujo") != RUNTIME:
+    if digest(resources / "bin/kujo") != INTEL_RUNTIME:
         raise ValueError("Unexpected runtime digest.")
+    verify_runtime_notices(resources, INTEL_RUNTIME)
     ocr = (resources / "workstation/.build/citadel-ocr-worker").is_file()
     expected = set(manifest["libraries"]) | {"kujo"}
     if ocr:

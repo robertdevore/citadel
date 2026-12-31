@@ -34,6 +34,16 @@ class PreviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "notice coverage"):
             preview.validate(self.app, preview.digest(self.manifest))
 
+    def test_rehashed_stale_lockfile(self):
+        data = json.loads(self.manifest.read_bytes())
+        path = "Resources/Notices/kujo/Cargo.lock"
+        lock = self.app / "Contents" / path
+        lock.write_bytes(b"stale source lockfile")
+        data["sha256"][path] = preview.digest(lock)
+        self.manifest.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "Cargo.lock"):
+            preview.validate(self.app, preview.digest(self.manifest))
+
     def test_source_and_mode_integrity(self):
         launcher = self.manifest.parent / "workstation/citadel"
         mode = launcher.stat().st_mode
