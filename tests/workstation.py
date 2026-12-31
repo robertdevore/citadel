@@ -885,6 +885,8 @@ class WorkstationTests(unittest.TestCase):
             expect(page.get_by_role("heading", name="Review a local model request")).to_have_count(0)
             page.locator("#compartment").select_option(scope)
             page.get_by_label("Public question").fill("What was the Meridian water level?")
+            expect(page.locator("#analyst-model-caution")).to_be_visible()
+            expect(page.locator("#analyst-review-model")).to_have_attribute("aria-describedby", "analyst-model-caution")
             page.get_by_label("Source search phrase").fill("Meridian")
             page.get_by_label("Draft note title (optional)").fill("Water level evidence draft")
             page.get_by_role("button", name="Prepare approval review").click()

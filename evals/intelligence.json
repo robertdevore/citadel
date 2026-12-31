@@ -1,6 +1,6 @@
 {
   "name": "citadel-intelligence-deterministic",
-  "version": "1.62.0",
+  "version": "1.63.0",
   "description": "Synthetic, deterministic evidence-grounding checks and release-critical trust boundaries.",
   "policy_profile": "release-gate",
   "require_command_policy": true,
@@ -51,6 +51,7 @@
     "python3 tests/intelligence_quality.py --dataset direction-holdout",
     "python3 tests/intelligence_quality.py --dataset date-identity-holdout",
     "python3 tests/intelligence_quality.py --dataset decision-holdout",
+    "python3 tests/intelligence_quality.py --dataset reconciliation-holdout",
     "python3 tests/intelligence_quality.py --dataset attribution-holdout",
     "python3 tests/relay_membership.py",
     "python3 tests/relay_keys.py",
@@ -551,6 +552,14 @@
       "timeout_seconds": 90
     },
     {
+      "name": "Juniper and Fenwick previews preserve direction, conflicting readings and restricted receipt isolation",
+      "check": "command_succeeds",
+      "params": {
+        "command": "python3 tests/intelligence_quality.py --dataset reconciliation-holdout"
+      },
+      "timeout_seconds": 90
+    },
+    {
       "name": "Reviewed Analyst worker honors the HTTP timeout for a slow local provider",
       "check": "output_contains",
       "params": {
@@ -644,6 +653,7 @@
         "python3 tests/intelligence_quality.py --dataset direction-holdout",
         "python3 tests/intelligence_quality.py --dataset date-identity-holdout",
         "python3 tests/intelligence_quality.py --dataset decision-holdout",
+        "python3 tests/intelligence_quality.py --dataset reconciliation-holdout",
         "python3 tests/relay_membership.py",
         "python3 tests/relay_keys.py",
         "python3 tests/relay_transfer.py",
@@ -724,6 +734,7 @@
         "python3 tests/intelligence_quality.py --dataset direction-holdout",
         "python3 tests/intelligence_quality.py --dataset date-identity-holdout",
         "python3 tests/intelligence_quality.py --dataset decision-holdout",
+        "python3 tests/intelligence_quality.py --dataset reconciliation-holdout",
         "python3 tests/relay_membership.py",
         "python3 tests/relay_keys.py",
         "python3 tests/relay_transfer.py",

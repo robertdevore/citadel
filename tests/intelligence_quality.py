@@ -19,6 +19,7 @@ DATASETS = {
     "attribution-holdout": REPO / "evals/fixtures/analyst-attribution-holdout.json",
     "date-identity-holdout": REPO / "evals/fixtures/analyst-date-identity-holdout.json",
     "decision-holdout": REPO / "evals/fixtures/analyst-decision-holdout.json",
+    "reconciliation-holdout": REPO / "evals/fixtures/analyst-reconciliation-holdout.json",
 }
 MODELS = (MODEL, "qwen2.5-coder:3b-instruct-q4_K_M")
 

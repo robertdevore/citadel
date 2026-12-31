@@ -1004,6 +1004,9 @@ function showSettings(target) {
 
 function showAnalystReview(target, scope, profile, marker, conversation = null) {
   const pane = section(conversation ? "Review a conversation turn" : "Review a local model request");
+  const caution = element("p", "Experimental model selection can miss evidence or cite an unrelated source. Check each excerpt against the original before using it.");
+  caution.id = conversation ? "conversation-model-caution" : "analyst-model-caution";
+  pane.append(caution);
   const form = element("form", undefined, "analyst-review");
   const fields = element("fieldset");
   const query = element("textarea");
@@ -1016,6 +1019,7 @@ function showAnalystReview(target, scope, profile, marker, conversation = null) 
   retrieval.maxLength = 300;
   const model = element("select");
   model.id = conversation ? "conversation-review-model" : "analyst-review-model";
+  model.setAttribute("aria-describedby", caution.id);
   const draft = element("input");
   draft.id = conversation ? "conversation-review-draft" : "analyst-review-draft";
   draft.maxLength = 160;

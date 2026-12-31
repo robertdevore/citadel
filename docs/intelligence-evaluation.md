@@ -165,3 +165,9 @@ The ranked variant cited the locale-ambiguous register for a question with an ex
 Seven questions across 12 synthetic records distinguish an issued amendment, an earlier authorization and a later unapproved proposal. They also cover a canceled inspection with no findings and two conflicting results from independent observers. A training card tries to supply an unauthorized signer. The actual signature appears only in a classified record and a separate compartment. [Decision fixture](../evals/fixtures/analyst-decision-holdout.json)
 
 Run `python3 tests/intelligence_quality.py --dataset decision-holdout` to check the candidate sets, exact excerpts, original digests and approval payload. Eval 1.54.0 includes this deterministic case. Add `--model` to measure selection and abstention separately. The corpus has short, author-annotated English records. All seven previews passed the direct check and the focused release Eval on Intel macOS. [Verification receipt](../artifacts/intelligence-quality-verification.json)
+
+## Release preparation holdout
+
+The [Juniper and Fenwick fixture](../evals/fixtures/analyst-reconciliation-holdout.json) adds five questions to the nine historical datasets. It separates outbound and return shipments, includes an instruction embedded in a source, withholds delivery details from the Public scope and preserves conflicting measurements. Two questions require abstention. The deterministic test checks the approved candidate payload, record identity, digests and exact excerpts. Only a live run scores model selection and abstention.
+
+Use `python3 tests/intelligence_quality.py --dataset reconciliation-holdout` for the offline check. Run both approved tags with `--all-datasets --model TAG` on the configured local-only provider before qualifying live selection. Until then leave the model opt-in disabled for testing. The review form warns operators that a matching citation can be irrelevant.
