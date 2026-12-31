@@ -20,3 +20,5 @@ npm ci
 Bloodshot at revision a08a238 with Blood 0.0.23 drives the cuts, reveals, camera moves, highlights and transitions at 24 fps. The render reads 648 saved poses from that timeline. To change the timing, edit `citadel.blood` and run `BLOODSHOT=/path/to/disposable/bloodshot ./clock.sh` with a configured Bloodshot checkout. The script copies the scene into that checkout. Then render again.
 
 To refresh the screenshots, use the Citadel v0.1.0 workstation build and its Python Playwright test dependencies. Run `python3 capture.py` on an Intel Mac. The capture uses a temporary demo vault. Timestamps and record identifiers will vary.
+
+[Watch on Cloudflare Workers](https://citadel-film-cfe2affd.devio-digital.workers.dev/) · [Download MP4](https://citadel-film-cfe2affd.devio-digital.workers.dev/Citadel.mp4)
