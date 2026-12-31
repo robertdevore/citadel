@@ -13,3 +13,7 @@ The application has an ordinary workstation browser interface and headless CLI o
 The cross-linked arm64 launcher declares macOS 26.0 as its minimum deployment version. A complete Apple Silicon bundle and its supported macOS versions still require hardware verification. [Cross-compilation receipt](../artifacts/apple-silicon-source-verification.json)
 
 After the arm64 relocation signing change, the Intel desktop package passed its full smoke on retry, verifying all 78 manifest files, WebKit startup, listener shutdown, and vault access after exit. Separate runs verified the synthetic sleep, session deactivation, and screen lock paths. The first smoke and two lock attempts timed out during WebKit startup. [Intel regression receipt](../artifacts/desktop-package-verification.json)
+
+## Repeat the Apple Silicon source check
+
+With the native build headers and OCR development dependencies on the pkg-config path, run `./scripts/check-arm64-source`. For alpha 2 on the Intel host this compiled all 18 native adapter translation units for arm64, including OCR and the export cleanup worker, and linked the arm64 desktop launcher. The script checks the architecture of each output. It does not link the native workers against arm64 dependencies or run the app on Apple Silicon. Those steps still require a target build and execution evidence.

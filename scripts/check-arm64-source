@@ -1,0 +1,23 @@
+#!/bin/sh
+# Cross-compile only. Linked workers and hardware qualification need arm64 dependencies.
+set -eu
+cd "$(dirname "$0")/.."
+umask 077
+work=$(mktemp -d "${TMPDIR:-/tmp}/citadel-arm64.XXXXXXXX")
+trap 'rm -r "$work"' EXIT HUP INT TERM
+sdk=$(xcrun --sdk macosx --show-sdk-path)
+pkg-config --exists 'libsodium >= 1.0.21' 'libarchive >= 3.8.11' 'libcurl >= 7.85' 'yaml-0.1 >= 0.2.5' 'tesseract >= 5.5' lept
+for source in adapters/*.c adapters/*.m; do
+    object="$work/$(basename "$source").o"
+    # pkg-config emits separate compiler arguments.
+    # shellcheck disable=SC2046
+    cc -target arm64-apple-macos26.0 -fobjc-arc -std=c11 -D_DARWIN_C_SOURCE -O2 -Wall -Wextra -Werror \
+        -I"$sdk/usr/include/libxml2" $(pkg-config --cflags libsodium libarchive libcurl yaml-0.1 tesseract lept) \
+        -c "$source" -o "$object"
+    test "$(lipo -archs "$object")" = arm64
+    printf '%s\n' "$source"
+done
+cc -target arm64-apple-macos26.0 -fobjc-arc -O2 -Wall -Wextra -Werror desktop/Citadel.m \
+    -framework AppKit -framework WebKit -framework Security -o "$work/Citadel"
+test "$(lipo -archs "$work/Citadel")" = arm64
+printf 'Linked arm64 launcher. Adapter objects compiled only. No hardware run.\n'
