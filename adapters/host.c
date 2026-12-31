@@ -634,6 +634,7 @@ static void relay(FILE *child, FILE *reply) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "--export-cleanup") == 0) return export_cleanup_worker(argv[2]);
     program_path = argv[0];
     if (argc == 3 && (strcmp(argv[1], "--document-worker") == 0 || strcmp(argv[1], "--office-worker") == 0)) {
         return sodium_init() < 0 ? 2 : document_worker_main(argv[2]);

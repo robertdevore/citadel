@@ -28,6 +28,7 @@ int courier_public(const char *seed_hex, FILE *reply);
 int courier_encrypt(const char *public_hex, const char *encoded_plaintext, FILE *reply);
 int courier_decrypt(const char *seed_hex, const char *encoded_ciphertext, FILE *reply);
 
+int export_cleanup_worker(const char *name);
 int extract_object(const char *key, const char *context, const char *source,
                    const char *destination, const char *expected_digest, FILE *reply);
 

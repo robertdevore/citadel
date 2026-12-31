@@ -62,7 +62,7 @@ def crash_at(home, library, target, edge, operation, **fields):
                 "backup-create": {"renameatx_np"},
                 "backup-restore": {"renameatx_np"},
                 "backup-replicate": {"renameatx_np"},
-                "export-original-approve": {"renamex_np"},
+                "export-original-approve": {"renameatx_np"},
             }
             observed = marker.removeprefix(BOUNDARY_MARKER).split()
             assert marker.startswith(BOUNDARY_MARKER) and len(observed) == 2 and (
@@ -391,12 +391,11 @@ def export_case(root, library, edge):
     assert destination.is_file() == after
     if after:
         assert destination.read_bytes() == ORIGINAL.encode()
+    deadline = time.monotonic() + 5
+    while list(export.glob(".citadel-export-*")) and time.monotonic() < deadline:
+        time.sleep(0.02)
     residue = list(export.glob(".citadel-export-*"))
-    assert len(residue) == int(not after)
-    if residue:
-        assert residue[0].read_bytes() == ORIGINAL.encode()
-        assert stat.S_IMODE(residue[0].stat().st_mode) == 0o600
-        assert residue[0].stat().st_nlink == 1
+    assert not residue, "interrupted export left a staging file"
     if after:
         assert stat.S_IMODE(destination.stat().st_mode) == 0o600
         assert destination.stat().st_nlink == 1

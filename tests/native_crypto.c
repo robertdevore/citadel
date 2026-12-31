@@ -118,6 +118,7 @@ static void streamed_media_sample(void) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "--export-cleanup") == 0) return export_cleanup_worker(argv[2]);
     assert(argc == 2 && chdir(argv[1]) == 0);
     assert(sodium_init() >= 0);
     checkpoint_vector();

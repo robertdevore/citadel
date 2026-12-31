@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Approved original exports now use a separate cleanup process to remove unpublished plaintext when the exporting process group dies. Power loss or a simultaneous cleanup failure can still leave a private staging file.
+
 ## 0.1.0-alpha.1
 
 Private Intel macOS preview for synthetic data. See [tester instructions](docs/alpha-1.md).

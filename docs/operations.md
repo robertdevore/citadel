@@ -384,6 +384,8 @@ The HTTP request allows up to 120 seconds for the local provider, within the nat
 
 ## Interrupted original export
 
+The exporter waits for a cleanup worker before writing plaintext. If the exporting process group exits, the worker checks the staging file identity in the original directory and removes an unpublished file. Power failure, storage errors or termination of both processes can still leave a file. Keep this directory outside shared or synced folders.
+
 If the process ends without a completion receipt, check the selected private destination before requesting another export. Verify an existing file against the SHA-256 digest in the reviewed request. The original authorization is already consumed when publication starts. If publication was interrupted before the destination appeared, look for an owner-only `.citadel-export-*` staging file in that directory and handle it according to the original's classification. The verified path uses exclusive rename on the tested macOS filesystem. [Crash evidence](../artifacts/publication-crash-verification.json), [Apple filesystem capability](https://developer.apple.com/documentation/foundation/urlresourcevalues/volumesupportsexclusiverenaming)
 
 ## Overwatch

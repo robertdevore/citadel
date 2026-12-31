@@ -1,5 +1,11 @@
 #include "crypto.h"
 #include "intake.h"
+#include <errno.h>
+#include <limits.h>
+#include <mach-o/dyld.h>
+#include <spawn.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
 
 #include <fcntl.h>
 #include <sodium.h>
@@ -458,40 +464,97 @@ int courier_decrypt(const char *seed_hex, const char *encoded_ciphertext, FILE *
     return ok;
 }
 
+// The cleanup process receives no vault keys, environment or destination path.
+// A private socket closes even when the exporting process group is killed.
+static int same_stage(int dir, int fd, const char *name) {
+    struct stat live, entry;
+    return fstat(fd, &live) == 0 && S_ISREG(live.st_mode) && live.st_uid == geteuid() &&
+        live.st_nlink == 1 && fstatat(dir, name, &entry, AT_SYMLINK_NOFOLLOW) == 0 &&
+        live.st_dev == entry.st_dev && live.st_ino == entry.st_ino;
+}
+
+int export_cleanup_worker(const char *name) {
+    const char prefix[] = ".citadel-export-";
+    if (strncmp(name, prefix, sizeof prefix - 1) || strlen(name) != sizeof prefix - 1 + 16 ||
+        strspn(name + sizeof prefix - 1, "0123456789abcdef") != 16 || !same_stage(1, 3, name)) return 1;
+    char byte = 'R';
+    if (write(0, &byte, 1) != 1) return 1;
+    while (read(0, &byte, 1) < 0 && errno == EINTR) {}
+    if (same_stage(1, 3, name)) {
+        if (unlinkat(1, name, 0) != 0 || fsync(1) != 0) return 1;
+    }
+    return 0;
+}
+
+static pid_t start_cleanup(int dir, int fd, char *name, int control[2]) {
+    char executable[PATH_MAX];
+    uint32_t capacity = sizeof executable;
+    posix_spawn_file_actions_t actions;
+    posix_spawnattr_t attr;
+    if (_NSGetExecutablePath(executable, &capacity) || posix_spawnattr_init(&attr)) return -1;
+    pid_t pid = -1;
+    if (posix_spawn_file_actions_init(&actions) == 0) {
+        char *args[] = {executable, "--export-cleanup", name, NULL}, *env[] = {NULL};
+        if (posix_spawnattr_setflags(&attr, POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETPGROUP) == 0 &&
+            posix_spawnattr_setpgroup(&attr, 0) == 0 &&
+            posix_spawn_file_actions_adddup2(&actions, control[1], 0) == 0 &&
+            posix_spawn_file_actions_adddup2(&actions, dir, 1) == 0 &&
+            posix_spawn_file_actions_adddup2(&actions, fd, 3) == 0 &&
+            posix_spawn(&pid, executable, &actions, &attr, args, env) != 0) pid = -1;
+        posix_spawn_file_actions_destroy(&actions);
+    }
+    posix_spawnattr_destroy(&attr);
+    return pid;
+}
+
 int extract_object(const char *encoded_key, const char *context, const char *source_path,
                    const char *destination, const char *expected_digest, FILE *reply) {
     unsigned char key[32], hash[crypto_hash_sha256_BYTES];
-    char hex[65];
+    char hex[65], stage[40], ready;
     FILE *source = open_regular(source_path), *output = NULL;
     unsigned long long total = 0;
     crypto_hash_sha256_state digest;
     crypto_hash_sha256_init(&digest);
-    int ok = 0, created = 0;
-    char *stage = NULL;
-    if (source == NULL || !stream_key(key, encoded_key) || strlen(expected_digest) != 64) goto done;
+    int ok = 0, dir = -1, fd = -1, control[2] = {-1, -1};
+    pid_t worker = -1;
+    struct stat parent;
     const char *slash = strrchr(destination, '/');
-    if (slash == NULL || slash[1] == '\0') goto done;
-    if (asprintf(&stage, "%.*s/.citadel-export-XXXXXX", (int)(slash - destination), destination) < 0) {
-        stage = NULL;
-        goto done;
-    }
-    int fd = mkstemp(stage);
+    if (!source || !stream_key(key, encoded_key) || strlen(expected_digest) != 64 ||
+        !slash || !slash[1]) goto done;
+    char *directory = strndup(destination, slash - destination);
+    if (!directory) goto done;
+    dir = open(directory, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    free(directory);
+    if (dir < 0 || fstat(dir, &parent) || parent.st_uid != geteuid() ||
+        (parent.st_mode & 07777) != 0700 || socketpair(AF_UNIX, SOCK_STREAM, 0, control)) goto done;
+    snprintf(stage, sizeof stage, ".citadel-export-%08x%08x", arc4random(), arc4random());
+    fd = openat(dir, stage, O_CREAT | O_EXCL | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0600);
     if (fd < 0) goto done;
-    created = 1;
-    output = fdopen(fd, "wb");
-    if (output == NULL) {
-        close(fd);
-        goto done;
-    }
+    worker = start_cleanup(dir, fd, stage, control);
+    close(control[1]);
+    control[1] = -1;
+    if (worker < 0 || read(control[0], &ready, 1) != 1 || ready != 'R') goto done;
+    int stream = dup(fd);
+    if (stream < 0) goto done;
+    output = fdopen(stream, "wb");
+    if (!output) { close(stream); goto done; }
     struct stream_output plain_output = {.file = output};
     int complete = decrypt(source, key, context, &digest, &total, NULL, 0, &plain_output);
     crypto_hash_sha256_final(&digest, hash);
     sodium_bin2hex(hex, sizeof hex, hash, sizeof hash);
-    int synced = complete && strcmp(hex, expected_digest) == 0 && fflush(output) == 0 && fsync(fd) == 0;
-    if (fclose(output) == 0 && synced && renamex_np(stage, destination, RENAME_EXCL) == 0) ok = 1;
+    int synced = complete && strcmp(hex, expected_digest) == 0 && fflush(output) == 0 &&
+        fsync(fd) == 0;
+    if (fclose(output) == 0 && synced && same_stage(dir, fd, stage) &&
+        renameatx_np(dir, stage, dir, slash + 1, RENAME_EXCL) == 0) ok = 1;
 done:
-    if (created && !ok) unlink(stage);
-    free(stage);
+    if (fd >= 0) {
+        if (!ok && same_stage(dir, fd, stage)) unlinkat(dir, stage, 0);
+        close(fd);
+    }
+    if (control[1] >= 0) close(control[1]);
+    if (control[0] >= 0) close(control[0]);
+    if (worker > 0) while (waitpid(worker, NULL, 0) < 0 && errno == EINTR) {}
+    if (dir >= 0) close(dir);
     if (source != NULL) fclose(source);
     if (ok) fprintf(reply, "OK %llu:%s:\n", total, hex);
     sodium_memzero(key, sizeof key);

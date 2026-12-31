@@ -55,20 +55,14 @@ static int intercepted_renameatx(int source_dir, const char *source,
                                 int target_dir, const char *target, unsigned int flags) {
     const char *slot = getenv("CITADEL_TEST_CRASH_TARGET");
     bool matched = slot != NULL && (matches(slot, ".citadel-backup-", source, target) ||
-                                   matches(slot, ".citadel-restore-", source, target));
+                                   matches(slot, ".citadel-restore-", source, target) ||
+                                   matches("synthetic-export.bin", ".citadel-export-", source, target));
     stop_at(matched, "before", "renameatx_np");
     int result = renameatx_np(source_dir, source, target_dir, target, flags);
     stop_at(matched && result == 0, "after", "renameatx_np");
     return result;
 }
 
-static int intercepted_renamex(const char *source, const char *target, unsigned int flags) {
-    bool matched = matches("synthetic-export.bin", ".citadel-export-", source, target);
-    stop_at(matched, "before", "renamex_np");
-    int result = renamex_np(source, target, flags);
-    stop_at(matched && result == 0, "after", "renamex_np");
-    return result;
-}
 
 static int intercepted_unlinkat(int directory, const char *name, int flags) {
     const char *target = getenv("CITADEL_TEST_CRASH_TARGET");
@@ -90,5 +84,4 @@ static int intercepted_unlinkat(int directory, const char *name, int flags) {
 INTERPOSE(intercepted_rename, rename);
 INTERPOSE(intercepted_renameat, renameat);
 INTERPOSE(intercepted_renameatx, renameatx_np);
-INTERPOSE(intercepted_renamex, renamex_np);
 INTERPOSE(intercepted_unlinkat, unlinkat);
