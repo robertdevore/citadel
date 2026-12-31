@@ -1,0 +1,56 @@
+# Check each suite against its own definition and Eval receipt. This does not
+# authenticate the source commit or replace verify-manifest and reviewer signoff.
+func check_suite(root, file) {
+    let definition := read_file_beneath("evals", file, 1048576)
+    let suite := parse_json(definition)
+    let name := substring(file, 0, len(file) - 5)
+    let raw := read_file_beneath(root, name + "/last_run.json", 8388608)
+    let receipt := parse_json(read_file_beneath(root, name + "/eval-receipt.json", 65536))
+    let response := parse_json(raw)
+    let run := response["data"]
+    if receipt["schema"] != "kujo.eval-receipt/v1" || receipt["result_sha256"] != sha256(raw) ||
+        receipt["definition_sha256"] != sha256(definition) || run["definition_sha256"] != receipt["definition_sha256"] ||
+        run["run_id"] != receipt["run_id"] || run["suite_id"] != receipt["suite_id"] ||
+        run["suite_name"] != suite["name"] || run["suite_version"] != suite["version"] ||
+        run["active_policy_stage"] != "release" {
+        throw("receipt or definition mismatch")
+    }
+    let expected := suite["tests"]
+    let rows := run["test_results"]
+    let count := len(expected)
+    if count == 0 || len(rows) != count || run["total"] != count { throw("case count mismatch") }
+    mut missing := []
+    mut i := 0
+    for item in expected {
+        let row := rows[i]
+        if row["name"] != item["name"] || row["check"] != item["check"] { throw("case mismatch") }
+        if row["skipped"] != false || row["passed"] != true || row["outcome"] != "passed" {
+            missing = push(missing, item["name"])
+        }
+        i += 1
+    }
+    let passed := response["ok"] == true && run["gate"]["verdict"] == "pass" &&
+        receipt["gate"]["verdict"] == "pass" && run["passed"] == count && len(missing) == 0
+    return {"suite": name, "passed": passed, "cases": count, "incomplete": missing,
+        "run_id": run["run_id"], "definition_sha256": receipt["definition_sha256"],
+        "result_sha256": receipt["result_sha256"]}
+}
+
+let options := args()
+if len(options) != 1 { throw("supply the directory of release Eval results") }
+let listing := list_dir_page("evals", "", 1000, ".json")
+if listing["truncated"] || len(listing["entries"]) == 0 { throw("incomplete suite inventory") }
+mut results := []
+mut complete := true
+for file in listing["entries"] {
+    try {
+        let result := check_suite(options[0], file)
+        results = push(results, result)
+        if !result["passed"] { complete = false }
+    } except problem {
+        results = push(results, {"suite": file, "passed": false, "error": "missing or invalid release evidence"})
+        complete = false
+    }
+}
+print(to_json({"all_suites_passed": complete, "suites": results}))
+if !complete { exit(1) }

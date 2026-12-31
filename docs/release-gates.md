@@ -39,3 +39,14 @@ All 12 cases across structured data, XML and YAML, saved web pages, ZIP intake, 
 Keep Intel macOS results scoped to that platform. Apple Silicon and any further targets need their own runtime, packaging, isolation, and filesystem evidence. Signing, notarization, and independent audit require their own receipts before a release may claim them.
 
 The published Kujo 1.10.0 runtime uses `url` 2.5.8, which RustSec flags for denial of service. Static inspection found zero Citadel calls to the affected Kujo builtin. Application reachability remains unverified. The December 2 RustSec snapshot flagged the published lockfile for both macOS targets and reported zero matches for the patched source lockfile using `url` 2.5.9. The digest-pinned Intel build from that patched source passed the offline release Eval and a separate packaged v1-to-v2 migration. All 59 deterministic intelligence cases passed with the patched runtime on candidate `00b2f62`. Live model qualification, Apple Silicon execution, and independent review remain open. [RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0592.html), [target-filtered audit and patched build receipts](../artifacts/kujo-runtime-dependency-verification.json)
+
+## Checking a complete set of Eval results
+
+Run each suite with the release policy in a fresh output tree for one candidate. Use one directory per filename without the extension, for example `.state/candidate/intelligence` for `evals/intelligence.json`. Retain earlier failures in a separate tree when repeating a suite. Run Eval's `verify-manifest` for each output directory, then check coverage from the repository root.
+
+```sh
+kujo run --isolated-imports --allow-fs-read scripts/check-release-evals.kujo .state/candidate
+python3 tests/release_evals.py
+```
+
+The reader verifies each saved result against its receipt and the current suite definition. It returns exit 1 for incomplete coverage, a filtered run with skipped cases, a failed case, a different policy stage or mismatched evidence. A pass covers only the saved Eval suites. Separate records must establish which commit and build were run, authenticate the evidence and record external reviews. Keep cumulative retry evidence labeled separately.
